@@ -18,8 +18,17 @@ import java.util.List;
 import java.util.Locale;
 
 public class MfTransactionsAdapter extends RecyclerView.Adapter<MfTransactionsAdapter.ViewHolder> {
+    public interface OnDeleteClickListener {
+        void onDeleteClick(MutualFundTransaction tx);
+    }
+
     private List<MutualFundTransaction> items = new ArrayList<>();
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private OnDeleteClickListener deleteClickListener;
+
+    public void setOnDeleteClickListener(OnDeleteClickListener listener) {
+        this.deleteClickListener = listener;
+    }
 
     public void setItems(List<MutualFundTransaction> items) {
         this.items = items != null ? items : new ArrayList<>();
@@ -77,6 +86,14 @@ public class MfTransactionsAdapter extends RecyclerView.Adapter<MfTransactionsAd
         holder.tvAmount.setText(formatCurrency(displayAmt));
         holder.tvUnits.setText(String.format(Locale.US, "%.3f", Math.abs(tx.units)));
         holder.tvNav.setText(formatCurrency(tx.nav));
+
+        if (holder.btnDelete != null) {
+            holder.btnDelete.setOnClickListener(v -> {
+                if (deleteClickListener != null) {
+                    deleteClickListener.onDeleteClick(tx);
+                }
+            });
+        }
     }
 
     @Override
@@ -89,7 +106,7 @@ public class MfTransactionsAdapter extends RecyclerView.Adapter<MfTransactionsAd
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {
-        TextView tvDate, tvFolio, tvTypeBadge, tvSchemeName, tvMeta;
+        TextView tvDate, tvFolio, tvTypeBadge, tvSchemeName, tvMeta, btnDelete;
         TextView tvAmount, tvUnits, tvNav;
 
         ViewHolder(View itemView) {
@@ -97,6 +114,7 @@ public class MfTransactionsAdapter extends RecyclerView.Adapter<MfTransactionsAd
             tvDate = itemView.findViewById(R.id.tvMfTxDate);
             tvFolio = itemView.findViewById(R.id.tvMfTxFolio);
             tvTypeBadge = itemView.findViewById(R.id.tvMfTxTypeBadge);
+            btnDelete = itemView.findViewById(R.id.btnDeleteMfTx);
             tvSchemeName = itemView.findViewById(R.id.tvMfTxSchemeName);
             tvMeta = itemView.findViewById(R.id.tvMfTxMeta);
             tvAmount = itemView.findViewById(R.id.tvMfTxAmount);

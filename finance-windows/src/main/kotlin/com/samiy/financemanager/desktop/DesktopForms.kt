@@ -416,24 +416,45 @@ object DesktopForms {
         addRow(form, 10, "Units (Auto/Edit)", txtUnits)
 
         showModernModal(parent, "Add Mutual Fund Transaction", "Auto-suggests Folio & Latest NAV from your holdings", form, "Submit MF Tx") {
-            val scheme = cmbScheme.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbScheme.selectedItem?.toString() ?: "" }
+            val scheme = cmbScheme.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbScheme.selectedItem?.toString()?.trim() ?: "" }
             if (scheme.isBlank()) {
                 JOptionPane.showMessageDialog(parent, "Scheme name is required.")
                 return@showModernModal false
             }
-            val folio = cmbFolio.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbFolio.selectedItem?.toString() ?: "" }
+            val rawUnits = txtUnits.text.trim().toDoubleOrNull() ?: 0.0
+            if (rawUnits == 0.0) {
+                JOptionPane.showMessageDialog(parent, "Units must not be zero.")
+                return@showModernModal false
+            }
+            val isRedeem = cmbAction.selectedItem?.toString()?.startsWith("Redeem") == true
+            val signedUnits = if (isRedeem) -kotlin.math.abs(rawUnits) else kotlin.math.abs(rawUnits)
+            val amt = txtAmount.text.trim().toDoubleOrNull() ?: 0.0
+            val nav = txtNav.text.trim().toDoubleOrNull() ?: 0.0
+            val folio = cmbFolio.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbFolio.selectedItem?.toString()?.trim() ?: "" }
+            val matchedTx = db.mutualFundTransactions.firstOrNull {
+                it.schemeName.equals(scheme, true) || it.schemeId.equals(scheme, true)
+            }
+            val matchedHolding = db.holdings.firstOrNull { it.schemeName.equals(scheme, true) }
+            val resolvedSchemeId = matchedTx?.schemeId?.takeIf { it.isNotBlank() } ?: ""
+            val resolvedSchemeCode = matchedTx?.schemeCode?.takeIf { it.isNotBlank() } ?: ""
+            val resolvedFundSubCat = matchedHolding?.subCategory?.takeIf { it.isNotBlank() } ?: "Mutual Fund"
+            val savingsSubCat = (cmbSubCat.selectedItem?.toString() ?: "Mutual Fund").trim().ifBlank { "Mutual Fund" }
+
             onSubmit(mapOf(
                 "date" to txtDate.text.trim(),
-                "schemeId" to scheme,
+                "schemeName" to scheme,
+                "schemeId" to resolvedSchemeId,
+                "schemeCode" to resolvedSchemeCode,
                 "fundCategory" to (cmbCategory.selectedItem?.toString() ?: "Equity"),
-                "fundSubCategory" to (cmbSubCat.selectedItem?.toString() ?: "Mutual Fund"),
-                "subCategory" to (cmbSubCat.selectedItem?.toString() ?: "Mutual Fund"),
+                "fundSubCategory" to resolvedFundSubCat,
+                "subCategory" to savingsSubCat,
                 "platform" to (cmbPlatform.selectedItem?.toString() ?: "Groww"),
                 "folioNumber" to folio,
-                "units" to (txtUnits.text.toDoubleOrNull() ?: 0.0),
-                "nav" to (txtNav.text.toDoubleOrNull() ?: 0.0),
-                "amount" to (txtAmount.text.toDoubleOrNull() ?: 0.0),
-                "isRedeem" to (cmbAction.selectedItem?.toString()?.startsWith("Redeem") == true)
+                "units" to signedUnits,
+                "nav" to nav,
+                "amount" to if (isRedeem) "" else (if (amt != 0.0) kotlin.math.abs(amt) else ""),
+                "actualInvested" to if (isRedeem) "" else (if (amt != 0.0) kotlin.math.abs(amt) else ""),
+                "isRedeem" to isRedeem
             ))
             true
         }

@@ -63,4 +63,54 @@ class DesktopModelsTest {
         assertEquals("m1", decoded[0].id)
         assertTrue(decoded[0].payloadJson.contains("addTransaction"))
     }
+
+    @Test
+    fun mfHoldingDelta_addsAndReversesBuyRedeemAndExhaustionAccurately() {
+        val repo = DesktopRepository()
+        val initialDb = DesktopDatabase(
+            holdings = listOf(
+                DesktopHolding(
+                    schemeName = "Liquid Fund",
+                    savingsType = "Emergency Mutual Fund",
+                    units = 10.0,
+                    avgBuyingNav = 500.0,
+                    investedValue = 5000.0,
+                    nav = 520.0,
+                    currentValue = 5200.0
+                )
+            )
+        )
+        val buyTx = DesktopMfTransaction(
+            schemeName = "Liquid Fund",
+            subCategory = "Emergency Mutual Fund",
+            units = 20.0,
+            nav = 500.0,
+            amount = 10000.0,
+            actualInvested = 10000.0
+        )
+        val afterBuy = repo.applyMfTxHoldingDelta(initialDb, buyTx, reverse = false)
+        assertEquals(30.0, afterBuy.holdings[0].units, 0.001)
+        assertEquals(15000.0, afterBuy.holdings[0].investedValue, 0.01)
+
+        // Reversing buy restores 10.0 units and 5000.0 invested
+        val afterRevBuy = repo.applyMfTxHoldingDelta(afterBuy, buyTx, reverse = true)
+        assertEquals(10.0, afterRevBuy.holdings[0].units, 0.001)
+        assertEquals(5000.0, afterRevBuy.holdings[0].investedValue, 0.01)
+
+        // Full redeem removes holding; reversing full redeem restores it
+        val fullRedeem = DesktopMfTransaction(
+            schemeName = "Liquid Fund",
+            subCategory = "Emergency Mutual Fund",
+            units = -10.0,
+            nav = 520.0,
+            amount = -5200.0
+        )
+        val afterRedeem = repo.applyMfTxHoldingDelta(afterRevBuy, fullRedeem, reverse = false)
+        assertTrue(afterRedeem.holdings.isEmpty())
+
+        val afterRevRedeem = repo.applyMfTxHoldingDelta(afterRedeem, fullRedeem, reverse = true)
+        assertEquals(1, afterRevRedeem.holdings.size)
+        assertEquals(10.0, afterRevRedeem.holdings[0].units, 0.001)
+        assertEquals(5200.0, afterRevRedeem.holdings[0].investedValue, 0.01)
+    }
 }

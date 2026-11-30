@@ -39,6 +39,11 @@ class DesktopRepository(
         .readTimeout(90, TimeUnit.SECONDS)
         .build()
 
+    private val postClient = client.newBuilder()
+        .retryOnConnectionFailure(false)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .build()
+
     private val safeDouble = JsonDeserializer { el, _, _ ->
         try {
             if (el.isJsonPrimitive) el.asString.trim().replace(",", "").ifEmpty { "0" }.toDouble() else 0.0
@@ -281,13 +286,211 @@ class DesktopRepository(
         actionPayload: Map<String, Any?>,
         optimisticTransform: (DesktopDatabase) -> DesktopDatabase = { it }
     ): DesktopDatabase {
+        val enrichedPayload = enrichPayloadWithSyncId(actionPayload)
         val state = loadPendingState()
-        state.rawActions.add(gson.toJson(actionPayload))
+        state.rawActions.add(gson.toJson(enrichedPayload))
         savePendingState(state)
 
         val updated = optimisticTransform(currentDb)
         saveCache(updated)
         return updated
+    }
+
+    fun stageAddMfTransaction(currentDb: DesktopDatabase, rawTx: Map<String, Any?>): DesktopDatabase {
+        val enrichedPayload = enrichPayloadWithSyncId(mapOf("action" to "addMutualFundTransaction", "transaction" to rawTx))
+        val txMap = enrichedPayload["transaction"] as? Map<*, *> ?: rawTx
+        val state = loadPendingState()
+        state.rawActions.add(gson.toJson(enrichedPayload))
+        savePendingState(state)
+
+        val units = (txMap["units"] as? Number)?.toDouble() ?: 0.0
+        val nav = (txMap["nav"] as? Number)?.toDouble() ?: 0.0
+        val rawAmt = (txMap["amount"] as? Number)?.toDouble() ?: 0.0
+        val rawActual = (txMap["actualInvested"] as? Number)?.toDouble() ?: rawAmt
+        val mfTx = DesktopMfTransaction(
+            schemeName = txMap["schemeName"]?.toString() ?: "",
+            schemeId = txMap["schemeId"]?.toString() ?: "",
+            schemeCode = txMap["schemeCode"]?.toString() ?: "",
+            date = txMap["date"]?.toString() ?: "",
+            fundCategory = txMap["fundCategory"]?.toString() ?: "Equity",
+            platform = txMap["platform"]?.toString() ?: "Groww",
+            subCategory = txMap["subCategory"]?.toString() ?: "Mutual Fund",
+            folioNumber = txMap["folioNumber"]?.toString() ?: "",
+            amount = if (units < 0) -kotlin.math.abs(if (rawAmt != 0.0) rawAmt else units * nav) else rawAmt,
+            actualInvested = if (units < 0) 0.0 else rawActual,
+            units = units,
+            nav = nav,
+            currentNav = nav,
+            syncId = txMap["syncId"]?.toString() ?: "",
+            syncUpdatedAt = txMap["syncUpdatedAt"]?.toString() ?: ""
+        )
+        val afterHoldings = applyMfTxHoldingDelta(currentDb, mfTx, reverse = false)
+        val updated = afterHoldings.copy(mutualFundTransactions = listOf(mfTx) + afterHoldings.mutualFundTransactions)
+        saveCache(updated)
+        return updated
+    }
+
+    fun stageDeleteMfTransaction(currentDb: DesktopDatabase, mfTx: DesktopMfTransaction): DesktopDatabase {
+        val state = loadPendingState()
+        val cleanSyncId = mfTx.syncId.trim()
+        var cancelledLocalAdd = false
+        if (SyncProtocol.isValidSyncId(cleanSyncId)) {
+            val it = state.rawActions.iterator()
+            while (it.hasNext()) {
+                val raw = it.next()
+                try {
+                    val obj = JsonParser.parseString(raw).asJsonObject
+                    if (obj.get("action")?.asString.equals("addMutualFundTransaction", ignoreCase = true)) {
+                        val txObj = obj.getAsJsonObject("transaction")
+                        val stagedSyncId = txObj?.get("syncId")?.asString?.trim()
+                            ?: obj.get("syncId")?.asString?.trim()
+                        if (stagedSyncId == cleanSyncId) {
+                            it.remove()
+                            cancelledLocalAdd = true
+                            break
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (!cancelledLocalAdd) {
+            val payload = linkedMapOf<String, Any?>(
+                "action" to "deleteMutualFundTransaction",
+                "id" to mfTx.id,
+                "transaction" to mapOf(
+                    "id" to mfTx.id,
+                    "syncId" to cleanSyncId,
+                    "schemeName" to mfTx.schemeName,
+                    "schemeId" to mfTx.schemeId,
+                    "schemeCode" to mfTx.schemeCode,
+                    "date" to mfTx.formattedDate(),
+                    "folioNumber" to mfTx.folioNumber,
+                    "units" to mfTx.units,
+                    "nav" to mfTx.nav,
+                    "amount" to mfTx.amount,
+                    "actualInvested" to mfTx.actualInvested
+                )
+            )
+            if (cleanSyncId.isNotBlank()) payload["syncId"] = cleanSyncId
+            state.rawActions.add(gson.toJson(payload))
+        }
+        savePendingState(state)
+
+        var removed = false
+        val remainingTx = currentDb.mutualFundTransactions.filterNot { cur ->
+            if (removed) false
+            else if (SyncProtocol.isValidSyncId(cleanSyncId) && cur.syncId.trim().equals(cleanSyncId, ignoreCase = true)) {
+                removed = true
+                true
+            } else if (!SyncProtocol.isValidSyncId(cleanSyncId) &&
+                cur.id == mfTx.id &&
+                cur.schemeName.equals(mfTx.schemeName, ignoreCase = true) &&
+                kotlin.math.abs(cur.units - mfTx.units) <= 0.001 &&
+                cur.formattedDate() == mfTx.formattedDate()
+            ) {
+                removed = true
+                true
+            } else false
+        }
+        val afterHoldings = if (removed) applyMfTxHoldingDelta(currentDb, mfTx, reverse = true) else currentDb
+        val updated = afterHoldings.copy(mutualFundTransactions = remainingTx)
+        saveCache(updated)
+        return updated
+    }
+
+    internal fun applyMfTxHoldingDelta(db: DesktopDatabase, mfTx: DesktopMfTransaction, reverse: Boolean): DesktopDatabase {
+        val deltaUnits = if (reverse) -mfTx.units else mfTx.units
+        if (kotlin.math.abs(deltaUnits) <= 0.00001) return db
+
+        val txCost = when {
+            mfTx.actualInvested > 0 -> mfTx.actualInvested
+            mfTx.amount != 0.0 -> kotlin.math.abs(mfTx.amount)
+            else -> kotlin.math.abs(mfTx.units) * mfTx.nav
+        }
+        val targetName = mfTx.schemeName.trim()
+        val targetSavings = mfTx.subCategory.trim()
+        val matchIdx = db.holdings.indexOfFirst { h ->
+            h.schemeName.trim().equals(targetName, ignoreCase = true) &&
+                (targetSavings.isBlank() || h.savingsType.isBlank() || h.savingsType.trim().equals(targetSavings, ignoreCase = true))
+        }.let { exact ->
+            if (exact >= 0) exact else db.holdings.indexOfFirst { it.schemeName.trim().equals(targetName, ignoreCase = true) }
+        }
+
+        val nextHoldings = if (matchIdx >= 0) {
+            db.holdings.mapIndexedNotNull { idx, h ->
+                if (idx != matchIdx) h
+                else {
+                    val newUnits = h.units + deltaUnits
+                    if (newUnits <= 0.0001) {
+                        null
+                    } else {
+                        val newInvested = if (deltaUnits < 0) {
+                            if (!reverse && h.units > 0) kotlin.math.max(0.0, h.investedValue * (newUnits / h.units))
+                            else kotlin.math.max(0.0, h.investedValue - txCost)
+                        } else {
+                            if (!reverse) h.investedValue + txCost
+                            else h.investedValue + kotlin.math.abs(deltaUnits) * (if (h.avgBuyingNav > 0) h.avgBuyingNav else mfTx.nav)
+                        }
+                        val unitPrice = if (h.nav > 0) h.nav else mfTx.nav
+                        val newCurrent = if (unitPrice > 0) newUnits * unitPrice else h.currentValue
+                        val newReturns = newCurrent - newInvested
+                        val newAbsRet = if (newInvested > 0) (newReturns / newInvested) * 100.0 else 0.0
+                        h.copy(
+                            units = newUnits,
+                            investedValue = newInvested,
+                            avgBuyingNav = if (newUnits > 0) newInvested / newUnits else h.avgBuyingNav,
+                            currentValue = newCurrent,
+                            returns = newReturns,
+                            absReturn = newAbsRet
+                        )
+                    }
+                }
+            }
+        } else if (deltaUnits > 0.0001) {
+            val avgNav = if (mfTx.nav > 0) mfTx.nav else (if (txCost > 0) txCost / deltaUnits else 0.0)
+            val invested = if (!reverse && txCost > 0) txCost else avgNav * deltaUnits
+            val curVal = if (mfTx.nav > 0) deltaUnits * mfTx.nav else invested
+            val ret = curVal - invested
+            db.holdings + DesktopHolding(
+                schemeName = mfTx.schemeName,
+                category = mfTx.fundCategory.ifBlank { "Equity" },
+                subCategory = mfTx.fundCategory.ifBlank { "Mutual Fund" },
+                savingsType = mfTx.subCategory.ifBlank { "Mutual Fund" },
+                units = deltaUnits,
+                avgBuyingNav = avgNav,
+                investedValue = invested,
+                nav = mfTx.nav,
+                currentValue = curVal,
+                returns = ret,
+                absReturn = if (invested > 0) (ret / invested) * 100.0 else 0.0
+            )
+        } else {
+            db.holdings
+        }
+        return db.copy(holdings = nextHoldings)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun enrichPayloadWithSyncId(actionPayload: Map<String, Any?>): Map<String, Any?> {
+        val copy = LinkedHashMap<String, Any?>(actionPayload)
+        val nestedKeys = listOf("transaction", "policy", "sip", "card", "goal")
+        val syncId = SyncProtocol.newSyncId()
+        val nowIso = SyncProtocol.nowIsoUtc()
+        for (key in nestedKeys) {
+            val nested = copy[key]
+            if (nested is Map<*, *>) {
+                val nestedCopy = LinkedHashMap<Any?, Any?>(nested)
+                if (nestedCopy["syncId"]?.toString().isNullOrBlank()) {
+                    nestedCopy["syncId"] = syncId
+                }
+                if (nestedCopy["syncUpdatedAt"]?.toString().isNullOrBlank()) {
+                    nestedCopy["syncUpdatedAt"] = nowIso
+                }
+                copy[key] = nestedCopy
+            }
+        }
+        return copy
     }
 
     private fun applyBalanceDelta(db: DesktopDatabase, tx: DesktopTransaction, sign: Int): DesktopDatabase {
@@ -334,7 +537,7 @@ class DesktopRepository(
             .header("Cache-Control", "no-cache, no-store, max-age=0")
             .post(payloadJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
-        client.newCall(req).execute().use { resp ->
+        postClient.newCall(req).execute().use { resp ->
             val body = resp.body?.string() ?: ""
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")
             if (body.isNotBlank()) {

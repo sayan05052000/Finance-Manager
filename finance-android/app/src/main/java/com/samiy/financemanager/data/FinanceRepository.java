@@ -963,7 +963,12 @@ public class FinanceRepository {
         });
     }
 
-    public void updateSipStatus(String fundName, String targetMonth, String status, DataCallback callback) {
+    private interface LocalRawActionBuilder {
+        String validate(FinanceDatabase currentDb);
+        String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) throws Exception;
+    }
+
+    private void stageLocalRawMutation(DataCallback callback, LocalRawActionBuilder builder) {
         if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
             mainHandler.post(() -> {
                 if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
@@ -971,14 +976,39 @@ public class FinanceRepository {
             return;
         }
 
-        enqueueMutation("Updating SIP status in Google Sheets...", new QueuedMutation() {
-            @Override
-            public String getActionName() {
-                return "update SIP status";
-            }
+        executor.execute(() -> {
+            try {
+                if (this.database == null) {
+                    loadLocalCache();
+                    if (this.database == null) this.database = new FinanceDatabase();
+                }
+                FinanceDatabase currentDb = this.database;
+                String err = builder.validate(currentDb);
+                if (err != null) {
+                    mainHandler.post(() -> { if (callback != null) callback.onError(err); });
+                    return;
+                }
 
+                String actionJson = builder.buildActionJsonAndApplyOptimistic(currentDb);
+                if (actionJson != null && !actionJson.trim().isEmpty()) {
+                    OfflineSyncBridge.stageRawAction(context, actionJson);
+                }
+                commitLocalTransactionState(currentDb);
+
+                FinanceDatabase snapshot = this.database;
+                mainHandler.post(() -> { if (callback != null) callback.onLoaded(snapshot); });
+            } catch (Exception e) {
+                Log.e(TAG, "Local mutation failed", e);
+                String msg = e.getMessage() != null ? e.getMessage() : "Local mutation failed";
+                mainHandler.post(() -> { if (callback != null) callback.onError(msg); });
+            }
+        });
+    }
+
+    public void updateSipStatus(String fundName, String targetMonth, String status, DataCallback callback) {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (fundName == null || fundName.trim().isEmpty()) {
                     return "Fund name cannot be empty";
                 }
@@ -1004,43 +1034,30 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                boolean isNext = "next".equalsIgnoreCase(targetMonth);
+                for (SipItem s : currentDb.sips) {
+                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(fundName.trim())) {
+                        if (isNext) s.nextStatus = status;
+                        else s.currentStatus = status;
+                        s.syncUpdatedAt = SyncProtocol.nowIsoUtc();
+                        break;
+                    }
+                }
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "updateSipStatus");
                 postBody.addProperty("fundName", fundName);
                 postBody.addProperty("targetMonth", targetMonth);
                 postBody.addProperty("status", status);
-                return executePostAndSync(postBody.toString());
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return postBody.toString();
             }
         });
     }
 
     public void updateSip(SipItem updatedSip, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Updating SIP details in Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "update SIP";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (updatedSip == null || updatedSip.fundName == null || updatedSip.fundName.trim().isEmpty()) {
                     return "SIP fund name is required";
                 }
@@ -1064,7 +1081,22 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                String nowIso = SyncProtocol.nowIsoUtc();
+                for (SipItem s : currentDb.sips) {
+                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(updatedSip.fundName.trim())) {
+                        s.currentSip = updatedSip.currentSip;
+                        s.currentMonth = updatedSip.currentMonth;
+                        s.currentStatus = updatedSip.currentStatus;
+                        s.nextSip = updatedSip.nextSip;
+                        s.nextMonth = updatedSip.nextMonth;
+                        s.nextStatus = updatedSip.nextStatus;
+                        s.bankAccount = updatedSip.bankAccount;
+                        s.platform = updatedSip.platform;
+                        s.syncUpdatedAt = nowIso;
+                        break;
+                    }
+                }
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "updateSip");
 
@@ -1079,38 +1111,15 @@ public class FinanceRepository {
                 sipObj.addProperty("bankAccount", updatedSip.bankAccount);
                 sipObj.addProperty("platform", updatedSip.platform);
                 postBody.add("sip", sipObj);
-
-                return executePostAndSync(postBody.toString());
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void addSip(SipItem newSip, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Adding SIP to Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "add SIP";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (newSip == null || newSip.fundName == null || newSip.fundName.trim().isEmpty()) {
                     return "SIP fund name is required";
                 }
@@ -1128,7 +1137,16 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                if (newSip.syncId == null || newSip.syncId.trim().isEmpty()) {
+                    newSip.syncId = SyncProtocol.newSyncId();
+                }
+                newSip.syncUpdatedAt = SyncProtocol.nowIsoUtc();
+                if (currentDb.sips == null) {
+                    currentDb.sips = new java.util.ArrayList<>();
+                }
+                currentDb.sips.add(newSip);
+
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "addSip");
 
@@ -1143,39 +1161,18 @@ public class FinanceRepository {
                 sipObj.addProperty("nextStatus", newSip.nextStatus);
                 sipObj.addProperty("bankAccount", newSip.bankAccount);
                 sipObj.addProperty("platform", newSip.platform);
+                sipObj.addProperty("syncId", newSip.syncId);
+                sipObj.addProperty("syncUpdatedAt", newSip.syncUpdatedAt);
                 postBody.add("sip", sipObj);
-
-                return executePostAndSync(postBody.toString());
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void deleteSip(String fundName, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Deleting SIP from Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "delete SIP";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (fundName == null || fundName.trim().isEmpty()) {
                     return "SIP fund name is required";
                 }
@@ -1196,41 +1193,121 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                java.util.Iterator<SipItem> it = currentDb.sips.iterator();
+                while (it.hasNext()) {
+                    SipItem s = it.next();
+                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(fundName.trim())) {
+                        it.remove();
+                        break;
+                    }
+                }
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "deleteSip");
                 postBody.addProperty("fundName", fundName);
-                return executePostAndSync(postBody.toString());
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return postBody.toString();
             }
         });
     }
 
-    public void addMutualFundTransaction(MutualFundTransaction mfTx, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
+    private Holding findMatchingHoldingForMfTx(FinanceDatabase currentDb, MutualFundTransaction mfTx) {
+        if (currentDb == null || currentDb.holdings == null || mfTx == null) return null;
+        String tCode = mfTx.schemeCode != null ? mfTx.schemeCode.trim() : "";
+        String tId = mfTx.schemeId != null ? mfTx.schemeId.trim() : "";
+        String tName = mfTx.schemeName != null ? mfTx.schemeName.trim() : "";
+        String tSavings = mfTx.subCategory != null ? mfTx.subCategory.trim() : "";
+        String tPlatform = mfTx.platform != null ? mfTx.platform.trim() : "";
+
+        // Prefer exact scheme + savingsType + platform match (handles same scheme across Family/Emergency buckets)
+        for (Holding h : currentDb.holdings) {
+            if (h == null) continue;
+            boolean schemeMatch = (!tCode.isEmpty() && h.schemeCode != null && tCode.equalsIgnoreCase(h.schemeCode.trim()))
+                    || (!tId.isEmpty() && h.schemeId != null && tId.equalsIgnoreCase(h.schemeId.trim()))
+                    || (!tName.isEmpty() && h.schemeName != null && tName.equalsIgnoreCase(h.schemeName.trim()));
+            if (!schemeMatch) continue;
+            boolean bucketMatch = tSavings.isEmpty() || h.savingsType == null || h.savingsType.trim().isEmpty()
+                    || tSavings.equalsIgnoreCase(h.savingsType.trim());
+            boolean platMatch = tPlatform.isEmpty() || h.source == null || h.source.trim().isEmpty()
+                    || tPlatform.equalsIgnoreCase(h.source.trim());
+            if (bucketMatch && platMatch) return h;
         }
-
-        enqueueMutation("Recording mutual fund transaction in Google Sheets...", new QueuedMutation() {
-            @Override
-            public String getActionName() {
-                return "record mutual fund transaction";
+        // Fallback match by scheme only
+        for (Holding h : currentDb.holdings) {
+            if (h == null) continue;
+            if ((!tCode.isEmpty() && h.schemeCode != null && tCode.equalsIgnoreCase(h.schemeCode.trim()))
+                    || (!tId.isEmpty() && h.schemeId != null && tId.equalsIgnoreCase(h.schemeId.trim()))
+                    || (!tName.isEmpty() && h.schemeName != null && tName.equalsIgnoreCase(h.schemeName.trim()))) {
+                return h;
             }
+        }
+        return null;
+    }
 
+    private void applyMfTxEffectToHoldings(FinanceDatabase currentDb, MutualFundTransaction mfTx, boolean reverse) {
+        if (currentDb == null || mfTx == null) return;
+        if (currentDb.holdings == null) {
+            currentDb.holdings = new java.util.ArrayList<>();
+        }
+        double deltaUnits = reverse ? -mfTx.units : mfTx.units;
+        if (Math.abs(deltaUnits) <= 0.00001) return;
+
+        double txCost = mfTx.actualInvested > 0
+                ? mfTx.actualInvested
+                : (mfTx.amount != 0 ? Math.abs(mfTx.amount) : (Math.abs(mfTx.units) * mfTx.nav));
+        Holding matchedHolding = findMatchingHoldingForMfTx(currentDb, mfTx);
+
+        if (matchedHolding != null) {
+            double prevUnits = matchedHolding.units;
+            double newUnits = prevUnits + deltaUnits;
+            if (newUnits <= 0.0001) {
+                currentDb.holdings.remove(matchedHolding);
+                return;
+            }
+            if (deltaUnits < 0) {
+                if (!reverse) {
+                    double ratio = prevUnits > 0 ? (newUnits / prevUnits) : 1.0;
+                    matchedHolding.investedValue = Math.max(0.0, matchedHolding.investedValue * ratio);
+                } else {
+                    matchedHolding.investedValue = Math.max(0.0, matchedHolding.investedValue - txCost);
+                }
+            } else {
+                if (!reverse) {
+                    matchedHolding.investedValue += txCost;
+                } else {
+                    double restoreNav = matchedHolding.avgBuyingNav > 0 ? matchedHolding.avgBuyingNav : mfTx.nav;
+                    matchedHolding.investedValue += Math.abs(deltaUnits) * restoreNav;
+                }
+            }
+            matchedHolding.units = newUnits;
+            matchedHolding.avgBuyingNav = newUnits > 0 ? (matchedHolding.investedValue / newUnits) : matchedHolding.avgBuyingNav;
+            double unitPrice = matchedHolding.nav > 0 ? matchedHolding.nav : mfTx.nav;
+            if (unitPrice > 0) matchedHolding.currentValue = newUnits * unitPrice;
+            matchedHolding.returns = matchedHolding.currentValue - matchedHolding.investedValue;
+            matchedHolding.absReturn = matchedHolding.investedValue > 0 ? (matchedHolding.returns / matchedHolding.investedValue) * 100.0 : 0.0;
+        } else if (deltaUnits > 0.0001) {
+            Holding h = new Holding();
+            h.schemeName = mfTx.schemeName != null ? mfTx.schemeName : "";
+            h.schemeCode = mfTx.schemeCode != null ? mfTx.schemeCode : "";
+            h.schemeId = mfTx.schemeId != null ? mfTx.schemeId : "";
+            h.category = mfTx.fundCategory != null ? mfTx.fundCategory : "Equity";
+            h.subCategory = mfTx.fundSubCategory != null ? mfTx.fundSubCategory : "Small Cap";
+            h.savingsType = mfTx.subCategory != null ? mfTx.subCategory : "Mutual Fund";
+            h.source = mfTx.platform != null ? mfTx.platform : "Groww";
+            h.units = deltaUnits;
+            h.nav = mfTx.nav;
+            h.avgBuyingNav = mfTx.nav > 0 ? mfTx.nav : (txCost > 0 ? (txCost / deltaUnits) : 0.0);
+            h.investedValue = (!reverse && txCost > 0) ? txCost : (h.avgBuyingNav * deltaUnits);
+            h.currentValue = mfTx.nav > 0 ? (deltaUnits * mfTx.nav) : h.investedValue;
+            h.returns = h.currentValue - h.investedValue;
+            h.absReturn = h.investedValue > 0 ? (h.returns / h.investedValue) * 100.0 : 0.0;
+            currentDb.holdings.add(h);
+        }
+    }
+
+    public void addMutualFundTransaction(MutualFundTransaction mfTx, DataCallback callback) {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (mfTx == null || mfTx.schemeName == null || mfTx.schemeName.trim().isEmpty()) {
                     return "Mutual fund scheme name is required";
                 }
@@ -1240,22 +1317,31 @@ public class FinanceRepository {
                 if (mfTx.date == null || mfTx.date.trim().isEmpty()) {
                     return "Transaction date is required";
                 }
-                if (mfTx.units < 0 && currentDb != null && currentDb.holdings != null) {
-                    for (Holding h : currentDb.holdings) {
-                        if (h != null && (h.schemeName.equalsIgnoreCase(mfTx.schemeName) ||
-                                (mfTx.schemeCode != null && !mfTx.schemeCode.isEmpty() && mfTx.schemeCode.equals(h.schemeCode)))) {
-                            if (h.units < Math.abs(mfTx.units) - 0.0001) {
-                                return "Insufficient units to redeem: holding has " + h.units + " units, cannot redeem " + Math.abs(mfTx.units);
-                            }
-                            break;
-                        }
+                if (mfTx.units < 0) {
+                    Holding h = findMatchingHoldingForMfTx(currentDb, mfTx);
+                    if (h != null && h.units < Math.abs(mfTx.units) - 0.0001) {
+                        return "Insufficient units to redeem: holding has " + h.units + " units, cannot redeem " + Math.abs(mfTx.units);
                     }
                 }
                 return null;
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                if (mfTx.syncId == null || mfTx.syncId.trim().isEmpty()) {
+                    mfTx.syncId = SyncProtocol.newSyncId();
+                }
+                if (mfTx.syncUpdatedAt == null || mfTx.syncUpdatedAt.trim().isEmpty()) {
+                    mfTx.syncUpdatedAt = SyncProtocol.nowIsoUtc();
+                }
+                boolean isRedeem = mfTx.units < 0;
+
+                if (currentDb.mutualFundTransactions == null) {
+                    currentDb.mutualFundTransactions = new java.util.ArrayList<>();
+                }
+                currentDb.mutualFundTransactions.add(0, mfTx);
+                applyMfTxEffectToHoldings(currentDb, mfTx, false);
+
                 JsonObject payload = new JsonObject();
                 payload.addProperty("action", "addMutualFundTransaction");
                 JsonObject txObj = new JsonObject();
@@ -1268,7 +1354,6 @@ public class FinanceRepository {
                 txObj.addProperty("platform", mfTx.platform != null ? mfTx.platform : "Groww");
                 txObj.addProperty("subCategory", mfTx.subCategory != null ? mfTx.subCategory : "Mutual Fund");
                 txObj.addProperty("folioNumber", mfTx.folioNumber != null ? mfTx.folioNumber : "");
-                boolean isRedeem = mfTx.units < 0;
                 txObj.addProperty("isRedeem", isRedeem);
                 if (isRedeem) {
                     txObj.addProperty("amount", "");
@@ -1290,40 +1375,90 @@ public class FinanceRepository {
                 txObj.addProperty("units", mfTx.units);
                 txObj.addProperty("nav", mfTx.nav);
                 txObj.addProperty("investedRedeemedAmount", "");
+                txObj.addProperty("syncId", mfTx.syncId);
+                txObj.addProperty("syncUpdatedAt", mfTx.syncUpdatedAt);
+                payload.add("transaction", txObj);
+                return gson.toJson(payload);
+            }
+        });
+    }
+
+    public void deleteMutualFundTransaction(MutualFundTransaction mfTx, DataCallback callback) {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
+            @Override
+            public String validate(FinanceDatabase currentDb) {
+                if (mfTx == null) {
+                    return "Mutual fund transaction is required";
+                }
+                if (currentDb == null || currentDb.mutualFundTransactions == null || currentDb.mutualFundTransactions.isEmpty()) {
+                    return "No mutual fund transactions found";
+                }
+                return null;
+            }
+
+            @Override
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                boolean removed = false;
+                if (SyncProtocol.isValidSyncId(mfTx.syncId)) {
+                    java.util.Iterator<MutualFundTransaction> it = currentDb.mutualFundTransactions.iterator();
+                    while (it.hasNext()) {
+                        MutualFundTransaction cur = it.next();
+                        if (cur != null && cur.syncId != null && mfTx.syncId.trim().equalsIgnoreCase(cur.syncId.trim())) {
+                            it.remove();
+                            removed = true;
+                            break;
+                        }
+                    }
+                }
+                if (!removed) {
+                    java.util.Iterator<MutualFundTransaction> it = currentDb.mutualFundTransactions.iterator();
+                    while (it.hasNext()) {
+                        MutualFundTransaction cur = it.next();
+                        if (cur == mfTx || (cur != null
+                                && cur.id == mfTx.id
+                                && (cur.schemeName != null && cur.schemeName.equalsIgnoreCase(mfTx.schemeName != null ? mfTx.schemeName : ""))
+                                && Math.abs(cur.units - mfTx.units) <= 0.001
+                                && (cur.date != null && cur.date.equals(mfTx.date)))) {
+                            it.remove();
+                            removed = true;
+                            break;
+                        }
+                    }
+                }
+                if (removed) {
+                    applyMfTxEffectToHoldings(currentDb, mfTx, true);
+                }
+
+                JsonObject payload = new JsonObject();
+                payload.addProperty("action", "deleteMutualFundTransaction");
+                if (mfTx.syncId != null && !mfTx.syncId.trim().isEmpty()) {
+                    payload.addProperty("syncId", mfTx.syncId.trim());
+                }
+                payload.addProperty("id", mfTx.id);
+                JsonObject txObj = new JsonObject();
+                txObj.addProperty("id", mfTx.id);
+                txObj.addProperty("syncId", mfTx.syncId != null ? mfTx.syncId.trim() : "");
+                txObj.addProperty("schemeName", mfTx.schemeName != null ? mfTx.schemeName : "");
+                txObj.addProperty("schemeId", mfTx.schemeId != null ? mfTx.schemeId : "");
+                txObj.addProperty("schemeCode", mfTx.schemeCode != null ? mfTx.schemeCode : "");
+                txObj.addProperty("date", mfTx.date != null ? mfTx.date : "");
+                txObj.addProperty("folioNumber", mfTx.folioNumber != null ? mfTx.folioNumber : "");
+                txObj.addProperty("units", mfTx.units);
+                txObj.addProperty("nav", mfTx.nav);
+                txObj.addProperty("amount", mfTx.amount);
+                txObj.addProperty("actualInvested", mfTx.actualInvested);
                 payload.add("transaction", txObj);
 
-                String postBody = gson.toJson(payload);
-                return executePostAndSync(postBody);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                OfflineSyncBridge.stageDeleteMfTransaction(context, mfTx.syncId, gson.toJson(payload));
+                return null;
             }
         });
     }
 
     public void updatePolicy(InsurancePolicy updatedPolicy, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Updating policy in Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "update policy";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (updatedPolicy == null || updatedPolicy.policyNumber == null || updatedPolicy.policyNumber.trim().isEmpty()) {
                     return "Policy number is required";
                 }
@@ -1344,7 +1479,25 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                String nowIso = SyncProtocol.nowIsoUtc();
+                for (InsurancePolicy p : currentDb.insurance) {
+                    if (p != null && p.policyNumber != null && p.policyNumber.equalsIgnoreCase(updatedPolicy.policyNumber.trim())) {
+                        p.lastPaid = updatedPolicy.lastPaid;
+                        p.dueDate = updatedPolicy.dueDate;
+                        if (updatedPolicy.installmentsRemaining != null
+                                && "0".equals(updatedPolicy.installmentsRemaining.trim())) {
+                            p.installmentsRemaining = "0";
+                        } else if (p.installmentsRemaining != null && !p.installmentsRemaining.trim().isEmpty()) {
+                            try {
+                                int cur = Integer.parseInt(p.installmentsRemaining.trim());
+                                if (cur > 0) p.installmentsRemaining = String.valueOf(cur - 1);
+                            } catch (Exception ignored) {}
+                        }
+                        p.syncUpdatedAt = nowIso;
+                        break;
+                    }
+                }
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "updatePolicy");
 
@@ -1358,39 +1511,15 @@ public class FinanceRepository {
                 }
 
                 postBody.add("policy", policyObj);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void addPolicy(InsurancePolicy newPolicy, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Adding policy to Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "add policy";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (newPolicy == null || newPolicy.policyNumber == null || newPolicy.policyNumber.trim().isEmpty()) {
                     return "Policy number is required";
                 }
@@ -1405,7 +1534,16 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                if (newPolicy.syncId == null || newPolicy.syncId.trim().isEmpty()) {
+                    newPolicy.syncId = SyncProtocol.newSyncId();
+                }
+                newPolicy.syncUpdatedAt = SyncProtocol.nowIsoUtc();
+                if (currentDb.insurance == null) {
+                    currentDb.insurance = new java.util.ArrayList<>();
+                }
+                currentDb.insurance.add(newPolicy);
+
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "addPolicy");
 
@@ -1423,41 +1561,19 @@ public class FinanceRepository {
                 policyObj.addProperty("password", newPolicy.password != null ? newPolicy.password : "");
                 policyObj.addProperty("sumAssured", newPolicy.sumAssured);
                 policyObj.addProperty("notes", newPolicy.notes != null ? newPolicy.notes : "");
+                policyObj.addProperty("syncId", newPolicy.syncId);
+                policyObj.addProperty("syncUpdatedAt", newPolicy.syncUpdatedAt);
 
                 postBody.add("policy", policyObj);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void addCreditCard(CreditCard newCard, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Adding credit card to Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "add credit card";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (newCard == null || newCard.cardName == null || newCard.cardName.trim().isEmpty()) {
                     return "Credit card name is required";
                 }
@@ -1472,7 +1588,17 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                if (newCard.syncId == null || newCard.syncId.trim().isEmpty()) {
+                    newCard.syncId = SyncProtocol.newSyncId();
+                }
+                newCard.syncUpdatedAt = SyncProtocol.nowIsoUtc();
+                newCard.status = newCard.billedAmount > 0.01 ? "Unpaid" : "Paid";
+                if (currentDb.creditCards == null) {
+                    currentDb.creditCards = new java.util.ArrayList<>();
+                }
+                currentDb.creditCards.add(newCard);
+
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "addCreditCard");
 
@@ -1480,41 +1606,19 @@ public class FinanceRepository {
                 cardObj.addProperty("cardName", newCard.cardName);
                 cardObj.addProperty("dueDate", newCard.dueDate);
                 cardObj.addProperty("billedAmount", newCard.billedAmount);
+                cardObj.addProperty("syncId", newCard.syncId);
+                cardObj.addProperty("syncUpdatedAt", newCard.syncUpdatedAt);
 
                 postBody.add("card", cardObj);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void updateCreditCard(CreditCard updatedCard, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Updating credit card in Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "update credit card";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (updatedCard == null || updatedCard.cardName == null || updatedCard.cardName.trim().isEmpty()) {
                     return "Credit card name is required";
                 }
@@ -1535,7 +1639,17 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                String nowIso = SyncProtocol.nowIsoUtc();
+                for (CreditCard c : currentDb.creditCards) {
+                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(updatedCard.cardName.trim())) {
+                        c.dueDate = updatedCard.dueDate;
+                        c.billedAmount = updatedCard.billedAmount;
+                        c.status = updatedCard.billedAmount > 0.01 ? "Unpaid" : "Paid";
+                        c.syncUpdatedAt = nowIso;
+                        break;
+                    }
+                }
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "updateCreditCard");
 
@@ -1545,41 +1659,17 @@ public class FinanceRepository {
                 cardObj.addProperty("billedAmount", updatedCard.billedAmount);
 
                 postBody.add("card", cardObj);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void markCreditCardBillGenerated(CreditCard card, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Generating bill for " + (card != null ? card.cardName : "") + " in Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             private double unbilledToBill = 0.0;
 
             @Override
-            public String getActionName() {
-                return "generate credit card bill";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (card == null || card.cardName == null || card.cardName.trim().isEmpty()) {
                     return "Credit card name is required";
                 }
@@ -1604,7 +1694,17 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                String nowIso = SyncProtocol.nowIsoUtc();
+                for (CreditCard c : currentDb.creditCards) {
+                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(card.cardName.trim())) {
+                        c.billedAmount += unbilledToBill;
+                        c.unbilledAmount = 0.0;
+                        c.status = c.billedAmount > 0.01 ? "Unpaid" : "Paid";
+                        c.syncUpdatedAt = nowIso;
+                        break;
+                    }
+                }
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "markCreditCardBillGenerated");
 
@@ -1612,39 +1712,15 @@ public class FinanceRepository {
                 cardObj.addProperty("cardName", card.cardName);
                 cardObj.addProperty("unbilledAmount", unbilledToBill);
                 postBody.add("card", cardObj);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void markCreditCardPaid(CreditCard cardToPay, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Recording payment for " + (cardToPay != null ? cardToPay.cardName : "") + " in Google Sheets...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "mark credit card paid";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (cardToPay == null || cardToPay.cardName == null || cardToPay.cardName.trim().isEmpty()) {
                     return "Credit card name is required";
                 }
@@ -1668,46 +1744,33 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                String todayStr = new SimpleDateFormat("dd/MM/yyyy", Locale.US).format(new Date());
+                String nowIso = SyncProtocol.nowIsoUtc();
+                for (CreditCard c : currentDb.creditCards) {
+                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(cardToPay.cardName.trim())) {
+                        c.billedAmount = 0.0;
+                        c.status = "Paid";
+                        c.lastPaid = todayStr;
+                        c.syncUpdatedAt = nowIso;
+                        break;
+                    }
+                }
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "markCreditCardPaid");
 
                 JsonObject cardObj = new JsonObject();
                 cardObj.addProperty("cardName", cardToPay.cardName);
                 postBody.add("card", cardObj);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void addGoal(GoalItem newGoal, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Adding goal '" + (newGoal != null ? newGoal.name : "") + "'...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "add goal";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (newGoal == null || newGoal.name == null || newGoal.name.trim().isEmpty()) {
                     return "Goal name is required";
                 }
@@ -1726,7 +1789,16 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                if (newGoal.syncId == null || newGoal.syncId.trim().isEmpty()) {
+                    newGoal.syncId = SyncProtocol.newSyncId();
+                }
+                newGoal.syncUpdatedAt = SyncProtocol.nowIsoUtc();
+                if (currentDb.goals == null) {
+                    currentDb.goals = new java.util.ArrayList<>();
+                }
+                currentDb.goals.add(newGoal);
+
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "addGoal");
 
@@ -1735,41 +1807,19 @@ public class FinanceRepository {
                 goalObj.addProperty("targetAmount", newGoal.targetAmount);
                 goalObj.addProperty("currentAmount", newGoal.currentAmount);
                 goalObj.addProperty("contributionJson", newGoal.contributionJson != null ? newGoal.contributionJson : "{}");
+                goalObj.addProperty("syncId", newGoal.syncId);
+                goalObj.addProperty("syncUpdatedAt", newGoal.syncUpdatedAt);
 
                 postBody.add("goal", goalObj);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void updateGoal(String oldGoalName, GoalItem updatedGoal, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Updating goal '" + (updatedGoal != null ? updatedGoal.name : "") + "'...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "update goal";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (updatedGoal == null || updatedGoal.name == null || updatedGoal.name.trim().isEmpty()) {
                     return "Goal name is required";
                 }
@@ -1804,7 +1854,19 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                String nowIso = SyncProtocol.nowIsoUtc();
+                for (GoalItem existing : currentDb.goals) {
+                    if (existing != null && existing.name != null && existing.name.trim().equalsIgnoreCase(oldGoalName.trim())) {
+                        existing.name = updatedGoal.name;
+                        existing.targetAmount = updatedGoal.targetAmount;
+                        existing.currentAmount = updatedGoal.currentAmount;
+                        existing.contributionJson = updatedGoal.contributionJson != null ? updatedGoal.contributionJson : "{}";
+                        existing.syncUpdatedAt = nowIso;
+                        break;
+                    }
+                }
+
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "updateGoal");
                 postBody.addProperty("oldName", oldGoalName);
@@ -1816,39 +1878,15 @@ public class FinanceRepository {
                 goalObj.addProperty("contributionJson", updatedGoal.contributionJson != null ? updatedGoal.contributionJson : "{}");
 
                 postBody.add("goal", goalObj);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }
 
     public void deleteGoal(String goalName, DataCallback callback) {
-        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
-            mainHandler.post(() -> {
-                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
-            });
-            return;
-        }
-
-        enqueueMutation("Deleting goal '" + goalName + "'...", new QueuedMutation() {
+        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
             @Override
-            public String getActionName() {
-                return "delete goal";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
+            public String validate(FinanceDatabase currentDb) {
                 if (goalName == null || goalName.trim().isEmpty()) {
                     return "Goal name is required";
                 }
@@ -1869,23 +1907,19 @@ public class FinanceRepository {
             }
 
             @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
+                java.util.Iterator<GoalItem> it = currentDb.goals.iterator();
+                while (it.hasNext()) {
+                    GoalItem g = it.next();
+                    if (g != null && g.name != null && g.name.trim().equalsIgnoreCase(goalName.trim())) {
+                        it.remove();
+                        break;
+                    }
+                }
                 JsonObject postBody = new JsonObject();
                 postBody.addProperty("action", "deleteGoal");
                 postBody.addProperty("name", goalName);
-
-                String jsonStr = gson.toJson(postBody);
-                return executePostAndSync(jsonStr);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                return gson.toJson(postBody);
             }
         });
     }

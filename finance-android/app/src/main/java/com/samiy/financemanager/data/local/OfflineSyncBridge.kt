@@ -115,6 +115,51 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
+    @Synchronized
+    fun stageRawAction(context: Context, actionJson: String) {
+        val state = loadPendingState(context)
+        state.rawActions.add(actionJson)
+        savePendingState(context, state)
+        Log.d(TAG, "Staged rawAction (pending=${state.totalPendingCount()})")
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun stageDeleteMfTransaction(context: Context, syncId: String?, fallbackActionJson: String) {
+        val state = loadPendingState(context)
+        val cleanSyncId = syncId?.trim().orEmpty()
+        var cancelledLocalAdd = false
+        if (SyncProtocol.isValidSyncId(cleanSyncId)) {
+            val it = state.rawActions.iterator()
+            while (it.hasNext()) {
+                val raw = it.next()
+                try {
+                    val obj = JsonParser.parseString(raw).asJsonObject
+                    if ("addMutualFundTransaction".equals(obj.get("action")?.asString, ignoreCase = true)) {
+                        val txObj = obj.getAsJsonObject("transaction")
+                        val stagedSyncId = txObj?.get("syncId")?.asString?.trim()
+                            ?: obj.get("syncId")?.asString?.trim()
+                        if (cleanSyncId == stagedSyncId) {
+                            it.remove()
+                            cancelledLocalAdd = true
+                            break
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (!cancelledLocalAdd) {
+            state.rawActions.add(fallbackActionJson)
+        }
+        savePendingState(context, state)
+        Log.d(
+            TAG,
+            "Staged deleteMutualFundTransaction cancelledLocalAdd=$cancelledLocalAdd syncId=$cleanSyncId (pending=${state.totalPendingCount()})"
+        )
+    }
+
+    @JvmStatic
     fun hasBatchPending(context: Context): Boolean = !loadPendingState(context).isEmpty()
 
     @JvmStatic

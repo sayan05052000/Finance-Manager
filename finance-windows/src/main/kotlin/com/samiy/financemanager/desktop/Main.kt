@@ -1021,21 +1021,83 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         autoFitColumns(holdingsTable)
     }
 
-    private fun showHoldingTransactionsDialog(scheme: String, subCategory: String) {
-        val tabs = JTabbedPane()
-
+    private fun createMfTransactionsPanel(filterScheme: String? = null, onDeleted: () -> Unit = {}): JPanel {
         val mfModel = readOnlyModel("Date", "Scheme", "Platform", "Folio", "Units", "NAV", "Amount", "Actual Inv")
-        db.mutualFundTransactions
-            .filter { it.schemeName.equals(scheme, true) }
-            .sortedByDescending { DesktopDateHelper.epochDay(it.formattedDate()) }
-            .forEach {
+        var displayedTxs: List<DesktopMfTransaction> = emptyList()
+
+        fun reloadTable() {
+            mfModel.rowCount = 0
+            displayedTxs = (if (filterScheme.isNullOrBlank()) {
+                db.mutualFundTransactions
+            } else {
+                db.mutualFundTransactions.filter { it.schemeName.equals(filterScheme, true) }
+            }).sortedByDescending { DesktopDateHelper.epochDay(it.formattedDate()) }
+
+            displayedTxs.forEach {
                 mfModel.addRow(arrayOf(
-                    it.formattedDate(), it.schemeName.ifBlank { it.schemeId }, it.platform, it.folioNumber,
-                    String.format(Locale.US, "%.3f", it.units), fmt(it.nav), fmt(it.amount),
+                    it.formattedDate(),
+                    it.schemeName.ifBlank { it.schemeId },
+                    it.platform,
+                    it.folioNumber,
+                    String.format(Locale.US, "%.3f", it.units),
+                    fmt(it.nav),
+                    fmt(it.amount),
                     if (it.actualInvested != 0.0) fmt(it.actualInvested) else "—"
                 ))
             }
-        tabs.addTab("MF Transactions (${mfModel.rowCount})", JScrollPane(styledTable(mfModel)))
+        }
+        reloadTable()
+
+        val table = styledTable(mfModel)
+        val btnDelete = FluidPillButton(
+            "Delete Selected",
+            dangerAccent = true,
+            icon = VectorIcon(IconKind.TRASH, 13) { ThemeColors.ROSE }
+        ).apply {
+            addActionListener {
+                val viewRow = table.selectedRow
+                if (viewRow < 0) {
+                    JOptionPane.showMessageDialog(this, "Select a Mutual Fund transaction row first.")
+                    return@addActionListener
+                }
+                val modelRow = table.convertRowIndexToModel(viewRow)
+                val tx = displayedTxs.getOrNull(modelRow) ?: return@addActionListener
+                val effectDesc = if (tx.isRedeem()) {
+                    "Redeem — restores ${String.format(Locale.US, "%.3f", kotlin.math.abs(tx.units))} units to holdings"
+                } else {
+                    "Buy / SIP — subtracts ${String.format(Locale.US, "%.3f", kotlin.math.abs(tx.units))} units & invested amount from holdings"
+                }
+                val msg = "Delete MF Transaction?\n\nScheme: ${tx.schemeName.ifBlank { tx.schemeId }}\nDate: ${tx.formattedDate()}\nEffect: $effectDesc\n\nStaged locally until Sync."
+                if (JOptionPane.showConfirmDialog(this, msg, "Delete MF Transaction", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                    stageMutation("Deleted & reversed MF tx") { cur -> repo.stageDeleteMfTransaction(cur, tx) }
+                    reloadTable()
+                    onDeleted()
+                }
+            }
+        }
+
+        val topBar = JPanel(BorderLayout()).apply {
+            isOpaque = false
+            border = EmptyBorder(6, 10, 6, 10)
+            add(JLabel("Select a row to reverse its holding effect & stage deletion until Sync").apply {
+                foreground = ThemeColors.TEXT_SECONDARY
+                font = Font("Segoe UI", Font.PLAIN, 11)
+            }, BorderLayout.WEST)
+            add(btnDelete, BorderLayout.EAST)
+        }
+
+        return JPanel(BorderLayout()).apply {
+            isOpaque = false
+            add(topBar, BorderLayout.NORTH)
+            add(JScrollPane(table), BorderLayout.CENTER)
+        }
+    }
+
+    private fun showHoldingTransactionsDialog(scheme: String, subCategory: String) {
+        val tabs = JTabbedPane()
+        val mfPanel = createMfTransactionsPanel(filterScheme = scheme)
+        val mfCount = db.mutualFundTransactions.count { it.schemeName.equals(scheme, true) }
+        tabs.addTab("MF Transactions ($mfCount)", mfPanel)
 
         val ledgerTxModel = readOnlyModel("ID", "Date", "Type", "Sub-Category", "Source", "Amount", "Notes")
         db.transactions
@@ -1055,48 +1117,33 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         tabs.addTab("Ledger Transactions (${ledgerTxModel.rowCount})", JScrollPane(styledTable(ledgerTxModel, signedAmountCol = 5)))
 
         val dlg = JDialog(this, "$scheme — Transactions", true)
-        dlg.setSize(1000, 540)
+        dlg.setSize(1020, 560)
         dlg.setLocationRelativeTo(this)
         dlg.add(tabs)
         dlg.isVisible = true
     }
 
     private fun showMfTransactionsDialog(filterScheme: String? = null) {
-        val model = readOnlyModel("Date", "Scheme", "Platform", "Folio", "Units", "NAV", "Amount", "Actual Inv")
-        val list = if (filterScheme.isNullOrBlank()) {
-            db.mutualFundTransactions
+        val count = if (filterScheme.isNullOrBlank()) {
+            db.mutualFundTransactions.size
         } else {
-            db.mutualFundTransactions.filter { it.schemeName.equals(filterScheme, true) }
-        }
-        list.sortedByDescending { DesktopDateHelper.epochDay(it.formattedDate()) }.forEach {
-            model.addRow(arrayOf(
-                it.formattedDate(),
-                it.schemeName.ifBlank { it.schemeId },
-                it.platform,
-                it.folioNumber,
-                String.format(Locale.US, "%.3f", it.units),
-                fmt(it.nav),
-                fmt(it.amount),
-                if (it.actualInvested != 0.0) fmt(it.actualInvested) else "—"
-            ))
+            db.mutualFundTransactions.count { it.schemeName.equals(filterScheme, true) }
         }
         val title = if (filterScheme.isNullOrBlank()) {
-            "Mutual Fund Transactions (${list.size})"
+            "Mutual Fund Transactions ($count)"
         } else {
-            "$filterScheme — MF Transactions (${list.size})"
+            "$filterScheme — MF Transactions ($count)"
         }
         val dlg = JDialog(this, title, true)
-        dlg.setSize(980, 520)
+        dlg.setSize(1000, 540)
         dlg.setLocationRelativeTo(this)
-        dlg.add(JScrollPane(styledTable(model)))
+        dlg.add(createMfTransactionsPanel(filterScheme))
         dlg.isVisible = true
     }
 
     private fun showAddMfTransactionDialog() {
         DesktopForms.showAddMfTransaction(this, db) { tx ->
-            stageMutation("Added MF transaction") { cur ->
-                repo.stageRawAction(cur, mapOf("action" to "addMutualFundTransaction", "transaction" to tx))
-            }
+            stageMutation("Added MF transaction") { cur -> repo.stageAddMfTransaction(cur, tx) }
         }
     }
 
@@ -1121,7 +1168,19 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
     private fun showAddSipDialog() {
         DesktopForms.showAddSip(this, db) { sip ->
             stageMutation("Added SIP") { cur ->
-                repo.stageRawAction(cur, mapOf("action" to "addSip", "sip" to sip))
+                repo.stageRawAction(cur, mapOf("action" to "addSip", "sip" to sip)) { d ->
+                    val created = DesktopSip(
+                        fundName = sip["fundName"]?.toString() ?: "",
+                        role = sip["role"]?.toString() ?: "Core",
+                        currentSip = (sip["currentSip"] as? Number)?.toDouble() ?: 0.0,
+                        currentStatus = "Not Paid",
+                        nextSip = (sip["nextSip"] as? Number)?.toDouble() ?: 0.0,
+                        nextStatus = "Not Paid",
+                        bankAccount = sip["bankAccount"]?.toString() ?: "",
+                        platform = sip["platform"]?.toString() ?: "Groww"
+                    )
+                    d.copy(sips = d.sips + created)
+                }
             }
         }
     }
@@ -1146,7 +1205,14 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         val card = db.creditCards.firstOrNull { it.cardName == cardName } ?: return
         DesktopForms.showEditCreditCard(this, card) { updated ->
             stageMutation("Updated card $cardName") { cur ->
-                repo.stageRawAction(cur, mapOf("action" to "updateCreditCard", "card" to updated))
+                repo.stageRawAction(cur, mapOf("action" to "updateCreditCard", "card" to updated)) { d ->
+                    val newBilled = (updated["billedAmount"] as? Number)?.toDouble() ?: card.billedAmount
+                    val newDue = updated["dueDate"]?.toString() ?: card.dueDate
+                    d.copy(creditCards = d.creditCards.map { c ->
+                        if (c.cardName == cardName) c.copy(billedAmount = newBilled, dueDate = newDue, status = if (newBilled > 0.01) "Unpaid" else "Paid")
+                        else c
+                    })
+                }
             }
         }
     }
@@ -1158,7 +1224,21 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         val sip = db.sips.firstOrNull { it.fundName == fundName } ?: return
         DesktopForms.showEditSip(this, db, sip) { updated ->
             stageMutation("Updated SIP $fundName") { cur ->
-                repo.stageRawAction(cur, mapOf("action" to "updateSip", "sip" to updated))
+                repo.stageRawAction(cur, mapOf("action" to "updateSip", "sip" to updated)) { d ->
+                    d.copy(sips = d.sips.map { s ->
+                        if (s.fundName == fundName) {
+                            s.copy(
+                                role = updated["role"]?.toString() ?: s.role,
+                                currentSip = (updated["currentSip"] as? Number)?.toDouble() ?: s.currentSip,
+                                currentStatus = updated["currentStatus"]?.toString() ?: s.currentStatus,
+                                nextSip = (updated["nextSip"] as? Number)?.toDouble() ?: s.nextSip,
+                                nextStatus = updated["nextStatus"]?.toString() ?: s.nextStatus,
+                                bankAccount = updated["bankAccount"]?.toString() ?: s.bankAccount,
+                                platform = updated["platform"]?.toString() ?: s.platform
+                            )
+                        } else s
+                    })
+                }
             }
         }
     }
@@ -1170,7 +1250,18 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         val goal = db.goals.firstOrNull { it.name == oldName } ?: return
         DesktopForms.showEditGoal(this, db, goal) { updated ->
             stageMutation("Updated goal $oldName") { cur ->
-                repo.stageRawAction(cur, mapOf("action" to "updateGoal", "oldName" to oldName, "goal" to updated))
+                repo.stageRawAction(cur, mapOf("action" to "updateGoal", "oldName" to oldName, "goal" to updated)) { d ->
+                    d.copy(goals = d.goals.map { g ->
+                        if (g.name == oldName) {
+                            g.copy(
+                                name = updated["name"]?.toString() ?: g.name,
+                                targetAmount = (updated["targetAmount"] as? Number)?.toDouble() ?: g.targetAmount,
+                                currentAmount = (updated["currentAmount"] as? Number)?.toDouble() ?: g.currentAmount,
+                                contributionJson = updated["contributionJson"]?.toString() ?: g.contributionJson
+                            )
+                        } else g
+                    })
+                }
             }
         }
     }
@@ -1202,7 +1293,15 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
     private fun showAddGoalDialog() {
         DesktopForms.showAddGoal(this, db) { goal ->
             stageMutation("Added goal") { cur ->
-                repo.stageRawAction(cur, mapOf("action" to "addGoal", "goal" to goal))
+                repo.stageRawAction(cur, mapOf("action" to "addGoal", "goal" to goal)) { d ->
+                    val created = DesktopGoal(
+                        name = goal["name"]?.toString() ?: "",
+                        targetAmount = (goal["targetAmount"] as? Number)?.toDouble() ?: 0.0,
+                        currentAmount = (goal["currentAmount"] as? Number)?.toDouble() ?: 0.0,
+                        contributionJson = goal["contributionJson"]?.toString() ?: "{}"
+                    )
+                    d.copy(goals = d.goals + created)
+                }
             }
         }
     }

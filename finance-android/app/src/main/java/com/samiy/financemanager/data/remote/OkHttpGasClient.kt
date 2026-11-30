@@ -20,6 +20,13 @@ object OkHttpGasClient {
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
+    // Non-idempotent POST requests must never silently auto-retry on a dropped/timed-out connection
+    // after Apps Script may have already committed the write.
+    private val postClient: OkHttpClient = client.newBuilder()
+        .retryOnConnectionFailure(false)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .build()
+
     private val JSON_MEDIA = "application/json; charset=UTF-8".toMediaType()
 
     @JvmStatic
@@ -48,7 +55,7 @@ object OkHttpGasClient {
             .header("Expires", "0")
             .post(jsonBody.toRequestBody(JSON_MEDIA))
             .build()
-        client.newCall(req).execute().use { resp ->
+        postClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")
             return resp.body?.string() ?: ""
         }

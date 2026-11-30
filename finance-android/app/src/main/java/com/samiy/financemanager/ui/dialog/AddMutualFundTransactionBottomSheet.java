@@ -826,13 +826,13 @@ public class AddMutualFundTransactionBottomSheet extends BaseBottomSheetDialogFr
             }
 
             btnSubmit.setEnabled(false);
-            btnSubmit.setText("Syncing MF Tx to Sheet...");
+            btnSubmit.setText("Saving locally...");
 
             FinanceRepository.getInstance(requireContext()).addMutualFundTransaction(mfTx, new FinanceRepository.DataCallback() {
                 @Override
                 public void onLoaded(FinanceDatabase updatedDb) {
                     if (isAdded()) {
-                        FinMngrToast.show(getContext(), "Mutual Fund transaction recorded in Google Sheet!", Toast.LENGTH_LONG);
+                        FinMngrToast.show(getContext(), "Saved locally — Tap Sync to push to Sheet", Toast.LENGTH_LONG);
                         if (listener != null) listener.onMfTransactionAdded();
                         dismiss();
                     }
@@ -841,9 +841,9 @@ public class AddMutualFundTransactionBottomSheet extends BaseBottomSheetDialogFr
                 @Override
                 public void onError(String error) {
                     if (isAdded()) {
+                        btnSubmit.setEnabled(true);
+                        btnSubmit.setText("Record MF Transaction");
                         FinMngrToast.show(getContext(), error, Toast.LENGTH_LONG);
-                        if (listener != null) listener.onMfTransactionAdded();
-                        dismiss();
                     }
                 }
             });

@@ -82,7 +82,7 @@ The application manages sensitive personal financial data, investment balances, 
      - Every bottom sheet modal (`AddTransactionBottomSheet`, `AddMutualFundTransactionBottomSheet`, `EditSipBottomSheet`, `SipTracerBottomSheet`, `ViewMfTransactionsBottomSheet`, `EditPolicyBottomSheet`, `AddPolicyBottomSheet`) checks `GoogleAuthManager.isAuthorized()` in `onCreateView()`. If unauthorized, it immediately dismisses and displays a warning toast.
   3. **Repository Layer (`FinanceRepository`)**:
      - `getDatabase()` returns `null` when unauthorized, preventing cached financial numbers from leaking into memory or views.
-     - All mutation methods (`addTransaction`, `deleteTransaction`, `addMutualFundTransaction`, `updateSip`, `updateSipStatus`, `updatePolicy`, `addPolicy`, `syncWithGoogleSheets`) reject calls immediately with an authorization error callback prior to initiating any network requests.
+     - All mutation methods (`addTransaction`, `editTransaction`, `deleteTransaction`, `addMutualFundTransaction`, `deleteMutualFundTransaction`, `updateSip`, `updateSipStatus`, `addSip`, `deleteSip`, `updatePolicy`, `addPolicy`, `addCreditCard`, `updateCreditCard`, `markCreditCardBillGenerated`, `markCreditCardPaid`, `addGoal`, `updateGoal`, `deleteGoal`, `syncWithGoogleSheets`) reject calls immediately with an authorization error callback prior to initiating any network requests or local staging.
   4. **Authentication Manager (`GoogleAuthManager`)**:
      - Centralized singleton wrapping Google Play Services `GoogleSignInClient`.
      - Caches `GoogleSignInAccount` and notifies registered listeners (`AuthListener`) on auth state changes.
@@ -126,8 +126,9 @@ Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies and m
 
 1. **Instant Local-First CRUD & `SyncProtocol` (`SyncProtocol.kt`):**
    - Every synced sheet (`Transactions`, `Credit Cards`, `Goals`, `SIP Tracer`, `LIC AND TATA AIA`, `Mutual Fund Transactions`) carries **`Sync ID`** (UUID v4) and **`Sync Updated At`** (UTC ISO-8601) columns; `ensureSheetSyncIds()` auto-backfills any missing or placeholder (`"Done"`) IDs during sync.
-   - All Transaction adds/edits/deletes and domain mutations (`addGoal`, `updatePolicy`, `addSip`, `markCreditCardPaid`, `addMutualFundTransaction`, etc.) apply optimistically in memory and stage encrypted local queues (`dirtyTransactions`, `tombstones`, `rawActions`) in **< 10 ms**, showing `⬆N queued` in the header.
-   - Local offline edit+edit and add+delete pairs on the same `syncId` are automatically coalesced/canceled before network push.
+   - All Transaction adds/edits/deletes and **all** domain CRUDs (`addMutualFundTransaction`, `deleteMutualFundTransaction`, `addSip`, `updateSip`, `updateSipStatus`, `deleteSip`, `addPolicy`, `updatePolicy`, `addCreditCard`, `updateCreditCard`, `markCreditCardBillGenerated`, `markCreditCardPaid`, `addGoal`, `updateGoal`, `deleteGoal`) apply optimistically in memory and stage encrypted local queues (`dirtyTransactions`, `tombstones`, `rawActions`) in **< 10 ms**, showing `⬆N queued` in the header so nothing writes to Google Sheets until **Sync**.
+   - Local offline edit+edit and add+delete pairs (including local `addMutualFundTransaction` + `deleteMutualFundTransaction`) on the same `syncId` are automatically coalesced/canceled before network push.
+   - **End-to-End Idempotency & Duplicate Protection:** Non-idempotent OkHttp POST clients disable silent connection retries (`retryOnConnectionFailure(false)` in `OkHttpGasClient.kt` & `DesktopRepository.kt`), clients generate deterministic UUID `syncId`s before staging, and `androidscript.gs` deduplicates repeated pushes via `findTransactionRowBySyncIdOrId` / `findSheetRowBySyncId_` across every `add*` and `deleteMutualFundTransaction` handler.
    - **Sync on Launch:** Both Android (`MainActivity`) and Windows (`Main.kt`) trigger an automatic push-and-pull sync on startup.
 
 2. **Single-Roundtrip `batchPushAndPull` + Conditional `ifRevision` Sync:**
@@ -423,14 +424,17 @@ The custom calendar dialog (`CustomCalendarDialog.java` & `dialog_custom_calenda
   - `applyXlookupFormula()` maps `All Nav` case-insensitively and preserves existing `Scheme Id` (Col B) and `Current NAV` (Col N) if a scheme is missing from `All Nav`.
   - `doesHoldingMatchMfTx_()` normalizes numeric/string `Scheme Code`s, refuses cross-scheme matches when both sides have distinct non-empty codes, and falls back to `Scheme Name` only when a code is missing, while separating holdings by `Category`, `Sub-category`, `Savings Type`, and `Platform`.
   - `processMutualFunds()` locates the `Processed` header (`Col Q / 17`) dynamically (never overwriting `Sync ID` in Col S), guards against floating-point dust (`holdingsToUpdate > 0.0001`), and preserves Row 2 `=MAP(...)` formulas even when Row 2 holdings are fully redeemed.
-* **Direct Add MF Transaction from Holdings with Locked Auto-Selection**:
+* **Direct Add & Delete MF Transactions with Automatic Holding Reversal (`deleteMutualFundTransaction`)**:
   - Each holding card (Android) / toolbar (Windows) supports adding transactions pre-filled and locked to that fund's scheme & `Savings Type`, with folio autocomplete filtered to that scheme.
+  - Both Android (`ViewMfTransactionsBottomSheet` → `🗑️ Delete`) and Windows (`Main.createMfTransactionsPanel` → `Delete Selected`) support deleting any Mutual Fund transaction with local optimistic reversal until Sync:
+    - Cancels queued local-only adds directly if unsynced (`stageDeleteMfTransaction`).
+    - On Sync, server-side `deleteMutualFundTransaction` locates the row idempotently by `Sync ID` (with scheme/date/folio/units fallback for legacy rows), reverses processed Buy (`units`, `investedValue`, `avgBuyingNav` subtraction or holding exhaustion) and processed Redeem (unit/cost restoration or holding recreation if exhausted) deltas in `Mutual Investment Holdings`, skips holdings changes if `Processed != "Done"`, preserves Row 2 `=MAP(...)` formulas via `deleteMfTransactionRowPreservingMap_()`, and recalculates Goals.
 
 ---
 
 ### Sheet Row 2 `=MAP(...)` Formula Co-existence
 Several live sheets use Row 2 `=MAP(...)` array formulas that fail with `#REF!` if any data cell (or Row 2 itself) in a formula column is written via API. Both `androidscript.gs` writes and deletions explicitly skip formula columns:
-* **`Mutual Fund Transactions`**: Targeted writes touch only input columns (`B:H`, `J`, `L:N`, `R:T`), leaving Row 2 `=MAP(...)` columns **A (`Scheme Name`)**, **I (`Invested / Redeemed Amount`)**, **K (`Cost`)**, **O (`P&L`)**, and **P (`Days Invested`)** untouched; `Processed` is written strictly to **Q (`17`)**.
+* **`Mutual Fund Transactions`**: Targeted writes touch only input columns (`B:H`, `J`, `L:N`, `R:T`) and `deleteMfTransactionRowPreservingMap_()` preserves Row 2 formulas when deleting Row 2, leaving **A (`Scheme Name`)**, **I (`Invested / Redeemed Amount`)**, **K (`Cost`)**, **O (`P&L`)**, and **P (`Days Invested`)** untouched; `Processed` is written strictly to **Q (`17`)**.
 * **`Mutual Investment Holdings`**: `writeMfHoldingValueColumns_()` writes only **B (`Scheme Code`)**, **D:F (`Category`, `Sub-category`, `Savings Type`)**, and **H:K (`Source`, `Units`, `Avg Buying Nav`, `Invested Value`)**, leaving **A (`Scheme Name`)**, **C (`Scheme Id`)**, **G (`Savings Catgory`)**, and **L:Q (`NAV` through `After tax Return Approx`)** `=MAP(...)` formulas untouched. When all holdings are exhausted, Row 2 is cleared selectively without deleting its formulas.
 * **`Transactions`**: `addTransaction` and `editTransaction` never overwrite formula columns **C (`Debit`)**, **D (`NET`)**, or **J (`Category`)**.
 * **`Goals` & `LIC AND TATA AIA`**: `updateGoal` skips **D (`Achived Till Date`)**; `addPolicy`/`updatePolicy` preserve **G (`Installment Remains`)** and **I (`Category`)** formulas.
@@ -796,7 +800,7 @@ Finance-Manager/
 | `TransactionDetailsBottomSheet` / `AddTransactionBottomSheet` | Android | Inspects transaction rows and handles both creating and in-place editing (`newInstanceForEdit`) preserving `syncId` with smart sub-category matching. |
 | `Main.kt` / `DesktopUiHelpers.kt` / `DesktopForms.kt` / `FluidComponents.kt` | Windows | FlatLaf multi-tab desktop UI with `FluidProgressBar`, right/center-aligned tables, Health & Life Insurance Financing card, `Mark Paid` policy workflow, keyboard shortcuts, and `DesktopCharts`. |
 | `DesktopRepository` / `DesktopSecurity` | Windows | Encrypts `~/.financemanager/cache.enc` & `pending_mutations.enc` with AES-256-GCM; stages local-first CRUD, pushes `batchPushAndPull` with legacy fallback, and auto-refreshes schema on cache upgrade. |
-| `androidscript.gs` (`Combined.gs`) | Google Apps Script | `LockService` write mutex, 85 KB chunked `ScriptCache`, `ensureSheetSyncIds()`, `batchPushAndPull`, `DB_REVISION`, Row 2 `=MAP` formula preservation in `processMutualFunds()` / `addMutualFundTransaction`, `actualInvested` exposure, and Goal alias mapping. |
+| `androidscript.gs` (`Combined.gs`) | Google Apps Script | `LockService` write mutex, 85 KB chunked `ScriptCache`, `ensureSheetSyncIds()`, `findSheetRowBySyncId_` idempotent `add*` dedup, `batchPushAndPull`, `deleteMutualFundTransaction` holding reversal, `DB_REVISION`, Row 2 `=MAP` formula preservation in `processMutualFunds()` / `addMutualFundTransaction`, `actualInvested` exposure, and Goal alias mapping. |
 
 ---
 

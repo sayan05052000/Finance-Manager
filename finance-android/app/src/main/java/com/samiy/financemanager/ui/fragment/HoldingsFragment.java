@@ -141,6 +141,7 @@ public class HoldingsFragment extends Fragment {
         if (btnViewMfTransactions != null) {
             btnViewMfTransactions.setOnClickListener(view -> {
                 com.samiy.financemanager.ui.dialog.ViewMfTransactionsBottomSheet dialog = com.samiy.financemanager.ui.dialog.ViewMfTransactionsBottomSheet.newInstance(null, null);
+                dialog.setOnTransactionsChangedListener(this::populateUI);
                 dialog.show(getParentFragmentManager(), "ViewMfTxDialog");
             });
         }
@@ -154,6 +155,7 @@ public class HoldingsFragment extends Fragment {
                     com.samiy.financemanager.ui.dialog.ViewMfTransactionsBottomSheet dialog =
                             com.samiy.financemanager.ui.dialog.ViewMfTransactionsBottomSheet.newInstance(
                                     h.schemeName, null, subCat, h.schemeId, h.schemeCode);
+                    dialog.setOnTransactionsChangedListener(HoldingsFragment.this::populateUI);
                     dialog.show(getParentFragmentManager(), "ViewMfTxDialog");
                 }
             }

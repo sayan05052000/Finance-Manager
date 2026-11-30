@@ -44,6 +44,11 @@ public class ViewMfTransactionsBottomSheet extends BaseBottomSheetDialogFragment
 
     private List<MutualFundTransaction> allTransactions = new ArrayList<>();
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private Runnable onTransactionsChangedListener;
+
+    public void setOnTransactionsChangedListener(Runnable listener) {
+        this.onTransactionsChangedListener = listener;
+    }
 
     public static ViewMfTransactionsBottomSheet newInstance(@Nullable String initialScheme, @Nullable String initialCategory) {
         return newInstance(initialScheme, initialCategory, null, null, null);
@@ -90,6 +95,7 @@ public class ViewMfTransactionsBottomSheet extends BaseBottomSheetDialogFragment
         rvMfTransactions = v.findViewById(R.id.rvMfTransactions);
         rvMfTransactions.setLayoutManager(new LinearLayoutManager(getContext()));
         adapter = new MfTransactionsAdapter();
+        adapter.setOnDeleteClickListener(this::confirmAndDeleteMfTransaction);
         rvMfTransactions.setAdapter(adapter);
 
         View btnClose = v.findViewById(R.id.btnViewMfClose);
@@ -309,5 +315,39 @@ public class ViewMfTransactionsBottomSheet extends BaseBottomSheetDialogFragment
 
     private String formatCurrency(double amount) {
         return currencyFormat.format(amount).replace("INR", "₹").replace(".00", "");
+    }
+
+    private void confirmAndDeleteMfTransaction(MutualFundTransaction tx) {
+        if (tx == null || getContext() == null) return;
+        String scheme = tx.schemeName != null && !tx.schemeName.trim().isEmpty() ? tx.schemeName.trim() : "this scheme";
+        String actionType = tx.isRedeem() ? "Redeem (will restore units to holding)" : "Buy / SIP (will subtract units & invested amount from holding)";
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("Delete Mutual Fund Transaction?")
+                .setMessage(scheme + "\nDate: " + tx.getFormattedDate()
+                        + "\nUnits: " + String.format(Locale.US, "%.3f", Math.abs(tx.units))
+                        + " (" + actionType + ")\n\nThis will reverse its holding effects locally and delete it from Google Sheets on next Sync.")
+                .setPositiveButton("Delete", (d, w) -> {
+                    FinanceRepository.getInstance(requireContext()).deleteMutualFundTransaction(tx, new FinanceRepository.DataCallback() {
+                        @Override
+                        public void onLoaded(FinanceDatabase updatedDb) {
+                            if (isAdded()) {
+                                com.samiy.financemanager.util.FinMngrToast.show(getContext(), "Deleted & reversed locally — Tap Sync to push", android.widget.Toast.LENGTH_LONG);
+                                loadDataAndSetupFilters();
+                                if (onTransactionsChangedListener != null) {
+                                    onTransactionsChangedListener.run();
+                                }
+                            }
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            if (isAdded()) {
+                                com.samiy.financemanager.util.FinMngrToast.showError(getContext(), error);
+                            }
+                        }
+                    });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 }

@@ -10,10 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [v3.6] - 2026-11-30
 
 ### Added & Enhanced
-- **100% Free Local-First Batch Sync (`SyncProtocol.kt`, Android + Windows + `androidscript.gs`)**:
+- **100% Free Local-First Batch Sync Across All CRUDs (`SyncProtocol.kt`, Android + Windows + `androidscript.gs`)**:
   - Added UUID `Sync ID` and `Sync Updated At` tracking across `Transactions`, `Credit Cards`, `Goals`, `SIP Tracer`, `LIC AND TATA AIA`, and `Mutual Fund Transactions` (with `ensureSheetSyncIds()` auto-backfill on sync).
-  - Added instant `< 10 ms` local-first CRUD staging (`stageAddTransaction`, `stageEditTransaction`, `stageDeleteTransaction`, `stageRawAction`), tombstone tracking, pending-count header badges (`⬆N queued`), and `batchPushAndPull` server endpoint with backwards-compatible legacy fallback.
+  - Converted **every** CRUD action on both Android (`OfflineSyncBridge.stageRawAction` + `FinanceRepository.stageLocalRawMutation`) and Windows (`DesktopRepository.stageRawAction` / `stageAddMfTransaction`) — covering ledger transactions, mutual fund buys/redemptions/deletions, SIPs, policies, credit cards, and goals — to instant `< 10 ms` local-first optimistic staging (`dirtyTransactions`, `tombstones`, `rawActions`) with `⬆N queued` badges so nothing pushes to Google Sheets until **Sync** (`batchPushAndPull`).
+  - Added `findSheetRowBySyncId_` server-side idempotent deduplication in `androidscript.gs` across `addTransaction`, `addMutualFundTransaction`, `addSip`, `addPolicy`, `addCreditCard`, and `addGoal`, and disabled silent OkHttp transport retries (`retryOnConnectionFailure(false)`) on non-idempotent POST clients (`OkHttpGasClient.kt`, `DesktopRepository.kt`).
   - Added automatic **Sync on Launch** in `MainActivity.java` and `Main.kt`, plus automatic `needsMfActualRefresh` schema cache invalidation when `actualInvested` is newly introduced.
+- **Delete Mutual Fund Transaction & Automatic Holding Reversal (Android + Windows + `androidscript.gs`)**:
+  - Added **`🗑️ Delete`** action in Android (`ViewMfTransactionsBottomSheet.java`, `MfTransactionsAdapter.java`, `item_mf_transaction.xml`, `FinanceRepository.deleteMutualFundTransaction`) and **`Delete Selected`** toolbar action in Windows (`Main.createMfTransactionsPanel`, `DesktopRepository.stageDeleteMfTransaction`).
+  - Both clients cancel unsynced local `addMutualFundTransaction` entries in-queue cleanly or stage `deleteMutualFundTransaction` until Sync while optimistically reversing unit and invested deltas in `Mutual Investment Holdings`.
+  - Server-side `deleteMutualFundTransaction` (`reverseMfTransactionOnHoldings_` + `deleteMfTransactionRowPreservingMap_`) matches by `Sync ID` idempotently, reverses processed Buy/Redeem holding effects (restoring holdings on full-redemption deletes and skipping unprocessed rows), preserves Row 2 `=MAP(...)` array formulas across both `Mutual Fund Transactions` and `Mutual Investment Holdings`, and recalculates Goals.
 - **Full Insurance UI Parity on Windows (`Main.kt`, `DesktopForms.kt`, `DesktopModels.kt`)**:
   - Added the **Health & Life Insurance Goal Financing** summary card with `% Funded` progress bar and remaining coverage calculation matching Android's `AccountsFragment`.
   - Added matured/stopped policy detection (`isFullyPaidOrMatured()`), `"Stopped / Fully Paid"` status badge, Maturity Date & Notes columns, `⚡ Mark Paid` quick action (+1 year due shift capped at maturity), aligned `Add Policy` fields, and `0..14` day reminder filtering matching Android.
@@ -29,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Exposed `actualInvested` (Column J) and `cost` in `getMutualFundTransactions()`, keeping `Amount` strictly as Column I (`Invested / Redeemed Amount`) and `Actual Inv` strictly as Column J (`—` when blank on redemptions).
   - Protected Row 2 `=MAP(...)` array formulas in `Mutual Investment Holdings` (Cols `A`, `C`, `G`, `L:Q`) and `Mutual Fund Transactions` (Cols `A`, `I`, `K`, `O`, `P`) during `processMutualFunds()` and `addMutualFundTransaction`.
   - Fixed `resolveTransactionOffsetTarget` so explicit `isEffectingUnbilled: false` is respected even when `ccOffsetTarget` is omitted, fixed `applyXlookupFormula` fallback preservation, hardened `doesHoldingMatchMfTx_` against mismatched scheme codes, and expanded `updateGoalsOccurredTillDate()` column alias mapping.
-- **Android `updatePolicy` Final Installment (`FinanceRepository.java`)**: Included `installmentsRemaining: "0"` in the `updatePolicy` payload when marking the final installment paid.
+- **Android `updatePolicy` & MF BottomSheet Fixes (`FinanceRepository.java`, `AddMutualFundTransactionBottomSheet.java`)**: Included `installmentsRemaining: "0"` when marking the final installment paid, and prevented `AddMutualFundTransactionBottomSheet.onError` from triggering spurious extra syncs on error.
+- **Windows MF Transaction Payload & Optimistic UI (`DesktopForms.kt`, `DesktopRepository.kt`, `Main.kt`)**: Fixed `DesktopForms.showAddMfTransaction` to populate `schemeName`, resolved `schemeId`/`schemeCode`, `fundSubCategory`, `actualInvested`, and signed `units`, and added immediate optimistic updates for MF buys/redemptions/deletes, SIPs, Credit Cards, and Goals.
 
 ---
 

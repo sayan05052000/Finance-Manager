@@ -328,6 +328,141 @@ function doesHoldingMatchMfTx_(holdingRow, txRow, overrideSchemeName) {
     normalizeMfKey_(holdingRow[7]) === normalizeMfKey_(txRow[5]);
 }
 
+function deleteMfTransactionRowPreservingMap_(sheet, rowToDelete, lastRow, lastCol) {
+  if (rowToDelete === 2) {
+    const row2Formulas = sheet.getRange(2, 1, 1, lastCol).getFormulas()[0];
+    if (lastRow <= 2) {
+      // Clear only manual input columns so Row 2 =MAP(...) formulas in A(1), I(9), K(11), O(15), P(16) survive
+      sheet.getRange(2, 2, 1, 7).clearContent();
+      sheet.getRange(2, 10, 1, 1).clearContent();
+      sheet.getRange(2, 12, 1, 3).clearContent();
+      if (lastCol >= 17) {
+        sheet.getRange(2, 17, 1, lastCol - 16).clearContent();
+      }
+    } else {
+      sheet.deleteRow(2);
+      for (let c = 0; c < row2Formulas.length; c++) {
+        if (row2Formulas[c]) {
+          sheet.getRange(2, c + 1).setFormula(row2Formulas[c]);
+        }
+      }
+    }
+  } else {
+    sheet.deleteRow(rowToDelete);
+  }
+}
+
+function reverseMfTransactionOnHoldings_(ss, txRow, processedColIdx, fallbackTx) {
+  if (!txRow) return;
+  if (processedColIdx >= 0 && !String(txRow[processedColIdx] || '').includes('Done')) {
+    // Transaction was never applied to Mutual Investment Holdings by processMutualFunds()
+    return;
+  }
+  const txUnits = Number(txRow[11]) || 0;
+  if (Math.abs(txUnits) <= 0.00001) return;
+
+  const mutualFundHoldings = ss.getSheetByName('Mutual Investment Holdings');
+  if (!mutualFundHoldings) return;
+
+  const txNav = Number(txRow[12]) || 0;
+  const rawActual = Number(txRow[9]);
+  const rawAmount = Number(txRow[8]);
+  const fallbackActual = fallbackTx ? Number(fallbackTx.actualInvested) : NaN;
+  const fallbackAmount = fallbackTx ? Number(fallbackTx.amount) : NaN;
+
+  const txInvestedAmt = (!isNaN(rawActual) && rawActual > 0)
+    ? rawActual
+    : ((!isNaN(rawAmount) && Math.abs(rawAmount) > 0)
+      ? Math.abs(rawAmount)
+      : ((!isNaN(fallbackActual) && fallbackActual > 0)
+        ? fallbackActual
+        : ((!isNaN(fallbackAmount) && Math.abs(fallbackAmount) > 0)
+          ? Math.abs(fallbackAmount)
+          : (Math.abs(txUnits) * txNav))));
+
+  const holdingsValues = mutualFundHoldings.getDataRange().getValues();
+  const effectiveTxRow = txRow.slice();
+  if (!effectiveTxRow[0] && fallbackTx && fallbackTx.schemeName) {
+    effectiveTxRow[0] = fallbackTx.schemeName;
+  }
+
+  let matchIdx = -1;
+  for (let j = 1; j < holdingsValues.length; j++) {
+    if (doesHoldingMatchMfTx_(holdingsValues[j], effectiveTxRow)) {
+      matchIdx = j;
+      break;
+    }
+  }
+
+  if (matchIdx >= 1) {
+    const hRow = holdingsValues[matchIdx];
+    const curUnits = Number(hRow[8]) || 0;
+    const curAvgNav = Number(hRow[9]) || 0;
+    const curInvested = Number(hRow[10]) || 0;
+
+    // Reverse Buy (txUnits > 0): subtract units and invested amount.
+    // Reverse Redeem (txUnits < 0): add redeemed units back and restore cost at holding avg NAV (or txNav).
+    const newUnits = curUnits - txUnits;
+    const newInvested = txUnits > 0
+      ? Math.max(0, curInvested - txInvestedAmt)
+      : curInvested + Math.abs(txUnits) * (curAvgNav > 0 ? curAvgNav : txNav);
+
+    if (newUnits > 0.0001) {
+      const avgNav = newInvested / newUnits;
+      mutualFundHoldings.getRange(matchIdx + 1, 9, 1, 3).setValues([[
+        Number(newUnits.toFixed(4)),
+        Number(avgNav.toFixed(4)),
+        Number(newInvested.toFixed(4))
+      ]]);
+    } else {
+      const sheetRow = matchIdx + 1;
+      const holdingsLastCol = Math.max(1, mutualFundHoldings.getLastColumn());
+      if (sheetRow === 2) {
+        const row2Formulas = mutualFundHoldings.getRange(2, 1, 1, holdingsLastCol).getFormulas()[0];
+        if (holdingsValues.length <= 2) {
+          mutualFundHoldings.getRange(2, 2).clearContent();
+          mutualFundHoldings.getRange(2, 4, 1, 3).clearContent();
+          mutualFundHoldings.getRange(2, 8, 1, 4).clearContent();
+          if (holdingsLastCol >= 18) mutualFundHoldings.getRange(2, 18).clearContent();
+        } else {
+          mutualFundHoldings.deleteRow(2);
+          for (let c = 0; c < row2Formulas.length; c++) {
+            if (row2Formulas[c]) {
+              mutualFundHoldings.getRange(2, c + 1).setFormula(row2Formulas[c]);
+            }
+          }
+        }
+      } else {
+        mutualFundHoldings.deleteRow(sheetRow);
+      }
+    }
+  } else if (txUnits < -0.0001) {
+    // Reversing a full redemption that exhausted & removed the holding
+    const restoreUnits = Math.abs(txUnits);
+    const restoreNav = txNav > 0 ? txNav : (txInvestedAmt > 0 ? txInvestedAmt / restoreUnits : 0);
+    const restoreInvested = restoreUnits * restoreNav;
+    const restoredRow = [
+      '',
+      effectiveTxRow[17],
+      effectiveTxRow[1],
+      effectiveTxRow[3],
+      effectiveTxRow[4],
+      effectiveTxRow[6],
+      '',
+      effectiveTxRow[5],
+      Number(restoreUnits.toFixed(4)),
+      Number(restoreNav.toFixed(4)),
+      Number(restoreInvested.toFixed(4))
+    ];
+    const row2Empty = holdingsValues.length === 2
+      && !holdingsValues[1][1]
+      && !holdingsValues[1][3]
+      && !(Number(holdingsValues[1][8]) > 0);
+    const targetRow = row2Empty ? 2 : Math.max(2, mutualFundHoldings.getLastRow() + 1);
+    writeMfHoldingValueColumns_(mutualFundHoldings, targetRow, [restoredRow]);
+  }
+}
+
 function writeMfHoldingValueColumns_(sheet, startRow, rows) {
   if (!rows || rows.length === 0) return;
   // Skip formula columns: A (1), C (3, Scheme Id =MAP), G (7, Savings Catgory =MAP), L:Q (12:17)
@@ -1470,6 +1605,31 @@ function findTransactionRowBySyncIdOrId(sheet, syncId, fallbackId) {
   return -1;
 }
 
+function findSheetRowBySyncId_(sheet, syncId) {
+  if (!sheet || !isValidSyncId(syncId)) return -1;
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return -1;
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  let colSyncId = -1;
+  for (let c = 0; c < headers.length; c++) {
+    const h = String(headers[c] || '').toLowerCase().trim();
+    if (h === 'sync id' || h === 'sync_id' || h === 'syncid') {
+      colSyncId = c + 1;
+      break;
+    }
+  }
+  if (colSyncId === -1) return -1;
+  const target = String(syncId).trim();
+  const ids = sheet.getRange(2, colSyncId, lastRow - 1, 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) {
+    if (String(ids[i][0] || '').trim() === target) {
+      return i + 2;
+    }
+  }
+  return -1;
+}
+
 function dispatchDoPostAction(ss, action, data) {
     if (action === 'resync' || action === 'all') {
       runCalculationScriptsAndFlush();
@@ -2019,6 +2179,9 @@ function dispatchDoPostAction(ss, action, data) {
       const p = data.policy || {};
       const policyNumber = String(p.policyNumber || '').trim();
       if (!policyNumber) throw new Error('Policy number is required');
+      if (findSheetRowBySyncId_(sheet, p.syncId || data.syncId) >= 2) {
+        return jsonResponse({ status: 'success', message: 'Policy already added', data: getFullDatabase(ss) });
+      }
 
       const birthDate = p.birthDate || '05/05/2000';
       const amount = Number(p.amount) || Number(p.premiumAmount) || 0;
@@ -2112,6 +2275,9 @@ function dispatchDoPostAction(ss, action, data) {
       const sip = data.sip || {};
       const fundName = String(sip.fundName || '').trim();
       if (!fundName) throw new Error('Fund Name is required');
+      if (findSheetRowBySyncId_(sheet, sip.syncId || data.syncId) >= 2) {
+        return jsonResponse({ status: 'success', message: 'SIP already added', data: getFullDatabase(ss) });
+      }
 
       const role = String(sip.role || '').trim();
       const currentSip = Number(sip.currentSip) || 0;
@@ -2182,6 +2348,14 @@ function dispatchDoPostAction(ss, action, data) {
       if (!sheet) throw new Error('Mutual Fund Transactions sheet not found');
 
       const tx = data.transaction || {};
+      const incomingSyncId = String(tx.syncId || data.syncId || '').trim();
+      if (findSheetRowBySyncId_(sheet, incomingSyncId) >= 2) {
+        return jsonResponse({
+          status: 'success',
+          message: 'Mutual Fund transaction already recorded',
+          data: getFullDatabase(ss)
+        });
+      }
       const date = tx.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy');
       const schemeId = tx.schemeId || '';
       const schemeCode = tx.schemeCode || '';
@@ -2228,6 +2402,96 @@ function dispatchDoPostAction(ss, action, data) {
       });
     }
 
+    if (action === 'deleteMutualFundTransaction') {
+      const sheet = ss.getSheetByName('Mutual Fund Transactions');
+      if (!sheet) throw new Error('Mutual Fund Transactions sheet not found');
+
+      const tx = data.transaction || {};
+      const incomingSyncId = String(data.syncId || tx.syncId || '').trim();
+      const lastRow = sheet.getLastRow();
+      const lastCol = Math.max(1, sheet.getLastColumn());
+      if (lastRow < 2) {
+        return jsonResponse({
+          status: 'success',
+          message: 'Mutual Fund transaction already deleted',
+          data: getFullDatabase(ss)
+        });
+      }
+
+      const vals = sheet.getDataRange().getValues();
+      const headers = vals[0] || [];
+      const processedColIdx = headers.findIndex(h => {
+        const lower = String(h || '').toLowerCase().trim();
+        return lower === 'processed' || lower === 'processed at sheet';
+      });
+
+      let rowToDelete = -1;
+      if (isValidSyncId(incomingSyncId)) {
+        rowToDelete = findSheetRowBySyncId_(sheet, incomingSyncId);
+        if (rowToDelete < 2) {
+          return jsonResponse({
+            status: 'success',
+            message: 'Mutual Fund transaction already deleted',
+            data: getFullDatabase(ss)
+          });
+        }
+      } else {
+        const tz = 'Asia/Kolkata';
+        const targetScheme = String(tx.schemeName || '').trim().toLowerCase();
+        const targetSchemeId = String(tx.schemeId || '').trim().toLowerCase();
+        const targetSchemeCode = String(tx.schemeCode || '').trim().toLowerCase();
+        const targetDate = String(tx.date || '').trim();
+        const targetFolio = String(tx.folioNumber || '').trim().toLowerCase();
+        const targetUnits = Number(tx.units);
+        const hasUnits = tx.units !== undefined && tx.units !== null && !isNaN(targetUnits);
+        const rowIdHint = Number(data.id || tx.id);
+
+        for (let i = vals.length - 1; i >= 1; i--) {
+          const r = vals[i];
+          const rScheme = String(r[0] || '').trim().toLowerCase();
+          const rSchemeId = String(r[1] || '').trim().toLowerCase();
+          const rSchemeCode = String(r[17] || '').trim().toLowerCase();
+          const rDate = r[2] instanceof Date ? Utilities.formatDate(r[2], tz, 'dd/MM/yyyy') : String(r[2] || '').trim();
+          const rFolio = String(r[7] || '').trim().toLowerCase();
+          const rUnits = Number(r[11]);
+
+          const schemeMatch = (targetSchemeCode && rSchemeCode === targetSchemeCode)
+            || (targetSchemeId && rSchemeId === targetSchemeId)
+            || (targetScheme && rScheme === targetScheme);
+          const dateMatch = !targetDate || rDate === targetDate;
+          const folioMatch = !targetFolio || rFolio === targetFolio;
+          const unitsMatch = !hasUnits || (!isNaN(rUnits) && Math.abs(rUnits - targetUnits) <= 0.001);
+
+          if (schemeMatch && dateMatch && folioMatch && unitsMatch) {
+            rowToDelete = i + 1;
+            break;
+          }
+        }
+        // Optional rowId hint from getMutualFundTransactions (`idx + 1` in values slice) if still unmatched
+        if (rowToDelete < 2 && !isNaN(rowIdHint) && rowIdHint >= 1 && (rowIdHint + 1) <= lastRow && !targetScheme && !targetDate) {
+          rowToDelete = rowIdHint + 1;
+        }
+        if (rowToDelete < 2) {
+          return jsonResponse({
+            status: 'success',
+            message: 'Mutual Fund transaction already deleted',
+            data: getFullDatabase(ss)
+          });
+        }
+      }
+
+      const txRow = vals[rowToDelete - 1];
+      reverseMfTransactionOnHoldings_(ss, txRow, processedColIdx, tx);
+      deleteMfTransactionRowPreservingMap_(sheet, rowToDelete, lastRow, lastCol);
+
+      runCalculationScriptsAndFlush();
+      return jsonResponse({
+        status: 'success',
+        message: 'Mutual Fund transaction deleted and holdings reversed successfully',
+        data: getFullDatabase(ss)
+      });
+    }
+
     if (action === 'addCreditCard') {
       const ctx = getCreditCardContext(ss);
       if (!ctx) throw new Error('Credit Cards sheet not found');
@@ -2236,6 +2500,9 @@ function dispatchDoPostAction(ss, action, data) {
       const c = data.card || {};
       const cardName = String(c.cardName || '').trim();
       if (!cardName) throw new Error('Card name is mandatory');
+      if (findSheetRowBySyncId_(sheet, c.syncId || data.syncId) >= 2) {
+        return jsonResponse({ status: 'success', message: 'Credit card already added', data: getFullDatabase(ss) });
+      }
 
       const targetLower = cardName.toLowerCase();
       for (let i = 1; i < values.length; i++) {
@@ -2399,6 +2666,9 @@ function dispatchDoPostAction(ss, action, data) {
       const g = data.goal || {};
       const goalName = String(g.name || g.goalName || '').trim();
       if (!goalName) throw new Error('Goal Name is required');
+      if (findSheetRowBySyncId_(sheet, g.syncId || data.syncId) >= 2) {
+        return jsonResponse({ status: 'success', message: 'Goal already added', data: getFullDatabase(ss) });
+      }
 
       const goalAmount = Number(g.targetAmount || g.goalAmount) || 0;
       const currentAmount = Number(g.currentAmount || g.occuredTillDate) || 0;
