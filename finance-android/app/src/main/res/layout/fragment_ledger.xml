@@ -81,6 +81,23 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_spinner_dark" />
             </LinearLayout>
+
+            <!-- Search Bar -->
+            <EditText
+                android:id="@+id/etLedgerSearch"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_spinner_dark"
+                android:hint="Search notes, sub-category, account, amount..."
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="12.5sp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:singleLine="true"
+                android:imeOptions="actionSearch"
+                android:inputType="text" />
         </LinearLayout>
 
         <!-- Summary Statistics Card (Screenshot 3) -->
@@ -311,6 +328,23 @@
                 android:textStyle="bold"
                 android:singleLine="true"
                 android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/btnExportCsvLedger"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pill_dark"
+                android:text="⤓ CSV"
+                android:textColor="@color/green_mint"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:layout_marginEnd="6dp"
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"
+                android:clickable="true"
+                android:focusable="true" />
 
             <TextView
                 android:id="@+id/btnSortByDateLedger"

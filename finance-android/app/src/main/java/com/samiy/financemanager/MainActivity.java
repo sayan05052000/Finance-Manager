@@ -21,7 +21,9 @@ import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.samiy.financemanager.auth.BiometricLockHelper;
 import com.samiy.financemanager.auth.GoogleAuthManager;
+import dagger.hilt.android.AndroidEntryPoint;
 import com.samiy.financemanager.data.FinanceRepository;
 import com.samiy.financemanager.data.model.CurrentCycle;
 import com.samiy.financemanager.data.model.FinanceDatabase;
@@ -36,7 +38,9 @@ import com.samiy.financemanager.ui.fragment.OverviewFragment;
 import java.text.NumberFormat;
 import java.util.Locale;
 
+@AndroidEntryPoint
 public class MainActivity extends AppCompatActivity implements GoogleAuthManager.AuthListener {
+    private boolean biometricUnlockedThisSession = false;
     private static MainActivity instance;
     private TextView tvHeaderNetWorth, tvHeaderCycle, tvGoogleAuthText;
     private ImageButton btnRefresh, btnThemeToggle;
@@ -130,6 +134,21 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
 
         if (savedInstanceState != null) {
             currentTabId = savedInstanceState.getInt("saved_tab_id", R.id.nav_overview);
+            biometricUnlockedThisSession = savedInstanceState.getBoolean("biometric_unlocked", false);
+        }
+
+        if (!biometricUnlockedThisSession && authManager.isAuthorized()) {
+            fragmentContainer.setVisibility(View.INVISIBLE);
+            BiometricLockHelper.authenticateIfAvailable(
+                    this,
+                    () -> {
+                        biometricUnlockedThisSession = true;
+                        fragmentContainer.setVisibility(View.VISIBLE);
+                    },
+                    this::finish
+            );
+        } else {
+            biometricUnlockedThisSession = true;
         }
 
         overviewFragment = new OverviewFragment();

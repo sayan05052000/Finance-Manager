@@ -22,11 +22,18 @@ import com.samiy.financemanager.R;
 
 import java.io.Serializable;
 import java.text.NumberFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
 public class HoldingsGrowthChartView extends View {
+
+    private static final float PADDING_LEFT_DP = 48f;
+    private static final float PADDING_RIGHT_DP = 16f;
+    private static final float PADDING_TOP_DP = 24f;
+    private static final float PADDING_BOTTOM_DP = 28f;
 
     public static class GrowthDataPoint implements Serializable {
         public long timestamp;
@@ -181,21 +188,56 @@ public class HoldingsGrowthChartView extends View {
         }
     }
 
+    private long[] getTimeBounds() {
+        long minTs = Long.MAX_VALUE;
+        long maxTs = Long.MIN_VALUE;
+        for (GrowthDataPoint p : points) {
+            if (p.timestamp > 0) {
+                if (p.timestamp < minTs) minTs = p.timestamp;
+                if (p.timestamp > maxTs) maxTs = p.timestamp;
+            }
+        }
+        if (minTs == Long.MAX_VALUE || maxTs == Long.MIN_VALUE) {
+            return new long[]{0L, 0L};
+        }
+        return new long[]{minTs, maxTs};
+    }
+
+    private float getPointX(int index, float paddingLeft, float plotWidth, long minTs, long maxTs) {
+        int count = points.size();
+        if (count <= 1) return paddingLeft + plotWidth * 0.5f;
+        long ts = points.get(index).timestamp;
+        if (maxTs > minTs && ts > 0) {
+            float ratio = (float) (ts - minTs) / (float) (maxTs - minTs);
+            ratio = Math.max(0f, Math.min(1f, ratio));
+            return paddingLeft + ratio * plotWidth;
+        }
+        return paddingLeft + index * (plotWidth / (float) (count - 1));
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (points.isEmpty()) return super.onTouchEvent(event);
 
         int action = event.getAction();
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-            float paddingLeft = 46f * density;
-            float paddingRight = 14f * density;
+            float paddingLeft = PADDING_LEFT_DP * density;
+            float paddingRight = PADDING_RIGHT_DP * density;
             float availableWidth = getWidth() - paddingLeft - paddingRight;
 
-            float x = event.getX() - paddingLeft;
-            if (x >= 0 && x <= availableWidth) {
-                float slotWidth = availableWidth / (float) Math.max(1, points.size() - 1);
-                int touched = Math.round(x / slotWidth);
-                touched = Math.max(0, Math.min(points.size() - 1, touched));
+            float x = event.getX();
+            if (x >= paddingLeft - 12f * density && x <= getWidth() - paddingRight + 12f * density) {
+                long[] bounds = getTimeBounds();
+                int touched = 0;
+                float minDist = Float.MAX_VALUE;
+                for (int i = 0; i < points.size(); i++) {
+                    float px = getPointX(i, paddingLeft, availableWidth, bounds[0], bounds[1]);
+                    float dist = Math.abs(x - px);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        touched = i;
+                    }
+                }
 
                 if (touched != selectedIndex) {
                     selectedIndex = touched;
@@ -216,10 +258,10 @@ public class HoldingsGrowthChartView extends View {
         super.onDraw(canvas);
         if (points.isEmpty()) return;
 
-        float paddingLeft = 48f * density;
-        float paddingRight = 16f * density;
-        float paddingTop = 24f * density;
-        float paddingBottom = 28f * density;
+        float paddingLeft = PADDING_LEFT_DP * density;
+        float paddingRight = PADDING_RIGHT_DP * density;
+        float paddingTop = PADDING_TOP_DP * density;
+        float paddingBottom = PADDING_BOTTOM_DP * density;
 
         float width = getWidth();
         float height = getHeight();
@@ -259,13 +301,15 @@ public class HoldingsGrowthChartView extends View {
         }
 
         int count = points.size();
-        float stepX = plotWidth / (float) Math.max(1, count - 1);
+        long[] bounds = getTimeBounds();
+        long minTs = bounds[0];
+        long maxTs = bounds[1];
 
         // 1. Draw Invested Line (Dashed Blue Sky)
         invCurvePath.reset();
         for (int i = 0; i < count; i++) {
             GrowthDataPoint pt = points.get(i);
-            float cx = paddingLeft + i * stepX;
+            float cx = getPointX(i, paddingLeft, plotWidth, minTs, maxTs);
             float cy = (float) (baselineY - ((pt.invested - minVal) / valueSpan) * plotHeight);
             if (i == 0) {
                 invCurvePath.moveTo(cx, cy);
@@ -279,7 +323,7 @@ public class HoldingsGrowthChartView extends View {
         valCurvePath.reset();
         valFillPath.reset();
 
-        float firstX = paddingLeft;
+        float firstX = getPointX(0, paddingLeft, plotWidth, minTs, maxTs);
         float firstY = (float) (baselineY - ((points.get(0).valuation - minVal) / valueSpan) * plotHeight);
 
         valCurvePath.moveTo(firstX, firstY);
@@ -291,7 +335,7 @@ public class HoldingsGrowthChartView extends View {
 
         for (int i = 1; i < count; i++) {
             GrowthDataPoint pt = points.get(i);
-            float cx = paddingLeft + i * stepX;
+            float cx = getPointX(i, paddingLeft, plotWidth, minTs, maxTs);
             float cy = (float) (baselineY - ((pt.valuation - minVal) / valueSpan) * plotHeight);
 
             float midX = (prevX + cx) / 2f;
@@ -313,21 +357,62 @@ public class HoldingsGrowthChartView extends View {
         canvas.drawPath(valFillPath, paintValuationFill);
         canvas.drawPath(valCurvePath, paintValuationStroke);
 
-        // 3. Draw X-axis milestone labels
-        int labelInterval = Math.max(1, count / 5);
+        // Draw crisp data point markers along the valuation curve
+        float dotRadius = count > 35 ? 2.0f * density : 2.8f * density;
         for (int i = 0; i < count; i++) {
-            boolean shouldLabel = (i == 0) || (i == count - 1) || (i % labelInterval == 0);
-            if (shouldLabel) {
-                GrowthDataPoint pt = points.get(i);
-                float cx = paddingLeft + i * stepX;
-                canvas.drawText(pt.dateLabel, cx, baselineY + 16f * density, paintAxisText);
+            if (i == selectedIndex) continue;
+            GrowthDataPoint pt = points.get(i);
+            float cx = getPointX(i, paddingLeft, plotWidth, minTs, maxTs);
+            float cy = (float) (baselineY - ((pt.valuation - minVal) / valueSpan) * plotHeight);
+            canvas.drawCircle(cx, cy, dotRadius, paintScrubberPointVal);
+        }
+
+        // 3. Draw X-axis milestone labels (evenly spaced in time, never overlapping or clipped)
+        if (maxTs > minTs && count > 1) {
+            long spanDays = (maxTs - minTs) / (24L * 3600L * 1000L);
+            SimpleDateFormat sdfAxis = new SimpleDateFormat(spanDays <= 90 ? "dd MMM" : "MMM ''yy", Locale.US);
+            int numTicks = Math.min(5, Math.max(2, count));
+
+            String lastTickLabel = sdfAxis.format(new Date(maxTs));
+            float lastTickHalfW = paintAxisText.measureText(lastTickLabel) * 0.5f;
+            float lastTickDrawX = Math.min(width - 6f * density - lastTickHalfW, paddingLeft + plotWidth);
+            float lastTickLeftEdge = lastTickDrawX - lastTickHalfW;
+
+            float lastDrawnRightEdge = -Float.MAX_VALUE;
+            String lastDrawnLabel = "";
+
+            for (int t = 0; t < numTicks; t++) {
+                float frac = t / (float) (numTicks - 1);
+                long tickTs = minTs + (long) ((maxTs - minTs) * frac);
+                String label = (t == numTicks - 1) ? lastTickLabel : sdfAxis.format(new Date(tickTs));
+                float halfW = paintAxisText.measureText(label) * 0.5f;
+                float cx = paddingLeft + frac * plotWidth;
+                float drawX = Math.max(paddingLeft + halfW * 0.5f, Math.min(width - 6f * density - halfW, cx));
+
+                if (t == numTicks - 1) {
+                    if (drawX - halfW >= lastDrawnRightEdge + 6f * density) {
+                        canvas.drawText(label, drawX, baselineY + 16f * density, paintAxisText);
+                    }
+                } else {
+                    boolean overlapsPrev = (drawX - halfW) < (lastDrawnRightEdge + 8f * density);
+                    boolean overlapsLast = (drawX + halfW) > (lastTickLeftEdge - 8f * density);
+                    boolean sameAsLast = label.equals(lastDrawnLabel);
+                    if (!overlapsPrev && !overlapsLast && !sameAsLast) {
+                        canvas.drawText(label, drawX, baselineY + 16f * density, paintAxisText);
+                        lastDrawnRightEdge = drawX + halfW;
+                        lastDrawnLabel = label;
+                    }
+                }
             }
+        } else {
+            String singleLabel = points.get(0).dateLabel;
+            canvas.drawText(singleLabel, paddingLeft + plotWidth * 0.5f, baselineY + 16f * density, paintAxisText);
         }
 
         // 4. Draw Interactive Scrubber Cursor & Floating Tooltip
         if (selectedIndex >= 0 && selectedIndex < count) {
             GrowthDataPoint sel = points.get(selectedIndex);
-            float selX = paddingLeft + selectedIndex * stepX;
+            float selX = getPointX(selectedIndex, paddingLeft, plotWidth, minTs, maxTs);
 
             // Vertical cursor line
             canvas.drawLine(selX, paddingTop, selX, baselineY, paintScrubberLine);

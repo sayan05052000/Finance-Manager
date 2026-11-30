@@ -5,13 +5,18 @@ import com.samiy.financemanager.MainActivity;
 import com.samiy.financemanager.ui.dialog.AddTransactionBottomSheet;
 import com.samiy.financemanager.ui.dialog.TransactionDetailsBottomSheet;
 import android.widget.Toast;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.SpinnerAdapter;
 import android.widget.TextView;
@@ -19,6 +24,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -49,7 +55,10 @@ public class LedgerFragment extends Fragment {
     private RecyclerView rvLedger;
     private TransactionsAdapter adapter;
 
-    private TextView btnSortByDateLedger;
+    private TextView btnSortByDateLedger, btnExportCsvLedger;
+    private EditText etLedgerSearch;
+    private String searchQuery = "";
+    private List<Transaction> lastFilteredTransactions = new ArrayList<>();
     private View layoutSortProgressLedger;
     private TextView tvSortProgressMessage;
     private boolean isSorting = false;
@@ -173,8 +182,30 @@ public class LedgerFragment extends Fragment {
         }
 
         btnSortByDateLedger = v.findViewById(R.id.btnSortByDateLedger);
+        btnExportCsvLedger = v.findViewById(R.id.btnExportCsvLedger);
+        etLedgerSearch = v.findViewById(R.id.etLedgerSearch);
         layoutSortProgressLedger = v.findViewById(R.id.layoutSortProgressLedger);
         tvSortProgressMessage = v.findViewById(R.id.tvSortProgressMessage);
+
+        if (etLedgerSearch != null) {
+            etLedgerSearch.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    searchQuery = s != null ? s.toString().trim().toLowerCase(Locale.ROOT) : "";
+                    applyFilters();
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {}
+            });
+        }
+
+        if (btnExportCsvLedger != null) {
+            btnExportCsvLedger.setOnClickListener(view -> exportFilteredToCsv());
+        }
 
         if (btnSortByDateLedger != null) {
             btnSortByDateLedger.setOnClickListener(view -> {
@@ -512,6 +543,11 @@ public class LedgerFragment extends Fragment {
                 continue;
             }
 
+            // 7. Text Search Filter
+            if (!searchQuery.isEmpty() && !matchesSearchQuery(t, searchQuery)) {
+                continue;
+            }
+
             filtered.add(t);
 
             double debitAmount = t.debit != 0 ? t.debit : (t.debitWithoutSign != 0 ? -t.debitWithoutSign : 0);
@@ -538,6 +574,7 @@ public class LedgerFragment extends Fragment {
         tvAccountLoanRemainder.setText(formatCurrency(cycleRemainder));
 
         java.util.Collections.sort(filtered, Transaction.DATE_DESC_COMPARATOR);
+        lastFilteredTransactions = new ArrayList<>(filtered);
         adapter.setItems(filtered);
 
         if (scrollState != null && rvLedger.getLayoutManager() != null) {
@@ -638,6 +675,73 @@ public class LedgerFragment extends Fragment {
                         }
                     });
                 });
+    }
+
+    private boolean matchesSearchQuery(Transaction t, String query) {
+        if (t == null) return false;
+        return containsIgnoreCase(t.subCategory, query)
+                || containsIgnoreCase(t.description, query)
+                || containsIgnoreCase(t.account, query)
+                || containsIgnoreCase(t.loans, query)
+                || containsIgnoreCase(t.taggedCreditCard, query)
+                || containsIgnoreCase(t.category, query)
+                || containsIgnoreCase(t.type, query)
+                || containsIgnoreCase(t.getFormattedDate(), query)
+                || String.valueOf(t.credit).contains(query)
+                || String.valueOf(t.debit).contains(query)
+                || String.valueOf(t.debitWithoutSign).contains(query);
+    }
+
+    private boolean containsIgnoreCase(String value, String lowerQuery) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(lowerQuery);
+    }
+
+    private void exportFilteredToCsv() {
+        if (!isAdded() || getContext() == null) return;
+        if (lastFilteredTransactions == null || lastFilteredTransactions.isEmpty()) {
+            FinMngrToast.showInfo(getContext(), "No matching transactions to export.");
+            return;
+        }
+        try {
+            java.io.File exportFile = new java.io.File(requireContext().getCacheDir(), "finmngr_ledger_export.csv");
+            try (java.io.BufferedWriter writer = new java.io.BufferedWriter(
+                    new java.io.OutputStreamWriter(new java.io.FileOutputStream(exportFile), java.nio.charset.StandardCharsets.UTF_8))) {
+                writer.write("ID,Date,Type,Category,SubCategory,Account,Loan,CreditCard,Credit,Debit,Net,Description\n");
+                for (Transaction t : lastFilteredTransactions) {
+                    writer.write(t.id + ","
+                            + escapeCsv(t.getFormattedDate()) + ","
+                            + escapeCsv(t.type) + ","
+                            + escapeCsv(t.category) + ","
+                            + escapeCsv(t.subCategory) + ","
+                            + escapeCsv(t.account) + ","
+                            + escapeCsv(t.loans) + ","
+                            + escapeCsv(t.taggedCreditCard) + ","
+                            + t.credit + ","
+                            + t.debit + ","
+                            + t.net + ","
+                            + escapeCsv(t.description) + "\n");
+                }
+            }
+            Uri uri = FileProvider.getUriForFile(
+                    requireContext(),
+                    requireContext().getPackageName() + ".fileprovider",
+                    exportFile
+            );
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            shareIntent.setType("text/csv");
+            shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Finance Manager Ledger Export");
+            shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(shareIntent, "Export Ledger CSV"));
+        } catch (Exception e) {
+            FinMngrToast.showError(getContext(), "Export failed: " + e.getMessage());
+        }
+    }
+
+    private String escapeCsv(String value) {
+        if (value == null) return "\"\"";
+        String escaped = value.replace("\"", "\"\"");
+        return "\"" + escaped + "\"";
     }
 
     private String formatCurrency(double amount) {

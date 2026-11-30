@@ -1,0 +1,67 @@
+package com.samiy.financemanager.data.local
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.samiy.financemanager.data.model.Transaction
+
+@Entity(tableName = "transactions")
+data class TransactionEntity(
+    @PrimaryKey val id: Long,
+    val date: String,
+    val credit: Double,
+    val debit: Double,
+    val net: Double,
+    val remainder: Double,
+    val subCategory: String,
+    val type: String,
+    val loans: String,
+    val account: String,
+    val category: String,
+    val year: Int,
+    val month: Int,
+    val debitWithoutSign: Double,
+    val description: String,
+    val taggedCreditCard: String,
+    val epochDay: Long
+) {
+    fun toModel(): Transaction = Transaction().apply {
+        id = this@TransactionEntity.id
+        date = this@TransactionEntity.date
+        credit = this@TransactionEntity.credit
+        debit = this@TransactionEntity.debit
+        net = this@TransactionEntity.net
+        remainder = this@TransactionEntity.remainder
+        subCategory = this@TransactionEntity.subCategory
+        type = this@TransactionEntity.type
+        loans = this@TransactionEntity.loans
+        account = this@TransactionEntity.account
+        category = this@TransactionEntity.category
+        year = this@TransactionEntity.year
+        month = this@TransactionEntity.month
+        debitWithoutSign = this@TransactionEntity.debitWithoutSign
+        description = this@TransactionEntity.description
+        taggedCreditCard = this@TransactionEntity.taggedCreditCard
+    }
+
+    companion object {
+        fun fromModel(tx: Transaction): TransactionEntity = TransactionEntity(
+            id = tx.id,
+            date = tx.date ?: "",
+            credit = tx.credit,
+            debit = tx.debit,
+            net = tx.net,
+            remainder = tx.remainder,
+            subCategory = tx.subCategory ?: "",
+            type = tx.type ?: "Expense",
+            loans = tx.loans ?: "",
+            account = tx.account ?: "",
+            category = tx.category ?: "",
+            year = tx.year,
+            month = tx.month,
+            debitWithoutSign = tx.debitWithoutSign,
+            description = tx.description ?: "",
+            taggedCreditCard = tx.taggedCreditCard ?: "",
+            epochDay = tx.epochDay
+        )
+    }
+}

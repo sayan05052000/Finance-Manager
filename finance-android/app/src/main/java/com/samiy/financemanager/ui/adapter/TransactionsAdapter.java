@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.samiy.financemanager.R;
@@ -82,9 +83,41 @@ public class TransactionsAdapter extends RecyclerView.Adapter<TransactionsAdapte
     private List<Transaction> items = new ArrayList<>();
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
 
-    public void setItems(List<Transaction> items) {
-        this.items = items != null ? items : new ArrayList<>();
-        notifyDataSetChanged();
+    public void setItems(List<Transaction> newItems) {
+        final List<Transaction> oldList = this.items;
+        final List<Transaction> newList = newItems != null ? new ArrayList<>(newItems) : new ArrayList<>();
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldList.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return newList.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPos, int newPos) {
+                return oldList.get(oldPos).id == newList.get(newPos).id;
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPos, int newPos) {
+                Transaction o = oldList.get(oldPos);
+                Transaction n = newList.get(newPos);
+                return o.id == n.id
+                        && o.credit == n.credit
+                        && o.debit == n.debit
+                        && o.net == n.net
+                        && java.util.Objects.equals(o.date, n.date)
+                        && java.util.Objects.equals(o.subCategory, n.subCategory)
+                        && java.util.Objects.equals(o.description, n.description)
+                        && java.util.Objects.equals(o.taggedCreditCard, n.taggedCreditCard);
+            }
+        });
+        this.items = newList;
+        diff.dispatchUpdatesTo(this);
     }
 
     @NonNull

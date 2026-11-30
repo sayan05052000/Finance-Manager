@@ -342,9 +342,11 @@ public class CycleDailyExpenseChartView extends View {
         }
 
         // 3. Draw X-axis date milestones (e.g. Day 1, 5, 10, 15, 20, 25, 30)
+        float lastLabelRight = -Float.MAX_VALUE;
+        float lastSlotCenter = paddingLeft + (count - 1) * slotWidth + slotWidth * 0.5f;
         for (int i = 0; i < count; i++) {
             DayExpensePoint pt = points.get(i);
-            boolean shouldLabel = (i == 0) || (i == count - 1) || (i % 5 == 4);
+            boolean shouldLabel = (i == 0) || (i == count - 1) || (i % 5 == 4 && i < count - 2);
             float cx = paddingLeft + i * slotWidth + slotWidth * 0.5f;
 
             if (pt.isToday) {
@@ -354,9 +356,16 @@ public class CycleDailyExpenseChartView extends View {
 
             if (shouldLabel) {
                 String dayLabel = "D" + pt.dayNumber;
-                canvas.drawText(dayLabel, cx, baselineY + 14f * density, paintAxisText);
                 String dtPart = pt.displayDate.length() > 5 ? pt.displayDate.substring(0, 6) : pt.displayDate;
-                canvas.drawText(dtPart, cx, baselineY + 23f * density, paintGridText);
+                float halfW = Math.max(paintAxisText.measureText(dayLabel), paintGridText.measureText(dtPart)) * 0.5f;
+                float drawX = Math.max(paddingLeft + halfW * 0.5f, Math.min(width - 4f * density - halfW, cx));
+                boolean overlapsPrev = (drawX - halfW) < (lastLabelRight + 6f * density);
+                boolean overlapsLast = (i != count - 1) && (drawX + halfW) > (lastSlotCenter - halfW - 6f * density);
+                if (!overlapsPrev && !overlapsLast) {
+                    canvas.drawText(dayLabel, drawX, baselineY + 14f * density, paintAxisText);
+                    canvas.drawText(dtPart, drawX, baselineY + 23f * density, paintGridText);
+                    lastLabelRight = drawX + halfW;
+                }
             }
         }
 

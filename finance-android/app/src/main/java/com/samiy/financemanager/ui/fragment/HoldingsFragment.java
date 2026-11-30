@@ -197,6 +197,7 @@ public class HoldingsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        com.samiy.financemanager.util.SwipeRefreshHelper.stop(swipeRefresh);
         populateUI();
     }
 
@@ -383,8 +384,8 @@ public class HoldingsFragment extends Fragment {
         FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(new FinanceRepository.DataCallback() {
             @Override
             public void onLoaded(FinanceDatabase db) {
+                com.samiy.financemanager.util.SwipeRefreshHelper.stop(swipeRefresh);
                 if (isAdded()) {
-                    swipeRefresh.setRefreshing(false);
                     populateUI();
                     FinMngrToast.showSuccess(getContext(), "Synced with Google Sheet");
                 }
@@ -392,12 +393,18 @@ public class HoldingsFragment extends Fragment {
 
             @Override
             public void onError(String error) {
+                com.samiy.financemanager.util.SwipeRefreshHelper.stop(swipeRefresh);
                 if (isAdded()) {
-                    swipeRefresh.setRefreshing(false);
                     FinMngrToast.showError(getContext(), "Sync failed: " + error);
                 }
             }
         });
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        com.samiy.financemanager.util.SwipeRefreshHelper.stop(swipeRefresh);
     }
 
     private String formatCurrency(double amount) {
@@ -666,6 +673,12 @@ public class HoldingsFragment extends Fragment {
         String todayLabel = sdfLabel.format(new Date(nowTs));
 
         if (currentVal > 0 || currentInv > 0) {
+            if (!allPoints.isEmpty()) {
+                HoldingsGrowthChartView.GrowthDataPoint lastPt = allPoints.get(allPoints.size() - 1);
+                if (todayStr.equals(lastPt.fullDate)) {
+                    allPoints.remove(allPoints.size() - 1);
+                }
+            }
             allPoints.add(new HoldingsGrowthChartView.GrowthDataPoint(
                     nowTs,
                     todayLabel,

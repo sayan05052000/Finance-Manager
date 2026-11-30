@@ -1,0 +1,672 @@
+package com.samiy.financemanager.desktop
+
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.awt.*
+import java.text.SimpleDateFormat
+import java.util.*
+import javax.swing.*
+import javax.swing.border.EmptyBorder
+import javax.swing.event.DocumentEvent
+import javax.swing.event.DocumentListener
+
+/**
+ * Modern dark-themed, Android-parity modal dialogs with Folio & NAV suggestions
+ * and auto-calculating Units/Amount for every Create & Update flow.
+ */
+object DesktopForms {
+
+    private fun todayIst(): String = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+    }.format(Date())
+
+    private fun styleField(c: JComponent): JComponent {
+        c.preferredSize = Dimension(300, 34)
+        c.font = Font("Segoe UI", Font.PLAIN, 13)
+        if (c is JTextField || c is JComboBox<*>) {
+            c.background = Color(0x0F, 0x17, 0x2A)
+            c.foreground = ThemeColors.TEXT_PRIMARY
+        }
+        return c
+    }
+
+    private fun makeFormGrid(): JPanel = JPanel(GridBagLayout()).apply {
+        background = ThemeColors.BG_CARD
+        border = EmptyBorder(12, 16, 12, 16)
+    }
+
+    private fun addRow(panel: JPanel, row: Int, label: String, comp: JComponent) {
+        val gbcL = GridBagConstraints().apply {
+            gridx = 0; gridy = row; anchor = GridBagConstraints.WEST
+            insets = Insets(6, 4, 6, 14)
+        }
+        val gbcF = GridBagConstraints().apply {
+            gridx = 1; gridy = row; fill = GridBagConstraints.HORIZONTAL
+            weightx = 1.0; insets = Insets(6, 4, 6, 4)
+        }
+        styleField(comp)
+        val lbl = JLabel(label).apply {
+            font = Font("Segoe UI", Font.BOLD, 12)
+            foreground = ThemeColors.TEXT_SECONDARY
+        }
+        panel.add(lbl, gbcL)
+        panel.add(comp, gbcF)
+    }
+
+    private fun showModernModal(
+        parent: Component,
+        title: String,
+        subtitle: String,
+        form: JPanel,
+        submitText: String = "Save",
+        onValidateAndAccept: () -> Boolean
+    ) {
+        val owner = SwingUtilities.getWindowAncestor(parent)
+        val dlg = JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL)
+        dlg.contentPane.background = ThemeColors.BG_CANVAS
+        dlg.layout = BorderLayout(0, 0)
+
+        val header = JPanel().apply {
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            background = ThemeColors.BG_SIDEBAR
+            border = BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeColors.BORDER),
+                EmptyBorder(14, 18, 12, 18)
+            )
+            add(JLabel(title).apply {
+                font = Font("Segoe UI", Font.BOLD, 16)
+                foreground = ThemeColors.TEAL
+            })
+            add(Box.createVerticalStrut(3))
+            add(JLabel(subtitle).apply {
+                font = Font("Segoe UI", Font.PLAIN, 12)
+                foreground = ThemeColors.TEXT_SECONDARY
+            })
+        }
+
+        val bodyWrap = JPanel(BorderLayout()).apply {
+            background = ThemeColors.BG_CARD
+            border = EmptyBorder(8, 8, 8, 8)
+            add(JScrollPane(form).apply {
+                border = null
+                background = ThemeColors.BG_CARD
+            }, BorderLayout.CENTER)
+        }
+
+        val footer = JPanel(FlowLayout(FlowLayout.RIGHT, 10, 12)).apply {
+            background = ThemeColors.BG_SIDEBAR
+            border = BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeColors.BORDER)
+        }
+        val btnCancel = FluidPillButton("Cancel", primaryAccent = false).apply {
+            addActionListener { dlg.dispose() }
+        }
+        val btnSave = FluidPillButton(submitText, primaryAccent = true).apply {
+            addActionListener {
+                if (onValidateAndAccept()) {
+                    dlg.dispose()
+                }
+            }
+        }
+        footer.add(btnCancel)
+        footer.add(btnSave)
+
+        dlg.add(header, BorderLayout.NORTH)
+        dlg.add(bodyWrap, BorderLayout.CENTER)
+        dlg.add(footer, BorderLayout.SOUTH)
+        dlg.pack()
+        dlg.minimumSize = Dimension(480, minOf(dlg.height + 16, 620))
+        dlg.setLocationRelativeTo(parent)
+        dlg.isVisible = true
+    }
+
+    fun showAddTransaction(parent: Component, db: DesktopDatabase, onSubmit: (Map<String, Any?>) -> Unit) {
+        val form = makeFormGrid()
+        val txtDate = JTextField(todayIst())
+        val cmbType = JComboBox(arrayOf("Expense", "Income", "Transfer", "Investment", "Do not Consider"))
+        val txtAmount = JTextField()
+
+        val allSubCats = db.categories.flatMap { it.subCategories }.filter { it.isNotBlank() }.distinct().ifEmpty {
+            listOf("Food", "Groceries", "Transit", "Mutual Fund", "Kuvera Surplus(Family)", "Family Mutual Fund", "Shopping", "Utilities", "Salary", "Other")
+        }
+        val cmbSubCat = JComboBox(allSubCats.toTypedArray()).apply { isEditable = true }
+
+        val accounts = (listOf("") + db.accounts.map { it.name }.filter { it.isNotBlank() }).toTypedArray()
+        val loans = (listOf("") + db.loans.map { it.name }.filter { it.isNotBlank() }).toTypedArray()
+        val cards = (listOf("None (Optional)") + db.creditCards.map { it.cardName }.filter { it.isNotBlank() }).toTypedArray()
+
+        val cmbAccount = JComboBox(accounts)
+        val cmbLoan = JComboBox(loans)
+        val cmbCard = JComboBox(cards)
+        val cmbOffset = JComboBox(arrayOf("Unbilled", "Billed"))
+        val txtNotes = JTextField()
+
+        addRow(form, 0, "Date (dd/MM/yyyy)", txtDate)
+        addRow(form, 1, "Type", cmbType)
+        addRow(form, 2, "Amount (₹)", txtAmount)
+        addRow(form, 3, "Sub-Category", cmbSubCat)
+        addRow(form, 4, "Bank Account", cmbAccount)
+        addRow(form, 5, "Loan (Optional)", cmbLoan)
+        addRow(form, 6, "Tag Credit Card", cmbCard)
+        addRow(form, 7, "CC Offset Target", cmbOffset)
+        addRow(form, 8, "Notes", txtNotes)
+
+        showModernModal(parent, "Add Transaction", "Syncs directly with Google Sheets Transactions tab", form, "Add Tx") {
+            val amt = txtAmount.text.trim().toDoubleOrNull()
+            if (amt == null || amt <= 0) {
+                JOptionPane.showMessageDialog(parent, "Enter a valid positive amount.")
+                return@showModernModal false
+            }
+            val type = cmbType.selectedItem?.toString() ?: "Expense"
+            val isIncome = type.equals("Income", true)
+            val cardSel = cmbCard.selectedItem?.toString() ?: ""
+            val taggedCard = if (cardSel.startsWith("None")) "" else cardSel
+            val subCat = cmbSubCat.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbSubCat.selectedItem?.toString() ?: "" }
+
+            onSubmit(mapOf(
+                "date" to txtDate.text.trim(),
+                "type" to type,
+                "credit" to if (isIncome) amt else 0.0,
+                "debitWithoutSign" to if (!isIncome) amt else 0.0,
+                "subCategory" to subCat,
+                "account" to (cmbAccount.selectedItem?.toString() ?: ""),
+                "loans" to (cmbLoan.selectedItem?.toString() ?: ""),
+                "taggedCreditCard" to taggedCard,
+                "isEffectingUnbilled" to (cmbOffset.selectedItem?.toString() == "Unbilled"),
+                "ccOffsetTarget" to (cmbOffset.selectedItem?.toString()?.lowercase(Locale.ROOT) ?: "unbilled"),
+                "description" to txtNotes.text.trim()
+            ))
+            true
+        }
+    }
+
+    fun showAddMfTransaction(parent: Component, db: DesktopDatabase, onSubmit: (Map<String, Any?>) -> Unit) {
+        val form = makeFormGrid()
+        val txtDate = JTextField(todayIst())
+        val schemeNames = db.holdings.map { it.schemeName }.filter { it.isNotBlank() }.distinct().toTypedArray()
+        val cmbScheme = JComboBox(schemeNames).apply { isEditable = true }
+        val cmbAction = JComboBox(arrayOf("Buy", "Redeem (Sell)"))
+        val cmbCategory = JComboBox(arrayOf("Equity", "Debt", "Hybrid", "Commodity", "Other")).apply { isEditable = true }
+        val subCatOpts = db.holdings.map { it.savingsType.ifBlank { it.subCategory } }.filter { it.isNotBlank() }.distinct().ifEmpty {
+            listOf("Mutual Fund", "Kuvera Surplus(Family)", "Family Mutual Fund", "Credit Mutual Fund", "Emergency Mutual Fund")
+        }
+        val cmbSubCat = JComboBox(subCatOpts.toTypedArray()).apply { isEditable = true }
+        val cmbPlatform = JComboBox(arrayOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Paytm Money", "Other")).apply { isEditable = true }
+
+        val cmbFolio = JComboBox(emptyArray<String>()).apply { isEditable = true }
+
+        val txtNav = JTextField()
+        val txtAmount = JTextField()
+        val txtUnits = JTextField()
+        val lblNavHint = JLabel("Select a scheme to auto-suggest Folio & Latest NAV").apply {
+            font = Font("Segoe UI", Font.ITALIC, 11)
+            foreground = ThemeColors.SKY
+        }
+
+        var isAutoUpdating = false
+        fun syncSuggestionsForScheme(scheme: String) {
+            val h = db.holdings.firstOrNull { it.schemeName.equals(scheme, true) }
+            val matchingTxs = db.mutualFundTransactions
+                .filter { it.schemeName.equals(scheme, true) || it.schemeId.equals(scheme, true) }
+                .sortedByDescending { DesktopDateHelper.epochDay(it.formattedDate()) }
+
+            if (h != null) {
+                if (h.category.isNotBlank()) cmbCategory.selectedItem = h.category
+                val sc = h.savingsType.ifBlank { h.subCategory }
+                if (sc.isNotBlank()) cmbSubCat.selectedItem = sc
+            }
+
+            // Strictly ONLY folios that have been used before for this SAME scheme
+            val schemeFolios = matchingTxs.map { it.folioNumber.trim() }.filter { it.isNotBlank() }.distinct()
+            cmbFolio.model = DefaultComboBoxModel(schemeFolios.toTypedArray())
+            if (schemeFolios.isNotEmpty()) {
+                cmbFolio.selectedItem = schemeFolios.first()
+            } else {
+                cmbFolio.selectedItem = null
+                cmbFolio.editor.item = ""
+            }
+
+            val latestPlat = matchingTxs.firstOrNull { it.platform.isNotBlank() }?.platform
+            if (!latestPlat.isNullOrBlank()) cmbPlatform.selectedItem = latestPlat
+
+            val suggestedNav = when {
+                h != null && h.nav > 0 -> h.nav
+                matchingTxs.firstOrNull { it.currentNav > 0 } != null -> matchingTxs.first { it.currentNav > 0 }.currentNav
+                matchingTxs.firstOrNull { it.nav > 0 } != null -> matchingTxs.first { it.nav > 0 }.nav
+                else -> 0.0
+            }
+            val folioHint = if (schemeFolios.isNotEmpty()) {
+                "${schemeFolios.size} saved folio(s) for this scheme"
+            } else {
+                "No previous folio (Type new)"
+            }
+            if (suggestedNav > 0) {
+                isAutoUpdating = true
+                txtNav.text = String.format(Locale.US, "%.4f", suggestedNav).trimEnd('0').trimEnd('.')
+                val amt = txtAmount.text.trim().toDoubleOrNull()
+                if (amt != null && amt > 0) {
+                    txtUnits.text = String.format(Locale.US, "%.4f", amt / suggestedNav)
+                }
+                isAutoUpdating = false
+                val navDate = h?.formattedNavDate()?.ifBlank { "latest" } ?: "latest"
+                lblNavHint.text = "NAV: ₹${txtNav.text} ($navDate) • $folioHint"
+            } else {
+                lblNavHint.text = folioHint
+            }
+        }
+
+        cmbScheme.addActionListener {
+            val sel = cmbScheme.selectedItem?.toString()?.trim() ?: return@addActionListener
+            if (sel.isNotBlank()) syncSuggestionsForScheme(sel)
+        }
+        if (schemeNames.isNotEmpty()) {
+            syncSuggestionsForScheme(schemeNames.first())
+        }
+
+        // Auto-calc Units from Amount / NAV
+        val recalcListener = object : DocumentListener {
+            private fun recalc() {
+                if (isAutoUpdating) return
+                val nav = txtNav.text.trim().toDoubleOrNull() ?: return
+                val amt = txtAmount.text.trim().toDoubleOrNull() ?: return
+                if (nav > 0 && amt > 0) {
+                    isAutoUpdating = true
+                    txtUnits.text = String.format(Locale.US, "%.4f", amt / nav)
+                    isAutoUpdating = false
+                }
+            }
+            override fun insertUpdate(e: DocumentEvent?) = recalc()
+            override fun removeUpdate(e: DocumentEvent?) = recalc()
+            override fun changedUpdate(e: DocumentEvent?) = recalc()
+        }
+        txtAmount.document.addDocumentListener(recalcListener)
+        txtNav.document.addDocumentListener(recalcListener)
+
+        addRow(form, 0, "Date (dd/MM/yyyy)", txtDate)
+        addRow(form, 1, "Action", cmbAction)
+        addRow(form, 2, "Scheme Name / ID", cmbScheme)
+        addRow(form, 3, "Suggestions", lblNavHint)
+        addRow(form, 4, "Fund Category", cmbCategory)
+        addRow(form, 5, "Savings Type", cmbSubCat)
+        addRow(form, 6, "Platform", cmbPlatform)
+        addRow(form, 7, "Folio Number", cmbFolio)
+        addRow(form, 8, "NAV (₹)", txtNav)
+        addRow(form, 9, "Amount (₹)", txtAmount)
+        addRow(form, 10, "Units (Auto/Edit)", txtUnits)
+
+        showModernModal(parent, "Add Mutual Fund Transaction", "Auto-suggests Folio & Latest NAV from your holdings", form, "Submit MF Tx") {
+            val scheme = cmbScheme.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbScheme.selectedItem?.toString() ?: "" }
+            if (scheme.isBlank()) {
+                JOptionPane.showMessageDialog(parent, "Scheme name is required.")
+                return@showModernModal false
+            }
+            val folio = cmbFolio.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbFolio.selectedItem?.toString() ?: "" }
+            onSubmit(mapOf(
+                "date" to txtDate.text.trim(),
+                "schemeId" to scheme,
+                "fundCategory" to (cmbCategory.selectedItem?.toString() ?: "Equity"),
+                "fundSubCategory" to (cmbSubCat.selectedItem?.toString() ?: "Mutual Fund"),
+                "subCategory" to (cmbSubCat.selectedItem?.toString() ?: "Mutual Fund"),
+                "platform" to (cmbPlatform.selectedItem?.toString() ?: "Groww"),
+                "folioNumber" to folio,
+                "units" to (txtUnits.text.toDoubleOrNull() ?: 0.0),
+                "nav" to (txtNav.text.toDoubleOrNull() ?: 0.0),
+                "amount" to (txtAmount.text.toDoubleOrNull() ?: 0.0),
+                "isRedeem" to (cmbAction.selectedItem?.toString()?.startsWith("Redeem") == true)
+            ))
+            true
+        }
+    }
+
+    fun showAddSip(parent: Component, db: DesktopDatabase, onSubmit: (Map<String, Any?>) -> Unit) {
+        val form = makeFormGrid()
+        val schemes = db.holdings.map { it.schemeName }.filter { it.isNotBlank() }.distinct().toTypedArray()
+        val cmbFund = JComboBox(schemes).apply { isEditable = true }
+        val cmbRole = JComboBox(arrayOf("Core", "Satellite", "Emergency Corpus Build", "Insurance Shield", "Aggressor", "Debt", "Other")).apply { isEditable = true }
+        val txtAmt = JTextField()
+        val accounts = (listOf("") + db.accounts.map { it.name }.filter { it.isNotBlank() }).toTypedArray()
+        val cmbBank = JComboBox(accounts).apply { isEditable = true }
+        val cmbPlatform = JComboBox(arrayOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other")).apply { isEditable = true }
+
+        addRow(form, 0, "Fund Name", cmbFund)
+        addRow(form, 1, "Role", cmbRole)
+        addRow(form, 2, "SIP Amount (₹)", txtAmt)
+        addRow(form, 3, "Bank Account", cmbBank)
+        addRow(form, 4, "Platform", cmbPlatform)
+
+        showModernModal(parent, "Add SIP", "Add a new scheme to SIP Tracer", form, "Add SIP") {
+            val fund = cmbFund.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbFund.selectedItem?.toString() ?: "" }
+            val amt = txtAmt.text.toDoubleOrNull() ?: 0.0
+            onSubmit(mapOf(
+                "fundName" to fund,
+                "role" to (cmbRole.selectedItem?.toString() ?: "Core"),
+                "currentSip" to amt,
+                "nextSip" to amt,
+                "bankAccount" to (cmbBank.selectedItem?.toString() ?: ""),
+                "platform" to (cmbPlatform.selectedItem?.toString() ?: "Groww")
+            ))
+            true
+        }
+    }
+
+    fun showEditSip(parent: Component, db: DesktopDatabase, sip: DesktopSip, onSubmit: (Map<String, Any?>) -> Unit) {
+        val form = makeFormGrid()
+        val cmbRole = JComboBox(arrayOf("Core", "Satellite", "Emergency Corpus Build", "Insurance Shield", "Aggressor", "Debt", "Other")).apply {
+            isEditable = true; selectedItem = sip.role
+        }
+        val txtCurSip = JTextField(sip.currentSip.toString())
+        val cmbCurStatus = JComboBox(arrayOf("Not Paid", "Paid", "Skipped")).apply { selectedItem = sip.currentStatus }
+        val txtNextSip = JTextField(sip.nextSip.toString())
+        val cmbNextStatus = JComboBox(arrayOf("Not Paid", "Paid", "Skipped")).apply { selectedItem = sip.nextStatus }
+        val accounts = (listOf("") + db.accounts.map { it.name }.filter { it.isNotBlank() }).toTypedArray()
+        val cmbBank = JComboBox(accounts).apply { isEditable = true; selectedItem = sip.bankAccount }
+        val cmbPlatform = JComboBox(arrayOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other")).apply {
+            isEditable = true; selectedItem = sip.platform
+        }
+
+        addRow(form, 0, "Fund Name", JLabel(sip.fundName).apply { foreground = ThemeColors.TEXT_PRIMARY })
+        addRow(form, 1, "Role", cmbRole)
+        addRow(form, 2, "Current SIP (₹)", txtCurSip)
+        addRow(form, 3, "Current Status", cmbCurStatus)
+        addRow(form, 4, "Next SIP (₹)", txtNextSip)
+        addRow(form, 5, "Next Status", cmbNextStatus)
+        addRow(form, 6, "Bank Account", cmbBank)
+        addRow(form, 7, "Platform", cmbPlatform)
+
+        showModernModal(parent, "Edit SIP", "Update SIP Tracer details for ${sip.fundName}", form, "Update SIP") {
+            onSubmit(mapOf(
+                "fundName" to sip.fundName,
+                "role" to (cmbRole.selectedItem?.toString() ?: sip.role),
+                "currentSip" to (txtCurSip.text.toDoubleOrNull() ?: sip.currentSip),
+                "currentStatus" to (cmbCurStatus.selectedItem?.toString() ?: sip.currentStatus),
+                "nextSip" to (txtNextSip.text.toDoubleOrNull() ?: sip.nextSip),
+                "nextStatus" to (cmbNextStatus.selectedItem?.toString() ?: sip.nextStatus),
+                "bankAccount" to (cmbBank.selectedItem?.toString() ?: sip.bankAccount),
+                "platform" to (cmbPlatform.selectedItem?.toString() ?: sip.platform)
+            ))
+            true
+        }
+    }
+
+    fun showAddCreditCard(parent: Component, onSubmit: (Map<String, Any?>) -> Unit) {
+        val form = makeFormGrid()
+        val txtName = JTextField()
+        val txtBilled = JTextField("0")
+        val txtUnbilled = JTextField("0")
+        val txtDue = JTextField(todayIst())
+        val cmbStatus = JComboBox(arrayOf("Unpaid", "Paid"))
+
+        addRow(form, 0, "Card Name", txtName)
+        addRow(form, 1, "Billed Amount (₹)", txtBilled)
+        addRow(form, 2, "Unbilled Amount (₹)", txtUnbilled)
+        addRow(form, 3, "Due Date (dd/MM/yyyy)", txtDue)
+        addRow(form, 4, "Status", cmbStatus)
+
+        showModernModal(parent, "Add Credit Card", "Add a new card to Credit Cards sheet", form, "Add Card") {
+            onSubmit(mapOf(
+                "cardName" to txtName.text.trim(),
+                "billedAmount" to (txtBilled.text.toDoubleOrNull() ?: 0.0),
+                "unbilledAmount" to (txtUnbilled.text.toDoubleOrNull() ?: 0.0),
+                "dueDate" to txtDue.text.trim(),
+                "status" to (cmbStatus.selectedItem?.toString() ?: "Unpaid")
+            ))
+            true
+        }
+    }
+
+    fun showEditCreditCard(parent: Component, card: DesktopCreditCard, onSubmit: (Map<String, Any?>) -> Unit) {
+        val form = makeFormGrid()
+        val txtBilled = JTextField(card.billedAmount.toString())
+        val txtDue = JTextField(card.formattedDueDate())
+
+        addRow(form, 0, "Card Name", JLabel(card.cardName).apply { foreground = ThemeColors.TEXT_PRIMARY })
+        addRow(form, 1, "Billed Amount (₹)", txtBilled)
+        addRow(form, 2, "Due Date (dd/MM/yyyy)", txtDue)
+
+        showModernModal(parent, "Edit Credit Card", "Update billed amount and due date", form, "Update Card") {
+            onSubmit(mapOf(
+                "cardName" to card.cardName,
+                "billedAmount" to (txtBilled.text.toDoubleOrNull() ?: card.billedAmount),
+                "dueDate" to txtDue.text.trim()
+            ))
+            true
+        }
+    }
+
+    private data class ContribRow(val combo: JComboBox<String>, val pctField: JTextField, val rowPanel: JPanel)
+
+    private fun showGoalForm(
+        parent: Component,
+        db: DesktopDatabase,
+        existing: DesktopGoal?,
+        onSubmit: (Map<String, Any?>) -> Unit
+    ) {
+        val isEdit = existing != null
+        val form = makeFormGrid()
+        val txtName = JTextField(existing?.name ?: "")
+        val txtTarget = JTextField(existing?.targetAmount?.toString() ?: "")
+        val txtCurrent = JTextField(existing?.currentAmount?.toString() ?: "0")
+
+        val isInitiallyManual = existing == null || existing.contributionJson.isBlank() || existing.contributionJson.trim() == "{}"
+        val cmbMode = JComboBox(arrayOf("Dynamic Asset Contributions", "Manual Tracking")).apply {
+            selectedIndex = if (isInitiallyManual) 1 else 0
+        }
+
+        val accountNames = db.accounts.map { it.name }.filter { it.isNotBlank() }.distinct().toTypedArray()
+        val mfNames = db.holdings.map { it.savingsType.ifBlank { it.subCategory }.ifBlank { it.category } }
+            .filter { it.isNotBlank() }.distinct().ifEmpty {
+                listOf("Mutual Fund", "Kuvera Surplus(Family)", "Family Mutual Fund", "Credit Mutual Fund", "Emergency Mutual Fund")
+            }.toTypedArray()
+
+        val accRows = mutableListOf<ContribRow>()
+        val mfRows = mutableListOf<ContribRow>()
+
+        val accListPanel = JPanel().apply { layout = BoxLayout(this, BoxLayout.Y_AXIS); isOpaque = false }
+        val mfListPanel = JPanel().apply { layout = BoxLayout(this, BoxLayout.Y_AXIS); isOpaque = false }
+
+        fun addContribRow(
+            container: JPanel,
+            rows: MutableList<ContribRow>,
+            options: Array<String>,
+            selectedVal: String? = null,
+            pctVal: String = "50"
+        ) {
+            val rowPanel = JPanel(FlowLayout(FlowLayout.LEFT, 6, 3)).apply { isOpaque = false }
+            val cmb = JComboBox(options).apply {
+                preferredSize = Dimension(190, 30)
+                background = Color(0x0F, 0x17, 0x2A)
+                foreground = ThemeColors.TEXT_PRIMARY
+                if (selectedVal != null) selectedItem = selectedVal
+            }
+            val pct = JTextField(pctVal).apply {
+                preferredSize = Dimension(64, 30)
+                background = Color(0x0F, 0x17, 0x2A)
+                foreground = ThemeColors.TEXT_PRIMARY
+            }
+            val btnRm = FluidPillButton("✕").apply {
+                preferredSize = Dimension(42, 30)
+            }
+            val holder = ContribRow(cmb, pct, rowPanel)
+            btnRm.addActionListener {
+                rows.remove(holder)
+                container.remove(rowPanel)
+                container.revalidate()
+                container.repaint()
+            }
+            rowPanel.add(cmb)
+            rowPanel.add(pct)
+            rowPanel.add(JLabel("%").apply { foreground = ThemeColors.TEXT_SECONDARY })
+            rowPanel.add(btnRm)
+            rows.add(holder)
+            container.add(rowPanel)
+            container.revalidate()
+            container.repaint()
+        }
+
+        // Pre-populate existing contributions when editing
+        if (existing != null && !isInitiallyManual) {
+            try {
+                val obj = JsonParser.parseString(existing.contributionJson).asJsonObject
+                if (obj.has("accounts") && obj.get("accounts").isJsonObject) {
+                    obj.getAsJsonObject("accounts").entrySet().forEach { (k, v) ->
+                        val pctStr = String.format(Locale.US, "%.0f", v.asDouble * 100.0)
+                        addContribRow(accListPanel, accRows, accountNames, k, pctStr)
+                    }
+                }
+                val mfKey = if (obj.has("mutual_funds")) "mutual_funds" else "mutualFunds"
+                if (obj.has(mfKey) && obj.get(mfKey).isJsonArray) {
+                    obj.getAsJsonArray(mfKey).forEach { el ->
+                        val r = el.asJsonObject
+                        val v = r.get("value")?.asString ?: ""
+                        val p = (r.get("percentage")?.asDouble ?: 0.0) * 100.0
+                        addContribRow(mfListPanel, mfRows, mfNames, v, String.format(Locale.US, "%.0f", p))
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        val btnAddAcc = FluidPillButton("+ Account %").apply {
+            addActionListener {
+                if (accountNames.isNotEmpty()) addContribRow(accListPanel, accRows, accountNames)
+            }
+        }
+        val btnAddMf = FluidPillButton("+ Mutual Fund %").apply {
+            addActionListener {
+                if (mfNames.isNotEmpty()) addContribRow(mfListPanel, mfRows, mfNames)
+            }
+        }
+
+        val contribSection = JPanel().apply {
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            isOpaque = false
+            add(JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
+                isOpaque = false
+                add(JLabel("Linked Bank Accounts").apply { foreground = ThemeColors.MINT; font = Font("Segoe UI", Font.BOLD, 12) })
+                add(btnAddAcc)
+            })
+            add(accListPanel)
+            add(Box.createVerticalStrut(6))
+            add(JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
+                isOpaque = false
+                add(JLabel("Linked Mutual Funds").apply { foreground = ThemeColors.SKY; font = Font("Segoe UI", Font.BOLD, 12) })
+                add(btnAddMf)
+            })
+            add(mfListPanel)
+        }
+
+        fun updateModeVisibility() {
+            val dynamic = cmbMode.selectedIndex == 0
+            contribSection.isVisible = dynamic
+            txtCurrent.isEnabled = !dynamic
+        }
+        cmbMode.addActionListener { updateModeVisibility() }
+        updateModeVisibility()
+
+        addRow(form, 0, "Goal Name", txtName)
+        addRow(form, 1, "Target Amount (₹)", txtTarget)
+        addRow(form, 2, "Tracking Mode", cmbMode)
+        addRow(form, 3, "Manual Current (₹)", txtCurrent)
+
+        val gbcContrib = GridBagConstraints().apply {
+            gridx = 0; gridy = 4; gridwidth = 2; fill = GridBagConstraints.HORIZONTAL
+            weightx = 1.0; insets = Insets(8, 4, 4, 4)
+        }
+        form.add(contribSection, gbcContrib)
+
+        val title = if (isEdit) "Edit Financial Goal" else "Add Financial Goal"
+        val sub = if (isEdit) "Update target or linked asset contributions" else "Link bank accounts & mutual funds or track manually"
+        showModernModal(parent, title, sub, form, if (isEdit) "Update Goal" else "Add Goal") {
+            val name = txtName.text.trim()
+            if (name.isBlank()) {
+                JOptionPane.showMessageDialog(parent, "Goal name is required.")
+                return@showModernModal false
+            }
+            var contribJson = "{}"
+            if (cmbMode.selectedIndex == 0) {
+                val root = JsonObject()
+                val accObj = JsonObject()
+                accRows.forEach { r ->
+                    val k = r.combo.selectedItem?.toString()?.trim() ?: ""
+                    val p = r.pctField.text.trim().toDoubleOrNull() ?: 0.0
+                    if (k.isNotBlank() && p > 0) accObj.addProperty(k, p / 100.0)
+                }
+                val mfArr = JsonArray()
+                mfRows.forEach { r ->
+                    val v = r.combo.selectedItem?.toString()?.trim() ?: ""
+                    val p = r.pctField.text.trim().toDoubleOrNull() ?: 0.0
+                    if (v.isNotBlank() && p > 0) {
+                        mfArr.add(JsonObject().apply {
+                            addProperty("column", "catgory")
+                            addProperty("value", v)
+                            addProperty("percentage", p / 100.0)
+                        })
+                    }
+                }
+                if (accObj.size() > 0) root.add("accounts", accObj)
+                if (mfArr.size() > 0) root.add("mutual_funds", mfArr)
+                contribJson = root.toString()
+            }
+            onSubmit(mapOf(
+                "name" to name,
+                "targetAmount" to (txtTarget.text.toDoubleOrNull() ?: 0.0),
+                "currentAmount" to (txtCurrent.text.toDoubleOrNull() ?: 0.0),
+                "contributionJson" to contribJson
+            ))
+            true
+        }
+    }
+
+    fun showAddGoal(parent: Component, db: DesktopDatabase, onSubmit: (Map<String, Any?>) -> Unit) =
+        showGoalForm(parent, db, null, onSubmit)
+
+    fun showEditGoal(parent: Component, db: DesktopDatabase, goal: DesktopGoal, onSubmit: (Map<String, Any?>) -> Unit) =
+        showGoalForm(parent, db, goal, onSubmit)
+
+    fun showAddPolicy(parent: Component, onSubmit: (Map<String, Any?>) -> Unit) {
+        val form = makeFormGrid()
+        val txtNum = JTextField()
+        val cmbSub = JComboBox(arrayOf("LIC", "Tata AIA", "Health Insurance", "Term Insurance", "Other")).apply { isEditable = true }
+        val txtPrem = JTextField()
+        val txtDue = JTextField(todayIst())
+        val txtSum = JTextField("0")
+
+        addRow(form, 0, "Policy Number", txtNum)
+        addRow(form, 1, "Sub-Category", cmbSub)
+        addRow(form, 2, "Premium Amount (₹)", txtPrem)
+        addRow(form, 3, "Due Date (dd/MM/yyyy)", txtDue)
+        addRow(form, 4, "Sum Assured (₹)", txtSum)
+
+        showModernModal(parent, "Add Insurance Policy", "Add policy to LIC AND TATA AIA sheet", form, "Add Policy") {
+            onSubmit(mapOf(
+                "policyNumber" to txtNum.text.trim(),
+                "subCategory" to (cmbSub.selectedItem?.toString() ?: "LIC"),
+                "premiumAmount" to (txtPrem.text.toDoubleOrNull() ?: 0.0),
+                "dueDate" to txtDue.text.trim(),
+                "sumAssured" to (txtSum.text.toDoubleOrNull() ?: 0.0)
+            ))
+            true
+        }
+    }
+
+    fun showEditPolicy(parent: Component, pol: DesktopInsurance, onSubmit: (Map<String, Any?>) -> Unit) {
+        val form = makeFormGrid()
+        val txtLastPaid = JTextField(pol.formattedLastPaid())
+        val txtDue = JTextField(pol.formattedDueDate())
+        val txtRem = JTextField(pol.installmentsRemaining)
+
+        addRow(form, 0, "Policy #", JLabel(pol.policyNumber).apply { foreground = ThemeColors.TEXT_PRIMARY })
+        addRow(form, 1, "Last Paid (dd/MM/yyyy)", txtLastPaid)
+        addRow(form, 2, "Due Date (dd/MM/yyyy)", txtDue)
+        addRow(form, 3, "Installments Remaining", txtRem)
+
+        showModernModal(parent, "Edit Insurance Policy", "Update payment dates and remaining installments", form, "Update Policy") {
+            onSubmit(mapOf(
+                "policyNumber" to pol.policyNumber,
+                "lastPaid" to txtLastPaid.text.trim(),
+                "dueDate" to txtDue.text.trim(),
+                "installmentsRemaining" to txtRem.text.trim()
+            ))
+            true
+        }
+    }
+}

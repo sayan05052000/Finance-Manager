@@ -66,8 +66,23 @@ function getFullDatabase(ss) {
   };
 }
 
+/**
+ * Optional server-side API secret verification.
+ * Set Script Property 'API_SECRET' in Apps Script Project Settings to enforce authentication.
+ */
+function verifyApiSecret(e, bodyData) {
+  const configuredSecret = PropertiesService.getScriptProperties().getProperty('API_SECRET');
+  if (!configuredSecret) return true;
+  const paramSecret = e && e.parameter && e.parameter.apiSecret;
+  const bodySecret = bodyData && bodyData.apiSecret;
+  return paramSecret === configuredSecret || bodySecret === configuredSecret;
+}
+
 function doGet(e) {
   try {
+    if (!verifyApiSecret(e, null)) {
+      return jsonResponse({ status: 'error', message: 'Unauthorized: invalid API secret' });
+    }
     const action = (e && e.parameter && e.parameter.action) || 'all';
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -134,8 +149,17 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  const lock = LockService.getScriptLock();
+  let hasLock = false;
   try {
     const data = JSON.parse(e.postData.contents || '{}');
+    if (!verifyApiSecret(e, data)) {
+      return jsonResponse({ status: 'error', message: 'Unauthorized: invalid API secret' });
+    }
+    hasLock = lock.tryLock(30000);
+    if (!hasLock) {
+      return jsonResponse({ status: 'error', message: 'Server busy: could not acquire lock, please retry' });
+    }
     const action = data.action || (e.parameter && e.parameter.action);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -972,6 +996,12 @@ function doPost(e) {
     return jsonResponse({ status: 'error', message: 'Unsupported POST action' });
   } catch (err) {
     return jsonResponse({ status: 'error', message: err.toString() });
+  } finally {
+    if (hasLock) {
+      try {
+        lock.releaseLock();
+      } catch (ignored) {}
+    }
   }
 }
 

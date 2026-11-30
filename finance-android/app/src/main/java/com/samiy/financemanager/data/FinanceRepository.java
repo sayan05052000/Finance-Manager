@@ -13,7 +13,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.lang.reflect.Type;
 import com.google.gson.JsonDeserializationContext;
+import com.samiy.financemanager.BuildConfig;
 import com.samiy.financemanager.auth.GoogleAuthManager;
+import com.samiy.financemanager.data.local.OfflineSyncBridge;
 import com.samiy.financemanager.data.model.CategoryItem;
 import com.samiy.financemanager.data.model.CurrentCycle;
 import com.samiy.financemanager.data.model.FinanceDatabase;
@@ -49,7 +51,7 @@ import java.util.concurrent.Executors;
 
 public class FinanceRepository {
     private static final String TAG = "FinanceRepository";
-    public static final String GAS_URL = "https://script.google.com/macros/s/AKfycbxf7IJ4H37TBhZBl4Jids7zZnZ-lJYW2gfu1fRH4nwgTdHvamO2uKklCbw75dzaMXQq/exec";
+    public static final String GAS_URL = BuildConfig.GAS_URL;
 
     private static FinanceRepository instance;
     private final Context context;
@@ -185,6 +187,7 @@ public class FinanceRepository {
             try (FileOutputStream fos = new FileOutputStream(cacheFile)) {
                 fos.write(json.getBytes(StandardCharsets.UTF_8));
             }
+            OfflineSyncBridge.mirrorTransactionsToRoom(context, database.transactions);
         } catch (Exception e) {
             Log.e(TAG, "Error saving local cache", e);
         }
@@ -289,6 +292,10 @@ public class FinanceRepository {
      * and notifies listeners.
      */
     public FinanceDatabase performSyncInternal() throws Exception {
+        OfflineSyncBridge.flushPendingMutations(context, payloadJson -> {
+            String resp = executeHttpPost(GAS_URL, payloadJson);
+            checkJsonResponseForError(resp);
+        });
         long ts = System.currentTimeMillis();
 
         String nonce = UUID.randomUUID().toString().substring(0, 8);
@@ -319,7 +326,13 @@ public class FinanceRepository {
      * and returns the synced database.
      */
     private FinanceDatabase executePostAndSync(String jsonBody) throws Exception {
-        String resp = executeHttpPost(GAS_URL, jsonBody);
+        String resp;
+        try {
+            resp = executeHttpPost(GAS_URL, jsonBody);
+        } catch (java.io.IOException ioEx) {
+            OfflineSyncBridge.queueOfflineMutation(context, "postMutation", jsonBody);
+            throw new Exception("Saved offline — will auto-sync when online", ioEx);
+        }
         checkJsonResponseForError(resp);
         if (resp != null && !resp.trim().isEmpty()) {
             try {

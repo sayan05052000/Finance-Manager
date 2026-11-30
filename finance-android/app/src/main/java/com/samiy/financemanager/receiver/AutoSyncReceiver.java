@@ -35,20 +35,23 @@ public class AutoSyncReceiver extends BroadcastReceiver {
             return;
         }
 
-        Log.d(TAG, "Executing 10-minute background sync with Google Sheets...");
+        Log.d(TAG, "Executing background sync with Google Sheets...");
+        final PendingResult pendingResult = goAsync();
         FinanceRepository repository = FinanceRepository.getInstance(context);
         repository.syncWithGoogleSheets(new FinanceRepository.DataCallback() {
             @Override
             public void onLoaded(FinanceDatabase database) {
-                Log.d(TAG, "10-minute background sync completed successfully.");
+                Log.d(TAG, "Background sync completed successfully.");
                 if (database != null) {
                     ReminderNotificationManager.checkAndSendReminders(context, database);
                 }
+                if (pendingResult != null) pendingResult.finish();
             }
 
             @Override
             public void onError(String error) {
-                Log.w(TAG, "10-minute background sync failed: " + error);
+                Log.w(TAG, "Background sync failed: " + error);
+                if (pendingResult != null) pendingResult.finish();
             }
         });
     }

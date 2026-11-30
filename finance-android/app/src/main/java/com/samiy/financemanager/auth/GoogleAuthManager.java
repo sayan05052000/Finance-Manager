@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.util.Log;
 
+import com.samiy.financemanager.BuildConfig;
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
@@ -18,7 +19,7 @@ import java.util.List;
 
 public class GoogleAuthManager {
     public static final int RC_SIGN_IN = 9001;
-    public static final String AUTHORIZED_EMAIL = "samiyasti@gmail.com";
+    public static final String AUTHORIZED_EMAIL = BuildConfig.AUTHORIZED_EMAIL;
 
     private static GoogleAuthManager instance;
     private final Context context;
