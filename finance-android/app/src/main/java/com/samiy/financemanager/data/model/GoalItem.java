@@ -28,6 +28,12 @@ public class GoalItem implements Serializable {
     @SerializedName("contributionJson")
     public String contributionJson = "{}";
 
+    @SerializedName("syncId")
+    public String syncId = "";
+
+    @SerializedName("syncUpdatedAt")
+    public String syncUpdatedAt = "";
+
     public GoalItem() {}
 
     public GoalItem(String name, double targetAmount, double currentAmount, double achievedPercent, double savingAllocationPercent) {

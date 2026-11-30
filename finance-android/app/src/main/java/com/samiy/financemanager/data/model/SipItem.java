@@ -34,6 +34,12 @@ public class SipItem implements Serializable {
     @SerializedName("platform")
     public String platform = "";
 
+    @SerializedName("syncId")
+    public String syncId = "";
+
+    @SerializedName("syncUpdatedAt")
+    public String syncUpdatedAt = "";
+
     public SipItem() {}
 
     public SipItem copy() {

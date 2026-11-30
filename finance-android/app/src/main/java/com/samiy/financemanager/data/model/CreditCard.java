@@ -27,6 +27,12 @@ public class CreditCard implements Serializable {
     @SerializedName("status")
     public String status = "Unpaid";
 
+    @SerializedName("syncId")
+    public String syncId = "";
+
+    @SerializedName("syncUpdatedAt")
+    public String syncUpdatedAt = "";
+
     public CreditCard() {}
 
     public CreditCard(int id, String cardName, double billedAmount, double unbilledAmount, String dueDate, String lastPaid, String status) {

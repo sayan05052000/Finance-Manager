@@ -1,19 +1,992 @@
+// ============================================================================
+// SECTION 1: Core Automation & Transactions Processing
+// ============================================================================
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April",
+  "May", "June", "July", "August",
+  "September", "October", "November", "December"
+];
+
+function processTransactionsRows() {
+  SpreadsheetApp.flush();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('Transactions');
+  const budgetSheet = ss.getSheetByName('Budget');
+  if (!sheet || !budgetSheet) {
+    console.warn('processTransactionsRows: "Transactions" or "Budget" sheet not found.');
+    return;
+  }
+
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 13) return;
+
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  let markerCol = headers.findIndex(h => {
+    const s = String(h || '').toLowerCase().trim();
+    return s.includes('scanned') || s.includes('budget analisys') || s.includes('budget analysis');
+  }) + 1;
+  if (markerCol < 1) {
+    markerCol = lastCol;
+  }
+
+  const dateColIdx = 0; // Column A (1-based: 1)
+  const creditColIdx = 1; // Column B (1-based: 2)
+  const yearColIdx = 10; // Column K (1-based: 11)
+  const monthColIdx = 11; // Column L (1-based: 12)
+  const debitNoSignColIdx = 12; // Column M (1-based: 13)
+  const markerColIdx = markerCol - 1;
+
+  const transactions = sheet.getRange(1, 1, lastRow, Math.max(13, markerCol)).getValues();
+  const budgetData = budgetSheet.getDataRange().getValues();
+
+  // Build O(1) lookup set of existing Year-Month keys in Budget
+  const existingBudgetKeys = new Set();
+  for (let j = 1; j < budgetData.length; j++) {
+    const bYear = budgetData[j][0];
+    const bMonth = budgetData[j][2];
+    if (bYear !== "" && bMonth !== "") {
+      existingBudgetKeys.add(bYear + "-" + bMonth);
+    }
+  }
+
+  const yearUpdates = [];
+  const monthUpdates = [];
+  const markerUpdates = [];
+  const creditUpdates = [];
+  const debitUpdates = [];
+  const newBudgetRows = [];
+  const transactionKeys = new Set();
+
+  let hasProcessedUpdates = false;
+  let hasCreditUpdates = false;
+  let hasDebitUpdates = false;
+
+  for (let i = 1; i < transactions.length; i++) {
+    const row = transactions[i];
+    const dateValue = row[dateColIdx];
+    const processed = row[markerColIdx];
+
+    if (dateValue && !processed) {
+      const date = dateValue instanceof Date ? dateValue : new Date(dateValue);
+      if (!isNaN(date.getTime())) {
+        let monthFinal = date.getMonth() + 1;
+        let yearFinal = date.getFullYear();
+
+        if (date.getDate() <= 5) {
+          if (monthFinal === 1) {
+            monthFinal = 12;
+            yearFinal -= 1;
+          } else {
+            monthFinal -= 1;
+          }
+        }
+
+        const key = yearFinal + "-" + monthFinal;
+        if (!existingBudgetKeys.has(key)) {
+          existingBudgetKeys.add(key);
+          newBudgetRows.push([yearFinal, getMonthName(monthFinal), monthFinal, 51400]);
+        }
+
+        row[yearColIdx] = yearFinal;
+        row[monthColIdx] = monthFinal;
+        row[markerColIdx] = "Done";
+        hasProcessedUpdates = true;
+      }
+    }
+
+    if (dateValue && row[yearColIdx] !== "" && row[monthColIdx] !== "") {
+      transactionKeys.add(row[yearColIdx] + "-" + row[monthColIdx]);
+    }
+
+    yearUpdates.push([row[yearColIdx]]);
+    monthUpdates.push([row[monthColIdx]]);
+    markerUpdates.push([row[markerColIdx]]);
+
+    let creditVal = row[creditColIdx];
+    if (creditVal === "" || creditVal == null) {
+      creditVal = 0;
+      hasCreditUpdates = true;
+    }
+    creditUpdates.push([creditVal]);
+
+    let debitVal = row[debitNoSignColIdx];
+    if (debitVal === "" || debitVal == null) {
+      debitVal = 0;
+      hasDebitUpdates = true;
+    }
+    debitUpdates.push([debitVal]);
+  }
+
+  const numDataRows = transactions.length - 1;
+  if (hasProcessedUpdates) {
+    sheet.getRange(2, 11, numDataRows, 1).setValues(yearUpdates);
+    sheet.getRange(2, 12, numDataRows, 1).setValues(monthUpdates);
+    sheet.getRange(2, markerCol, numDataRows, 1).setValues(markerUpdates);
+  }
+  if (hasCreditUpdates) {
+    sheet.getRange(2, 2, numDataRows, 1).setValues(creditUpdates);
+  }
+  if (hasDebitUpdates) {
+    sheet.getRange(2, 13, numDataRows, 1).setValues(debitUpdates);
+  }
+
+  if (newBudgetRows.length > 0) {
+    const budgetLastRow = budgetSheet.getLastRow();
+    budgetSheet.getRange(budgetLastRow + 1, 1, newBudgetRows.length, 4).setValues(newBudgetRows);
+  }
+
+  // Delete orphaned Budget rows backwards to avoid row-index shifting
+  for (let i = budgetData.length - 1; i >= 1; i--) {
+    const key = budgetData[i][0] + "-" + budgetData[i][2];
+    if (!transactionKeys.has(key)) {
+      budgetSheet.deleteRow(i + 1);
+    }
+  }
+
+  calculateRemainders();
+  updateGoalsOccurredTillDate();
+  SpreadsheetApp.flush();
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Finance Automation')
+    .addItem('Recalculate Remainder', 'calculateRemainders')
+    .addItem('Process All Transactions', 'processTransactionsRows')
+    .addItem('Sort Transactions', 'sortTransactionsByDateAsc')
+    .addItem('Update Goals Occurred Till Date', 'updateGoalsOccurredTillDate')
+    .addItem('Process All Mututal FUnd Transactions', 'processMutualFunds')
+    .addToUi();
+}
+
+function updateCosting() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Expense Tracker');
+  if (!sheet) return;
+  updateCurrentMonthCosting(sheet);
+  if (new Date().getDate() === 5) {
+    updatePreviousMonthsCost(sheet);
+  }
+}
+
+function updateCurrentMonthCosting(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  const amountValues = sheet.getRange(2, 4, lastRow - 1, 1).getValues();
+  sheet.getRange(2, 10, lastRow - 1, 1).setValues(amountValues);
+}
+
+function updatePreviousMonthsCost(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  const currMonthValues = sheet.getRange(2, 10, lastRow - 1, 1).getValues();
+  sheet.getRange(2, 8, lastRow - 1, 1).setValues(currMonthValues);
+}
+
+function updateMonthYearColumn() {
+  if (new Date().getDate() !== 6) return;
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Expense Tracker');
+  if (!sheet) return;
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+
+  const currMonthYearValues = sheet.getRange(2, 5, lastRow - 1, 2).getValues();
+  const monthArray = [];
+  const yearArray = [];
+
+  for (let i = 0; i < currMonthYearValues.length; i++) {
+    const currYear = currMonthYearValues[i][0];
+    const currMonth = currMonthYearValues[i][1];
+    if (currMonth != 12) {
+      monthArray.push([currMonth + 1]);
+      yearArray.push([currYear]);
+    } else {
+      monthArray.push([1]);
+      yearArray.push([currYear + 1]);
+    }
+  }
+
+  sheet.getRange(2, 5, lastRow - 1, 1).setValues(yearArray);
+  sheet.getRange(2, 6, lastRow - 1, 1).setValues(monthArray);
+}
+
+function createExactTimeTrigger() {
+  const existingHandlers = new Set(
+    ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction())
+  );
+
+  if (!existingHandlers.has('updateCosting')) {
+    ScriptApp.newTrigger('updateCosting')
+      .timeBased()
+      .atHour(23)
+      .nearMinute(59)
+      .everyDays(1)
+      .create();
+  }
+
+  if (!existingHandlers.has('updateMonthYearColumn')) {
+    ScriptApp.newTrigger('updateMonthYearColumn')
+      .timeBased()
+      .atHour(0)
+      .nearMinute(1)
+      .everyDays(1)
+      .create();
+  }
+}
+
+function getMonthName(monthNumber) {
+  return MONTH_NAMES[monthNumber - 1];
+}
+
+function sortTransactionsByDateAsc() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Transactions");
+  if (!sheet) return;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  const range = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn());
+  range.sort({ column: 1, ascending: true });
+}
+
+function calculateDailyInterest() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const loanSheet = ss.getSheetByName('Current Loan OutStanding');
+  const transSheet = ss.getSheetByName('Transactions');
+
+  if (!loanSheet || !transSheet) {
+    console.warn("One or more sheets not found.");
+    return;
+  }
+
+  const loanData = loanSheet.getDataRange().getValues();
+  const today = new Date();
+  const dateStr = `${today.getDate()}/${today.getMonth() + 1}/${today.getFullYear()}`;
+  const syncTimestamp = today.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const newRows = [];
+
+  for (let i = 1; i < loanData.length; i++) {
+    const accountName = loanData[i][0];
+    const balance = loanData[i][1];
+    const interestRate = loanData[i][2] / 100;
+
+    if (balance < 0 && interestRate > 0) {
+      const interestAmount = +(Math.abs(balance) * interestRate / 365).toFixed(2);
+      newRows.push([
+        dateStr,           // Date
+        "",                // Credit
+        "",                // Debit
+        "",                // NET
+        "",                // Remainder
+        "Interest",        // Sub Category
+        "Do not Consider", // Type
+        accountName,       // Loans
+        "",                // Account
+        "",                // Category
+        "",                // Year
+        "",                // Month
+        interestAmount,    // Debit without Sign
+        "",                // Tagged Credit Card
+        "FALSE",           // Is effecting unbilled amount
+        "",                // Scanned For Budget Analisys
+        Utilities.getUuid(), // Sync ID
+        syncTimestamp      // Sync Updated At
+      ]);
+      console.log("Queued interest for " + accountName + ": " + interestAmount);
+    }
+  }
+
+  if (newRows.length > 0) {
+    const startRow = transSheet.getLastRow() + 1;
+    transSheet.getRange(startRow, 1, newRows.length, newRows[0].length).setValues(newRows);
+  }
+}
+
+// ============================================================================
+// SECTION 2: Mutual Funds & AMFI NAV Processing
+// ============================================================================
+
+function normalizeMfKey_(val) {
+  return String(val === null || val === undefined ? '' : val).trim().toLowerCase();
+}
+
+function doesHoldingMatchMfTx_(holdingRow, txRow, overrideSchemeName) {
+  const hCode = normalizeMfKey_(holdingRow[1]);
+  const tCode = normalizeMfKey_(txRow[17]);
+  if (hCode !== '' && tCode !== '' && hCode !== tCode) return false;
+  const hName = normalizeMfKey_(overrideSchemeName !== undefined ? overrideSchemeName : holdingRow[0]);
+  const tName = normalizeMfKey_(txRow[0]);
+  // Match by scheme code (preferred) or by scheme name (fallback when code is missing on either side)
+  const matchByCode = hCode !== '' && tCode !== '' && hCode === tCode;
+  const matchByName = hName !== '' && tName !== '' && hName === tName;
+  if (!matchByCode && !matchByName) return false;
+  // Remaining fields must agree regardless of which identity matched
+  return normalizeMfKey_(holdingRow[2]) === normalizeMfKey_(txRow[1]) &&
+    normalizeMfKey_(holdingRow[3]) === normalizeMfKey_(txRow[3]) &&
+    normalizeMfKey_(holdingRow[4]) === normalizeMfKey_(txRow[4]) &&
+    normalizeMfKey_(holdingRow[5]) === normalizeMfKey_(txRow[6]) &&
+    normalizeMfKey_(holdingRow[7]) === normalizeMfKey_(txRow[5]);
+}
+
+function writeMfHoldingValueColumns_(sheet, startRow, rows) {
+  if (!rows || rows.length === 0) return;
+  // Skip formula columns: A (1), C (3, Scheme Id =MAP), G (7, Savings Catgory =MAP), L:Q (12:17)
+  const colB = rows.map(r => [r[1]]);
+  const colsDtoF = rows.map(r => [r[3], r[4], r[5]]);
+  const colsHtoK = rows.map(r => [r[7], r[8], r[9], r[10]]);
+  sheet.getRange(startRow, 2, rows.length, 1).setValues(colB);
+  sheet.getRange(startRow, 4, rows.length, 3).setValues(colsDtoF);
+  sheet.getRange(startRow, 8, rows.length, 4).setValues(colsHtoK);
+}
+
+function processMutualFunds() {
+  SpreadsheetApp.flush();
+  applyXlookupFormula();
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mutualFundTransactions = ss.getSheetByName('Mutual Fund Transactions');
+  const mutualFundHoldings = ss.getSheetByName('Mutual Investment Holdings');
+  if (!mutualFundTransactions || !mutualFundHoldings) {
+    console.warn('processMutualFunds: Required sheet(s) not found.');
+    return;
+  }
+
+  const txValues = mutualFundTransactions.getDataRange().getValues();
+  if (txValues.length < 2) {
+    updateGoalsOccurredTillDate();
+    SpreadsheetApp.flush();
+    return;
+  }
+
+  const processedCol = txValues[0].findIndex(h => {
+    const lower = String(h || '').toLowerCase().trim();
+    return lower === 'processed' || lower === 'processed at sheet';
+  }) + 1;
+  if (processedCol < 1) {
+    console.warn('processMutualFunds: "Processed" header column not found; aborting to avoid overwriting Sync ID.');
+    return;
+  }
+  const processedColIdx = processedCol - 1;
+  const holdingsValues = mutualFundHoldings.getDataRange().getValues();
+
+  const existingHoldings = [];
+  for (let j = 1; j < holdingsValues.length; j++) {
+    existingHoldings.push({
+      row: holdingsValues[j],
+      sheetRow: j + 1,
+      modified: false,
+      deleted: false
+    });
+  }
+
+  const newHoldings = [];
+  let hasTxUpdates = false;
+  let hasHoldingsModified = false;
+
+  for (let i = 1; i < txValues.length; i++) {
+    const data = txValues[i];
+    const txUnits = Number(data[11]);
+    const txNav = Number(data[12]);
+    if (
+      data[7] !== '' &&
+      data[11] !== '' &&
+      !isNaN(txUnits) &&
+      Math.abs(txUnits) > 0.00001 &&
+      data[12] !== '' &&
+      !String(data[processedColIdx] || '').includes('Done')
+    ) {
+      data[processedColIdx] = 'Done';
+      hasTxUpdates = true;
+
+      const rawActual = Number(data[9]);
+      const rawAmount = Number(data[8]);
+      const txInvestedAmt = (!isNaN(rawActual) && rawActual > 0)
+        ? rawActual
+        : ((!isNaN(rawAmount) && rawAmount > 0) ? rawAmount : (txUnits * (!isNaN(txNav) ? txNav : 0)));
+
+      let matchedHolding = null;
+      for (let j = 0; j < existingHoldings.length; j++) {
+        const h = existingHoldings[j];
+        if (h.deleted) continue;
+        if (doesHoldingMatchMfTx_(h.row, data)) {
+          matchedHolding = h;
+          break;
+        }
+      }
+
+      if (!matchedHolding) {
+        for (let k = 0; k < newHoldings.length; k++) {
+          const nh = newHoldings[k];
+          if (nh.deleted) continue;
+          if (doesHoldingMatchMfTx_(nh.row, data, nh.schemeName)) {
+            matchedHolding = nh;
+            break;
+          }
+        }
+      }
+
+      if (matchedHolding) {
+        const holdingData = matchedHolding.row;
+        const holdingsToUpdate = (Number(holdingData[8]) || 0) + txUnits;
+        const investmentsToUpdate = txUnits > 0
+          ? (Number(holdingData[10]) || 0) + txInvestedAmt
+          : (Number(holdingData[10]) || 0) + txUnits * (Number(holdingData[9]) || 0);
+        const avgNavToUpdate = holdingsToUpdate > 0.0001 ? investmentsToUpdate / holdingsToUpdate : 0;
+
+        if (holdingsToUpdate > 0.0001) {
+          holdingData[8] = Number(holdingsToUpdate.toFixed(4));
+          holdingData[9] = Number(avgNavToUpdate.toFixed(4));
+          holdingData[10] = Number(investmentsToUpdate.toFixed(4));
+          matchedHolding.modified = true;
+          hasHoldingsModified = true;
+        } else {
+          matchedHolding.deleted = true;
+        }
+      } else if (txUnits > 0.0001) {
+        const avgNav = txInvestedAmt / txUnits;
+        newHoldings.push({
+          schemeName: data[0],
+          deleted: false,
+          modified: false,
+          row: [
+            '', data[17], data[1], data[3], data[4], data[6], '',
+            data[5],
+            Number(txUnits.toFixed(4)),
+            Number(avgNav.toFixed(4)),
+            Number(txInvestedAmt.toFixed(4))
+          ]
+        });
+      }
+    }
+  }
+
+  if (hasTxUpdates) {
+    const processedUpdates = txValues.slice(1).map(row => [row[processedColIdx]]);
+    mutualFundTransactions.getRange(2, processedCol, processedUpdates.length, 1).setValues(processedUpdates);
+  }
+
+  if (hasHoldingsModified && existingHoldings.length > 0) {
+    const holdingsUpdates = existingHoldings.map(h => [h.row[8], h.row[9], h.row[10]]);
+    mutualFundHoldings.getRange(2, 9, holdingsUpdates.length, 3).setValues(holdingsUpdates);
+  }
+
+  // Preserve Row 2 =MAP(...) formulas if Row 2 is among the exhausted holdings
+  const activeExistingCount = existingHoldings.filter(h => !h.deleted).length;
+  const row2MarkedDeleted = existingHoldings.length > 0 && existingHoldings[0].deleted;
+  const holdingsLastCol = Math.max(1, mutualFundHoldings.getLastColumn());
+  const row2Formulas = row2MarkedDeleted
+    ? mutualFundHoldings.getRange(2, 1, 1, holdingsLastCol).getFormulas()[0]
+    : null;
+
+  const activeNewRows = newHoldings.filter(h => !h.deleted).map(h => h.row);
+
+  if (activeExistingCount === 0 && existingHoldings.length > 0) {
+    // Delete rows 3..N backwards, keep Row 2 intact so =MAP(...) formulas survive
+    for (let j = existingHoldings.length - 1; j >= 1; j--) {
+      mutualFundHoldings.deleteRow(existingHoldings[j].sheetRow);
+    }
+    if (activeNewRows.length > 0) {
+      writeMfHoldingValueColumns_(mutualFundHoldings, 2, [activeNewRows[0]]);
+      if (holdingsLastCol >= 18) mutualFundHoldings.getRange(2, 18).clearContent();
+      if (activeNewRows.length > 1) {
+        writeMfHoldingValueColumns_(mutualFundHoldings, 3, activeNewRows.slice(1));
+      }
+    } else {
+      mutualFundHoldings.getRange(2, 2).clearContent();
+      mutualFundHoldings.getRange(2, 4, 1, 3).clearContent();
+      mutualFundHoldings.getRange(2, 8, 1, 4).clearContent();
+      if (holdingsLastCol >= 18) mutualFundHoldings.getRange(2, 18).clearContent();
+    }
+  } else {
+    // Delete exhausted holdings backwards to avoid row-index shifting
+    for (let j = existingHoldings.length - 1; j >= 0; j--) {
+      if (existingHoldings[j].deleted) {
+        mutualFundHoldings.deleteRow(existingHoldings[j].sheetRow);
+      }
+    }
+    if (row2MarkedDeleted && row2Formulas) {
+      for (let c = 0; c < row2Formulas.length; c++) {
+        if (row2Formulas[c]) {
+          mutualFundHoldings.getRange(2, c + 1).setFormula(row2Formulas[c]);
+        }
+      }
+    }
+    if (activeNewRows.length > 0) {
+      const startRow = Math.max(2, mutualFundHoldings.getLastRow() + 1);
+      writeMfHoldingValueColumns_(mutualFundHoldings, startRow, activeNewRows);
+    }
+  }
+
+  updateGoalsOccurredTillDate();
+  SpreadsheetApp.flush();
+}
+
+function applyXlookupFormula() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const transactionsSheet = ss.getSheetByName("Mutual Fund Transactions");
+  const navsSheet = ss.getSheetByName("All Nav");
+  if (!transactionsSheet || !navsSheet) return;
+
+  const lastTxRow = transactionsSheet.getLastRow();
+  const lastNavRow = navsSheet.getLastRow();
+  if (lastTxRow < 2 || lastNavRow < 2) return;
+
+  const lookupArrayCol = 1;
+  const returnArrayISINCol = 2;
+  const returnArrayNavCol = 3;
+  const outputISINCol = 2;
+  const outputNAVCol = 14;
+
+  const navsValues = navsSheet.getRange(2, 1, lastNavRow - 1, 3).getValues();
+  const navLookupMap = new Map();
+  const navLookupLowerMap = new Map();
+
+  for (let i = 0; i < navsValues.length; i++) {
+    const rawName = String(navsValues[i][lookupArrayCol - 1] || '').trim();
+    if (!rawName) continue;
+    const entry = {
+      isin: navsValues[i][returnArrayISINCol - 1],
+      nav: navsValues[i][returnArrayNavCol - 1]
+    };
+    if (!navLookupMap.has(rawName)) navLookupMap.set(rawName, entry);
+    const lowerName = rawName.toLowerCase();
+    if (!navLookupLowerMap.has(lowerName)) navLookupLowerMap.set(lowerName, entry);
+  }
+
+  const numTxRows = lastTxRow - 1;
+  const transactionSchemes = transactionsSheet.getRange(2, 1, numTxRows, 1).getValues();
+  const existingIsins = transactionsSheet.getRange(2, outputISINCol, numTxRows, 1).getValues();
+  const existingNavs = transactionsSheet.getRange(2, outputNAVCol, numTxRows, 1).getValues();
+  const isinResults = new Array(numTxRows);
+  const navResults = new Array(numTxRows);
+
+  for (let i = 0; i < numTxRows; i++) {
+    const schemeName = String(transactionSchemes[i][0] || '').trim();
+    const match = schemeName
+      ? (navLookupMap.get(schemeName) || navLookupLowerMap.get(schemeName.toLowerCase()))
+      : null;
+    isinResults[i] = [match && match.isin ? match.isin : existingIsins[i][0]];
+    navResults[i] = [match && match.nav !== '' && match.nav !== null && match.nav !== undefined ? match.nav : existingNavs[i][0]];
+  }
+
+  transactionsSheet.getRange(2, outputISINCol, numTxRows, 1).setValues(isinResults);
+  transactionsSheet.getRange(2, outputNAVCol, numTxRows, 1).setValues(navResults);
+}
+
+function updateAMFICache() {
+  const sheetName = "All Nav";
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mutualFundHoldingsSheet = ss.getSheetByName("Mutual Investment Holdings");
+  const TIMESTAMP = "Updated: " + new Date().toLocaleString();
+
+  const urls = [
+    "https://www.amfiindia.com/spages/NAVOpen.txt",
+    "https://www.amfiindia.com/spages/NAVAll.txt"
+  ];
+
+  let data = "";
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      const response = UrlFetchApp.fetch(urls[i], { muteHttpExceptions: true });
+      if (response.getResponseCode() === 200) {
+        const tempText = response.getContentText();
+        if (tempText.length > 300000) {
+          data = tempText;
+          Logger.log(`Successfully fetched data from: ${urls[i]}`);
+          break;
+        } else {
+          Logger.log(`URL ${urls[i]} returned a truncated file. Trying fallback...`);
+        }
+      }
+    } catch (e) {
+      Logger.log(`Fetch failed for ${urls[i]}: ${e.toString()}`);
+    }
+  }
+
+  if (data === "") {
+    Logger.log("Both AMFI URLs failed or returned broken data today.");
+    SpreadsheetApp.getUi().alert("Data fetch failed: Both AMFI URLs returned broken/empty data.");
+    return;
+  }
+
+  const amfiMap = new Map();
+  const rows = data.split('\n');
+
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i].trim();
+    if (row === "") continue;
+
+    const splitData = row.split(";");
+    if (splitData.length >= 8) {
+      const schemeCode = splitData[0].trim();
+      let navValue = parseFloat(splitData[4].trim());
+      if (isNaN(navValue)) navValue = splitData[6].trim();
+
+      amfiMap.set(schemeCode, {
+        schemeName: splitData[3].trim().toUpperCase(),
+        isin: splitData[1].trim(),
+        nav: navValue,
+        date: splitData[7].trim()
+      });
+    }
+  }
+
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    SpreadsheetApp.getUi().alert(`Sheet '${sheetName}' does not exist.`);
+    return;
+  }
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    Logger.log("No data rows found in sheet to update.");
+    return;
+  }
+
+  const sheetData = sheet.getRange(1, 1, lastRow, 6).getValues();
+  let updatedCount = 0;
+
+  for (let r = 1; r < sheetData.length; r++) {
+    const schemeCode = String(sheetData[r][5]).trim();
+
+    if (schemeCode && amfiMap.has(schemeCode)) {
+      const amfiData = amfiMap.get(schemeCode);
+
+      sheetData[r][0] = amfiData.schemeName;
+      sheetData[r][1] = amfiData.isin;
+      sheetData[r][2] = amfiData.nav;
+      sheetData[r][3] = amfiData.date;
+      sheetData[r][4] = TIMESTAMP;
+
+      updatedCount++;
+    }
+  }
+
+  snapshotPreviousNAV(mutualFundHoldingsSheet, amfiMap);
+
+  sheet.getRange(1, 1, sheetData.length, sheetData[0].length).setValues(sheetData);
+  Logger.log(`Successfully updated ${updatedCount} records in sheet '${sheetName}'.`);
+}
+
+function snapshotPreviousNAV(sheet, amfiMap) {
+  if (!sheet) return;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+
+  // Columns B through R (17 columns): B=0, I=7, L=10, N=12, R=16
+  const data = sheet.getRange(2, 2, lastRow - 1, 17).getValues();
+  const previousValues = new Array(data.length);
+  let hasChanges = false;
+
+  for (let i = 0; i < data.length; i++) {
+    const schemeCode = String(data[i][0]).trim();
+    const units = parseFloat(data[i][7]) || 0;
+    const currentNav = parseFloat(data[i][10]) || 0;
+    const currentValue = parseFloat(data[i][12]) || 0;
+    let prevValue = data[i][16];
+
+    if (prevValue === "" || prevValue === null || prevValue === 0) {
+      prevValue = currentValue;
+      hasChanges = true;
+    }
+
+    if (schemeCode && amfiMap.has(schemeCode)) {
+      const newNav = parseFloat(amfiMap.get(schemeCode).nav);
+
+      if (!isNaN(newNav) && !isNaN(currentNav) && Math.abs(newNav - currentNav) > 0.0001) {
+        prevValue = units > 0 && currentNav > 0
+          ? Math.floor(units * currentNav * 100) / 100
+          : currentValue;
+        hasChanges = true;
+      }
+    }
+
+    previousValues[i] = [prevValue];
+  }
+
+  if (hasChanges) {
+    Logger.log("Previous NAV values snapshot updated successfully.");
+    sheet.getRange(2, 18, lastRow - 1, 1).setValues(previousValues);
+  }
+}
+
+// ============================================================================
+// SECTION 3: Index Tracking & Crash Alerts
+// ============================================================================
+
+function checkMarketCrash() {
+  if (isNonWorkingDay(new Date())) {
+    console.log("It's a non-working day.");
+    return;
+  }
+
+  const sheetName = "Index";
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    console.warn(`checkMarketCrash: Sheet "${sheetName}" not found.`);
+    return;
+  }
+
+  // Batch-read D2:D4 (D2: Large Cap, D3: Mid Cap, D4: Small Cap) in one API call
+  const [[largeCapDrawdown], [midCapDrawdown], [smallCapDrawdown]] = sheet.getRange("D2:D4").getValues();
+
+  const rules = [
+    {
+      name: "Large Cap",
+      value: largeCapDrawdown,
+      threshold: -10,
+      subject: "🚨 RED ALERT: Large Cap Crash Detected!",
+      buildBody: (val) => `The Nifty 50 Index is currently down ${val.toFixed(2)}% from its 52-week high.\n\nACTION: Per your V2 Architecture, deploy this month's surplus into Parag Parikh Flexi Cap immediately.`
+    },
+    {
+      name: "Small Cap",
+      value: smallCapDrawdown,
+      threshold: -20,
+      subject: "🚨 RED ALERT: Small Cap Crash Detected!",
+      buildBody: (val) => `The BSE SmallCap Index is currently down ${val.toFixed(2)}% from its 52-week high.\n\nACTION: Per your V2 Architecture, deploy this month's surplus into Bandhan Small Cap immediately.`
+    },
+    {
+      name: "Mid Cap",
+      value: midCapDrawdown,
+      threshold: -15,
+      subject: "⚠️ YELLOW ALERT: Mid Cap Correction Detected",
+      buildBody: (val) => `The Nifty Midcap 150 is currently down ${val.toFixed(2)}% from its 52-week high.\n\nACTION: Per your V2 Architecture, deploy this month's surplus into Invesco Mid Cap.`
+    }
+  ];
+
+  const triggeredRules = rules.filter(
+    (rule) => typeof rule.value === "number" && !isNaN(rule.value) && rule.value <= rule.threshold
+  );
+
+  if (triggeredRules.length === 0) {
+    console.log("Markets are stable. No email sent.");
+    return;
+  }
+
+  const myEmail = Session.getActiveUser().getEmail() || Session.getEffectiveUser().getEmail();
+  if (!myEmail) {
+    console.warn("checkMarketCrash: Could not resolve recipient email address.");
+    return;
+  }
+
+  triggeredRules.forEach((rule) => {
+    MailApp.sendEmail({
+      to: myEmail,
+      subject: rule.subject,
+      body: rule.buildBody(rule.value)
+    });
+    console.log(`Crash alert email sent for ${rule.name}.`);
+  });
+}
+
+function isWeekend(date) {
+  const day = date.getDay();
+  return day === 0 || day === 6;
+}
+
+function isPublicHoliday(date, holidayCalendarId = 'en.indian#holiday@group.v.calendar.google.com') {
+  try {
+    const calendar = CalendarApp.getCalendarById(holidayCalendarId);
+    if (!calendar) return false;
+
+    return calendar.getEventsForDay(date).length > 0;
+  } catch (e) {
+    console.warn('Holiday check failed: ' + e.message);
+    return false;
+  }
+}
+
+function isNonWorkingDay(date = new Date()) {
+  return isWeekend(date) || isPublicHoliday(date);
+}
+
+// ============================================================================
+// SECTION 4: Goals Calculation
+// ============================================================================
+
 /**
- * Google Apps Script Web App for Finance Manager (Android & Web)
- * File: androidscript.gs
- *
- * Deploy as Web App:
- * 1. Open Google Sheet > Extensions > Apps Script.
- * 2. Paste this code into androidscript.gs (delete Code.gs if present).
- * 3. Click Deploy > New deployment (or Manage deployments > edit > New version).
- * 4. Execute as: "Me" | Who has access: "Anyone".
+ * Calculates and updates Column C ("Occured Till Date") in the "Goals" sheet
+ * based on JSON configuration in Column E.
  */
+function updateGoalsOccurredTillDate() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const goalsSheet = ss.getSheetByName("Goals");
+  const accountsSheet = ss.getSheetByName("Current Account Balance");
+  const mfSheet = ss.getSheetByName("Mutual Investment Holdings");
+
+  if (!goalsSheet || !accountsSheet || !mfSheet) {
+    console.warn("updateGoalsOccurredTillDate: One or more required sheets ('Goals', 'Current Account Balance', 'Mutual Investment Holdings') are missing.");
+    return;
+  }
+
+  const lastRow = goalsSheet.getLastRow();
+  if (lastRow < 2) return;
+
+  // 1. Build O(1) map of Account Balances
+  const accountBalances = new Map();
+  const accLastRow = accountsSheet.getLastRow();
+  if (accLastRow >= 2) {
+    const accData = accountsSheet.getRange(2, 1, accLastRow - 1, 2).getValues();
+    for (let r = 0; r < accData.length; r++) {
+      const accName = String(accData[r][0] || "").trim().toUpperCase();
+      if (accName) {
+        accountBalances.set(accName, parseFloat(accData[r][1]) || 0);
+      }
+    }
+  }
+
+  // 2. Read Mutual Investment Holdings headers and data
+  const mfLastRow = mfSheet.getLastRow();
+  const mfLastCol = mfSheet.getLastColumn();
+  if (mfLastRow < 1 || mfLastCol < 1) {
+    console.warn("updateGoalsOccurredTillDate: 'Mutual Investment Holdings' sheet is empty.");
+    return;
+  }
+
+  const mfData = mfSheet.getRange(1, 1, mfLastRow, mfLastCol).getValues();
+  const mfHeaderIndexMap = new Map();
+  for (let c = 0; c < mfData[0].length; c++) {
+    const header = String(mfData[0][c] || "").trim().toLowerCase();
+    if (header && !mfHeaderIndexMap.has(header)) {
+      mfHeaderIndexMap.set(header, c);
+    }
+  }
+
+  const currentValueColIdx = mfHeaderIndexMap.get("current value");
+  if (currentValueColIdx === undefined) {
+    console.warn("updateGoalsOccurredTillDate: 'Current Value' column not found in 'Mutual Investment Holdings'.");
+    return;
+  }
+
+  // Lazy cache: aggregates Current Value per column value once per referenced column
+  const mfSumsByCol = new Map();
+  const getMfColumnMap = (colIdx) => {
+    let colMap = mfSumsByCol.get(colIdx);
+    if (!colMap) {
+      colMap = new Map();
+      for (let m = 1; m < mfData.length; m++) {
+        const key = String(mfData[m][colIdx] || "").trim().toLowerCase();
+        const currentValue = parseFloat(mfData[m][currentValueColIdx]) || 0;
+        colMap.set(key, (colMap.get(key) || 0) + currentValue);
+      }
+      mfSumsByCol.set(colIdx, colMap);
+    }
+    return colMap;
+  };
+
+  // 3. Process Goals (Columns A to E: Name, Goal Amount, Occurred, Achieved, Contribution JSON)
+  const goalsValues = goalsSheet.getRange(2, 1, lastRow - 1, 5).getValues();
+  const updatedOccurredValues = new Array(goalsValues.length);
+  let hasChanges = false;
+
+  for (let i = 0; i < goalsValues.length; i++) {
+    const goalName = String(goalsValues[i][0] || "").trim();
+    const existingOccurred = goalsValues[i][2];
+    const rawJson = String(goalsValues[i][4] || "").trim();
+
+    if (!goalName) {
+      if (existingOccurred !== "") hasChanges = true;
+      updatedOccurredValues[i] = [""];
+      continue;
+    }
+
+    if (!rawJson) {
+      updatedOccurredValues[i] = [existingOccurred];
+      continue;
+    }
+
+    let config;
+    try {
+      config = JSON.parse(rawJson);
+    } catch (e) {
+      console.warn("JSON parse error for goal '" + goalName + "': " + e.message);
+      updatedOccurredValues[i] = [existingOccurred];
+      continue;
+    }
+
+    let totalOccurred = 0;
+
+    // --- A. Sum Account Balances ---
+    if (config.accounts && typeof config.accounts === "object") {
+      for (const [accountKey, weight] of Object.entries(config.accounts)) {
+        const cleanKey = String(accountKey).trim().toUpperCase();
+        const factor = parseFloat(weight) || 0;
+        if (factor !== 0 && accountBalances.has(cleanKey)) {
+          totalOccurred += accountBalances.get(cleanKey) * factor;
+        }
+      }
+    }
+
+    // --- B. Sum Mutual Fund Holdings via O(1) pre-aggregated lookup ---
+    if (Array.isArray(config.mutual_funds) && mfData.length > 1) {
+      for (const rule of config.mutual_funds) {
+        const targetColName = String(rule.column || "").trim().toLowerCase();
+        let targetColIdx = mfHeaderIndexMap.get(targetColName);
+        if (targetColIdx === undefined) {
+          // Alias map: normalise common misspellings and shorthand column names
+          // so Goals JSON can reference "savings type", "catgory", "category", etc.
+          const MF_COL_ALIASES = {
+            // Savings Type (col F) aliases — values like "Emergency Mutual Fund", "Credit Mutual Fund"
+            "savings type": "savings type",
+            "type": "savings type",
+            // Savings Catgory (col G) aliases — values like "Savings", "Family Credit Savings"
+            "savings catgory": "savings catgory",
+            "savings category": "savings catgory",
+            "catgory": "savings catgory",
+            "category": "savings catgory",
+            // Sub-category (col E) alias
+            "sub-category": "sub-category",
+            "subcategory": "sub-category",
+          };
+          const resolved = MF_COL_ALIASES[targetColName];
+          if (resolved) targetColIdx = mfHeaderIndexMap.get(resolved);
+        }
+        if (targetColIdx === undefined) continue;
+
+        const matchValue = String(rule.value || "").trim().toLowerCase();
+        const parsedPct = parseFloat(rule.percentage);
+        const factor = !isNaN(parsedPct) ? parsedPct : 1.0;
+
+        const colMap = getMfColumnMap(targetColIdx);
+        if (colMap.has(matchValue)) {
+          totalOccurred += colMap.get(matchValue) * factor;
+        } else if (targetColName === "catgory" || targetColName === "category") {
+          // Fallback to Savings Type when a "catgory" / "category" rule's value isn't in Savings Catgory
+          const fallbackColIdx = mfHeaderIndexMap.get("savings type");
+          if (fallbackColIdx !== undefined) {
+            const fallbackColMap = getMfColumnMap(fallbackColIdx);
+            if (fallbackColMap.has(matchValue)) {
+              totalOccurred += fallbackColMap.get(matchValue) * factor;
+            }
+          }
+        }
+      }
+    }
+
+    const roundedTotal = Math.round(totalOccurred * 100) / 100;
+    if (roundedTotal !== existingOccurred) hasChanges = true;
+    updatedOccurredValues[i] = [roundedTotal];
+  }
+
+  // 4. Write calculated values back to Column C only if any value changed
+  if (hasChanges) {
+    goalsSheet.getRange(2, 3, updatedOccurredValues.length, 1).setValues(updatedOccurredValues);
+  }
+}
+
+// ============================================================================
+// SECTION 5: Web App API & Sync Engine (Android & Web)
+// ============================================================================
+
+let _BATCH_DEFER_FLUSH = false;
 
 /**
  * Executes recalculation functions if present in the Apps Script project,
  * invalidates response cache, bumps DB revision, and flushes spreadsheet modifications.
  */
 function runCalculationScriptsAndFlush() {
+  if (_BATCH_DEFER_FLUSH) return;
   if (typeof processTransactionsRows === 'function') {
     try {
       // processTransactionsRows() already invokes calculateRemainders()
@@ -48,6 +1021,18 @@ function runCalculationScriptsAndFlush() {
 
 const DB_CACHE_PREFIX = 'fm_db_v1_';
 
+function getIsoTimestamp() {
+  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+function formatSyncUpdatedAt(val) {
+  if (!val) return '';
+  if (val instanceof Date) {
+    return val.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  }
+  return String(val).trim();
+}
+
 function getDbRevision() {
   try {
     const props = PropertiesService.getScriptProperties();
@@ -77,6 +1062,81 @@ function invalidateDbCacheAndBumpRevision() {
   } catch (e) {
     console.warn('Cache invalidation skipped: ' + e);
   }
+}
+
+function isValidSyncId(val) {
+  if (val === null || val === undefined) return false;
+  const s = String(val).trim();
+  return s.length >= 8 && s.toLowerCase() !== 'done';
+}
+
+function ensureSheetSyncIds(ss) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetNames = [
+    'Transactions',
+    'Credit Cards',
+    'Goals',
+    'SIP Tracer',
+    'LIC AND TATA AIA',
+    'Mutual Fund Transactions'
+  ];
+  const nowIso = getIsoTimestamp();
+  let modifiedAny = false;
+
+  for (let s = 0; s < sheetNames.length; s++) {
+    const sheet = ss.getSheetByName(sheetNames[s]);
+    if (!sheet) continue;
+    const lastRow = sheet.getLastRow();
+    const lastCol = sheet.getLastColumn();
+    if (lastRow < 2 || lastCol < 1) continue;
+
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    let colSyncId = -1;
+    let colSyncUpdatedAt = -1;
+    for (let c = 0; c < headers.length; c++) {
+      const h = String(headers[c] || '').toLowerCase().trim();
+      if (colSyncId === -1 && (h === 'sync id' || h === 'sync_id' || h === 'syncid')) colSyncId = c + 1;
+      else if (colSyncUpdatedAt === -1 && (h === 'sync updated at' || h === 'sync_updated_at' || h === 'syncupdatedat')) colSyncUpdatedAt = c + 1;
+    }
+    if (colSyncId === -1) continue;
+
+    const numRows = lastRow - 1;
+    const syncIdRange = sheet.getRange(2, colSyncId, numRows, 1);
+    const syncIds = syncIdRange.getValues();
+    let changedIds = false;
+    let updatedRange = null;
+    let updatedVals = null;
+    let changedUpdated = false;
+
+    if (colSyncUpdatedAt > 0) {
+      updatedRange = sheet.getRange(2, colSyncUpdatedAt, numRows, 1);
+      updatedVals = updatedRange.getValues();
+    }
+
+    for (let r = 0; r < numRows; r++) {
+      if (!isValidSyncId(syncIds[r][0])) {
+        syncIds[r][0] = Utilities.getUuid();
+        changedIds = true;
+        if (updatedVals) {
+          updatedVals[r][0] = nowIso;
+          changedUpdated = true;
+        }
+      } else if (updatedVals && (updatedVals[r][0] === '' || updatedVals[r][0] === null)) {
+        updatedVals[r][0] = nowIso;
+        changedUpdated = true;
+      }
+    }
+
+    if (changedIds) {
+      syncIdRange.setValues(syncIds);
+      modifiedAny = true;
+    }
+    if (changedUpdated && updatedRange) {
+      updatedRange.setValues(updatedVals);
+      modifiedAny = true;
+    }
+  }
+  if (modifiedAny) SpreadsheetApp.flush();
 }
 
 function getCachedOrFreshDatabase(ss, allowCache) {
@@ -109,6 +1169,7 @@ function getCachedOrFreshDatabase(ss, allowCache) {
     }
   }
 
+  ensureSheetSyncIds(ss);
   const db = getFullDatabase(ss);
   try {
     const raw = JSON.stringify(db);
@@ -134,6 +1195,7 @@ function getCachedOrFreshDatabase(ss, allowCache) {
  * Retrieves the full synchronized database across all sheets.
  */
 function getFullDatabase(ss) {
+  if (_BATCH_DEFER_FLUSH) return null;
   if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
   return {
     accounts: getAccounts(ss),
@@ -261,6 +1323,154 @@ function doPost(e) {
     const action = data.action || (e.parameter && e.parameter.action);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
+    if (action === 'batchPushAndPull') {
+      const dirtyTransactions = Array.isArray(data.dirtyTransactions) ? data.dirtyTransactions : [];
+      const tombstones = Array.isArray(data.tombstones) ? data.tombstones : [];
+      const rawActions = Array.isArray(data.rawActions) ? data.rawActions : [];
+      const force = data.force === true || data.force === '1';
+
+      if (dirtyTransactions.length === 0 && tombstones.length === 0 && rawActions.length === 0) {
+        const currentRev = getDbRevision();
+        if (!force && data.ifRevision && String(data.ifRevision) === String(currentRev)) {
+          return jsonResponse({ status: 'not_modified', revision: currentRev });
+        }
+        ensureSheetSyncIds(ss);
+        return jsonResponse({
+          status: 'success',
+          revision: getDbRevision(),
+          pushStats: { upserted: 0, deleted: 0, actions: 0 },
+          data: getCachedOrFreshDatabase(ss, !force)
+        });
+      }
+
+      let deletedCount = 0;
+      let upsertedCount = 0;
+      let actionsCount = 0;
+
+      try {
+        _BATCH_DEFER_FLUSH = true;
+
+        const txSheet = ss.getSheetByName('Transactions');
+        const txTombRows = [];
+        for (let i = 0; i < tombstones.length; i++) {
+          const tomb = tombstones[i] || {};
+          const entity = String(tomb.entityType || 'transaction').toLowerCase();
+          if (entity === 'goal') {
+            try {
+              dispatchDoPostAction(ss, 'deleteGoal', { name: tomb.name || tomb.syncId });
+              deletedCount++;
+            } catch (gErr) {
+              console.warn('Batch tombstone goal skipped: ' + gErr);
+            }
+          } else if (txSheet) {
+            const matchedRow = findTransactionRowBySyncIdOrId(txSheet, tomb.syncId, tomb.id);
+            if (matchedRow >= 2) {
+              txTombRows.push({ rowId: matchedRow, tomb: tomb });
+            }
+          }
+        }
+        txTombRows.sort((a, b) => b.rowId - a.rowId);
+        for (let i = 0; i < txTombRows.length; i++) {
+          try {
+            dispatchDoPostAction(ss, 'deleteTransaction', {
+              id: txTombRows[i].rowId,
+              syncId: txTombRows[i].tomb.syncId || '',
+              transaction: txTombRows[i].tomb
+            });
+            deletedCount++;
+          } catch (delErr) {
+            console.warn('Batch tombstone tx skipped: ' + delErr);
+          }
+        }
+
+        for (let i = 0; i < dirtyTransactions.length; i++) {
+          const tx = dirtyTransactions[i];
+          if (!tx) continue;
+          const existingRow = (txSheet && isValidSyncId(tx.syncId))
+            ? findTransactionRowBySyncIdOrId(txSheet, tx.syncId, 0) : -1;
+          if (existingRow >= 2 || (String(tx.op || '').toLowerCase() === 'edit' && Number(tx.id) >= 2)) {
+            dispatchDoPostAction(ss, 'editTransaction', { id: existingRow >= 2 ? existingRow : tx.id, syncId: tx.syncId, transaction: tx });
+          } else {
+            dispatchDoPostAction(ss, 'addTransaction', { transaction: tx });
+          }
+          upsertedCount++;
+        }
+
+        for (let i = 0; i < rawActions.length; i++) {
+          const rawItem = rawActions[i];
+          if (!rawItem || !rawItem.action) continue;
+          try {
+            dispatchDoPostAction(ss, rawItem.action, rawItem);
+            actionsCount++;
+          } catch (actErr) {
+            console.warn('Batch rawAction error (' + rawItem.action + '): ' + actErr);
+          }
+        }
+      } finally {
+        _BATCH_DEFER_FLUSH = false;
+      }
+
+      ensureSheetSyncIds(ss);
+      runCalculationScriptsAndFlush();
+      return jsonResponse({
+        status: 'success',
+        message: 'Batch push & pull complete',
+        revision: getDbRevision(),
+        pushStats: { upserted: upsertedCount, deleted: deletedCount, actions: actionsCount },
+        data: getFullDatabase(ss)
+      });
+    }
+
+    return dispatchDoPostAction(ss, action, data);
+  } catch (err) {
+    return jsonResponse({ status: 'error', message: err.toString() });
+  } finally {
+    _BATCH_DEFER_FLUSH = false;
+    if (hasLock) {
+      try {
+        lock.releaseLock();
+      } catch (ignored) {}
+    }
+  }
+}
+
+function resolveTransactionOffsetTarget(tx, forceUnbilledForDebit) {
+  if (forceUnbilledForDebit) return true;
+  if (tx && tx.isEffectingUnbilled !== undefined && tx.isEffectingUnbilled !== null && tx.isEffectingUnbilled !== '') {
+    return (tx.isEffectingUnbilled === true || String(tx.isEffectingUnbilled).toLowerCase().trim() === 'true');
+  }
+  if (tx && tx.ccOffsetTarget !== undefined && tx.ccOffsetTarget !== null && String(tx.ccOffsetTarget).trim() !== '') {
+    return (String(tx.ccOffsetTarget).toLowerCase().trim() !== 'billed');
+  }
+  return true;
+}
+
+function findTransactionRowBySyncIdOrId(sheet, syncId, fallbackId) {
+  if (!sheet) return -1;
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return -1;
+
+  if (isValidSyncId(syncId)) {
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const cols = findTransactionsColumnIndices(headers);
+    if (cols.colSyncId > 0) {
+      const target = String(syncId).trim();
+      const ids = sheet.getRange(2, cols.colSyncId, lastRow - 1, 1).getValues();
+      for (let i = ids.length - 1; i >= 0; i--) {
+        if (String(ids[i][0] || '').trim() === target) {
+          return i + 2;
+        }
+      }
+    }
+  }
+
+  const rowId = Number(fallbackId);
+  if (rowId >= 2 && rowId <= lastRow) return rowId;
+  return -1;
+}
+
+function dispatchDoPostAction(ss, action, data) {
     if (action === 'resync' || action === 'all') {
       runCalculationScriptsAndFlush();
       return jsonResponse({
@@ -282,8 +1492,15 @@ function doPost(e) {
       const loans = tx.loans || '';
       const account = tx.account || '';
 
+      if (isValidSyncId(tx.syncId)) {
+        const dupRow = findTransactionRowBySyncIdOrId(sheet, tx.syncId, 0);
+        if (dupRow >= 2) {
+          return dispatchDoPostAction(ss, 'editTransaction', { id: dupRow, syncId: tx.syncId, transaction: tx });
+        }
+      }
+
       const lastCol = sheet.getLastColumn();
-      const transHeaders = sheet.getRange(1, 1, 1, Math.max(15, lastCol)).getValues()[0];
+      const transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
       const cols = findTransactionsColumnIndices(transHeaders);
 
       let ccCtx = null;
@@ -311,14 +1528,7 @@ function doPost(e) {
       const txNet = (tx.net !== undefined && tx.net !== '') ? (Number(tx.net) || 0) : (credit - debitWithoutSign);
       const creditAmount = (credit > 0 ? credit : (txNet > 0 ? txNet : 0));
 
-      let isEffectingUnbilled = true;
-      if (creditAmount === 0 && (debitWithoutSign > 0 || txNet < 0)) {
-        isEffectingUnbilled = true;
-      } else if (tx.isEffectingUnbilled !== undefined && tx.isEffectingUnbilled !== null) {
-        isEffectingUnbilled = (tx.isEffectingUnbilled === true || String(tx.isEffectingUnbilled).toLowerCase().trim() === 'true');
-      } else if (tx.ccOffsetTarget !== undefined && tx.ccOffsetTarget !== null) {
-        isEffectingUnbilled = (String(tx.ccOffsetTarget).toLowerCase().trim() !== 'billed');
-      }
+      const isEffectingUnbilled = resolveTransactionOffsetTarget(tx, creditAmount === 0 && (debitWithoutSign > 0 || txNet < 0));
 
       if (cols.colTaggedCard > lastCol || !transHeaders[cols.colTaggedCard - 1]) {
         sheet.getRange(1, cols.colTaggedCard).setValue('Tagged Credit Card');
@@ -333,7 +1543,7 @@ function doPost(e) {
         cols.colRemainder, cols.colSubCategory, cols.colType, cols.colLoans,
         cols.colAccount, cols.colCategory, cols.colYear, cols.colMonth,
         cols.colDebitWithoutSign, cols.colProcessed, cols.colTaggedCard,
-        cols.colCcOffsetTarget
+        cols.colCcOffsetTarget, cols.colSyncId, cols.colSyncUpdatedAt
       );
       const newRow = new Array(maxCol).fill('');
 
@@ -351,6 +1561,12 @@ function doPost(e) {
         } else {
           newRow[cols.colCcOffsetTarget - 1] = '';
         }
+      }
+      if (cols.colSyncId > 0) {
+        newRow[cols.colSyncId - 1] = String(tx.syncId || '').trim() || Utilities.getUuid();
+      }
+      if (cols.colSyncUpdatedAt > 0) {
+        newRow[cols.colSyncUpdatedAt - 1] = String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp();
       }
 
       sheet.appendRow(newRow);
@@ -378,6 +1594,9 @@ function doPost(e) {
                     if (newBilled > 0 && ccCols.colStatus > 0) {
                       ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
                     }
+                    if (ccCols.colSyncUpdatedAt > 0) {
+                      ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+                    }
                   }
                 } else {
                   // Offset Unbilled Amount (for all debit/expense transactions, or credit transactions targeting unbilled)
@@ -390,6 +1609,9 @@ function doPost(e) {
                   let newUnbilled = currUnbilled + delta;
                   if (currUnbilled >= 0 && newUnbilled < 0) newUnbilled = 0;
                   ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(Math.round(newUnbilled * 100) / 100);
+                  if (ccCols.colSyncUpdatedAt > 0) {
+                    ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+                  }
                 }
                 break;
               }
@@ -413,7 +1635,7 @@ function doPost(e) {
       if (!sheet) throw new Error('Transactions sheet not found');
 
       const tx = data.transaction || {};
-      let rowId = Number(data.id || tx.id);
+      let rowId = findTransactionRowBySyncIdOrId(sheet, data.syncId || tx.syncId || '', data.id || tx.id);
       const lastRow = sheet.getLastRow();
       const lastCol = sheet.getLastColumn();
 
@@ -421,8 +1643,8 @@ function doPost(e) {
       let cols;
       let rowValues = null;
 
-      // Fallback row matching if rowId is invalid or was temporary
-      if (!rowId || rowId < 2 || rowId > lastRow) {
+      // Fallback row matching if both syncId and rowId are invalid
+      if (rowId < 2 || rowId > lastRow) {
         const vals = sheet.getDataRange().getValues();
         transHeaders = vals[0] || [];
         cols = findTransactionsColumnIndices(transHeaders);
@@ -436,7 +1658,7 @@ function doPost(e) {
           }
         }
       } else {
-        transHeaders = sheet.getRange(1, 1, 1, Math.max(15, lastCol)).getValues()[0];
+        transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
         cols = findTransactionsColumnIndices(transHeaders);
       }
 
@@ -521,6 +1743,9 @@ function doPost(e) {
                       ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
                     }
                   }
+                  if (ccCols.colSyncUpdatedAt > 0) {
+                    ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+                  }
                 } else {
                   // Reverse Unbilled Amount
                   const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
@@ -536,6 +1761,9 @@ function doPost(e) {
                   if (newUnbilled < 0) newUnbilled = 0;
                   newUnbilled = Math.round(newUnbilled * 100) / 100;
                   ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(newUnbilled);
+                  if (ccCols.colSyncUpdatedAt > 0) {
+                    ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+                  }
                 }
                 break;
               }
@@ -560,16 +1788,16 @@ function doPost(e) {
       if (!sheet) throw new Error('Transactions sheet not found');
 
       const tx = data.transaction || {};
-      const rowId = Number(data.id || tx.id);
+      const rowId = findTransactionRowBySyncIdOrId(sheet, data.syncId || tx.syncId || '', data.id || tx.id);
       const lastRow = sheet.getLastRow();
       const lastCol = sheet.getLastColumn();
-      if (!rowId || rowId < 2 || rowId > lastRow) {
-        throw new Error('Invalid transaction row ID: ' + (data.id || tx.id));
+      if (rowId < 2 || rowId > lastRow) {
+        throw new Error('Invalid transaction row ID: ' + (data.syncId || tx.syncId || data.id || tx.id));
       }
 
-      const transHeaders = sheet.getRange(1, 1, 1, Math.max(15, lastCol)).getValues()[0];
+      const transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
       const cols = findTransactionsColumnIndices(transHeaders);
-      const readCols = Math.max(lastCol, cols.colDate, cols.colCredit, cols.colDebit, cols.colSubCategory, cols.colType, cols.colLoans, cols.colAccount, cols.colDebitWithoutSign, cols.colTaggedCard, cols.colCcOffsetTarget);
+      const readCols = Math.max(lastCol, cols.colDate, cols.colCredit, cols.colDebit, cols.colSubCategory, cols.colType, cols.colLoans, cols.colAccount, cols.colDebitWithoutSign, cols.colTaggedCard, cols.colCcOffsetTarget, cols.colSyncId, cols.colSyncUpdatedAt);
       const oldValues = sheet.getRange(rowId, 1, 1, readCols).getValues()[0];
 
       // Reverse prior credit card offset if old row was tagged
@@ -607,6 +1835,9 @@ function doPost(e) {
                   if (restored < 0) restored = 0;
                   ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(restored);
                 }
+                if (ccCols.colSyncUpdatedAt > 0) {
+                  ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+                }
                 break;
               }
             }
@@ -624,9 +1855,7 @@ function doPost(e) {
       const newLoans = tx.loans !== undefined ? tx.loans : '';
       const newAccount = tx.account !== undefined ? tx.account : '';
       const newTaggedCard = String(tx.taggedCreditCard || '').trim();
-      const newEffectingUnbilled = (newCredit === 0 && newDws > 0)
-        ? true
-        : (tx.isEffectingUnbilled === true || String(tx.isEffectingUnbilled).toLowerCase().trim() === 'true' || String(tx.ccOffsetTarget || '').toLowerCase().trim() !== 'billed');
+      const newEffectingUnbilled = resolveTransactionOffsetTarget(tx, newCredit === 0 && newDws > 0);
 
       if (cols.colDate > 0) sheet.getRange(rowId, cols.colDate).setValue(newDate);
       if (cols.colCredit > 0) sheet.getRange(rowId, cols.colCredit).setValue(newCredit > 0 ? newCredit : '');
@@ -642,6 +1871,14 @@ function doPost(e) {
         } else {
           sheet.getRange(rowId, cols.colCcOffsetTarget).setValue('');
         }
+      }
+      if (cols.colSyncId > 0) {
+        const existingSyncId = String(oldValues[cols.colSyncId - 1] || '').trim();
+        const nextSyncId = String(tx.syncId || '').trim() || existingSyncId || Utilities.getUuid();
+        sheet.getRange(rowId, cols.colSyncId).setValue(nextSyncId);
+      }
+      if (cols.colSyncUpdatedAt > 0) {
+        sheet.getRange(rowId, cols.colSyncUpdatedAt).setValue(String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp());
       }
 
       // Re-apply credit card effect for new tagged card
@@ -662,6 +1899,7 @@ function doPost(e) {
                   } else {
                     ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round(updatedBilled * 100) / 100);
                     if (updatedBilled > 0 && ccCols.colStatus > 0) ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
+                    if (ccCols.colSyncUpdatedAt > 0) ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
                   }
                 } else {
                   let delta = 0;
@@ -670,6 +1908,7 @@ function doPost(e) {
                   let updatedUnbilled = currUnbilled + delta;
                   if (currUnbilled >= 0 && updatedUnbilled < 0) updatedUnbilled = 0;
                   ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(Math.round(updatedUnbilled * 100) / 100);
+                  if (ccCols.colSyncUpdatedAt > 0) ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
                 }
                 break;
               }
@@ -711,6 +1950,10 @@ function doPost(e) {
       }
 
       sheet.getRange(matchedRow, col).setValue(status);
+      if (!String(values[matchedRow - 1][10] || '').trim()) {
+        sheet.getRange(matchedRow, 11).setValue(Utilities.getUuid());
+      }
+      sheet.getRange(matchedRow, 12).setValue(getIsoTimestamp());
       runCalculationScriptsAndFlush();
       return jsonResponse({
         status: 'success',
@@ -756,6 +1999,10 @@ function doPost(e) {
       if (p.installmentsRemaining !== undefined && p.installmentsRemaining !== null && String(p.installmentsRemaining).trim() === '0') {
         sheet.getRange(matchedRow, 7).setValue('0');
       }
+      if (!String(values[matchedRow - 1][13] || '').trim()) {
+        sheet.getRange(matchedRow, 14).setValue(String(p.syncId || '').trim() || Utilities.getUuid());
+      }
+      sheet.getRange(matchedRow, 15).setValue(String(p.syncUpdatedAt || '').trim() || getIsoTimestamp());
 
       runCalculationScriptsAndFlush();
       return jsonResponse({
@@ -783,6 +2030,8 @@ function doPost(e) {
       const password = p.password || '';
       const sumAssured = Number(p.sumAssured) || 0;
       const notes = p.notes || '';
+      const syncId = String(p.syncId || '').trim() || Utilities.getUuid();
+      const syncUpdatedAt = String(p.syncUpdatedAt || '').trim() || getIsoTimestamp();
 
       sheet.appendRow([
         policyNumber,    // Col 1: Policy Number
@@ -797,7 +2046,9 @@ function doPost(e) {
         id,              // Col 10: Id
         password,        // Col 11: Password
         sumAssured,      // Col 12: Sum Assured
-        notes            // Col 13: Notes / Remarks
+        notes,           // Col 13: Notes / Remarks
+        syncId,          // Col 14: Sync ID
+        syncUpdatedAt    // Col 15: Sync Updated At
       ]);
 
       runCalculationScriptsAndFlush();
@@ -829,8 +2080,8 @@ function doPost(e) {
       }
 
       const rawRow = values[matchedRow - 1] || [];
-      const row = new Array(9);
-      for (let c = 0; c < 9; c++) {
+      const row = new Array(11);
+      for (let c = 0; c < 11; c++) {
         row[c] = (rawRow[c + 1] !== undefined && rawRow[c + 1] !== null) ? rawRow[c + 1] : '';
       }
       if (sip.role !== undefined && sip.role !== null) row[0] = String(sip.role).trim();
@@ -842,8 +2093,10 @@ function doPost(e) {
       if (sip.nextStatus !== undefined && sip.nextStatus !== null) row[6] = String(sip.nextStatus).trim();
       if (sip.bankAccount !== undefined && sip.bankAccount !== null) row[7] = String(sip.bankAccount).trim();
       if (sip.platform !== undefined && sip.platform !== null) row[8] = String(sip.platform).trim();
+      row[9] = String(sip.syncId || '').trim() || String(row[9] || '').trim() || Utilities.getUuid();
+      row[10] = String(sip.syncUpdatedAt || '').trim() || getIsoTimestamp();
 
-      sheet.getRange(matchedRow, 2, 1, 9).setValues([row]);
+      sheet.getRange(matchedRow, 2, 1, 11).setValues([row]);
       runCalculationScriptsAndFlush();
       return jsonResponse({
         status: 'success',
@@ -869,6 +2122,8 @@ function doPost(e) {
       const nextStatus = String(sip.nextStatus || 'Not Paid').trim();
       const bankAccount = String(sip.bankAccount || '').trim();
       const platform = String(sip.platform || '').trim();
+      const syncId = String(sip.syncId || '').trim() || Utilities.getUuid();
+      const syncUpdatedAt = String(sip.syncUpdatedAt || '').trim() || getIsoTimestamp();
 
       sheet.appendRow([
         fundName,       // 1: Fund Name
@@ -880,7 +2135,9 @@ function doPost(e) {
         nextMonth,      // 7: Next Month
         nextStatus,     // 8: Next Month's Payment Status
         bankAccount,    // 9: Linked Bank Account
-        platform        // 10: Platform
+        platform,       // 10: Platform
+        syncId,         // 11: Sync ID
+        syncUpdatedAt   // 12: Sync Updated At
       ]);
 
       runCalculationScriptsAndFlush();
@@ -937,27 +2194,31 @@ function doPost(e) {
       const units = isRedeem ? -Math.abs(Number(tx.units) || 0) : Math.abs(Number(tx.units) || 0);
       const nav = Number(tx.nav) || 0;
       const actualInvested = isRedeem ? '' : (tx.actualInvested !== undefined && tx.actualInvested !== null && tx.actualInvested !== '' ? Number(tx.actualInvested) : (Number(tx.amount) || ''));
+      const syncId = String(tx.syncId || '').trim() || Utilities.getUuid();
+      const syncUpdatedAt = String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp();
 
-      sheet.appendRow([
-        '',              // 1: Scheme Name
+      const nextRow = Math.max(2, sheet.getLastRow() + 1);
+      // Write only input columns so Row 2 =MAP(...) formulas in A, I, K, O, P stay untouched
+      sheet.getRange(nextRow, 2, 1, 7).setValues([[
         schemeId,        // 2: Scheme Id
         date,            // 3: Date
         fundCategory,    // 4: Fund Category
         fundSubCategory, // 5: Fund Sub Category
         platform,        // 6: Platform
         subCategory,     // 7: Sub Category
-        folioNumber,     // 8: Folio Number
-        '',              // 9: Invested / Redeemed Amount
-        actualInvested,  // 10: Actual Invested
-        '',              // 11: Cost
+        folioNumber      // 8: Folio Number
+      ]]);
+      sheet.getRange(nextRow, 10).setValue(actualInvested); // 10: Actual Invested
+      sheet.getRange(nextRow, 12, 1, 3).setValues([[
         units,           // 12: Units
         nav,             // 13: Buy NAV/Redeem NAV
-        nav,             // 14: Current NAV
-        '',              // 15: P&L
-        '',              // 16: Days Invested
-        '',              // 17: Processed at sheet
-        schemeCode       // 18: Scheme Code
-      ]);
+        nav              // 14: Current NAV
+      ]]);
+      sheet.getRange(nextRow, 18, 1, 3).setValues([[
+        schemeCode,      // 18: Scheme Code
+        syncId,          // 19: Sync ID
+        syncUpdatedAt    // 20: Sync Updated At
+      ]]);
 
       runCalculationScriptsAndFlush();
       return jsonResponse({
@@ -988,8 +2249,10 @@ function doPost(e) {
       const dueDate = String(c.dueDate || '').trim();
       const lastPaid = '';
       const status = billedAmount > 0 ? 'Unpaid' : 'Paid';
+      const syncId = String(c.syncId || '').trim() || Utilities.getUuid();
+      const syncUpdatedAt = String(c.syncUpdatedAt || '').trim() || getIsoTimestamp();
 
-      const rowLen = Math.max(values[0].length, cols.colCardName, cols.colBilled, cols.colUnbilled, cols.colDueDate, cols.colLastPaid, cols.colStatus);
+      const rowLen = Math.max(values[0].length, cols.colCardName, cols.colBilled, cols.colUnbilled, cols.colDueDate, cols.colLastPaid, cols.colStatus, cols.colSyncId, cols.colSyncUpdatedAt);
       const newRow = new Array(rowLen).fill('');
       newRow[cols.colCardName - 1] = cardName;
       newRow[cols.colBilled - 1] = billedAmount;
@@ -997,6 +2260,8 @@ function doPost(e) {
       newRow[cols.colDueDate - 1] = dueDate;
       if (cols.colLastPaid > 0) newRow[cols.colLastPaid - 1] = lastPaid;
       if (cols.colStatus > 0) newRow[cols.colStatus - 1] = status;
+      if (cols.colSyncId > 0) newRow[cols.colSyncId - 1] = syncId;
+      if (cols.colSyncUpdatedAt > 0) newRow[cols.colSyncUpdatedAt - 1] = syncUpdatedAt;
 
       sheet.appendRow(newRow);
       runCalculationScriptsAndFlush();
@@ -1012,7 +2277,9 @@ function doPost(e) {
           unbilledAmount: unbilledAmount,
           dueDate: dueDate,
           lastPaid: lastPaid,
-          status: status
+          status: status,
+          syncId: syncId,
+          syncUpdatedAt: syncUpdatedAt
         }
       });
     }
@@ -1042,6 +2309,12 @@ function doPost(e) {
         if (bAmt > 0 && cols.colStatus > 0) {
           sheet.getRange(matchedRow, cols.colStatus).setValue('Unpaid');
         }
+      }
+      if (cols.colSyncId > 0 && !String(values[matchedRow - 1][cols.colSyncId - 1] || '').trim()) {
+        sheet.getRange(matchedRow, cols.colSyncId).setValue(String(c.syncId || '').trim() || Utilities.getUuid());
+      }
+      if (cols.colSyncUpdatedAt > 0) {
+        sheet.getRange(matchedRow, cols.colSyncUpdatedAt).setValue(String(c.syncUpdatedAt || '').trim() || getIsoTimestamp());
       }
 
       runCalculationScriptsAndFlush();
@@ -1102,6 +2375,12 @@ function doPost(e) {
       if (cols.colStatus > 0) {
         sheet.getRange(matchedRow, cols.colStatus).setValue(unbilledVal > 0 ? 'Unpaid' : 'Paid');
       }
+      if (cols.colSyncId > 0 && !String(values[matchedRow - 1][cols.colSyncId - 1] || '').trim()) {
+        sheet.getRange(matchedRow, cols.colSyncId).setValue(Utilities.getUuid());
+      }
+      if (cols.colSyncUpdatedAt > 0) {
+        sheet.getRange(matchedRow, cols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+      }
 
       runCalculationScriptsAndFlush();
       return jsonResponse({
@@ -1124,6 +2403,8 @@ function doPost(e) {
       const goalAmount = Number(g.targetAmount || g.goalAmount) || 0;
       const currentAmount = Number(g.currentAmount || g.occuredTillDate) || 0;
       const contributionJson = typeof g.contributionJson === 'object' ? JSON.stringify(g.contributionJson, null, 2) : String(g.contributionJson || '{}').trim();
+      const syncId = String(g.syncId || '').trim() || Utilities.getUuid();
+      const syncUpdatedAt = String(g.syncUpdatedAt || '').trim() || getIsoTimestamp();
 
       const rows = sheet.getDataRange().getValues();
       validateGoalAllocations(rows, contributionJson, -1);
@@ -1133,7 +2414,9 @@ function doPost(e) {
         goalAmount,
         currentAmount,
         '',
-        contributionJson
+        contributionJson,
+        syncId,
+        syncUpdatedAt
       ]);
       runCalculationScriptsAndFlush();
       return jsonResponse({
@@ -1174,9 +2457,13 @@ function doPost(e) {
 
       validateGoalAllocations(values, contributionJson, matchedRow);
 
-      // Batch-update columns A-C without overwriting Column D formula, then update Column E
+      // Batch-update columns A-C without overwriting Column D formula, then update Column E and Sync columns
       sheet.getRange(matchedRow, 1, 1, 3).setValues([[newName, goalAmount, currentAmount]]);
       sheet.getRange(matchedRow, 5).setValue(contributionJson);
+      if (!String(values[matchedRow - 1][5] || '').trim()) {
+        sheet.getRange(matchedRow, 6).setValue(String(g.syncId || '').trim() || Utilities.getUuid());
+      }
+      sheet.getRange(matchedRow, 7).setValue(String(g.syncUpdatedAt || '').trim() || getIsoTimestamp());
       runCalculationScriptsAndFlush();
 
       return jsonResponse({
@@ -1224,16 +2511,7 @@ function doPost(e) {
       });
     }
 
-    return jsonResponse({ status: 'error', message: 'Unsupported POST action' });
-  } catch (err) {
-    return jsonResponse({ status: 'error', message: err.toString() });
-  } finally {
-    if (hasLock) {
-      try {
-        lock.releaseLock();
-      } catch (ignored) {}
-    }
-  }
+    return jsonResponse({ status: 'error', message: 'Unsupported POST action: ' + action });
 }
 
 function jsonResponse(obj) {
@@ -1379,7 +2657,7 @@ function getTransactions(ss, limit, page) {
     numRows = lastRow - startRow + 1;
   }
   const lastCol = sheet.getLastColumn();
-  const transHeaders = sheet.getRange(1, 1, 1, Math.max(15, lastCol)).getValues()[0];
+  const transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
   const cols = findTransactionsColumnIndices(transHeaders);
   const maxCol = Math.max(
     lastCol,
@@ -1387,7 +2665,7 @@ function getTransactions(ss, limit, page) {
     cols.colRemainder, cols.colSubCategory, cols.colType, cols.colLoans,
     cols.colAccount, cols.colCategory, cols.colYear, cols.colMonth,
     cols.colDebitWithoutSign, cols.colProcessed, cols.colTaggedCard,
-    cols.colCcOffsetTarget
+    cols.colCcOffsetTarget, cols.colSyncId, cols.colSyncUpdatedAt
   );
   const values = sheet.getRange(startRow, 1, numRows, maxCol).getValues();
   const tz = 'Asia/Kolkata';
@@ -1445,6 +2723,8 @@ function getTransactions(ss, limit, page) {
     const accVal = cols.colAccount > 0 ? String(row[cols.colAccount - 1] || '').trim() : '';
     const catVal = cols.colCategory > 0 ? String(row[cols.colCategory - 1] || '').trim() : '';
     const procVal = cols.colProcessed > 0 ? String(row[cols.colProcessed - 1] || '').trim() : '';
+    const syncIdVal = (cols.colSyncId > 0 && row.length >= cols.colSyncId) ? String(row[cols.colSyncId - 1] || '').trim() : '';
+    const syncUpdatedAtVal = (cols.colSyncUpdatedAt > 0 && row.length >= cols.colSyncUpdatedAt) ? formatSyncUpdatedAt(row[cols.colSyncUpdatedAt - 1]) : '';
 
     let taggedCard = (cols.colTaggedCard > 0 && row.length >= cols.colTaggedCard && row[cols.colTaggedCard - 1]) ? String(row[cols.colTaggedCard - 1]).trim() : '';
 
@@ -1482,7 +2762,9 @@ function getTransactions(ss, limit, page) {
       taggedCreditCard: taggedCard,
       isEffectingUnbilled: isEffectingUnbilled,
       ccOffsetTarget: isEffectingUnbilled ? 'unbilled' : 'billed',
-      isProcessed: procVal === 'Done' || procVal !== ''
+      isProcessed: procVal === 'Done' || procVal !== '',
+      syncId: syncIdVal,
+      syncUpdatedAt: syncUpdatedAtVal
     };
   }).reverse();
 }
@@ -1552,7 +2834,9 @@ function getGoals(ss) {
       currentAmount: current,
       achievedPercent: achievedPct,
       savingAllocationPercent: (Number(g['Percentage Of saving To Put']) || 0) * 100,
-      contributionJson: String(g['Contribution JSON'] || '{}').trim()
+      contributionJson: String(g['Contribution JSON'] || '{}').trim(),
+      syncId: String(g['Sync ID'] || '').trim(),
+      syncUpdatedAt: formatSyncUpdatedAt(g['Sync Updated At'])
     };
   });
 }
@@ -1604,25 +2888,35 @@ function getHoldings(ss) {
 function getMutualFundTransactions(ss, limit) {
   const raw = getSheetValues(ss, 'Mutual Fund Transactions');
   const items = (limit && Number(limit) > 0) ? raw.slice(-Number(limit)) : raw;
-  return items.map((t, idx) => ({
-    id: idx + 1,
-    schemeName: t['Scheme Name'],
-    schemeId: t['Scheme Id'],
-    schemeCode: t['Scheme Code'],
-    date: t['Date'],
-    fundCategory: t['Fund Category'],
-    fundSubCategory: t['Fund Sub Category'],
-    subCategory: t['Sub Category'],
-    platform: t['Platform'] || 'Groww',
-    folioNumber: t['Folio Number'],
-    amount: Number(t['Invested / Redeemed Amount']) || 0,
-    units: Number(t['Units']) || 0,
-    nav: Number(t['Buy NAV/Reedem NAV']) || 0,
-    currentNav: Number(t['Current NAV']) || 0,
-    pnl: Number(t['P&L']) || 0,
-    daysInvested: Number(t['Days Invested']) || 0,
-    processed: t['Processed'] || 'Done'
-  })).reverse();
+  return items.map((t, idx) => {
+    const amount = Number(t['Invested / Redeemed Amount']) || 0;
+    const rawActual = t['Actual Invested'];
+    const hasActual = rawActual !== '' && rawActual !== null && rawActual !== undefined && !isNaN(Number(rawActual));
+    const actualInvested = hasActual ? Number(rawActual) : 0;
+    return {
+      id: idx + 1,
+      schemeName: t['Scheme Name'],
+      schemeId: t['Scheme Id'],
+      schemeCode: t['Scheme Code'],
+      date: t['Date'],
+      fundCategory: t['Fund Category'],
+      fundSubCategory: t['Fund Sub Category'],
+      subCategory: t['Sub Category'],
+      platform: t['Platform'] || 'Groww',
+      folioNumber: t['Folio Number'],
+      amount: amount,
+      actualInvested: actualInvested,
+      cost: Number(t['Cost']) || 0,
+      units: Number(t['Units']) || 0,
+      nav: Number(t['Buy NAV/Reedem NAV']) || 0,
+      currentNav: Number(t['Current NAV']) || 0,
+      pnl: Number(t['P&L']) || 0,
+      daysInvested: Number(t['Days Invested']) || 0,
+      processed: t['Processed'] || 'Done',
+      syncId: isValidSyncId(t['Sync ID']) ? String(t['Sync ID']).trim() : '',
+      syncUpdatedAt: formatSyncUpdatedAt(t['Sync Updated At'])
+    };
+  }).reverse();
 }
 
 function getInsurance(ss) {
@@ -1640,7 +2934,9 @@ function getInsurance(ss) {
     id: String(p['Id'] || ''),
     password: String(p['Password'] || ''),
     sumAssured: Number(p['Sum Assured']) || 0,
-    notes: p['Status / Notes'] || p['Notes'] || ''
+    notes: p['Status / Notes'] || p['Notes'] || '',
+    syncId: String(p['Sync ID'] || '').trim(),
+    syncUpdatedAt: formatSyncUpdatedAt(p['Sync Updated At'])
   }));
 }
 
@@ -1656,7 +2952,9 @@ function getSips(ss) {
     nextMonth: s['Next Month'] || '',
     nextStatus: s["Next Month's Payment Status"] || 'Not Paid',
     bankAccount: s['Linked Bank Account'] || '',
-    platform: s['Platform'] || ''
+    platform: s['Platform'] || '',
+    syncId: String(s['Sync ID'] || '').trim(),
+    syncUpdatedAt: formatSyncUpdatedAt(s['Sync Updated At'])
   }));
 }
 
@@ -1716,7 +3014,7 @@ function calculateRemainders() {
 
   const numRows = lastRow - 1;
   const lastCol = transSheet.getLastColumn();
-  const transHeaders = transSheet.getRange(1, 1, 1, Math.max(15, lastCol)).getValues()[0];
+  const transHeaders = transSheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
   const cols = findTransactionsColumnIndices(transHeaders);
   const maxReadCol = Math.max(
     lastCol,
@@ -1801,6 +3099,15 @@ function applyMarkCreditCardPaid(sheet, cols, rowIndex, values) {
   if (cols.colStatus > 0) {
     sheet.getRange(rowIndex, cols.colStatus).setValue('Paid');
   }
+  if (cols.colSyncId > 0) {
+    const existingSyncId = (values && values.length >= rowIndex) ? String(values[rowIndex - 1][cols.colSyncId - 1] || '').trim() : '';
+    if (!existingSyncId) {
+      sheet.getRange(rowIndex, cols.colSyncId).setValue(Utilities.getUuid());
+    }
+  }
+  if (cols.colSyncUpdatedAt > 0) {
+    sheet.getRange(rowIndex, cols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+  }
   return nextDueDate;
 }
 
@@ -1877,6 +3184,8 @@ function findTransactionsColumnIndices(headers) {
   let colProcessed = -1;
   let colTaggedCard = -1;
   let colCcOffsetTarget = -1;
+  let colSyncId = -1;
+  let colSyncUpdatedAt = -1;
 
   if (headers && headers.length) {
     for (let c = 0; c < headers.length; c++) {
@@ -1884,7 +3193,11 @@ function findTransactionsColumnIndices(headers) {
       if (!h) continue;
       const idx = c + 1;
 
-      if (colTaggedCard === -1 && (
+      if (colSyncId === -1 && (h === 'sync id' || h === 'sync_id' || h === 'syncid')) {
+        colSyncId = idx;
+      } else if (colSyncUpdatedAt === -1 && (h === 'sync updated at' || h === 'sync_updated_at' || h === 'syncupdatedat')) {
+        colSyncUpdatedAt = idx;
+      } else if (colTaggedCard === -1 && (
         h.includes('tagged') ||
         h === 'credit card' ||
         h === 'credit_card' ||
@@ -1990,8 +3303,10 @@ function findTransactionsColumnIndices(headers) {
   if (colMonth === -1) colMonth = 12;
   if (colDebitWithoutSign === -1) colDebitWithoutSign = 13;
   if (colTaggedCard === -1) colTaggedCard = 14;
-  if (colProcessed === -1) colProcessed = 15;
-  if (colCcOffsetTarget === -1) colCcOffsetTarget = 16;
+  if (colProcessed === -1) colProcessed = 16;
+  if (colCcOffsetTarget === -1) colCcOffsetTarget = 15;
+  if (colSyncId === -1) colSyncId = 17;
+  if (colSyncUpdatedAt === -1) colSyncUpdatedAt = 18;
 
   return {
     colDate,
@@ -2010,6 +3325,8 @@ function findTransactionsColumnIndices(headers) {
     colTaggedCard,
     colProcessed,
     colCcOffsetTarget,
+    colSyncId,
+    colSyncUpdatedAt,
   };
 }
 
@@ -2020,10 +3337,16 @@ function findCreditCardColumnIndices(headers) {
   let colDueDate = -1;
   let colLastPaid = -1;
   let colStatus = -1;
+  let colSyncId = -1;
+  let colSyncUpdatedAt = -1;
 
   for (let c = 0; c < headers.length; c++) {
     const h = String(headers[c] || '').toLowerCase().trim();
-    if (colUnbilled === -1 && (h.includes('unbill') || h.includes('un-bill'))) {
+    if (colSyncId === -1 && (h === 'sync id' || h === 'sync_id' || h === 'syncid')) {
+      colSyncId = c + 1;
+    } else if (colSyncUpdatedAt === -1 && (h === 'sync updated at' || h === 'sync_updated_at' || h === 'syncupdatedat')) {
+      colSyncUpdatedAt = c + 1;
+    } else if (colUnbilled === -1 && (h.includes('unbill') || h.includes('un-bill'))) {
       colUnbilled = c + 1;
     } else if (colBilled === -1 && (h.includes('bill') || h.includes('due amount'))) {
       colBilled = c + 1;
@@ -2044,8 +3367,10 @@ function findCreditCardColumnIndices(headers) {
   if (colDueDate === -1) colDueDate = 4;
   if (colLastPaid === -1) colLastPaid = 5;
   if (colStatus === -1) colStatus = 6;
+  if (colSyncId === -1) colSyncId = 7;
+  if (colSyncUpdatedAt === -1) colSyncUpdatedAt = 8;
 
-  return { colCardName, colBilled, colUnbilled, colDueDate, colLastPaid, colStatus };
+  return { colCardName, colBilled, colUnbilled, colDueDate, colLastPaid, colStatus, colSyncId, colSyncUpdatedAt };
 }
 
 function getCreditCards(ss) {
@@ -2084,6 +3409,9 @@ function getCreditCards(ss) {
       statusVal = billedAmount <= 0 ? 'Paid' : 'Unpaid';
     }
 
+    const syncIdVal = (cols.colSyncId > 0 && row.length >= cols.colSyncId) ? String(row[cols.colSyncId - 1] || '').trim() : '';
+    const syncUpdatedAtVal = (cols.colSyncUpdatedAt > 0 && row.length >= cols.colSyncUpdatedAt) ? formatSyncUpdatedAt(row[cols.colSyncUpdatedAt - 1]) : '';
+
     results.push({
       id: i,
       cardName: cardName,
@@ -2091,7 +3419,9 @@ function getCreditCards(ss) {
       unbilledAmount: unbilledAmount,
       dueDate: dueDateVal,
       lastPaid: lastPaidVal,
-      status: statusVal
+      status: statusVal,
+      syncId: syncIdVal,
+      syncUpdatedAt: syncUpdatedAtVal
     });
   }
   return results;
@@ -2105,7 +3435,7 @@ function fallbackSortTransactionsByDateASC(ss) {
   if (lastRow < 3) return; // Header row + at least 2 data rows needed to sort
   const lastCol = sheet.getLastColumn();
   if (lastCol < 1) return;
-  const transHeaders = sheet.getRange(1, 1, 1, Math.max(15, lastCol)).getValues()[0];
+  const transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
   const cols = findTransactionsColumnIndices(transHeaders);
   const colDate = cols.colDate > 0 ? cols.colDate : 1;
 

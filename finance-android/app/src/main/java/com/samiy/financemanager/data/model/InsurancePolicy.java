@@ -43,6 +43,12 @@ public class InsurancePolicy implements Serializable {
     @SerializedName("notes")
     public String notes = "";
 
+    @SerializedName("syncId")
+    public String syncId = "";
+
+    @SerializedName("syncUpdatedAt")
+    public String syncUpdatedAt = "";
+
     public InsurancePolicy() {}
 
     public InsurancePolicy(String policyNumber, double premiumAmount, String lastPaid, String dueDate, String installmentsRemaining, String subCategory, String category, double sumAssured, String notes) {

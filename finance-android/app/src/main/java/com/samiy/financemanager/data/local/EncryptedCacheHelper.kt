@@ -18,6 +18,27 @@ object EncryptedCacheHelper {
     private const val PLAIN_FILE_NAME = "finance_cache.json"
     private const val PREF_SYNC_META = "finmngr_sync_meta"
     private const val KEY_DB_REVISION = "db_revision"
+    private const val KEY_PENDING_SYNC = "pending_batch_sync_json"
+
+    @JvmStatic
+    fun readPendingSyncJson(context: Context): String? {
+        return try {
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
+                .getString(KEY_PENDING_SYNC, null)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @JvmStatic
+    fun writePendingSyncJson(context: Context, json: String?) {
+        try {
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_PENDING_SYNC, json ?: "")
+                .apply()
+        } catch (_: Exception) {}
+    }
 
     @JvmStatic
     fun readDbRevision(context: Context): String? {

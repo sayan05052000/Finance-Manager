@@ -83,6 +83,7 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
     private final Handler autoSyncHandler = new Handler(Looper.getMainLooper());
     private static final long AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000L; // 10 minutes auto-resync (600,000 ms)
     private boolean isSyncing = false;
+    private boolean launchSyncTriggered = false;
 
     private final Runnable autoSyncRunnable = new Runnable() {
         @Override
@@ -296,6 +297,10 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
     }
 
     private void setupHeader() {
+        TextView tvAppVersion = findViewById(R.id.tvHeaderAppVersion);
+        if (tvAppVersion != null) {
+            tvAppVersion.setText("v" + BuildConfig.VERSION_NAME);
+        }
         updateHeaderInfo();
 
         if (btnThemeToggle != null) {
@@ -339,7 +344,9 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
             tvHeaderNetWorth.setText(formatCurrency(netWorth));
 
             CurrentCycle cycle = db.currentCycle != null ? db.currentCycle : new CurrentCycle();
-            tvHeaderCycle.setText("⏳ " + cycle.cycleMonth + " • " + cycle.daysLeft + "d");
+            int pendingCount = com.samiy.financemanager.data.local.OfflineSyncBridge.getPendingCount(this);
+            String pendingSuffix = pendingCount > 0 ? (" • ⬆" + pendingCount + " queued") : "";
+            tvHeaderCycle.setText("⏳ " + cycle.cycleMonth + " • " + cycle.daysLeft + "d" + pendingSuffix);
 
             // Clear bottom nav badges to prevent numbers from overflowing icons
             try {
@@ -487,6 +494,10 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
 
             startAutoSync();
             com.samiy.financemanager.util.BackgroundSyncManager.scheduleNextSync(this);
+            if (!launchSyncTriggered) {
+                launchSyncTriggered = true;
+                performAutoSync();
+            }
         } else {
             stopAutoSync();
             com.samiy.financemanager.util.BackgroundSyncManager.cancelSync(this);

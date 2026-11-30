@@ -8,6 +8,7 @@ import javax.swing.BorderFactory
 import javax.swing.Icon
 import javax.swing.JButton
 import javax.swing.JPanel
+import javax.swing.JProgressBar
 import javax.swing.border.EmptyBorder
 
 enum class PillTone {
@@ -162,5 +163,80 @@ class FluidPillButton(
         if (tone != PillTone.NEUTRAL) foreground = Color.WHITE
         super.paintComponent(g)
         foreground = prevFg
+    }
+}
+
+/**
+ * Pill-shaped high-contrast progress bar that keeps label text legible over both
+ * vibrant filled segments and dark/light unfilled tracks.
+ */
+class FluidProgressBar : JProgressBar(0, 100) {
+    init {
+        isOpaque = false
+        isBorderPainted = false
+        isStringPainted = true
+        font = Font("Segoe UI", Font.BOLD, 12)
+        preferredSize = Dimension(240, 26)
+        minimumSize = Dimension(120, 24)
+    }
+
+    override fun paintComponent(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+
+        val w = width
+        val h = height
+        val arc = h.toFloat()
+        val trackShape = RoundRectangle2D.Float(0f, 0f, w - 1f, h - 1f, arc, arc)
+
+        // Track background + subtle border
+        g2.color = if (ThemeColors.isDark) Color(0x11, 0x18, 0x2C) else Color(0xE2, 0xE8, 0xF0)
+        g2.fill(trackShape)
+        g2.color = if (ThemeColors.isDark) Color(0x2F, 0x3D, 0x5E) else Color(0xCB, 0xD5, 0xE1)
+        g2.stroke = BasicStroke(1f)
+        g2.draw(trackShape)
+
+        val span = (maximum - minimum).coerceAtLeast(1)
+        val fraction = ((value - minimum).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+        val fillW = (w * fraction).toInt()
+        val fillBase = foreground ?: ThemeColors.MINT
+
+        if (fillW > 2) {
+            g2.clip = trackShape
+            val fillEnd = Color(
+                (fillBase.red + 24).coerceAtMost(255),
+                (fillBase.green + 20).coerceAtMost(255),
+                (fillBase.blue + 24).coerceAtMost(255)
+            )
+            g2.paint = GradientPaint(0f, 0f, fillBase, fillW.toFloat(), h.toFloat(), fillEnd)
+            g2.fillRect(0, 0, fillW, h)
+            g2.clip = null
+        }
+
+        val label = if (isStringPainted) (string ?: "${(fraction * 100).toInt()}%") else ""
+        if (label.isNotEmpty()) {
+            g2.font = font
+            val fm = g2.fontMetrics
+            val textX = (w - fm.stringWidth(label)) / 2
+            val textY = (h + fm.ascent - fm.descent) / 2
+
+            // Unfilled portion text
+            if (fillW < w) {
+                g2.setClip(fillW, 0, w - fillW, h)
+                g2.color = ThemeColors.TEXT_PRIMARY
+                g2.drawString(label, textX, textY)
+            }
+
+            // Filled portion text with automatic luminance contrast
+            if (fillW > 0) {
+                g2.setClip(0, 0, fillW, h)
+                val lum = 0.299 * fillBase.red + 0.587 * fillBase.green + 0.114 * fillBase.blue
+                g2.color = if (lum > 142.0) Color(0x09, 0x0E, 0x1D) else Color.WHITE
+                g2.drawString(label, textX, textY)
+            }
+            g2.clip = null
+        }
+        g2.dispose()
     }
 }

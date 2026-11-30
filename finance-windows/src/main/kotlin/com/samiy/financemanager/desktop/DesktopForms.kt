@@ -746,46 +746,174 @@ object DesktopForms {
     fun showAddPolicy(parent: Component, onSubmit: (Map<String, Any?>) -> Unit) {
         val form = makeFormGrid()
         val txtNum = JTextField()
-        val cmbSub = JComboBox(arrayOf("LIC", "Tata AIA", "Health Insurance", "Term Insurance", "Other")).apply { isEditable = true }
+        val cmbSub = JComboBox(
+            arrayOf(
+                "LIC Policies",
+                "Tata AIA Policy",
+                "Health Insurance",
+                "Term Insurance",
+                "Brother LIC Policies",
+                "Sister LIC Policies"
+            )
+        ).apply { isEditable = true }
+        val txtBirth = JTextField("05/05/2000")
         val txtPrem = JTextField()
-        val txtDue = JTextField(todayIst())
         val txtSum = JTextField("0")
+        val txtDue = JTextField(todayIst())
+        val txtLastPaid = JTextField(todayIst())
+        val txtMaturity = JTextField()
+        val txtNotes = JTextField()
 
         addRow(form, 0, "Policy Number", txtNum)
-        addRow(form, 1, "Sub-Category", cmbSub)
-        addRow(form, 2, "Premium Amount (₹)", txtPrem)
-        addRow(form, 3, "Due Date (dd/MM/yyyy)", txtDue)
+        addRow(form, 1, "Sub-Category / Provider", cmbSub)
+        addRow(form, 2, "Birth Date (dd/MM/yyyy)", txtBirth)
+        addRow(form, 3, "Premium Amount (₹)", txtPrem)
         addRow(form, 4, "Sum Assured (₹)", txtSum)
+        addRow(form, 5, "Due Date (dd/MM/yyyy)", txtDue)
+        addRow(form, 6, "Last Paid (dd/MM/yyyy)", txtLastPaid)
+        addRow(form, 7, "Maturity Date (dd/MM/yyyy)", txtMaturity)
+        addRow(form, 8, "Notes / Status", txtNotes)
 
         showModernModal(parent, "Add Insurance Policy", "Add policy to LIC AND TATA AIA sheet", form, "Add Policy") {
+            val policyNum = txtNum.text.trim()
+            if (policyNum.isEmpty()) {
+                JOptionPane.showMessageDialog(parent, "Please enter a Policy Number.")
+                return@showModernModal false
+            }
+            val prem = txtPrem.text.trim().toDoubleOrNull()
+            if (prem == null || prem <= 0.0) {
+                JOptionPane.showMessageDialog(parent, "Please enter a valid Premium Amount > 0.")
+                return@showModernModal false
+            }
+            val dueStr = txtDue.text.trim()
+            if (dueStr.isEmpty()) {
+                JOptionPane.showMessageDialog(parent, "Please enter a Due Date.")
+                return@showModernModal false
+            }
+            val matStr = txtMaturity.text.trim()
+            val dDue = FinanceCoreMath.parseFlexibleDate(dueStr)
+            val dMat = FinanceCoreMath.parseFlexibleDate(matStr)
+            if (dDue != null && dMat != null && dDue.isAfter(dMat)) {
+                JOptionPane.showMessageDialog(parent, "Due date cannot be after maturity date.")
+                return@showModernModal false
+            }
+            val subCat = (cmbSub.selectedItem?.toString() ?: "LIC Policies").trim().ifEmpty { "LIC Policies" }
+            val derivedCategory = when {
+                subCat.contains("Brother", ignoreCase = true) -> "Brother Savings"
+                subCat.contains("Sister", ignoreCase = true) -> "Sister Savings"
+                subCat.contains("Insurance", ignoreCase = true) -> "Insurance"
+                else -> "Savings"
+            }
             onSubmit(mapOf(
-                "policyNumber" to txtNum.text.trim(),
-                "subCategory" to (cmbSub.selectedItem?.toString() ?: "LIC"),
-                "premiumAmount" to (txtPrem.text.toDoubleOrNull() ?: 0.0),
-                "dueDate" to txtDue.text.trim(),
-                "sumAssured" to (txtSum.text.toDoubleOrNull() ?: 0.0)
+                "policyNumber" to policyNum,
+                "birthDate" to txtBirth.text.trim().ifEmpty { "05/05/2000" },
+                "subCategory" to subCat,
+                "category" to derivedCategory,
+                "premiumAmount" to prem,
+                "sumAssured" to (txtSum.text.trim().toDoubleOrNull() ?: 0.0),
+                "dueDate" to dueStr,
+                "lastPaid" to txtLastPaid.text.trim(),
+                "lastDate" to matStr,
+                "notes" to txtNotes.text.trim()
             ))
             true
         }
     }
 
-    fun showEditPolicy(parent: Component, pol: DesktopInsurance, onSubmit: (Map<String, Any?>) -> Unit) {
+    private fun computeNextPolicyDueDate(currentDue: String, maturity: String): String {
+        val base = FinanceCoreMath.parseFlexibleDate(currentDue) ?: FinanceCoreMath.currentIstDate()
+        val shifted = base.plusYears(1)
+        val mat = FinanceCoreMath.parseFlexibleDate(maturity)
+        val capped = if (mat != null && shifted.isAfter(mat)) mat else shifted
+        return String.format(Locale.US, "%02d/%02d/%04d", capped.dayOfMonth, capped.monthValue, capped.year)
+    }
+
+    fun showEditPolicy(
+        parent: Component,
+        pol: DesktopInsurance,
+        autoMarkPaid: Boolean = false,
+        onSubmit: (Map<String, Any?>) -> Unit
+    ) {
         val form = makeFormGrid()
-        val txtLastPaid = JTextField(pol.formattedLastPaid())
-        val txtDue = JTextField(pol.formattedDueDate())
+        val isMatured = pol.isFullyPaidOrMatured()
+        val origDue = pol.formattedDueDate()
+        val origLastPaid = pol.formattedLastPaid()
+        val calculatedDue = computeNextPolicyDueDate(origDue, pol.formattedLastDate())
+
+        val headerText = "${pol.subCategory.ifBlank { "Insurance" }}  •  #${pol.policyNumber}  •  ₹${"%,.0f".format(pol.premiumAmount)}"
+        addRow(form, 0, "Policy", JLabel(headerText).apply {
+            font = Font("Segoe UI", Font.BOLD, 12)
+            foreground = ThemeColors.CYAN
+        })
+
+        val chkMarkPaid = JCheckBox("Mark Paid Today (${todayIst()}) & shift Due Date +1 Year")
+        chkMarkPaid.isOpaque = false
+        chkMarkPaid.foreground = ThemeColors.MINT
+
+        val txtLastPaid = JTextField(origLastPaid)
+        val txtDue = JTextField(origDue)
         val txtRem = JTextField(pol.installmentsRemaining)
 
-        addRow(form, 0, "Policy #", JLabel(pol.policyNumber).apply { foreground = ThemeColors.TEXT_PRIMARY })
-        addRow(form, 1, "Last Paid (dd/MM/yyyy)", txtLastPaid)
-        addRow(form, 2, "Due Date (dd/MM/yyyy)", txtDue)
-        addRow(form, 3, "Installments Remaining", txtRem)
+        fun syncMarkPaidState(checked: Boolean) {
+            if (checked) {
+                txtLastPaid.text = todayIst()
+                txtDue.text = calculatedDue
+                txtDue.isEditable = false
+                txtDue.toolTipText = "Auto-shifted +1 year (capped at maturity ${pol.formattedLastDate().ifBlank { "N/A" }})"
+            } else {
+                txtLastPaid.text = origLastPaid
+                txtDue.text = origDue
+                txtDue.isEditable = true
+                txtDue.toolTipText = null
+            }
+        }
 
-        showModernModal(parent, "Edit Insurance Policy", "Update payment dates and remaining installments", form, "Update Policy") {
+        var rowIdx = 1
+        if (isMatured) {
+            addRow(form, rowIdx++, "Status", JLabel("Stopped / Fully Paid / Matured").apply {
+                font = Font("Segoe UI", Font.BOLD, 12)
+                foreground = ThemeColors.MINT
+            })
+        } else {
+            addRow(form, rowIdx++, "Quick Action", chkMarkPaid)
+            chkMarkPaid.addActionListener { syncMarkPaidState(chkMarkPaid.isSelected) }
+        }
+
+        addRow(form, rowIdx++, "Last Paid (dd/MM/yyyy)", txtLastPaid)
+        addRow(form, rowIdx++, "Due Date (dd/MM/yyyy)", txtDue)
+        if (pol.formattedLastDate().isNotBlank()) {
+            addRow(form, rowIdx++, "Maturity Date", JLabel(pol.formattedLastDate()).apply { foreground = ThemeColors.TEXT_SECONDARY })
+        }
+        addRow(form, rowIdx, "Installments Remaining", txtRem)
+
+        if (!isMatured && autoMarkPaid) {
+            chkMarkPaid.isSelected = true
+            syncMarkPaidState(true)
+        }
+
+        val title = if (!isMatured && autoMarkPaid) "Mark Policy Paid" else "Edit Insurance Policy"
+        val sub = if (isMatured) "Matured / Stopped policy — manual date adjustments only"
+            else "Matches Android: Mark Paid sets Last Paid=Today & shifts Due Date +1 yr (capped at maturity)"
+
+        showModernModal(parent, title, sub, form, if (!isMatured && autoMarkPaid) "Mark Paid & Update" else "Update Policy") {
+            val newDue = txtDue.text.trim()
+            if (newDue.isEmpty()) {
+                JOptionPane.showMessageDialog(parent, "Due date is required.")
+                return@showModernModal false
+            }
+            var remOut = txtRem.text.trim()
+            if (chkMarkPaid.isSelected && pol.formattedLastDate().isNotBlank()) {
+                val matClean = pol.formattedLastDate()
+                val dueClean = DesktopDateHelper.formatDisplayDate(newDue)
+                if (dueClean == matClean || origDue == matClean) {
+                    remOut = "0"
+                }
+            }
             onSubmit(mapOf(
                 "policyNumber" to pol.policyNumber,
                 "lastPaid" to txtLastPaid.text.trim(),
-                "dueDate" to txtDue.text.trim(),
-                "installmentsRemaining" to txtRem.text.trim()
+                "dueDate" to newDue,
+                "installmentsRemaining" to remOut
             ))
             true
         }

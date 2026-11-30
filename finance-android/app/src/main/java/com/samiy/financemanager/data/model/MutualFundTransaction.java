@@ -53,6 +53,12 @@ public class MutualFundTransaction implements Serializable {
     @SerializedName("currentNav")
     public double currentNav;
 
+    @SerializedName("syncId")
+    public String syncId = "";
+
+    @SerializedName("syncUpdatedAt")
+    public String syncUpdatedAt = "";
+
     public MutualFundTransaction() {}
 
     public boolean isRedeem() {

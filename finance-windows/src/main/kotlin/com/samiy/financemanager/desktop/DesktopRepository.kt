@@ -3,8 +3,13 @@ package com.samiy.financemanager.desktop
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializer
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
+import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.core.PendingSyncState
+import com.samiy.financemanager.core.SyncProtocol
+import com.samiy.financemanager.core.SyncTombstone
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -31,7 +36,7 @@ class DesktopRepository(
         .followRedirects(true)
         .followSslRedirects(true)
         .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
         .build()
 
     private val safeDouble = JsonDeserializer { el, _, _ ->
@@ -60,7 +65,7 @@ class DesktopRepository(
         .registerTypeAdapter(java.lang.Long::class.java, safeLong)
         .create()
 
-    private val queueType = object : TypeToken<List<DesktopPendingMutation>>() {}.type
+    private val legacyQueueType = object : TypeToken<List<DesktopPendingMutation>>() {}.type
 
     fun loadCache(): DesktopDatabase {
         return try {
@@ -75,7 +80,7 @@ class DesktopRepository(
         }
     }
 
-    private fun saveCache(db: DesktopDatabase) {
+    fun saveCache(db: DesktopDatabase) {
         DesktopSecurity.writeEncryptedCache(gson.toJson(db))
     }
 
@@ -84,19 +89,244 @@ class DesktopRepository(
     internal fun parseQueue(raw: String?): MutableList<DesktopPendingMutation> {
         if (raw.isNullOrBlank()) return mutableListOf()
         return try {
-            gson.fromJson<List<DesktopPendingMutation>>(raw, queueType)?.toMutableList() ?: mutableListOf()
+            gson.fromJson<List<DesktopPendingMutation>>(raw, legacyQueueType)?.toMutableList() ?: mutableListOf()
         } catch (_: Exception) {
             mutableListOf()
         }
     }
 
-    fun pendingMutationCount(): Int = parseQueue(DesktopSecurity.readPendingMutations()).size
-
-    private fun enqueueOfflineMutation(payloadJson: String) {
-        val list = parseQueue(DesktopSecurity.readPendingMutations())
-        list.add(DesktopPendingMutation(payloadJson = payloadJson))
-        DesktopSecurity.writePendingMutations(serializeQueue(list))
+    internal fun loadPendingState(): PendingSyncState {
+        val raw = DesktopSecurity.readPendingMutations()
+        if (raw.isNullOrBlank()) return PendingSyncState()
+        return try {
+            val el = JsonParser.parseString(raw)
+            if (el.isJsonObject) {
+                gson.fromJson(el, PendingSyncState::class.java) ?: PendingSyncState()
+            } else if (el.isJsonArray) {
+                // Migrate legacy raw mutation array cleanly into rawActions
+                val migrated = PendingSyncState()
+                el.asJsonArray.forEach { item ->
+                    val payload = item.asJsonObject?.get("payloadJson")?.asString
+                    if (!payload.isNullOrBlank()) migrated.rawActions.add(payload)
+                }
+                migrated
+            } else {
+                PendingSyncState()
+            }
+        } catch (_: Exception) {
+            PendingSyncState()
+        }
     }
+
+    internal fun savePendingState(state: PendingSyncState) {
+        DesktopSecurity.writePendingMutations(gson.toJson(state))
+    }
+
+    fun pendingMutationCount(): Int = loadPendingState().totalPendingCount()
+
+    // -------------------- INSTANT LOCAL-FIRST MUTATIONS (< 5 ms) --------------------
+
+    fun stageAddTransaction(currentDb: DesktopDatabase, txInput: Map<String, Any?>): DesktopDatabase {
+        val syncId = (txInput["syncId"]?.toString()?.takeIf { SyncProtocol.isValidSyncId(it) })
+            ?: SyncProtocol.newSyncId()
+        val nowIso = SyncProtocol.nowIsoUtc()
+        val fullMap = LinkedHashMap(txInput).apply {
+            put("syncId", syncId)
+            put("syncUpdatedAt", nowIso)
+            put("op", "add")
+        }
+
+        val state = loadPendingState()
+        state.dirtyTransactions.add(gson.toJson(fullMap))
+        savePendingState(state)
+
+        val dateStr = txInput["date"]?.toString() ?: FinanceCoreMath.todayIstString()
+        val parsed = FinanceCoreMath.parseFlexibleDate(dateStr) ?: FinanceCoreMath.currentIstDate()
+        val (cycY, cycM) = FinanceCoreMath.cycleForDate(parsed)
+        val creditVal = (txInput["credit"] as? Number)?.toDouble() ?: 0.0
+        val dwsVal = (txInput["debitWithoutSign"] as? Number)?.toDouble() ?: 0.0
+        val debitVal = (txInput["debit"] as? Number)?.toDouble() ?: -dwsVal
+        val netVal = (txInput["net"] as? Number)?.toDouble() ?: (creditVal - dwsVal)
+
+        val localTx = DesktopTransaction(
+            id = -System.currentTimeMillis(),
+            date = dateStr,
+            credit = creditVal,
+            debit = debitVal,
+            net = netVal,
+            subCategory = txInput["subCategory"]?.toString() ?: "",
+            type = txInput["type"]?.toString() ?: "Expense",
+            loans = txInput["loans"]?.toString() ?: "",
+            account = txInput["account"]?.toString() ?: "",
+            year = cycY,
+            month = cycM,
+            debitWithoutSign = dwsVal,
+            description = txInput["description"]?.toString() ?: "",
+            taggedCreditCard = txInput["taggedCreditCard"]?.toString() ?: "",
+            isEffectingUnbilled = (txInput["isEffectingUnbilled"] as? Boolean) ?: true,
+            ccOffsetTarget = txInput["ccOffsetTarget"]?.toString() ?: "",
+            syncId = syncId,
+            syncUpdatedAt = nowIso,
+            syncState = SyncProtocol.SYNC_STATE_DIRTY
+        )
+
+        val updated = applyBalanceDelta(currentDb, localTx, sign = +1).copy(
+            transactions = listOf(localTx) + currentDb.transactions
+        )
+        saveCache(updated)
+        return updated
+    }
+
+    fun stageEditTransaction(currentDb: DesktopDatabase, existing: DesktopTransaction, txInput: Map<String, Any?>): DesktopDatabase {
+        val syncId = if (SyncProtocol.isValidSyncId(existing.syncId)) existing.syncId else SyncProtocol.newSyncId()
+        val nowIso = SyncProtocol.nowIsoUtc()
+        val fullMap = LinkedHashMap(txInput).apply {
+            put("id", existing.id)
+            put("syncId", syncId)
+            put("syncUpdatedAt", nowIso)
+            put("op", "edit")
+        }
+
+        val state = loadPendingState()
+        // Replace previous staged entry with the same syncId so we send only the latest edit
+        state.dirtyTransactions.removeAll { raw ->
+            try {
+                JsonParser.parseString(raw).asJsonObject.get("syncId")?.asString == syncId
+            } catch (_: Exception) { false }
+        }
+        state.dirtyTransactions.add(gson.toJson(fullMap))
+        savePendingState(state)
+
+        val creditVal = (txInput["credit"] as? Number)?.toDouble() ?: 0.0
+        val dwsVal = (txInput["debitWithoutSign"] as? Number)?.toDouble() ?: 0.0
+        val debitVal = (txInput["debit"] as? Number)?.toDouble() ?: -dwsVal
+        val netVal = (txInput["net"] as? Number)?.toDouble() ?: (creditVal - dwsVal)
+
+        val editedTx = existing.copy(
+            date = txInput["date"]?.toString() ?: existing.date,
+            credit = creditVal,
+            debit = debitVal,
+            net = netVal,
+            subCategory = txInput["subCategory"]?.toString() ?: existing.subCategory,
+            type = txInput["type"]?.toString() ?: existing.type,
+            loans = txInput["loans"]?.toString() ?: "",
+            account = txInput["account"]?.toString() ?: "",
+            debitWithoutSign = dwsVal,
+            description = txInput["description"]?.toString() ?: "",
+            taggedCreditCard = txInput["taggedCreditCard"]?.toString() ?: "",
+            isEffectingUnbilled = (txInput["isEffectingUnbilled"] as? Boolean) ?: existing.isEffectingUnbilled,
+            ccOffsetTarget = txInput["ccOffsetTarget"]?.toString() ?: existing.ccOffsetTarget,
+            syncId = syncId,
+            syncUpdatedAt = nowIso,
+            syncState = SyncProtocol.SYNC_STATE_DIRTY
+        )
+
+        val afterReverse = applyBalanceDelta(currentDb, existing, sign = -1)
+        val afterApply = applyBalanceDelta(afterReverse, editedTx, sign = +1)
+        val updated = afterApply.copy(
+            transactions = afterApply.transactions.map {
+                if ((SyncProtocol.isValidSyncId(syncId) && it.syncId == syncId) || (existing.id != 0L && it.id == existing.id)) editedTx else it
+            }
+        )
+        saveCache(updated)
+        return updated
+    }
+
+    fun stageDeleteTransaction(currentDb: DesktopDatabase, existing: DesktopTransaction): DesktopDatabase {
+        val state = loadPendingState()
+        val hadLocalUnsyncedAdd = SyncProtocol.isValidSyncId(existing.syncId) && state.dirtyTransactions.removeAll { raw ->
+            try {
+                val obj = JsonParser.parseString(raw).asJsonObject
+                obj.get("syncId")?.asString == existing.syncId && obj.get("op")?.asString == "add"
+            } catch (_: Exception) { false }
+        }
+
+        if (!hadLocalUnsyncedAdd || existing.id > 0) {
+            state.dirtyTransactions.removeAll { raw ->
+                try {
+                    JsonParser.parseString(raw).asJsonObject.get("syncId")?.asString == existing.syncId
+                } catch (_: Exception) { false }
+            }
+            state.tombstones.add(
+                SyncTombstone(
+                    entityType = "transaction",
+                    syncId = existing.syncId,
+                    id = existing.id,
+                    date = existing.formattedDate(),
+                    subCategory = existing.subCategory,
+                    taggedCreditCard = existing.taggedCreditCard,
+                    credit = existing.credit,
+                    debitWithoutSign = existing.debitWithoutSign,
+                    debit = existing.debit,
+                    net = existing.net,
+                    isEffectingUnbilled = existing.isEffectingUnbilled,
+                    ccOffsetTarget = existing.ccOffsetTarget
+                )
+            )
+        }
+        savePendingState(state)
+
+        val afterReverse = applyBalanceDelta(currentDb, existing, sign = -1)
+        val updated = afterReverse.copy(
+            transactions = afterReverse.transactions.filterNot {
+                (SyncProtocol.isValidSyncId(existing.syncId) && it.syncId == existing.syncId) || (existing.id != 0L && it.id == existing.id)
+            }
+        )
+        saveCache(updated)
+        return updated
+    }
+
+    fun stageRawAction(
+        currentDb: DesktopDatabase,
+        actionPayload: Map<String, Any?>,
+        optimisticTransform: (DesktopDatabase) -> DesktopDatabase = { it }
+    ): DesktopDatabase {
+        val state = loadPendingState()
+        state.rawActions.add(gson.toJson(actionPayload))
+        savePendingState(state)
+
+        val updated = optimisticTransform(currentDb)
+        saveCache(updated)
+        return updated
+    }
+
+    private fun applyBalanceDelta(db: DesktopDatabase, tx: DesktopTransaction, sign: Int): DesktopDatabase {
+        val netDelta = sign * tx.effectiveAmount()
+        val newAccounts = if (tx.account.isNotBlank()) {
+            db.accounts.map { acc ->
+                if (acc.name.equals(tx.account, ignoreCase = true)) {
+                    acc.copy(currentBalance = acc.currentBalance + netDelta)
+                } else acc
+            }
+        } else db.accounts
+
+        val newLoans = if (tx.loans.isNotBlank()) {
+            db.loans.map { ln ->
+                if (ln.name.equals(tx.loans, ignoreCase = true)) {
+                    ln.copy(outstanding = ln.outstanding + netDelta)
+                } else ln
+            }
+        } else db.loans
+
+        val cardTarget = tx.taggedCreditCard.trim()
+        val newCards = if (cardTarget.isNotBlank()) {
+            db.creditCards.map { cc ->
+                if (cc.cardName.equals(cardTarget, ignoreCase = true)) {
+                    if (!tx.isEffectingUnbilled && tx.credit > 0) {
+                        val updatedBilled = maxOf(0.0, cc.billedAmount - sign * tx.credit)
+                        cc.copy(billedAmount = updatedBilled, status = if (updatedBilled <= 0.01) "Paid" else "Unpaid")
+                    } else {
+                        val d = (if (tx.debitWithoutSign > 0) tx.debitWithoutSign else if (tx.debit < 0) -tx.debit else 0.0) - tx.credit
+                        cc.copy(unbilledAmount = maxOf(0.0, cc.unbilledAmount + sign * d))
+                    }
+                } else cc
+            }
+        } else db.creditCards
+
+        return db.copy(accounts = newAccounts, loans = newLoans, creditCards = newCards)
+    }
+
+    // -------------------- PUSH & PULL SYNC --------------------
 
     private fun executePostRaw(payloadJson: String): String {
         val req = Request.Builder()
@@ -117,39 +347,83 @@ class DesktopRepository(
         }
     }
 
-    fun flushPendingMutations(): Int {
-        val queue = parseQueue(DesktopSecurity.readPendingMutations())
-        if (queue.isEmpty()) return 0
-        var flushed = 0
-        val remaining = queue.toMutableList()
-        for (item in queue) {
-            try {
-                executePostRaw(item.payloadJson)
-                remaining.removeFirstOrNull()
-                flushed++
-            } catch (_: IOException) {
-                break // still offline
-            } catch (_: Exception) {
-                // Drop invalid/rejected mutation so queue doesn't jam permanently
-                remaining.removeFirstOrNull()
+    fun syncAll(force: Boolean = false): DesktopDatabase {
+        val state = loadPendingState()
+        val cached = loadCache()
+
+        if (!state.isEmpty()) {
+            val batchPayload = SyncProtocol.buildBatchPushAndPullPayload(
+                dirtyTxJsonList = state.dirtyTransactions,
+                tombstones = state.tombstones,
+                rawActionsJsonList = state.rawActions,
+                ifRevision = DesktopSecurity.readDbRevision(),
+                force = force
+            )
+            return try {
+                val respBody = executePostRaw(batchPayload)
+                savePendingState(PendingSyncState())
+                val root = JsonParser.parseString(respBody).asJsonObject
+                root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
+                val dataObj = root.getAsJsonObject("data") ?: return fetchGetSync(force = true, cached = cached)
+                val fresh = gson.fromJson(dataObj, DesktopDatabase::class.java)
+                saveCache(fresh)
+                fresh
+            } catch (ex: IllegalStateException) {
+                // Graceful fallback if remote Apps Script hasn't been re-deployed with batchPushAndPull yet
+                if (ex.message?.contains("Unsupported POST action", ignoreCase = true) == true) {
+                    replayLegacyIndividually(state)
+                    savePendingState(PendingSyncState())
+                    fetchGetSync(force = true, cached = cached)
+                } else {
+                    throw ex
+                }
             }
         }
-        DesktopSecurity.writePendingMutations(serializeQueue(remaining))
-        return flushed
+
+        return fetchGetSync(force = force, cached = cached)
     }
 
-    fun syncAll(force: Boolean = false): DesktopDatabase {
-        val flushed = flushPendingMutations()
-        val cached = loadCache()
+    private fun replayLegacyIndividually(state: PendingSyncState) {
+        for (tomb in state.tombstones) {
+            val map = linkedMapOf<String, Any?>(
+                "action" to if (tomb.entityType == "goal") "deleteGoal" else "deleteTransaction",
+                "id" to tomb.id,
+                "name" to tomb.name
+            )
+            executePostRaw(gson.toJson(map))
+        }
+        for (rawTx in state.dirtyTransactions) {
+            val txObj = JsonParser.parseString(rawTx).asJsonObject
+            val action = if (txObj.get("op")?.asString == "edit" && (txObj.get("id")?.asLong ?: 0L) > 1L) {
+                "editTransaction"
+            } else {
+                "addTransaction"
+            }
+            val wrap = JsonObject().apply {
+                addProperty("action", action)
+                if (action == "editTransaction") addProperty("id", txObj.get("id").asLong)
+                add("transaction", txObj)
+            }
+            executePostRaw(gson.toJson(wrap))
+        }
+        for (raw in state.rawActions) {
+            executePostRaw(raw)
+        }
+    }
+
+    private fun fetchGetSync(force: Boolean, cached: DesktopDatabase): DesktopDatabase {
         val ts = System.currentTimeMillis()
         val nonce = UUID.randomUUID().toString().substring(0, 8)
         val sep = if (gasUrl.contains("?")) "&" else "?"
         val sb = StringBuilder("$gasUrl${sep}action=all&_t=$ts&_nonce=$nonce")
-        val knownRev = if (!force && flushed == 0 && cached.accounts.isNotEmpty()) DesktopSecurity.readDbRevision() else null
+        val needsMfActualRefresh = cached.mutualFundTransactions.any { !it.isRedeem() && it.amount > 0 } &&
+            cached.mutualFundTransactions.all { it.actualInvested == 0.0 }
+        val effectiveForce = force || needsMfActualRefresh
+        val knownRev = if (!effectiveForce && cached.accounts.isNotEmpty()) DesktopSecurity.readDbRevision() else null
         if (!knownRev.isNullOrBlank()) {
             sb.append("&ifRevision=").append(URLEncoder.encode(knownRev, StandardCharsets.UTF_8.name()))
         }
-        if (force) sb.append("&force=1")
+        if (effectiveForce) sb.append("&force=1")
 
         val req = Request.Builder()
             .url(sb.toString())
@@ -169,88 +443,16 @@ class DesktopRepository(
             }
             root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
             val dataObj = root.getAsJsonObject("data") ?: throw IllegalStateException("Missing data")
-            val db = gson.fromJson(dataObj, DesktopDatabase::class.java)
-            saveCache(db)
-            return db
+            val fresh = gson.fromJson(dataObj, DesktopDatabase::class.java)
+            saveCache(fresh)
+            return fresh
         }
     }
 
-    fun addTransaction(tx: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "addTransaction", "transaction" to tx))
+    fun sortByDateASC(): DesktopDatabase = postAndSyncImmediate(mapOf("action" to "sortByDateASC"))
 
-    fun editTransaction(id: Long, tx: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "editTransaction", "id" to id, "transaction" to tx))
-
-    fun deleteTransaction(id: Long): DesktopDatabase =
-        postAndSync(mapOf("action" to "deleteTransaction", "id" to id))
-
-    fun sortByDateASC(): DesktopDatabase =
-        postAndSync(mapOf("action" to "sortByDateASC"))
-
-    fun addMutualFundTransaction(tx: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "addMutualFundTransaction", "transaction" to tx))
-
-    fun updateSipStatus(fundName: String, targetMonth: String, status: String): DesktopDatabase =
-        postAndSync(mapOf("action" to "updateSipStatus", "fundName" to fundName, "targetMonth" to targetMonth, "status" to status))
-
-    fun addSip(sip: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "addSip", "sip" to sip))
-
-    fun updateSip(sip: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "updateSip", "sip" to sip))
-
-    fun deleteSip(fundName: String): DesktopDatabase =
-        postAndSync(mapOf("action" to "deleteSip", "fundName" to fundName))
-
-    fun addCreditCard(card: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "addCreditCard", "card" to card))
-
-    fun updateCreditCard(card: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "updateCreditCard", "card" to card))
-
-    fun markCreditCardPaid(cardName: String): DesktopDatabase =
-        postAndSync(mapOf("action" to "markCreditCardPaid", "card" to mapOf("cardName" to cardName)))
-
-    fun markCreditCardBillGenerated(cardName: String, unbilledAmount: Double): DesktopDatabase =
-        postAndSync(mapOf("action" to "markCreditCardBillGenerated", "card" to mapOf("cardName" to cardName, "unbilledAmount" to unbilledAmount)))
-
-    fun addGoal(goal: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "addGoal", "goal" to goal))
-
-    fun updateGoal(oldName: String, goal: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "updateGoal", "oldName" to oldName, "goal" to goal))
-
-    fun deleteGoal(name: String): DesktopDatabase =
-        postAndSync(mapOf("action" to "deleteGoal", "name" to name))
-
-    fun addPolicy(policy: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "addPolicy", "policy" to policy))
-
-    fun updatePolicy(policy: Map<String, Any?>): DesktopDatabase =
-        postAndSync(mapOf("action" to "updatePolicy", "policy" to policy))
-
-    private fun postAndSync(payload: Map<String, Any?>): DesktopDatabase {
-        flushPendingMutations()
-        val json = gson.toJson(payload)
-        val body = try {
-            executePostRaw(json)
-        } catch (io: IOException) {
-            enqueueOfflineMutation(json)
-            throw OfflineQueuedException("Saved offline (${pendingMutationCount()} queued) — will auto-sync when online")
-        }
-        if (body.isNotBlank()) {
-            try {
-                val root = JsonParser.parseString(body).asJsonObject
-                root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
-                if (root.has("data") && root.get("data").isJsonObject) {
-                    val fresh = gson.fromJson(root.getAsJsonObject("data"), DesktopDatabase::class.java)
-                    if (fresh != null) {
-                        saveCache(fresh)
-                        return fresh
-                    }
-                }
-            } catch (_: Exception) {}
-        }
+    private fun postAndSyncImmediate(payload: Map<String, Any?>): DesktopDatabase {
+        executePostRaw(gson.toJson(payload))
         return syncAll(force = true)
     }
 }

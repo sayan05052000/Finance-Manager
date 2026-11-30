@@ -3,7 +3,7 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $DistDir = Join-Path $PSScriptRoot "build\install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $PSScriptRoot "build\jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "3.5"
+$Version = "3.6"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 & (Join-Path $RepoRoot "finance-android\gradlew.bat") -p $PSScriptRoot check installDist --no-daemon
@@ -33,4 +33,17 @@ if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Copy-Item (Join-Path $AppImage "*") -Destination $InstallDir -Recurse -Force
+
+# Refresh Start Menu shortcut and Windows Explorer icon cache so taskbar updates immediately
+$startShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Finance Manager.lnk"
+if (Test-Path $startShortcut) {
+    $ws = New-Object -ComObject WScript.Shell
+    $sc = $ws.CreateShortcut($startShortcut)
+    $sc.IconLocation = (Join-Path $InstallDir "Finance Manager.exe") + ",0"
+    $sc.Save()
+    (Get-Item $startShortcut).LastWriteTime = Get-Date
+}
+$ie4 = Join-Path $env:SystemRoot "System32\ie4uinit.exe"
+if (Test-Path $ie4) { & $ie4 -show | Out-Null }
+
 Write-Host "Installed Finance Manager v$Version to $InstallDir" -ForegroundColor Green

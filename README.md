@@ -1,66 +1,63 @@
-# Finance Manager - Comprehensive Architecture, Design & Developer Guide
+# Finance Manager (FinMngr) — Comprehensive Architecture, Methodology & Developer Guide
 
-A robust, offline-capable native Android application paired with a **Google Sheets REST API backend** (powered by Google Apps Script via `androidscript.gs`) to track, forecast, and manage personal wealth, monthly expense cycles, mutual fund portfolios, systematic investment plans (SIPs), insurance policies, and loan liabilities.
+A cross-platform, offline-capable wealth management suite comprising a native **Android App** (`finance-android`), a native **Windows Desktop App** (`finance-windows`), a shared pure-JVM **Domain Core Module** (`finance-core`), and a **Google Sheets REST API Backend** powered by Google Apps Script (`google-apps-script/androidscript.gs`).
 
-**Version:** `3.3` (`versionCode 22`)  
-**Target SDK:** `Android 14 (API 34)` | **Min SDK:** `Android 8.0 (API 26)`  
-**Ready-to-Install APK:** `FinanceManager.apk` (located in the repository root)
+**Version:** `3.6` (`versionCode 25`)  
+**Platforms:**
+- **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` | `minSdk 26` (Android 8.0+) | Kotlin `1.9.22` + Java 17 + **KSP** (`1.9.22-1.0.17`) + Hilt `2.51.1` + Room `2.6.1`
+- **Windows Desktop (`finance-windows`):** JVM `17` | Kotlin `1.9.22` + Swing + FlatLaf `3.4` + `kotlinx-coroutines-swing` + AES-256-GCM Offline Cache/Queue + `jpackage` Native `.exe`
+- **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, Gson) domain math & `SyncProtocol` shared across Android & Windows
 
+**Ready-to-Run Artifacts:**
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`10.52 MB`, debug signed)
+- **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`
 
 > [!TIP]
-> **Quick Build One-Liner (Windows PowerShell):**
-> ```powershell
-> cd finance-android; .\gradlew.bat assembleDebug; Copy-Item "C:\build\FinanceManager\app\outputs\apk\debug\app-debug.apk" -Destination "..\FinanceManager.apk" -Force; cd ..
-> ```
-> The freshly compiled ready-to-install binary is always maintained at the repository root as [**`FinanceManager.apk`**](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk).
+> **Quick Build One-Liners (Windows PowerShell from Repository Root):**
+> - **Build Android APK + Tests + Lint:**
+>   ```powershell
+>   cd finance-android; .\gradlew.bat testDebugUnitTest lintDebug assembleDebug --no-daemon; if ($LASTEXITCODE -eq 0) { Copy-Item "C:\build\FinanceManager\app\outputs\apk\debug\app-debug.apk" -Destination "..\FinanceManager.apk" -Force }; cd ..
+>   ```
+> - **Build & Install Windows Native `.exe` + Tests:**
+>   ```powershell
+>   powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1
+>   ```
 
 ---
 
 ## Table of Contents
-1. [Core Business Considerations & Domain Rules](#1-core-business-considerations--domain-rules)
+1. [Core Business Considerations & Working Methodology](#1-core-business-considerations--domain-rules)
    - [Google Account Authentication & Strict Authorization](#google-account-authentication--strict-authorization)
    - [Billing Cycle & The 6th-to-5th Rule](#billing-cycle--the-6th-to-5th-rule)
-   - [Zero-Latency Sync Engine & Cache-Busting Architecture](#zero-latency-sync-engine--cache-busting-architecture)
-   - [Transaction Lifecycle: Add & Delete Only Architecture](#transaction-lifecycle-add--delete-only-architecture)
+   - [Zero-Latency Sync Engine, CacheService & `ifRevision` Protocol](#zero-latency-sync-engine--cache-busting-architecture)
+   - [Transaction Working Methodology (`Expense`, `Income`, `Do not Consider`) & Full Lifecycle (`Add`, `Edit`, `Delete`)](#transaction-lifecycle-add-edit--delete-architecture)
    - [Running Balance (Remainder) Synchronization & Account Reconciliation](#running-balance-remainder-synchronization--account-reconciliation)
    - [Dual Sub-Category System](#dual-sub-category-system)
    - [SIP Tracer Architecture & Constraints](#sip-tracer-architecture--constraints)
-   - [Financial Goals Management & Dynamic Allocations](#financial-goals-management)
+   - [Financial Goals Management & Dynamic Allocations](#financial-goals-management--dynamic-allocations)
    - [LIC & Tata AIA Policies (Controlled Updates, 'Mark as Paid' & Add Flow)](#lic--tata-aia-policies)
    - [Credit Cards Management (Billed vs Unbilled, Adding Cards & 1-Month Due Date Advance)](#credit-cards-management)
-   - [Upcoming Due Date Reminders & Automated Daily System Notifications](#upcoming-due-date-reminders--daily-notifications)
-   - [Insurance Financing Visual Representation (Health & Life Goal vs Policies)](#insurance-financing-visual-representation)
-   - [Universal Custom Calendar Dialog V2 (Decades Quick-Jump & Min/Max Constraints)](#universal-custom-calendar-dialog-v2)
+   - [Upcoming Due Date Reminders & Automated Daily System Notifications](#upcoming-due-date-reminders--automated-daily-system-notifications)
+   - [Insurance Financing Visual Representation](#insurance-financing-visual-representation)
    - [Mutual Fund Transactions (Buy vs. Redeem)](#mutual-fund-transactions-buy-vs-redeem)
-   - [Sheet Formula Co-existence](#sheet-formula-co-existence)
-   - [Overview & Financial KPI Calculations](#overview--financial-kpi-calculations)
-   - [Interactive Cycle Analytics Charts (Budget vs Expense vs Investment)](#interactive-cycle-analytics-charts)
-   - [Cycle Expense Tracker (Past vs Current Cycle Comparison)](#cycle-expense-tracker-past-vs-current-cycle-comparison)
-   - [App Branding & UX Modernization (Contextual Actions & Keyboard Handling)](#app-branding--ux-modernization)
-   - [Pastel Color Design System & Dynamic Theme Toggle (Dark & Light Pastel)](#pastel-color-design-system--dynamic-theme-toggle)
-   - [Instant Optimistic Updates & Global Visual Sync Feedback Engine](#instant-optimistic-updates--global-visual-sync-feedback-engine)
-   - [Unified Modal & Dialog Design Language (FinMngrDialog & Pill Buttons)](#unified-modal--dialog-design-language)
-   - [Universal In-App Floating Toaster HUD (FinMngrToast)](#universal-in-app-floating-toaster-hud)
+   - [Overview, Aurora Design System & Windows Keyboard Shortcuts](#app-branding--ux-modernization)
 2. [System Architecture & Data Flow](#2-system-architecture--data-flow)
-   - [High-Level Architecture](#high-level-architecture)
-   - [End-to-End Data Flow](#end-to-end-data-flow)
-   - [Multi-Tier Authorization Flow](#multi-tier-authorization-flow)
+   - [Cross-Platform High-Level Architecture (`finance-core` + Android + Windows + Apps Script)](#high-level-architecture)
+   - [End-to-End Conditional Sync & Offline Mutation Queue Flow](#end-to-end-data-flow)
+   - [Multi-Tier Authorization & Encryption Model](#multi-tier-authorization-flow)
    - [Handling Google Apps Script HTTP 302 Redirects](#handling-google-apps-script-http-302-redirects)
 3. [Google Sheets Database Schema](#3-google-sheets-database-schema)
-4. [Project File Structure](#4-project-file-structure)
+4. [Project File Structure (`finance-core`, `finance-android`, `finance-windows`, `google-apps-script`)](#4-project-file-structure)
 5. [Key Components & Responsibilities](#5-key-components--responsibilities)
-6. [Building & Packaging the Android APK (Step-by-Step Guide)](#6-building--packaging-the-android-apk-step-by-step-guide)
+6. [Building, Packaging & Running (Android APK + Windows EXE)](#6-building--packaging-the-android-apk-step-by-step-guide)
    - [Prerequisites & Toolchain Setup](#prerequisites--toolchain-setup)
-   - [Environment Variables Configuration](#environment-variables-configuration)
-   - [Step-by-Step Build Commands (Windows PowerShell / CMD)](#step-by-step-build-commands-windows-powershell--cmd)
-   - [Step-by-Step Build Commands (macOS / Linux / Bash)](#step-by-step-build-commands-macos--linux--bash)
-   - [Understanding the Custom Build Directory Architecture](#understanding-the-custom-build-directory-architecture)
-   - [Device Installation via ADB or Direct Transfer](#device-installation-via-adb-or-direct-transfer)
-   - [Common Build Errors & Troubleshooting](#common-build-errors--troubleshooting)
-7. [Debugging & Troubleshooting Guide](#7-debugging--troubleshooting-guide)
-   - [Testing Google Apps Script Endpoints](#testing-google-apps-script-endpoints)
-   - [Inspecting Logcat Logs](#inspecting-logcat-logs)
-   - [Common Pitfalls & Fixes](#common-pitfalls--fixes)
+   - [Building & Installing the Android APK](#detailed-step-by-step-build-workflow-windows-powershell)
+   - [Building, Packaging & Running the Windows Desktop App (`.bat` & `.exe`)](#building-packaging--running-the-windows-desktop-app)
+   - [Running Tests & CI/CD Workflows (`.github/workflows/ci.yml`)](#running-tests--cicd-workflows)
+7. [Debugging & Troubleshooting Guide (Android, Windows & Apps Script)](#7-debugging--troubleshooting-guide)
+   - [Testing Google Apps Script Endpoints (`ifRevision`, `editTransaction`, `Do not Consider`)](#testing-google-apps-script-endpoints)
+   - [Debugging Android (ADB Logcat, Lint & Room/Cache)](#inspecting-logcat-logs)
+   - [Debugging Windows Desktop (`DesktopSecurity`, Coroutines & `jpackage`)](#debugging-windows-desktop)
 8. [Google Apps Script Deployment Guide (`androidscript.gs`)](#8-google-apps-script-deployment-guide)
 9. [Project Changelog (`CHANGELOG.md`)](#9-project-changelog)
 
@@ -125,81 +122,44 @@ The application manages sensitive personal financial data, investment balances, 
 ---
 
 ### Zero-Latency Sync Engine & Cache-Busting Architecture
-Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies, and mobile network carriers (e.g. Jio, Airtel) operate aggressive intermediate forward caching. Under default HTTP configurations, static `GET` requests (`/exec?action=all`) were cached for **5 to 10 minutes (300–600s TTL)**, causing newly entered or sheet-edited transactions to appear delayed. 
+Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies and mobile carriers that can cache unparameterized GET responses, while full-spreadsheet serializations take several seconds when unchanged. FinMngr v3.5 solves both with a two-sided optimization pipeline:
 
-To eliminate this delay completely and ensure instant sync, the following end-to-end pipeline was engineered:
+1. **Client-Side Cache-Busting & Conditional `ifRevision` Sync (`FinanceRepository.java` & `DesktopRepository.kt`)**:
+   - Every sync appends a timestamp + nonce (`&_t=<ms>&_nonce=<8hex>`) plus `&ifRevision=<lastKnownRev>` when local encrypted cache is warm.
+   - If no sheet write occurred since the last sync, `androidscript.gs` checks `PropertiesService` (`DB_REVISION`) and returns `{ "status": "not_modified", "revision": "..." }` immediately—avoiding all `SpreadsheetApp` reads and JSON parsing on both Android and Windows.
+   - Manual refresh (`Force` sync / `F5` on Windows) passes `&force=1` to bypass script cache and reflect external Google Sheet browser edits immediately.
 
-1. **Client-Side Dynamic Cache-Busting (`FinanceRepository.java`)**:
-   Every sync request appends both high-resolution millisecond timestamps and unique cryptographic tokens:
-   ```java
-   long ts = System.currentTimeMillis();
-   String nonce = UUID.randomUUID().toString().substring(0, 8);
-   String url = GAS_URL + "?action=all&_t=" + ts + "&_nonce=" + nonce;
-   ```
-   Because the URI is mathematically unique on every request, edge CDNs, intermediate cellular caches, and Android's internal `HttpURLConnection` cache are completely bypassed.
+2. **Server-Side Chunked `CacheService` & Write Lock (`androidscript.gs`)**:
+   - `doPost(e)` acquires `LockService.getScriptLock().tryLock(30000)` to prevent race conditions across concurrent mobile & desktop writes.
+   - Every mutation runs `runCalculationScriptsAndFlush()`, clears cached chunks (`CacheService.getScriptCache()`), increments `DB_REVISION`, and returns the updated `data` + `revision` in the POST response itself—eliminating the redundant second `action=all` round-trip.
+   - Read-heavy `action=all` requests read/write 85 KB chunked JSON into `ScriptCache` (300s TTL) keyed by `DB_REVISION`.
 
-2. **Strict HTTP Cache Control Headers**:
-   Both `executeHttpGetWithRedirect` and `executeHttpPost` explicitly inject no-cache directives:
-   ```java
-   conn.setUseCaches(false);
-   conn.setDefaultUseCaches(false);
-   conn.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate");
-   conn.setRequestProperty("Pragma", "no-cache");
-   conn.setRequestProperty("Expires", "0");
-   ```
-
-3. **Optimistic In-Memory Preservation (`mergeRecentLocalTransactions`)**:
-   When a user records a transaction in the app, it is instantly inserted into memory (`database.transactions.add(0, tx)`) with a high temporary ID (`System.currentTimeMillis()`), and `notifySyncListeners()` is called immediately. If a subsequent background sync returns before the Google Sheets replica has propagated the new row, `mergeRecentLocalTransactions()` retains the in-flight local transaction so it **never flickers or disappears** from the UI.
-
-4. **Server-Side Flush Pipeline (`calculateRemainders()` & `androidscript.gs`)**:
-   - Google Sheets operates an asynchronous write-behind buffer. When `sheet.appendRow()` or `range.setValues()` is invoked, rows sit in memory before being committed to sheet storage.
-   - `SpreadsheetApp.flush()` is called at the beginning of `calculateRemainders()` so `transSheet.getLastRow()` immediately recognizes newly appended rows.
-   - `SpreadsheetApp.flush()` is called at the end of `calculateRemainders()` after batch-writing Column E, guaranteeing all data and running balances are committed to the spreadsheet before returning the HTTP 200 JSON response.
+3. **Offline Mutation Queues & AES-256-GCM Encrypted Persistence**:
+   - **Android (`OfflineSyncBridge.kt` + `Room` + `WorkManager` + `EncryptedCacheHelper.kt`):** Local DB cache is encrypted via Android Keystore AES-256-GCM (`finance_cache.enc.json`). Failed offline writes enqueue into Room `PendingMutationEntity` and flush automatically via `BackgroundSyncWorker` or on next sync.
+   - **Windows (`DesktopSecurity.kt` + `DesktopRepository.kt`):** Local cache (`~/.financemanager/cache.enc`) and offline writes (`~/.financemanager/pending_mutations.enc`) are encrypted with AES-256-GCM (`~/.financemanager/.key`), queuing offline edits cleanly and flushing before every `syncAll()` / `postAndSync()`.
 
 ---
 
-### Transaction Lifecycle: Add & Delete Only Architecture
-To safeguard financial audit integrity, prevent historical balance corruption, and match accounting standard practices, transaction editing/updating has been permanently removed. Transactions can strictly be **added** or **deleted**:
+### Transaction Lifecycle: Add, Edit & Delete Architecture
+Both Android and Windows support **Add**, **Edit**, and **Delete** workflows across three canonical transaction types shared via [`FinanceCoreMath.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-core/src/main/kotlin/com/samiy/financemanager/core/FinanceCoreMath.kt):
 
-1. **Adding Transactions (`AddTransactionBottomSheet`)**:
-   - Supports **Expense** (records debit), **Income** (records credit), and **Do not Consider / Account Transfer** (records debit or credit without impacting budget metrics).
-   - Date selection powered by `CustomCalendarDialog` (defaults to today's date).
-   - Autocomplete and modal search picker for Sub-Categories populated from live category tables.
-   - Source selector dynamically switches between **Accounts** (PNB, HDFC, etc.) and **Loans** (CREDIT CARD, SLICE CREDIT, etc.) with real-time balance displays.
-   - Automatically populates Year and Month columns as numeric integers matching the 6th-to-5th cycle rule.
-   - Immediate optimistic local insertion into `FinanceRepository` for zero perceived latency.
+1. **Transaction Types & Dynamic Debit/Credit Rules**:
+   | Type | UI Inputs Shown | Sheet Columns Written | Impact on Budget / Cycle Spend |
+   |---|---|---|---|
+   | **`Expense`** | Only **`Debit Amount (₹)`** | `debitWithoutSign = debit`, `debit = -debit`, `credit = 0` | **Included** in Cycle Budget Spend, Daily Trajectory, and Category totals |
+   | **`Income`** | Only **`Credit Amount (₹)`** | `credit = credit`, `debitWithoutSign = 0`, `debit = 0` | **Excluded** from spend; increases account balance & net worth |
+   | **`Do not Consider`** | **Both `Debit Amount (₹)` and `Credit Amount (₹)`** | Enter **Debit only**, **Credit only**, or **Both** (`net = credit - debit`) | **Excluded** from Cycle Spend; updates bank account, loan, or tagged credit card billed/unbilled balances |
 
-2. **Viewing Details & Deleting Transactions (`LedgerFragment` & `TransactionDetailsBottomSheet`)**:
-   - **Transaction Details Modal on Card Click**:
-     - Tapping any transaction card displays its complete metadata in a futuristic dark bottom sheet modal (`TransactionDetailsBottomSheet.java` & `dialog_transaction_details.xml`).
-     - Details include: Hero amount with signed color coding, transaction type badge, balancing out flag, date & cycle label, source account/loan, tagged credit card badge, full category/sub-category breakdown, running remainder, and Google Sheets row ID.
-   - **Deletion via Dedicated Delete Button**:
-     - To delete a transaction, the user must explicitly click the **"🗑️ Delete Transaction"** button in the details modal or the **"🗑️ Delete"** button on the card.
-     - Tapping the card body solely opens the details view, preventing unintended deletions.
-   - **Exact Credit Card Reversal on Transaction Deletion**:
-     - If the deleted transaction was tagged to a credit card, FinMngr automatically and accurately reverses its exact effect based on its offset target (`Is Effecting Unbilled Amount` = `TRUE` / `FALSE`):
-       - **Unbilled Target**: Reverses the spend/refund delta from the card's unbilled statement:
-         $$\text{Unbilled Amount}_{\text{new}} = \max(0, \text{Unbilled Amount}_{\text{current}} - \text{Net Delta})$$
-       - **Billed Target**: Restores the billed amount:
-         $$\text{Billed Amount}_{\text{new}} = \text{Billed Amount}_{\text{current}} + \text{Credit Amount}$$
-         If the transaction had previously settled the card and marked it as `Paid`, deleting the transaction automatically rolls back the due date by 1 month ($\text{rollbackDateByOneMonth}$) and sets the status back to `Unpaid`.
-     - Reversal applies instantly in local in-memory state and synchronizes atomically to Google Sheets `Credit Cards` tab.
-   - **Instant In-Progress Visual Feedback**:
-     - The target transaction card's opacity immediately dims to **35% alpha**.
-     - A strike-through is drawn across the transaction amount (`Paint.STRIKE_THRU_TEXT_FLAG`).
-     - The button changes from `"🗑️ Delete"` to `"⏳ Deleting..."` with clicks disabled.
-     - The swipe-to-refresh sync spinner activates at the top (`swipeRefresh.setRefreshing(true)`).
-     - A Toast displays `"Deleting transaction from Google Sheet..."`.
-   - The server deletes the specified row, reverses credit card unbilled spends, invokes `calculateRemainders()`, executes `SpreadsheetApp.flush()`, and returns confirmation.
-   - Upon confirmation, the card smoothly disappears from the list, the spinner stops, and a success Toast confirms deletion.
+2. **Smart Sub-Category Matching (`FinanceCoreMath.suggestSubCategory`)**:
+   - Typing keywords into `Sub-Category` (Android) or `Notes` (Windows)—for example `swiggy`, `uber`, `blinkit`, `airtel`, `lic`, or phrases matching past ledger notes—checks historical notes frequency first and built-in merchant heuristics second, automatically suggesting or selecting the matching sub-category.
 
-3. **Resilient Deserialization & Zero-Latency Sync Engine**:
-   - **Lenient Numeric TypeAdapters**: Custom `SAFE_INT_DESERIALIZER`, `SAFE_DOUBLE_DESERIALIZER`, and `SAFE_LONG_DESERIALIZER` in `FinanceRepository` guarantee that empty cells (`""`), whitespace, or currency formatted strings in any sheet column will never trigger `JsonSyntaxException: NumberFormatException: empty String`.
-   - **Apps Script Inferred Typing**: `getTransactions` in `androidscript.gs` automatically ensures `year` and `month` are converted to integers (inferring from `dateVal` if empty in the sheet), preventing deserialization crashes that previously caused newly added transactions to show `₹0` or take 5-10 minutes to appear.
-   - **Immediate Persistence**: Both `addTransaction` and `deleteTransaction` execute `calculateRemainders()` followed immediately by `SpreadsheetApp.flush()`, ensuring spreadsheet computations are committed before the response returns.
+3. **In-Place Edit Transaction (`editTransaction`)**:
+   - **Android:** Tap any Ledger item → click **Edit** in `TransactionDetailsBottomSheet` → `AddTransactionBottomSheet.newInstanceForEdit(tx)` opens pre-filled and submits `action: "editTransaction"`.
+   - **Windows:** Select a row in **Ledger** and click **Edit** (or double-click → **Edit**) → `DesktopForms.showEditTransaction` updates the exact Google Sheet row (`id`) in place.
+   - **Atomic Card Adjustment:** Server-side `editTransaction` in `androidscript.gs` reverses the previous credit card billed/unbilled offset (if any) before writing updated values and applying any new credit card tag, then invokes `runCalculationScriptsAndFlush()`.
 
-4. **Simplified Ledger Display**:
-   - `TransactionsAdapter` displays the exact net amount with color-coded badges (`#34D399` for positive credit, `#F43F5E` for debit/expenses), source badge (Account/Loan), category description, and running remainder.
+4. **Viewing Details & Deleting Transactions (`deleteTransaction`)**:
+   - Clicking **Delete** (in Android `TransactionDetailsBottomSheet` / Ledger card or Windows Ledger toolbar / Details dialog) removes the row after confirmation and reverses its tagged credit card offset (`Unbilled` delta or `Billed` restoration + `Unpaid` status + 1-month due date rollback if a payment had settled a bill).
 
 ---
 
@@ -538,27 +498,26 @@ The **Expense Tracker** compares itemized spending and investments between the *
 
 ---
 
-### Pastel Color Design System & Dynamic Theme Toggle
-FinMngr v2.0 introduces an end-to-end **Pastel Color Design System** featuring soothing, eye-friendly desaturated tones designed for high readability and reduced eye strain during daily financial tracking.
+### Pastel Color Design System & Aurora Theme
+FinMngr v3.5 upgrades the UI to a low-glare **Aurora Fintech** design system with soft-contrast Light & Dark palettes across both Android and Windows:
 
-#### Dual Pastel Palettes
-1. **Pastel Dark Palette (`values-night/colors.xml`) - Default**:
-   - **Background**: Deep obsidian slate (`#0B0F19`) providing battery savings on OLED displays.
-   - **Card / Surface**: Dark navy slate (`#131B26`) with crisp subtle borders (`#1E293B`).
-   - **Primary / Income / Balance**: Soft pastel sage mint (`#6EE7B7` / `#34D399`) with subtle mint glows.
-   - **Secondary / Expenses / Debits**: Soothing pastel rose (`#FDA4AF` / `#F43F5E`).
-   - **Warning / Unbilled / Loans**: Gentle honey buttercup (`#FDE68A` / `#F59E0B`).
-   - **Info / Accounts / Cards**: Powder sky blue (`#BAE6FD` / `#38BDF8`).
+#### Dual Low-Glare Aurora Palettes
+1. **Dark Aurora Palette (`values-night/colors.xml` / `ThemeColors.applyTheme(true)`):**
+   - **Canvas & Cards:** Deep slate indigo canvas (`#111625`), elevated card surfaces (`#1A2236`), soft `1dp` category borders (`card_violet_border`, `card_emerald_border`, `card_sky_border`, `card_rose_border`, `card_amber_border`), and low-glare primary text (`#E5EAF3`).
+   - **Gradient Card Drawables (`finance-android`):** [`bg_header_aurora.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_header_aurora.xml), [`bg_card_violet.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_violet.xml), [`bg_card_emerald.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_emerald.xml), [`bg_card_sky.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_sky.xml), [`bg_card_rose.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_rose.xml), and [`bg_card_amber.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_amber.xml).
+   - **Windows Vector Icons ([`VectorIcons.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/VectorIcons.kt)):** Procedural `Graphics2D` icons replace emoji glyphs so navigation tabs, buttons, and theme toggles render crisply on any Windows DPI scaling.
 
-2. **Pastel Light Palette (`values/colors.xml`)**:
-   - **Background**: Soothing porcelain cool slate (`#F1F5F9`) providing tactile card depth and distinct separation.
-   - **Card / Surface**: Pure white (`#FFFFFF`) with refined border strokes (`#E2E8F0`) and elevated pills (`#F8FAFC`).
-   - **Primary / Sage Teal**: Refined sage teal (`#0D9488`).
-   - **Credits / Inflows / Status (`green_mint`)**: Rich deep forest sage (`#047857`), delivering 5.5:1 WCAG AAA high-contrast clarity against white and pale mint surfaces.
-   - **Secondary / Expenses / Debits (`red_rose`)**: Warm elegant rose coral (`#E05263`) with gentle petal rose wash (`#FFF1F2`).
-   - **Warning / Unbilled / Loans (`amber_gold`)**: Rich warm honey amber (`#B45309`) with creamy honey wash (`#FEF3C7`).
-   - **Info / Accounts / Cards (`blue_sky`)**: Serene sky azure (`#0284C7`) with soft sky wash (`#F0F9FF`).
-   - **Text on Primary (`text_on_primary`)**: Solid crisp white (`#FFFFFF`) for primary action buttons.
+2. **Light Aurora Palette (`values/colors.xml` / `ThemeColors.applyTheme(false)`):**
+   - **Canvas & Cards:** Cool mist canvas (`#F2F4F8`), soft porcelain surfaces (`#FAFBFD`), muted pastel gradient stops, charcoal text (`#1E293B`), and soft pastel borders.
+
+#### Windows Desktop Keyboard Shortcuts
+| Shortcut | Action |
+|---|---|
+| **`Ctrl + N`** | Open Add Transaction dialog |
+| **`Ctrl + F`** | Switch to Ledger tab & focus search box |
+| **`Ctrl + E`** | Export filtered Ledger to CSV |
+| **`Ctrl + T`** | Toggle Light / Dark Aurora theme |
+| **`F5`** / **`Ctrl + R`** | Force full resync with Google Sheets (bypass cache) |
 
 #### 1-Tap Header Theme Switcher & Seamless Instant Reflection
 * **Instant In-Place Reflection**: Tapping `btnThemeToggle` immediately re-renders every pixel on the active screen without requiring the user to navigate or switch tabs. The Activity state is preserved via `saved_tab_id` and restored via `selectTabById()`.
@@ -619,33 +578,40 @@ FinMngr replaces native unstyled OS-level toasts with a centralized floating HUD
 
 ```mermaid
 flowchart TD
-    subgraph MobileApp["Android Mobile Client (Java) - v1.2"]
-        Auth["GoogleAuthManager (Google Play Services OAuth 2.0)"]
-        UI["UI Layer (MainActivity, Fragments, BottomSheets)"]
-        Repo["FinanceRepository (Singleton Network & Cache Manager)"]
-        Cache[("Local SharedPreferences Cache")]
-        Engine["CalculationEngine (Budget, Cycle Remainder, Daily Limit)"]
-        SyncListener["Global SyncListener Registry"]
-        Optimistic["mergeRecentLocalTransactions (In-Flight Merger)"]
+    Core["finance-core (Pure-JVM Kotlin)
+FinanceCoreMath: 6th-to-5th Cycle, Goals, CC Due, Suggest"]
 
-        Auth -->|isAuthorized == true| UI
-        Auth -->|isAuthorized == false| Lock["Unauthorized Lock Overlay"]
-        UI -->|User Mutation: Add / Edit / Delete| Repo
-        Repo -->|Cache Hit & Save| Cache
-        Repo -->|Merge In-Flight Local Items| Optimistic
-        Optimistic -->|Compute Totals| Engine
-        Engine -->|Updated State| UI
-        Repo -->|Notify on Auto-Sync| SyncListener
-        SyncListener -->|Re-render UI| UI
+    subgraph AndroidApp["Android Client (finance-android v3.5)"]
+        Auth["GoogleAuthManager + BiometricLockHelper"]
+        UI_A["UI Layer (MainActivity, Fragments, BottomSheets, Widget)"]
+        Repo_A["FinanceRepository + OkHttpGasClient"]
+        Room["Room DB (Transactions + PendingMutationEntity) + WorkManager"]
+        Enc_A[("AES-256-GCM EncryptedCacheHelper")]
+        UI_A --> Repo_A
+        Repo_A --> Enc_A
+        Repo_A --> Room
+        Auth --> UI_A
     end
 
-    subgraph Backend["Google Cloud Infrastructure"]
-        GAS["Google Apps Script Web App (androidscript.gs)"]
-        Sheet[("Google Sheets Database")]
-
-        Repo <==>|"HTTPS (JSON payload, 302 Redirect, Cache-Buster & Nonce)"| GAS
-        GAS <==>|"SpreadsheetApp API (calculateRemainders with flush)"| Sheet
+    subgraph WindowsApp["Windows Desktop Client (finance-windows v3.5)"]
+        UI_W["MainKt + DesktopForms + DesktopCharts + VectorIcons (FlatLaf + Coroutines)"]
+        Repo_W["DesktopRepository (OkHttp + Offline Queue)"]
+        Enc_W[("AES-256-GCM cache.enc + pending_mutations.enc")]
+        UI_W --> Repo_W
+        Repo_W --> Enc_W
     end
+
+    subgraph Backend["Google Cloud Backend"]
+        GAS["Google Apps Script (androidscript.gs)
+LockService | CacheService (85KB chunks) | DB_REVISION | API_SECRET"]
+        Sheet[("Google Sheets Database (12 Tabs)")]
+        GAS <-->|"SpreadsheetApp API + Flush"| Sheet
+    end
+
+    Core --> AndroidApp
+    Core --> WindowsApp
+    Repo_A <-->|"HTTPS JSON (302 Redirect, ifRevision, Nonce)"| GAS
+    Repo_W <-->|"HTTPS JSON (302 Redirect, ifRevision, Nonce)"| GAS
 ```
 
 ---
@@ -656,41 +622,41 @@ flowchart TD
 sequenceDiagram
     autonumber
     actor User as User
-    participant Auth as GoogleAuthManager
-    participant App as Android UI (MainActivity)
-    participant Repo as FinanceRepository
-    participant GAS as Google Apps Script (androidscript.gs)
+    participant Client as Android / Windows Client
+    participant Queue as Offline Queue & Encrypted Cache
+    participant GAS as Apps Script (androidscript.gs)
+    participant Cache as ScriptCache & Properties
     participant GSheet as Google Sheets
 
-    User->>App: Opens App
-    App->>Auth: isAuthorized()?
-    alt Not Signed In or Email != samiyasti@gmail.com
-        Auth-->>App: false
-        App->>App: Show "You are not authorized", hide tabs, hide net worth
-        User->>App: Clicks "Switch to samiyasti@gmail.com"
-        App->>Auth: switchAccount() -> Google Account Picker
-        User->>Auth: Chooses samiyasti@gmail.com
-        Auth-->>App: onAuthStateChanged(authorizedAccount)
+    User->>Client: Opens App / Presses Sync
+    Client->>Queue: Flush any pending offline mutations
+    Client->>GAS: GET ?action=all&ifRevision=rev&_t=...&_nonce=...
+    GAS->>Cache: Check DB_REVISION == ifRevision?
+    alt Unchanged Revision
+        Cache-->>GAS: Match
+        GAS-->>Client: 200 OK { status: "not_modified", revision }
+    else Changed or Forced
+        GAS->>Cache: Try chunked ScriptCache
+        opt Cache Miss
+            GAS->>GSheet: Read all 12 sheets
+            GSheet-->>GAS: Normalized JSON DTOs
+            GAS->>Cache: Write 85KB JSON chunks (300s TTL)
+        end
+        GAS-->>Client: 200 OK { status: "success", revision, data }
+        Client->>Queue: Save AES-256-GCM encrypted cache + revision
     end
 
-    App->>Repo: syncWithGoogleSheets()
-    Repo->>GAS: GET ?action=all&_t=1731053400000&_nonce=a1b2c3d4 (Cache-Busted)
-    GAS->>GSheet: Reads sheets (Transactions, Holdings, Sips, Policies, etc.)
-    GSheet-->>GAS: 2D row/column data
-    GAS-->>Repo: 302 Redirect -> 200 OK (Consolidated Fresh JSON)
-    Repo->>Repo: Merge recent local transactions & save cache
-    Repo-->>App: Populate Overview, Ledger, Holdings, Policies & SIPs
-
-    User->>App: Records New Transaction (Amount, Account, SubCategory)
-    App->>Repo: addTransaction(tx)
-    Repo->>Repo: Optimistically add tx to memory & notifySyncListeners()
-    App-->>User: UI updates in 0ms!
-    Repo->>GAS: POST { action: "addTransaction", transaction: { ... } }
-    GAS->>GSheet: appendRow(...) -> flush() -> calculateRemainders() -> flush()
-    GSheet-->>GAS: Transaction & Column E running balances committed
-    GAS-->>Repo: 302 Redirect -> 200 OK { status: "success" }
-    Repo->>Repo: Auto-triggers fresh cache-busted syncWithGoogleSheets()
-    Repo-->>App: Notify SyncListeners -> UI confirmed with server IDs!
+    User->>Client: Adds or Edits Transaction
+    alt Offline (IOException)
+        Client->>Queue: Persist mutation encrypted locally
+        Client-->>User: "Saved offline — will auto-sync when online"
+    else Online
+        Client->>GAS: POST { action: "addTransaction" / "editTransaction", ... }
+        GAS->>GAS: LockService.getScriptLock().tryLock(30000)
+        GAS->>GSheet: Write row -> runCalculationScriptsAndFlush() -> bump DB_REVISION
+        GAS-->>Client: 200 OK { status: "success", revision, data }
+        Client->>Queue: Apply data & revision immediately (no second GET needed)
+    end
 ```
 
 ---
@@ -750,430 +716,259 @@ The Google Spreadsheet acts as the relational database across 12 specialized she
 
 ## 4. Project File Structure
 
-```
+```text
 Finance-Manager/
-├── .gitignore                          # Root ignore rules (build, gradle, IDE, apk)
-├── CHANGELOG.md                        # Comprehensive release notes & historical change log
-├── FinanceManager.apk                  # Current ready-to-install build (v3.0)
-├── README.md                           # This architecture, developer & build guide
+├── .github/workflows/ci.yml              # GitHub Actions CI (Android unit+lint, Windows + finance-core check)
+├── CHANGELOG.md                          # Version-by-version release history (up to v3.5)
+├── FinanceManager-Windows.bat            # Windows desktop quick launcher (dist binary or Gradle run)
+├── FinanceManager.apk                    # Ready-to-install Android debug APK (v3.5, 9.67 MB)
+├── README.md                             # System design, working methodology, build, run & debug guide
 ├── google-apps-script/
-│   └── androidscript.gs                # Google Apps Script Web App REST API gateway
-└── finance-android/
-    ├── build.gradle                    # Top-level Gradle configuration (redirects buildDir)
-    ├── gradlew / gradlew.bat           # Gradle wrapper scripts
+│   └── androidscript.gs                  # Google Apps Script REST gateway (CacheService, LockService, editTransaction)
+├── finance-core/                         # Shared pure-JVM Kotlin domain module
+│   ├── build.gradle.kts
+│   └── src/
+│       ├── main/kotlin/com/samiy/financemanager/core/FinanceCoreMath.kt
+│       └── test/kotlin/com/samiy/financemanager/core/FinanceCoreMathTest.kt
+├── finance-windows/                      # Native Windows Desktop App (FlatLaf + Coroutines + jpackage)
+│   ├── build.gradle.kts                  # Depends on :finance-core, OkHttp, Gson, FlatLaf, Coroutines
+│   ├── settings.gradle.kts
+│   ├── package-windows.ps1               # Automated test, installDist, jpackage EXE build & install script
+│   └── src/
+│       ├── main/kotlin/com/samiy/financemanager/desktop/
+│       │   ├── Main.kt                   # Main desktop window, navigation, tables & keyboard shortcuts
+│       │   ├── DesktopUiHelpers.kt       # ThemeColors (Dark/Light Aurora), WrapLayout, KPI/table builders
+│       │   ├── DesktopForms.kt           # Dynamic Debit/Credit tx modal, Add/Edit Tx, Smart Sub-Category
+│       │   ├── DesktopCharts.kt          # Graphics2D Cycle Bar, Trajectory & Holdings Growth charts
+│       │   ├── DesktopModels.kt          # Desktop DTOs delegating core math to FinanceCoreMath
+│       │   ├── DesktopRepository.kt      # OkHttp sync, ifRevision conditional sync, offline retry queue
+│       │   ├── DesktopSecurity.kt        # AES-256-GCM encryption (~/.financemanager/*.enc) & prefs
+│       │   ├── FluidComponents.kt        # Glassmorphic card panels & pill buttons
+│       │   └── VectorIcons.kt            # DPI-crisp Graphics2D vector icons
+│       ├── main/resources/               # App icon (.ico / .png)
+│       └── test/kotlin/com/samiy/financemanager/desktop/DesktopModelsTest.kt
+└── finance-android/                      # Native Android App (Kotlin + Java + KSP + Hilt + Room + WorkManager)
+    ├── build.gradle.kts
+    ├── gradle/libs.versions.toml         # Version catalog (AGP 8.2.1, Kotlin 1.9.22, KSP, Hilt 2.51.1, Room 2.6.1)
+    ├── gradle.properties                 # Sets project.buildDir=C:/build/FinanceManager
+    ├── settings.gradle.kts               # Includes :app and :finance-core
+    ├── gradlew / gradlew.bat
     └── app/
-        ├── build.gradle                # App module configuration (version 1.7, versionCode 8)
+        ├── build.gradle.kts              # compileSdk 34, targetSdk 34, minSdk 26, versionName "3.5" (vCode 24)
+        ├── src/test/java/com/samiy/financemanager/
+        │   ├── CalculationEngineGoalTest.java
+        │   ├── FinanceDatabaseTest.java
+        │   └── TransactionCycleTest.java
         └── src/main/
-            ├── AndroidManifest.xml     # App manifest (INTERNET permission, MainActivity)
+            ├── AndroidManifest.xml
             ├── java/com/samiy/financemanager/
-            │   ├── MainActivity.java   # Navigation activity (Auth Guard & Auto-Sync Handler)
-            │   ├── auth/
-            │   │   └── GoogleAuthManager.java # Google Play Services OAuth & Authorization logic
-            │   ├── data/
-            │   │   ├── FinanceRepository.java  # Core network client, cache buster & in-flight merger
-            │   │   └── model/                  # Data models (Gson serialized)
-            │   │       ├── Account.java        # Bank account balance DTO
-│   │       ├── CreditCard.java     # Credit card statement, unbilled & due dates DTO
-            │   │       ├── BudgetItem.java     # Budget & spend limits DTO
-            │   │       ├── CategoryItem.java   # Category & subcategories DTO
-            │   │       ├── CurrentCycle.java   # Billing cycle metadata DTO
-            │   │       ├── FinanceDatabase.java# Consolidated in-memory database DTO
-            │   │       ├── Holding.java        # Portfolio investment holding DTO
-            │   │       ├── InsurancePolicy.java# Insurance policy DTO (Birth & Maturity dates)
-            │   │       ├── Loan.java           # Liability DTO
-            │   │       ├── MutualFundTransaction.java # MF transaction DTO
-            │   │       ├── PortfolioSummary.java # Portfolio aggregated ROI DTO
-            │   │       ├── SavingsTypeSummary.java # Savings category breakdown DTO
-            │   │       ├── SipItem.java        # SIP Tracer item DTO
-            │   │       └── Transaction.java    # General ledger entry DTO
-            │   ├── engine/
-            │   │   └── CalculationEngine.java  # Remainder, spend limit & interest aggregations
-            │   ├── ui/
-            │   │   ├── adapter/
-            │   │   │   ├── AccountsAdapter.java
-            │   │   │   ├── HoldingsAdapter.java
-            │   │   │   ├── MfTransactionsAdapter.java
-            │   │   │   ├── PoliciesAdapter.java
-            │   │   │   ├── SipAdapter.java # SIP card adapter with 1-tap status buttons
-            │   │   │   └── TransactionsAdapter.java # Simplified net amount transaction view
-            │   │   ├── dialog/
-            │   │   │   ├── AddMutualFundTransactionBottomSheet.java # Auth-guarded MF creator
-            │   │   │   ├── AddCreditCardBottomSheet.java            # Mandatory unique name & optional due date
-            │   │   │   ├── AddPolicyBottomSheet.java                # New policy with date pickers
-            │   │   │   ├── EditCreditCardBottomSheet.java           # Update due date and billed amount only
-            │   │   │   ├── TransactionDetailsBottomSheet.java       # Transaction inspector modal with delete action
-            │   │   │   ├── AddTransactionBottomSheet.java           # Auth-guarded transaction entry
-            │   │   │   ├── CustomCalendarDialog.java                # Futuristic dark calendar dialog
-            │   │   │   ├── EditPolicyBottomSheet.java               # Mark as Paid & policy editor
-            │   │   │   ├── EditSipBottomSheet.java                  # Full SIP parameter editor
-            │   │   │   ├── SipTracerBottomSheet.java                # SIP list & quick status toggler
-            │   │   │   └── ViewMfTransactionsBottomSheet.java       # MF ledger filtered by holding
-            │   │   └── fragment/
-            │   │       ├── AccountsFragment.java   # Bank balances, debts, goals & policies
-            │   │       ├── CycleFragment.java      # Expense tracker & cycle analytics chart
-            │   │       ├── HoldingsFragment.java   # Portfolio summary & scheme cards
-            │   │       ├── LedgerFragment.java     # Transaction history, edit/delete & filters
-            │   │       └── OverviewFragment.java   # 2x2 financial KPI dashboard
-            │   └── util/
-            │       ├── DateTimeHelper.java     # Date parsing & min/max boundary validators
-            │       └── KeyboardHelper.java     # Soft keyboard auto-dismissal on IME Done
+            │   ├── FinMngrApplication.kt # Hilt @HiltAndroidApp + WorkManager scheduling
+            │   ├── MainActivity.java
+            │   ├── auth/                 # GoogleAuthManager, BiometricLockHelper.kt
+            │   ├── data/                 # FinanceRepository, CalculationEngine, OkHttpGasClient, Room, EncryptedCacheHelper
+            │   ├── di/AppModule.kt
+            │   ├── ui/                   # Fragments, Adapters, Dialogs/BottomSheets, Custom Charts
+            │   ├── util/                 # DateTimeHelper, KeyboardHelper, BackgroundSyncWorker, ThemeManager
+            │   └── widget/BudgetWidgetProvider.java
             └── res/
-                ├── drawable/                   # Dark theme backgrounds, chips & pills
-                │   ├── ic_lock.xml             # Security padlock vector for auth screen
-                │   ├── ic_google.xml           # Multi-color official Google 'G' icon
-                │   └── ...
-                ├── layout/                     # XML layout resources
-                │   ├── activity_main.xml       # Main layout with Unauthorized blocking overlay
-                │   ├── dialog_custom_calendar.xml # Custom dark-themed calendar layout
-                │   ├── dialog_transaction_details.xml # Transaction details modal with delete action
-                │   ├── dialog_edit_policy.xml  # Policy editor with 'Mark as Paid'
-                │   ├── dialog_edit_sip.xml     # Clean edit dialog with touch interceptor
-                │   ├── dialog_edit_transaction.xml # Edit & Delete transaction bottom sheet
-                │   ├── dialog_select_month_year.xml # Decades quick-jump & month/year selector
-                │   ├── item_calendar_year.xml  # Year item for calendar selector
-                │   ├── fragment_accounts.xml   # Section filter pills & insurance visualizer
-                │   ├── fragment_ledger.xml     # Ledger with contextual transaction button
-                │   └── ...
-                └── values/
-                    ├── colors.xml              # Futuristic dark palette (#0B0F19, emerald, red)
-                    ├── strings.xml
-                    └── styles.xml              # AppTheme & CustomDarkDialog definitions
+                ├── drawable/             # bg_card_{violet,emerald,sky,rose,amber}.xml, bg_header_aurora.xml
+                ├── layout/
+                └── values/ & values-night/colors.xml  # Softened Light & Dark Aurora palettes
 ```
 
 ---
 
 ## 5. Key Components & Responsibilities
 
-| Component | Responsibility |
-|---|---|
-| `GoogleAuthManager` | Manages Google Sign-In with Google Play Services (`GoogleSignInClient`). Validates authorization against `samiyasti@gmail.com`, notifies listeners on login/logout, and provides safe account switching. |
-| `MainActivity` | Top-level navigation activity. Manages bottom navigation tabs, authorization blocking overlay, and runs the 30-second background auto-sync runner with `SyncListener` subscription. |
-| `FinanceRepository` | Singleton network, cache, and sync coordinator. Implements dynamic cache-busting on GET requests, handles 302 redirects, optimistically preserves in-flight local transactions via `mergeRecentLocalTransactions`, and manages all API mutations. |
-| `KeyboardHelper` | Central utility attaching IME Done/Tick action listeners to edit fields and providing instant soft keyboard dismissal. |
-| `CalculationEngine` | Computes net inflow/outflow, total debit/credit, remaining budget, days remaining in cycle, daily spend allowance, and filters interest transactions. |
-| `AccountsFragment` | Renders bank balances, liabilities/debt, section filter pills (All, Banks & Debt, LIC & Tata AIA, Financial Goals), Insurance Financing visual representation card, insurance policy list with date updates and add policy action, and view-only financial goals. |
-| `EditPolicyBottomSheet` | Bottom sheet for updating insurance policies. Strictly enforces lockdown on policy terms; provides 1-tap **'Mark as Paid'** (advancing due date by +1 yr, capped by maturity) and dark-themed calendar pickers. |
-| `AddCreditCardBottomSheet` | Bottom sheet for registering new credit cards with unique name validation, optional due date picker, optional billed amount, and zero unbilled balance. |
-| `AddPolicyBottomSheet` | Allows adding new insurance policies to Google Sheets with calendar pickers for Birth Date, Due Date, Last Paid Date, and Maturity Date (installments calculated by sheet formula). |
-| `EditCreditCardBottomSheet` | Bottom sheet for updating credit card due date and billed amount. Explicitly prevents marking as paid to protect workflow integrity. |
-| `TransactionDetailsBottomSheet` | Bottom sheet displaying comprehensive transaction details (amount, type, date, cycle, source, tagged credit card, category, remainder) with a dedicated delete action. |
-| `ReminderNotificationManager` | Posts daily status bar notifications for LIC/Tata AIA and credit card due dates within 14 days. Implements daily `SharedPreferences` rate limiting ensuring strictly 1 notification per day per item with dynamic countdown. |
-| `CustomCalendarDialog` | Custom dark-themed calendar dialog featuring 1-tap presets (Today, Yesterday, 6th Cycle Start, 1st of Month), decade quick-jumps (1940-2070), and month/year grid modal adhering to FinMngr design language. |
-| `DateTimeHelper` | Central utility managing calendar date picker dialogs, date string parsing/formatting in `dd/MM/yyyy`, and min/max date boundary validators (`setupPastDatePicker`, `setupFutureDatePicker`, `setupDueDatePicker`). |
-| `HoldingsFragment` | Renders portfolio KPIs (total invested, current valuation, 1D gain, ROI), savings type breakdown, and the list of holdings. |
-| `ViewMfTransactionsBottomSheet` | Displays mutual fund transaction history. Filters by Scheme Name/Id/Code and Category Tables Sub-Category (`Kuvera Surplus(Family)`). Protected by authorization checks. |
-| `SipTracerBottomSheet` | Displays active SIP schemes, total monthly outlay, quick `Paid`/`Not Paid` toggle buttons, and opens the full editor. Protected by authorization checks. |
-| `EditSipBottomSheet` | Edits SIP amounts, months, payment statuses, platforms, and linked bank accounts with auto-dismiss keyboard touch listeners. Protected by authorization checks. |
-| `LedgerFragment` | Full transaction history with cycle dropdown selector, account filtering, debit/credit summaries, contextual `+ Record Transaction` action, and tap-to-edit interactions. |
+| Component | Platform | Responsibility |
+|---|---|---|
+| `FinanceCoreMath` | Shared Core | Single source of truth for 6th–5th cycle boundaries, credit card due offsets, goal weighted asset totals, `Expense`/`Income`/`Do not Consider` validation, and smart sub-category suggestion. |
+| `GoogleAuthManager` / `BiometricLockHelper` | Android | Enforces `AUTHORIZED_EMAIL` Google Sign-In + optional biometric prompt lock. |
+| `FinanceRepository` / `OkHttpGasClient` / `EncryptedCacheHelper` | Android | Executes `OkHttp` requests with `ifRevision` conditional sync, stores AES-256-GCM encrypted cache, mirrors to Room SQLite, and flushes `PendingMutationEntity` via `WorkManager`. |
+| `TransactionDetailsBottomSheet` / `AddTransactionBottomSheet` | Android | Inspects transaction rows and handles both creating and in-place editing (`newInstanceForEdit`) with smart sub-category matching. |
+| `Main.kt` / `DesktopUiHelpers.kt` / `DesktopForms.kt` | Windows | FlatLaf multi-tab desktop UI with `kotlinx-coroutines-swing`, keyboard shortcuts, dynamic Debit/Credit modals, Edit Transaction, and `DesktopCharts`. |
+| `DesktopRepository` / `DesktopSecurity` | Windows | Encrypts `~/.financemanager/cache.enc` & `pending_mutations.enc` with AES-256-GCM; queues offline writes (`OfflineQueuedException`) and syncs via `ifRevision`. |
+| `androidscript.gs` | Google Apps Script | `LockService` write mutex, 85 KB chunked `ScriptCache`, `DB_REVISION` change tracking, optional `API_SECRET`, and CRUD actions including `editTransaction`. |
 
 ---
 
-## 6. Building & Packaging the Android APK (Step-by-Step Guide)
+## 6. Building, Packaging & Running (Android APK & Windows EXE)
 
-Follow this complete developer guide to compile, assemble, package, and install the native Android application from source code into a signed, ready-to-install APK.
+Follow this guide to build, test, package, and run both the **Android APK** (`FinanceManager.apk`) and the **Windows Desktop Executable** (`Finance Manager.exe`).
 
 ---
 
-### Quick Build (One-Command Build & Mirror)
+### Quick Build Commands
 
-#### Windows (PowerShell):
+#### Build Android APK + Unit Tests + Lint (Windows PowerShell):
 ```powershell
-# From the repository root:
-cd finance-android; .\gradlew.bat assembleDebug; Copy-Item "C:\Users\samiy\AppData\Local\Temp\FinanceManagerBuild\app\outputs\apk\debug\app-debug.apk" -Destination "..\FinanceManager.apk" -Force; cd ..
+cd finance-android
+.\gradlew.bat testDebugUnitTest lintDebug assembleDebug --no-daemon
+if ($LASTEXITCODE -eq 0) {
+    Copy-Item "C:\build\FinanceManager\app\outputs\apk\debug\app-debug.apk" -Destination "..\FinanceManager.apk" -Force
+}
+cd ..
 ```
 
-#### macOS / Linux (Bash / Zsh):
-```bash
-# From the repository root:
-cd finance-android && ./gradlew assembleDebug && cp "C:/Users/samiy/AppData/Local/Temp/FinanceManagerBuild/app/outputs/apk/debug/app-debug.apk" "../FinanceManager.apk" && cd ..
+#### Build, Package & Install Windows Native `.exe` (Windows PowerShell):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1
+```
+
+#### Quick-Run Windows App from Source (No Packaging):
+```powershell
+.\FinanceManager-Windows.bat
+# Or directly via Gradle:
+.\finance-android\gradlew.bat -p finance-windows run --no-daemon
 ```
 
 ---
 
 ### Prerequisites & Toolchain Setup
 
-Ensure the following tools are installed and available on your PATH:
-
-1. **Java Development Kit (JDK 17)**:
-   - Check with: `java -version`.
-   - The project uses Java 17 compatibility (`sourceCompatibility JavaVersion.VERSION_17`).
-   - If using Android Studio, point `JAVA_HOME` to its bundled JetBrains Runtime (`jbr`).
-
+1. **Java Development Kit (JDK 17)** (must include **`jpackage`** for Windows `.exe` packaging):
+   - Check with: `java -version` and `jpackage --version`.
+   - Both Android and Windows target Java 17 (`JavaVersion.VERSION_17`).
 2. **Android SDK (API Level 34)**:
    - `compileSdk = 34`, `targetSdk = 34`, `minSdk = 26`.
-   - Ensure the Android SDK Command-line Tools and Platform-Tools (`adb`) are installed.
-
-3. **Gradle Wrapper**:
-   - The repository includes self-contained Gradle wrappers:
-     - `finance-android/gradlew.bat` (Windows)
-     - `finance-android/gradlew` (macOS / Linux)
-   - No external Gradle installation is needed.
-
----
-
-### Environment Variables Setup
-
-#### Windows PowerShell:
-```powershell
-# 1. Set JAVA_HOME (example with Android Studio JBR)
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-
-# 2. Set ANDROID_HOME
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-
-# 3. Add Platform-Tools and Java to PATH
-$env:Path += ";$env:ANDROID_HOME\platform-tools;$env:JAVA_HOME\bin"
-```
-
-#### macOS / Linux (`~/.bashrc` or `~/.zshrc`):
-```bash
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" # or /usr/lib/jvm/java-17-openjdk
-export ANDROID_HOME="$HOME/Android/Sdk"
-export PATH="$PATH:$ANDROID_HOME/platform-tools:$JAVA_HOME/bin"
-```
+   - Ensure Android SDK Platform-Tools (`adb`) and Build-Tools are installed.
+3. **Optional Configuration Overrides:**
+   - **Android (`finance-android/local.properties`):** Set `GAS_URL=...` and `AUTHORIZED_EMAIL=...` to override the compiled defaults in `app/build.gradle.kts` (`BuildConfig.GAS_URL`, `BuildConfig.AUTHORIZED_EMAIL`).
+   - **Windows Environment Variable:** Set `$env:FINMNGR_GAS_URL = "https://script.google.com/..."` to point the desktop app to a staging/custom Apps Script URL without recompiling.
 
 ---
 
 ### Version Bumping (Before Building New Releases)
 
-Before releasing a new APK, update the version identifiers in [`finance-android/app/build.gradle`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/build.gradle#L11-L12):
-
-```groovy
-defaultConfig {
-    applicationId "com.samiy.financemanager"
-    minSdkVersion rootProject.ext.minSdkVersion
-    targetSdkVersion rootProject.ext.targetSdkVersion
-    versionCode 8        // Increment by 1 for each new release (e.g., 7 -> 8)
-    versionName "1.7"    // Semantic version string (e.g., "1.5" -> "1.6")
-    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-}
-```
-
----
-
-### Detailed Step-by-Step Build Workflow (Windows PowerShell)
-
-#### Step 1: Navigate to the Android Project Folder
-```powershell
-Set-Location "finance-android"
-```
-
-#### Step 2: Clean Existing Build Caches (Recommended for Major Changes)
-```powershell
-.\gradlew.bat clean
-```
-*This purges intermediate dex, resource caches, and pre-compiled classes from the custom build directory.*
-
-#### Step 3: Run the Compilation and APK Assembly Task
-```powershell
-.\gradlew.bat assembleDebug
-```
-*What happens under the hood during this task:*
-1. **Manifest Merging**: Merges Android permissions, deep-links, and application attributes.
-2. **Resource Packaging (`aapt2`)**: Compiles and flattens XML vector drawables, layouts, and strings.
-3. **Java Compilation (`javac`)**: Compiles all source files under `src/main/java` targeting Java 17 byte-code.
-4. **D8 Dexing (`dexBuilderDebug`, `mergeProjectDexDebug`)**: Transpiles Java `.class` byte-code into Dalvik Executable (`classes.dex`).
-5. **APK Packaging & Signing (`packageDebug`)**: Bundles `.dex`, assets, and resources into an uncompressed archive and signs it using the debug keystore (`~/.android/debug.keystore`).
-
-#### Step 4: Verify the Built Output Artifact
-```powershell
-Get-Item "C:\Users\samiy\AppData\Local\Temp\FinanceManagerBuild\app\outputs\apk\debug\app-debug.apk" | Format-List Name, Length, LastWriteTime
-```
-
-#### Step 5: Mirror to Repository Root for Git Tracking & Direct Installation
-```powershell
-Copy-Item "C:\Users\samiy\AppData\Local\Temp\FinanceManagerBuild\app\outputs\apk\debug\app-debug.apk" -Destination "..\FinanceManager.apk" -Force
-Set-Location ".."
-```
-
----
-
-### Understanding the Custom Build Directory Architecture
-
-In [`finance-android/build.gradle`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/build.gradle#L21), the build directory is redirected outside the repository workspace:
-```groovy
-allprojects {
-    layout.buildDirectory.set(new File("C:/Users/samiy/AppData/Local/Temp/FinanceManagerBuild/${project.name}"))
-}
-```
-
-> [!IMPORTANT]
-> **Why this configuration is essential:**
-> 1. **OneDrive Sync Thrashing Prevention**: When project repositories reside inside OneDrive folders, standard in-tree `build/` directories generate 50,000+ tiny transient files (`.class`, `.dex`, `.flat`, `.aar`) per build. OneDrive attempts to upload these locked files in real time, causing Windows file-lock errors, disk thrashing, and failed builds.
-> 2. **NVMe Compilation Performance**: Redirecting output to local `%TEMP%` guarantees raw disk read/write throughput without cloud file-locking hooks.
-> 3. **Clean Git Status**: Eliminates git status pollution without requiring gigantic `.gitignore` scanning trees.
-> 4. **Single-Point Mirroring**: The final signed artifact is mirrored directly to `FinanceManager.apk` at the repository root for seamless distribution.
-
----
-
-### Device Installation & Deployment
-
-#### Option 1: Install via USB Cable using ADB
-1. Enable **Developer Options** and **USB Debugging** on your Android phone.
-2. Connect your phone via USB.
-3. Run:
-   ```bash
-   adb devices
-   adb install -r FinanceManager.apk
+Update versions across **three places** before tagging a release:
+1. **Android (`finance-android/app/build.gradle.kts`):**
+   ```kotlin
+   defaultConfig {
+       applicationId = "com.samiy.financemanager"
+       minSdk = 26
+       targetSdk = 34
+       versionCode = 24       // Increment by 1 for each release
+       versionName = "3.5"    // Semantic version string
+   }
    ```
-   *The `-r` flag reinstalls the application while preserving app cache and user login state.*
+2. **Windows Title (`finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/Main.kt`):** Update frame title / sidebar badge (`v3.5`).
+3. **Windows Packaging (`finance-windows/package-windows.ps1`):** Update `$Version = "3.5"`.
 
-#### Option 2: Wireless ADB Installation
-1. Ensure phone and workstation are on the same Wi-Fi network.
-2. In phone settings, enable **Wireless Debugging** and note the IP and port.
-3. Connect and install:
-   ```bash
-   adb connect <PHONE_IP_ADDRESS>:<PORT>
-   adb install -r FinanceManager.apk
+---
+
+### Detailed Step-by-Step Android Build Workflow (Windows PowerShell)
+
+1. **Navigate & Compile with KSP:**
+   ```powershell
+   cd finance-android
+   .\gradlew.bat testDebugUnitTest lintDebug assembleDebug --no-daemon
+   ```
+   - `KSP` (`1.9.22-1.0.17`) generates Room (`2.6.1`) DAOs and Hilt (`2.51.1`) DI components without slow `kapt` Java stubs.
+   - Outputs are redirected via `finance-android/gradle.properties` (`project.buildDir=C:/build/FinanceManager`) so OneDrive never thrashes or locks `.class`/`.dex` build artifacts.
+2. **Verify & Mirror Output APK:**
+   ```powershell
+   Copy-Item "C:\build\FinanceManager\app\outputs\apk\debug\app-debug.apk" -Destination "..\FinanceManager.apk" -Force
+   Get-Item "..\FinanceManager.apk" | Select-Object Name, Length, LastWriteTime
+   ```
+3. **Install onto Device (`adb`):**
+   ```powershell
+   adb install -r ..\FinanceManager.apk
    ```
 
-#### Option 3: Direct File Transfer / Side-loading
-1. Copy `FinanceManager.apk` directly to phone storage (via USB file transfer, Google Drive, WhatsApp, or email).
-2. Open the phone's **File Manager**, locate `FinanceManager.apk`, tap to open, and select **Update / Install**.
+---
+
+### Building, Packaging & Running the Windows Desktop App
+
+1. **How [`package-windows.ps1`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/package-windows.ps1) Builds & Installs `Finance Manager.exe`:**
+   - Runs `.\finance-android\gradlew.bat -p finance-windows check installDist --no-daemon` (compiles `:finance-core`, compiles desktop Kotlin, runs JUnit tests, creates standalone JAR distribution in `finance-windows/build/install/FinanceManagerWindows/lib`).
+   - Checks if `Finance Manager.exe` is currently open and stops it cleanly so runtime DLLs aren't file-locked.
+   - Runs JDK 17 `jpackage --type app-image --name "Finance Manager" --app-version "3.5" --icon finance-windows/src/main/resources/finmngr.ico ...` to generate a self-contained app image with a bundled minimal JVM runtime (no system JRE required to run!).
+   - Copies the packaged app to `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`.
+2. **Launching the Installed Desktop App:**
+   - Double-click **`%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`** (or run `& "$env:LOCALAPPDATA\Programs\FinanceManagerApp\Finance Manager.exe"`).
+   - Data and AES-256-GCM encryption keys live outside the install folder under `%USERPROFILE%\.financemanager\`, so reinstalling or upgrading preserves your cache, offline queue, and Light/Dark theme preference.
 
 ---
 
-### Common Build Issues & Troubleshooting
+### Running Tests & CI/CD Workflows
 
-1. **`Unsupported class file major version`**:
-   - **Reason**: Running Gradle with Java 8, Java 11, or an unsupported preview Java 21+ SDK.
-   - **Fix**: Point `JAVA_HOME` explicitly to JDK 17 (e.g. `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"`).
-
-2. **`Daemon lock / Could not open cache`**:
-   - **Reason**: A background Gradle daemon process crashed and held a lock on a build cache file.
-   - **Fix**:
-     ```powershell
-     .\gradlew.bat --stop
-     Remove-Item "C:\Users\samiy\AppData\Local\Temp\FinanceManagerBuild" -Recurse -Force -ErrorAction SilentlyContinue
-     .\gradlew.bat assembleDebug
-     ```
-
-3. **`The term '.\gradlew.bat' is not recognized`**:
-   - **Reason**: Attempting to execute `.\gradlew.bat` from the repository root instead of the `finance-android/` subdirectory.
-   - **Fix**: Run `cd finance-android` first before invoking `.\gradlew.bat`.
+The repository includes [`.github/workflows/ci.yml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/.github/workflows/ci.yml) which runs automatically on `push` / `pull_request` to `master` / `main`:
+- **Android CI (`ubuntu-latest`, JDK 17):** `./gradlew testDebugUnitTest lintDebug --no-daemon` (covers `:finance-core:test`, Android unit tests `CalculationEngineGoalTest`, `FinanceDatabaseTest`, `TransactionCycleTest`, and zero-error Android Lint).
+- **Windows CI (`windows-latest`, JDK 17):** `.\finance-android\gradlew.bat -p finance-windows check --no-daemon` (covers `:finance-core:test`, `FinanceCoreMathTest`, and `DesktopModelsTest`).
 
 ---
 
-## 7. Debugging & Troubleshooting Guide
+## 7. Debugging & Troubleshooting Guide (Android, Windows & Apps Script)
 
 ### Testing Google Apps Script Endpoints
-To verify the live Google Apps Script Web App without running the Android app:
+Verify the live Web App directly from PowerShell or Node.js without opening either UI:
 
-#### 1. Test GET (Fetch Entire Database with Cache-Buster):
-```bash
-node -e "fetch('YOUR_GAS_URL?action=all&_t=' + Date.now(), {redirect: 'follow'}).then(r => r.json()).then(d => console.log('Status:', d.status, 'Transactions count:', d.data.transactions.length))"
-```
-
-#### 2. Test POST (Add a Transaction):
-```javascript
-fetch('YOUR_GAS_URL', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    action: 'addTransaction',
-    transaction: {
-      date: '08/11/2026',
-      subCategory: 'Shopping',
-      type: 'Expense',
-      loans: 'CREDIT CARD',
-      account: '',
-      debitWithoutSign: 500,
-      credit: 0,
-      taggedCreditCard: 'ICICI Coral'
-    }
-  }),
-  redirect: 'follow'
-}).then(r => r.json()).then(console.log);
-```
-
-#### 3. Test POST (Add Credit Card):
-```javascript
-fetch('YOUR_GAS_URL', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    action: 'addCreditCard',
-    card: {
-      cardName: 'Tata Neu Infinity',
-      dueDate: '15/11/2026',
-      billedAmount: 4500
-    }
-  }),
-  redirect: 'follow'
-}).then(r => r.json()).then(console.log);
-```
-
-#### 4. Test POST (Mark Credit Card Paid - Auto-Advances Due Date by 1 Month):
-```javascript
-fetch('YOUR_GAS_URL', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    action: 'markCreditCardPaid',
-    card: {
-      cardName: 'Tata Neu Infinity'
-    }
-  }),
-  redirect: 'follow'
-}).then(r => r.json()).then(console.log);
-```
-
-#### 5. Test POST (Mark Credit Card Bill Generated):
-```javascript
-fetch('YOUR_GAS_URL', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    action: 'markCreditCardBillGenerated',
-    card: {
-      cardName: 'Tata Neu Infinity'
-    }
-  }),
-  redirect: 'follow'
-}).then(r => r.json()).then(console.log);
-```
-
-#### 6. Test POST (Recalculate Remainders):
-```bash
-node -e "fetch('YOUR_GAS_URL?action=recalculateRemainders', {redirect: 'follow'}).then(r => r.json()).then(console.log)"
-```
-
----
+1. **Test GET (Full DB + Conditional `ifRevision`):**
+   ```powershell
+   node -e "fetch('YOUR_GAS_URL?action=all&_t=' + Date.now(), {redirect: 'follow'}).then(r => r.json()).then(d => console.log('Status:', d.status, 'Revision:', d.revision, 'Tx:', d.data?.transactions?.length))"
+   # Conditional check expecting { status: 'not_modified', revision }:
+   node -e "fetch('YOUR_GAS_URL?action=all&ifRevision=LAST_REV&_t=' + Date.now(), {redirect: 'follow'}).then(r => r.json()).then(console.log)"
+   ```
+2. **Test POST (`Do not Consider` with both Debit & Credit):**
+   ```javascript
+   fetch('YOUR_GAS_URL', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify({
+       action: 'addTransaction',
+       transaction: { date: '30/11/2026', type: 'Do not Consider', subCategory: 'Transfer', account: 'HDFC SAVINGS', debitWithoutSign: 1000, credit: 1000 }
+     }),
+     redirect: 'follow'
+   }).then(r => r.json()).then(console.log);
+   ```
+3. **Test POST (`editTransaction`):**
+   ```javascript
+   fetch('YOUR_GAS_URL', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify({
+       action: 'editTransaction',
+       id: 42,
+       transaction: { id: 42, date: '30/11/2026', type: 'Expense', subCategory: 'Food', account: 'HDFC SAVINGS', debitWithoutSign: 350, credit: 0 }
+     }),
+     redirect: 'follow'
+   }).then(r => r.json()).then(console.log);
+   ```
+4. **Google Apps Script Execution Logs:** In your Google Sheet → **Extensions → Apps Script → Executions**, inspect server execution duration, lock contention, and `console.warn` stacktraces in real time.
 
 ### Inspecting Logcat Logs
-Connect your device over ADB and filter by app tags:
+Connect your Android phone/emulator over ADB and filter by app tags:
 ```bash
-adb logcat -s FinanceRepository CalculationEngine GoogleAuthManager MainActivity
+adb logcat -s FinanceRepository OfflineSyncBridge EncryptedCacheHelper GoogleAuthManager CalculationEngine MainActivity
 ```
+* **Inspect Lint Reports:** Open `C:\build\FinanceManager\app\reports\lint-results-debug.html` (or `.txt`) after running `lintDebug`.
+* **Stale Gradle / KSP Cache Fix:**
+  ```powershell
+  .\gradlew.bat --stop
+  Remove-Item "C:\build\FinanceManager" -Recurse -Force -ErrorAction SilentlyContinue
+  .\gradlew.bat testDebugUnitTest lintDebug assembleDebug --no-daemon
+  ```
 
----
+### Debugging Windows Desktop (`finance-windows`)
+1. **Live Stacktraces & Console Logs:** Double-clicking `Finance Manager.exe` suppresses terminal stdout. To inspect live JVM exceptions, launch via console:
+   ```powershell
+   .\finance-android\gradlew.bat -p finance-windows run --no-daemon
+   ```
+2. **Inspect / Reset Encrypted Local Cache or Offline Queue:**
+   - Stored under `%USERPROFILE%\.financemanager\`:
+     - `.key` (AES-256 key)
+     - `cache.enc` (encrypted synced database)
+     - `pending_mutations.enc` (encrypted offline write queue)
+     - `prefs.properties` (`darkTheme`, `dbRevision`)
+   - To force a clean cache rebuild, close the app and delete `cache.enc` / `prefs.properties` (keep `pending_mutations.enc` if you have unsynced offline edits!).
+3. **`Copy-Item` / `jpackage` File Lock Error (`awt.dll` or `Finance Manager.exe` in use):**
+   - Always run `.\finance-windows\package-windows.ps1` (it stops any open `Finance Manager` process automatically before copying the new build) or close `Finance Manager.exe` manually first.
 
 ### Common Pitfalls & Fixes
 
-1. **"You are not authorized" Shown When Opening the App**:
-   - *Cause*: User is not logged into Google, or logged into another email account instead of `samiyasti@gmail.com`.
-   - *Fix*: Tap the **"Switch to samiyasti@gmail.com"** or **"Sign in with samiyasti@gmail.com"** button and select the authorized account.
-   - *Google Play Services API Error*: Ensure your debug SHA-1 signing fingerprint is registered in Google Cloud Console OAuth 2.0 Client IDs for package `com.samiy.financemanager`.
-
-2. **Transactions on Date 1-5 Appearing in Wrong Cycle**:
-   - *Cause*: String matching on date (e.g. `date.contains("11/2026")`).
-   - *Fix*: Always use `Transaction.isInCycle(cycleYear, cycleMonth)` which checks `day < 6 ? month - 1 : month`.
-
-3. **Transaction Running Balances (Remainder) Desynchronized**:
-   - *Cause*: Manual row edits in Google Sheets or missing opening balance definitions.
-   - *Fix*: Ensure `Account Opening Balance` and `Loans Opening Balance` have correct entries, then invoke `recalculateRemainders` in `androidscript.gs`.
-
-4. **Policy Due Date Cannot Be Selected**:
-   - *Cause*: The chosen date violates the boundary rule (e.g., date is in the past, or date exceeds policy Maturity Date).
-   - *Fix*: Select a date between Today and the policy's Maturity Date.
-
-5. **Software Keyboard Blocks Dialog Fields or Buttons**:
-   - *Cause*: Missing `SOFT_INPUT_ADJUST_RESIZE` or bottom sheet collapsing.
-   - *Fix*: Bottom sheets use `behavior.setState(STATE_EXPANDED)` and `behavior.setSkipCollapsed(true)` along with `KeyboardHelper.setupDoneAction(...)`.
-
-6. **Dropdown Menus Flying to the Top of the Screen**:
-   - *Cause*: Standard Android `Spinner` calculates popup coordinates incorrectly in scrollable bottom sheets.
-   - *Fix*: Use centered modal dialogs (`AlertDialog.Builder`) for picking months, platforms, categories, and banks.
+1. **"You are not authorized" on Android:** Sign in with `AUTHORIZED_EMAIL` (`samiyasti@gmail.com`) and verify the debug SHA-1 fingerprint matches your Google Cloud OAuth Client ID.
+2. **Changes in `androidscript.gs` not reflecting in live apps:** Updating the local file does not deploy it automatically—you must paste it into **Extensions → Apps Script** and create a **New version** under **Deploy → Manage deployments**.
+3. **Transactions on Date 1–5 Appearing in Wrong Cycle:** Ensure code calls `FinanceCoreMath.isTransactionInCycle(...)` / `Transaction.isInCycle(...)` (`day < 6 ? month - 1 : month`), never date-string substring checks.
 
 ---
 

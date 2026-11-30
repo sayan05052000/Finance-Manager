@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v3.6] - 2026-11-30
+
+### Added & Enhanced
+- **100% Free Local-First Batch Sync (`SyncProtocol.kt`, Android + Windows + `androidscript.gs`)**:
+  - Added UUID `Sync ID` and `Sync Updated At` tracking across `Transactions`, `Credit Cards`, `Goals`, `SIP Tracer`, `LIC AND TATA AIA`, and `Mutual Fund Transactions` (with `ensureSheetSyncIds()` auto-backfill on sync).
+  - Added instant `< 10 ms` local-first CRUD staging (`stageAddTransaction`, `stageEditTransaction`, `stageDeleteTransaction`, `stageRawAction`), tombstone tracking, pending-count header badges (`⬆N queued`), and `batchPushAndPull` server endpoint with backwards-compatible legacy fallback.
+  - Added automatic **Sync on Launch** in `MainActivity.java` and `Main.kt`, plus automatic `needsMfActualRefresh` schema cache invalidation when `actualInvested` is newly introduced.
+- **Full Insurance UI Parity on Windows (`Main.kt`, `DesktopForms.kt`, `DesktopModels.kt`)**:
+  - Added the **Health & Life Insurance Goal Financing** summary card with `% Funded` progress bar and remaining coverage calculation matching Android's `AccountsFragment`.
+  - Added matured/stopped policy detection (`isFullyPaidOrMatured()`), `"Stopped / Fully Paid"` status badge, Maturity Date & Notes columns, `⚡ Mark Paid` quick action (+1 year due shift capped at maturity), aligned `Add Policy` fields, and `0..14` day reminder filtering matching Android.
+- **Modern Punch-Color App Icon (Android + Windows)**:
+  - Replaced legacy icons with a modern violet-to-cyan-to-mint growth ribbon & amber-gold orb emblem on `#090E24` across all Android mipmaps (`mdpi`–`xxxhdpi`), adaptive foreground/background, header logo, and multi-resolution Windows `finmngr.ico` (`16`–`256` px) + taskbar `iconImages`.
+- **Windows Desktop UI Polish (`FluidComponents.kt`, `DesktopUiHelpers.kt`, `Main.kt`)**:
+  - Replaced low-contrast `JProgressBar` with custom `FluidProgressBar` featuring luminance-aware split text contrast and dynamic `Rose` / `Amber` / `Mint` budget threshold coloring.
+  - Aligned all table values and headers cleanly (**right-aligned** for currency/numeric/percentage columns, **center-aligned** for text/date/status columns; zero left-aligned column values).
+  - Removed unsupported emoji glyphs causing tofu boxes in Windows Swing (`Mark Paid`, `Stopped / Fully Paid / Matured`), and updated Android header version badge to read `BuildConfig.VERSION_NAME` dynamically.
+
+### Fixed
+- **Google Apps Script Pipeline (`androidscript.gs`)**:
+  - Exposed `actualInvested` (Column J) and `cost` in `getMutualFundTransactions()`, keeping `Amount` strictly as Column I (`Invested / Redeemed Amount`) and `Actual Inv` strictly as Column J (`—` when blank on redemptions).
+  - Protected Row 2 `=MAP(...)` array formulas in `Mutual Investment Holdings` (Cols `A`, `C`, `G`, `L:Q`) and `Mutual Fund Transactions` (Cols `A`, `I`, `K`, `O`, `P`) during `processMutualFunds()` and `addMutualFundTransaction`.
+  - Fixed `resolveTransactionOffsetTarget` so explicit `isEffectingUnbilled: false` is respected even when `ccOffsetTarget` is omitted, fixed `applyXlookupFormula` fallback preservation, hardened `doesHoldingMatchMfTx_` against mismatched scheme codes, and expanded `updateGoalsOccurredTillDate()` column alias mapping.
+- **Android `updatePolicy` Final Installment (`FinanceRepository.java`)**: Included `installmentsRemaining: "0"` in the `updatePolicy` payload when marking the final installment paid.
+
+---
+
+## [v3.5] - 2026-11-30
+
+### Added & Modernized
+- **Windows Desktop Companion App (`finance-windows`, `v3.5`)**:
+  - Built full-parity native Windows Desktop application using Kotlin JVM 17, Swing + FlatLaf `3.4`, OkHttp, Gson, and `kotlinx-coroutines-swing`.
+  - **Custom Desktop Charts (`DesktopCharts.kt`) & Crisp Vector Icons (`VectorIcons.kt`)**: Interactive Cycle Bar Chart, Daily Trajectory Chart, Holdings Growth Chart, and DPI-crisp `Graphics2D` vector icons.
+  - **Colorful Aurora Glassmorphic UI (`FluidComponents.kt`, `DesktopUiHelpers.kt`)**: Theme-reactive Dark/Light Aurora styling, soft-contrast surfaces, color-coded KPI cards, and wrap toolbars.
+  - **AES-256-GCM Encrypted Storage & Offline Queue (`DesktopSecurity.kt`, `DesktopRepository.kt`)**: Encrypts `~/.financemanager/cache.enc` and `~/.financemanager/pending_mutations.enc`; offline writes queue cleanly and auto-flush on sync.
+  - **Keyboard Shortcuts & Native EXE Packaging**: Added `Ctrl+N` (Add Tx), `Ctrl+F` (Search), `Ctrl+E` (Export CSV), `Ctrl+T` (Toggle Theme), `F5` / `Ctrl+R` (Force Sync), plus `package-windows.ps1` and `jpackage` native installer output (`%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`).
+- **Shared Cross-Platform Domain Module (`:finance-core`)**:
+  - Added pure-JVM Kotlin module ([`FinanceCoreMath.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-core/src/main/kotlin/com/samiy/financemanager/core/FinanceCoreMath.kt)) unifying `java.time` 6th-to-5th cycle boundary rules, credit card due offsets, goal balance allocation math, `Expense`/`Income`/`Do not Consider` amount validation, and smart sub-category matching across both Android and Windows.
+- **In-Place Edit Transaction & Smart Sub-Category Suggestions (Android + Windows + Apps Script)**:
+  - Added `editTransaction` endpoint in `androidscript.gs` (with automatic reversal of previous credit card unbilled/billed effect and re-application of the updated tag).
+  - Added **Edit** flow in Android ([`TransactionDetailsBottomSheet.java`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/java/com/samiy/financemanager/ui/dialog/TransactionDetailsBottomSheet.java), [`AddTransactionBottomSheet.java`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/java/com/samiy/financemanager/ui/dialog/AddTransactionBottomSheet.java)) and Windows ([`Main.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/Main.kt), [`DesktopForms.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/DesktopForms.kt)).
+  - Added `FinanceCoreMath.suggestSubCategory` keyword & historical notes auto-suggestions.
+- **Google Apps Script Performance & Revision Sync (`androidscript.gs`)**:
+  - Added chunked `CacheService.getScriptCache()` caching (`getCachedOrFreshDatabase`), monotonic `DB_REVISION` property tracking (`invalidateDbCacheAndBumpRevision`), and `action=all&ifRevision=<rev>` conditional sync returning `not_modified` without re-reading sheets when unchanged.
+  - Hardened concurrent writes with `LockService.getScriptLock()` and optional `API_SECRET` property verification (`verifyApiSecret`).
+- **Android Platform Modernization (`finance-android`, `v3.5`, `versionCode 24`)**:
+  - Migrated Gradle configuration to Kotlin DSL (`build.gradle.kts`, `gradle/libs.versions.toml`), Kotlin `1.9.22`, **KSP** (`1.9.22-1.0.17`), Hilt `2.51.1`, Room `2.6.1`, `EncryptedCacheHelper` (Android Keystore AES-256-GCM), `BiometricLockHelper`, `WorkManager` `BackgroundSyncWorker`, `BudgetWidgetProvider`, Ledger Search & CSV Export.
+  - Bumped `minSdk` from `22` → `26` and removed unused Compose dependencies, shrinking `FinanceManager.apk` from **15.88 MB** → **9.67 MB**.
+  - Upgraded UI drawables (`bg_card_*.xml`, `bg_header_aurora.xml`, `bg_pill_violet.xml`) and Light/Dark palettes (`colors.xml`, `values-night/colors.xml`) with balanced, low-glare Aurora gradients.
+- **GitHub Actions CI (`.github/workflows/ci.yml`)**:
+  - Automated `testDebugUnitTest lintDebug` (Android) and `:finance-core:test check` (Windows) workflows on `master` / `main`.
+
+### Fixed
+- **Windows `Do not Consider` Dual Debit/Credit Input & Type Alignment**: Replaced the single `Amount (₹)` field in `DesktopForms.kt` with dynamic `Debit Amount (₹)` and `Credit Amount (₹)` fields (showing both for `Do not Consider`), enabled `CC Offset Target` only when a credit card is targeted, and removed unused `"Transfer"`/`"Investment"` dropdown entries to match Android and Google Sheets.
+- **Android Lint Compliance**: Fixed all 8 pre-existing `lintDebug` errors (`RestrictedApi` in `KeyboardHelper.java` and `UseAppTint` across dialog XML layouts).
+- **Windows Shadowed Variable Warning**: Eliminated `Name shadowed: pct` warning in `Main.kt`.
+
+---
+
 ## [v3.4] - 2026-11-24
 
 ### Added & Enhanced

@@ -36,8 +36,8 @@ android {
         applicationId = "com.samiy.financemanager"
         minSdk = 26
         targetSdk = 34
-        versionCode = 24
-        versionName = "3.5"
+        versionCode = 25
+        versionName = "3.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GAS_URL", "\"$gasUrl\"")
         buildConfigField("String", "AUTHORIZED_EMAIL", "\"$authorizedEmail\"")

@@ -70,6 +70,15 @@ public class Transaction implements Serializable {
     @SerializedName("ccOffsetTarget")
     public String ccOffsetTarget = "unbilled"; // "unbilled" or "billed"
 
+    @SerializedName("syncId")
+    public String syncId = "";
+
+    @SerializedName("syncUpdatedAt")
+    public String syncUpdatedAt = "";
+
+    @SerializedName("syncState")
+    public String syncState = "CLEAN";
+
     public boolean isOffsetUnbilled() {
         if (isEffectingUnbilled != null) {
             return isEffectingUnbilled;

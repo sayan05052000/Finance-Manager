@@ -1015,6 +1015,7 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
 
             if (editingTx != null) {
                 tx.id = editingTx.id;
+                tx.syncId = editingTx.syncId;
                 FinanceRepository.getInstance(requireContext()).editTransaction(tx, submitCallback);
             } else {
                 FinanceRepository.getInstance(requireContext()).addTransaction(tx, submitCallback);

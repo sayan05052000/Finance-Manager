@@ -2,19 +2,179 @@ package com.samiy.financemanager.data.local
 
 import android.content.Context
 import android.util.Log
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.samiy.financemanager.core.PendingSyncState
+import com.samiy.financemanager.core.SyncProtocol
+import com.samiy.financemanager.core.SyncTombstone
 import com.samiy.financemanager.data.model.Transaction
 import java.io.IOException
 
 /**
- * Bridges FinanceRepository (Java) with Room SQLite storage (Kotlin)
- * for local transaction mirroring and offline mutation queuing.
+ * Bridges FinanceRepository (Java) with Room SQLite storage (Kotlin),
+ * local transaction mirroring, and the Local-First Batch Push/Pull staging queue.
  */
 object OfflineSyncBridge {
     private const val TAG = "OfflineSyncBridge"
+    private val gson = Gson()
 
     fun interface PostExecutor {
         @Throws(Exception::class)
         fun execute(payloadJson: String)
+    }
+
+    fun interface PostResponseExecutor {
+        @Throws(Exception::class)
+        fun execute(payloadJson: String): String
+    }
+
+    @Synchronized
+    private fun loadPendingState(context: Context): PendingSyncState {
+        val raw = EncryptedCacheHelper.readPendingSyncJson(context)
+        if (raw.isNullOrBlank()) return PendingSyncState()
+        return try {
+            gson.fromJson(raw, PendingSyncState::class.java) ?: PendingSyncState()
+        } catch (_: Exception) {
+            PendingSyncState()
+        }
+    }
+
+    @Synchronized
+    private fun savePendingState(context: Context, state: PendingSyncState) {
+        EncryptedCacheHelper.writePendingSyncJson(context, gson.toJson(state))
+    }
+
+    @JvmStatic
+    fun stageAddTransaction(context: Context, txObjJson: String, syncId: String) {
+        val state = loadPendingState(context)
+        state.dirtyTransactions.add(txObjJson)
+        savePendingState(context, state)
+        Log.d(TAG, "Staged local addTransaction syncId=$syncId (pending=${state.totalPendingCount()})")
+    }
+
+    @JvmStatic
+    fun stageEditTransaction(context: Context, txObjJson: String, syncId: String) {
+        val state = loadPendingState(context)
+        if (SyncProtocol.isValidSyncId(syncId)) {
+            state.dirtyTransactions.removeAll { raw ->
+                try {
+                    JsonParser.parseString(raw).asJsonObject.get("syncId")?.asString == syncId
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+        state.dirtyTransactions.add(txObjJson)
+        savePendingState(context, state)
+        Log.d(TAG, "Staged local editTransaction syncId=$syncId (pending=${state.totalPendingCount()})")
+    }
+
+    @JvmStatic
+    fun stageDeleteTransaction(context: Context, tx: Transaction) {
+        val state = loadPendingState(context)
+        val hasValidSyncId = SyncProtocol.isValidSyncId(tx.syncId)
+        val canceledLocalAdd = hasValidSyncId && state.dirtyTransactions.removeAll { raw ->
+            try {
+                val obj = JsonParser.parseString(raw).asJsonObject
+                obj.get("syncId")?.asString == tx.syncId &&
+                    "add".equals(obj.get("op")?.asString, ignoreCase = true)
+            } catch (_: Exception) {
+                false
+            }
+        }
+        if (!canceledLocalAdd || tx.id > 0L) {
+            if (hasValidSyncId) {
+                state.dirtyTransactions.removeAll { raw ->
+                    try {
+                        JsonParser.parseString(raw).asJsonObject.get("syncId")?.asString == tx.syncId
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+            }
+            state.tombstones.add(
+                SyncTombstone(
+                    entityType = "transaction",
+                    syncId = tx.syncId ?: "",
+                    id = tx.id,
+                    date = tx.date ?: "",
+                    subCategory = tx.subCategory ?: "",
+                    taggedCreditCard = tx.taggedCreditCard ?: "",
+                    credit = tx.credit,
+                    debitWithoutSign = tx.debitWithoutSign,
+                    debit = tx.debit,
+                    net = tx.net,
+                    isEffectingUnbilled = tx.isOffsetUnbilled(),
+                    ccOffsetTarget = tx.ccOffsetTarget ?: ""
+                )
+            )
+        }
+        savePendingState(context, state)
+        Log.d(TAG, "Staged deleteTransaction syncId=${tx.syncId} id=${tx.id} (pending=${state.totalPendingCount()})")
+    }
+
+    @JvmStatic
+    fun hasBatchPending(context: Context): Boolean = !loadPendingState(context).isEmpty()
+
+    @JvmStatic
+    fun getPendingCount(context: Context): Int {
+        val roomCount = try {
+            FinMngrRoomDatabase.getInstance(context).pendingMutationDao().countSync()
+        } catch (_: Exception) {
+            0
+        }
+        return roomCount + loadPendingState(context).totalPendingCount()
+    }
+
+    @JvmStatic
+    @Throws(Exception::class)
+    fun flushBatchSync(
+        context: Context,
+        ifRevision: String?,
+        force: Boolean,
+        executor: PostResponseExecutor
+    ): String? {
+        val state = loadPendingState(context)
+        if (state.isEmpty()) return null
+
+        val batchPayload = SyncProtocol.buildBatchPushAndPullPayload(
+            dirtyTxJsonList = state.dirtyTransactions,
+            tombstones = state.tombstones,
+            rawActionsJsonList = state.rawActions,
+            ifRevision = ifRevision,
+            force = force
+        )
+        val resp = executor.execute(batchPayload)
+        if (resp.contains("Unsupported POST action", ignoreCase = true)) {
+            // Backwards-compatible fallback when older androidscript.gs is deployed
+            for (t in state.tombstones) {
+                val delObj = JsonObject().apply {
+                    addProperty("action", if (t.entityType == "goal") "deleteGoal" else "deleteTransaction")
+                    addProperty("id", t.id)
+                    if (t.name.isNotBlank()) addProperty("name", t.name)
+                }
+                executor.execute(gson.toJson(delObj))
+            }
+            for (rawTx in state.dirtyTransactions) {
+                val txObj = JsonParser.parseString(rawTx).asJsonObject
+                val isEdit = "edit".equals(txObj.get("op")?.asString, ignoreCase = true) &&
+                    (txObj.get("id")?.asLong ?: 0L) > 1L
+                val wrap = JsonObject().apply {
+                    addProperty("action", if (isEdit) "editTransaction" else "addTransaction")
+                    if (isEdit) addProperty("id", txObj.get("id").asLong)
+                    add("transaction", txObj)
+                }
+                executor.execute(gson.toJson(wrap))
+            }
+            for (rawAct in state.rawActions) {
+                executor.execute(rawAct)
+            }
+            savePendingState(context, PendingSyncState())
+            return null
+        }
+        savePendingState(context, PendingSyncState())
+        return resp
     }
 
     @JvmStatic
@@ -55,7 +215,6 @@ object OfflineSyncBridge {
                     Log.w(TAG, "Still offline while flushing mutation ${item.localId}: ${io.message}")
                     break
                 } catch (e: Exception) {
-                    // Non-network server error: drop malformed/rejected item so queue doesn't block
                     Log.w(TAG, "Dropping failed mutation ${item.localId}: ${e.message}")
                     dao.deleteById(item.localId)
                 }
@@ -64,14 +223,5 @@ object OfflineSyncBridge {
             Log.w(TAG, "Error flushing pending mutations: ${e.message}")
         }
         return flushed
-    }
-
-    @JvmStatic
-    fun getPendingCount(context: Context): Int {
-        return try {
-            FinMngrRoomDatabase.getInstance(context).pendingMutationDao().countSync()
-        } catch (e: Exception) {
-            0
-        }
     }
 }

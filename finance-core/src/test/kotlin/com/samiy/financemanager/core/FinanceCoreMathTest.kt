@@ -42,4 +42,24 @@ class FinanceCoreMathTest {
 
         assertNull(FinanceCoreMath.suggestSubCategory("x", options))
     }
+
+    @Test
+    fun syncProtocol_buildsValidBatchPayloadAndValidatesIds() {
+        val sid = SyncProtocol.newSyncId()
+        assertTrue(SyncProtocol.isValidSyncId(sid))
+        assertFalse(SyncProtocol.isValidSyncId("Done"))
+        assertFalse(SyncProtocol.isValidSyncId(""))
+
+        val payload = SyncProtocol.buildBatchPushAndPullPayload(
+            dirtyTxJsonList = listOf("""{"syncId":"$sid","type":"Expense","debitWithoutSign":150}"""),
+            tombstones = listOf(SyncTombstone(entityType = "transaction", syncId = "deadbeef-1234")),
+            rawActionsJsonList = listOf("""{"action":"updateSipStatus","fundName":"Axis"}"""),
+            ifRevision = "12345",
+            force = false
+        )
+        assertTrue(payload.contains("batchPushAndPull"))
+        assertTrue(payload.contains(sid))
+        assertTrue(payload.contains("deadbeef-1234"))
+        assertTrue(payload.contains("updateSipStatus"))
+    }
 }

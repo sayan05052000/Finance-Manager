@@ -15,6 +15,7 @@ import java.lang.reflect.Type;
 import com.google.gson.JsonDeserializationContext;
 import com.samiy.financemanager.BuildConfig;
 import com.samiy.financemanager.auth.GoogleAuthManager;
+import com.samiy.financemanager.core.SyncProtocol;
 import com.samiy.financemanager.data.local.EncryptedCacheHelper;
 import com.samiy.financemanager.data.local.OfflineSyncBridge;
 import com.samiy.financemanager.data.remote.OkHttpGasClient;
@@ -289,7 +290,43 @@ public class FinanceRepository {
      * Updates this.database, recalculates with CalculationEngine, saves to local cache,
      * and notifies listeners.
      */
+    private FinanceDatabase extractDatabaseFromResponse(String resultJson) throws Exception {
+        if (resultJson == null || resultJson.trim().isEmpty()) return null;
+        JsonObject root = JsonParser.parseString(resultJson).getAsJsonObject();
+        String status = root.has("status") && !root.get("status").isJsonNull()
+                ? root.get("status").getAsString() : "";
+        if (root.has("revision") && !root.get("revision").isJsonNull()) {
+            EncryptedCacheHelper.writeDbRevision(context, root.get("revision").getAsString());
+        }
+        if ("not_modified".equalsIgnoreCase(status) && this.database != null) {
+            return this.database;
+        }
+        if (root.has("data") && root.get("data").isJsonObject()) {
+            JsonObject dataObj = root.getAsJsonObject("data");
+            FinanceDatabase freshDb = gson.fromJson(dataObj, FinanceDatabase.class);
+            if (freshDb != null) {
+                return applyFreshDatabase(freshDb);
+            }
+        } else if ("error".equalsIgnoreCase(status)) {
+            String msg = root.has("message") ? root.get("message").getAsString() : "Error from Google Sheets";
+            throw new Exception(msg);
+        }
+        return null;
+    }
+
     public FinanceDatabase performSyncInternal() throws Exception {
+        String knownRevision = (this.database != null) ? EncryptedCacheHelper.readDbRevision(context) : null;
+        if (OfflineSyncBridge.hasBatchPending(context)) {
+            String batchResp = OfflineSyncBridge.flushBatchSync(context, knownRevision, false, payloadJson -> {
+                String resp = executeHttpPost(GAS_URL, payloadJson);
+                checkJsonResponseForError(resp);
+                return resp;
+            });
+            FinanceDatabase fromBatch = extractDatabaseFromResponse(batchResp);
+            if (fromBatch != null) {
+                return fromBatch;
+            }
+        }
         OfflineSyncBridge.flushPendingMutations(context, payloadJson -> {
             String resp = executeHttpPost(GAS_URL, payloadJson);
             checkJsonResponseForError(resp);
@@ -299,38 +336,28 @@ public class FinanceRepository {
         String nonce = UUID.randomUUID().toString().substring(0, 8);
 
         String url = GAS_URL + (GAS_URL.contains("?") ? "&" : "?") + "action=all&_t=" + ts + "&_nonce=" + nonce;
-        String knownRevision = (this.database != null) ? EncryptedCacheHelper.readDbRevision(context) : null;
+        boolean needsMfActualRefresh = false;
+        if (this.database != null && this.database.mutualFundTransactions != null && !this.database.mutualFundTransactions.isEmpty()) {
+            boolean hasPositiveAmount = false;
+            boolean anyActual = false;
+            for (MutualFundTransaction m : this.database.mutualFundTransactions) {
+                if (m != null) {
+                    if (!m.isRedeem() && m.amount > 0) hasPositiveAmount = true;
+                    if (m.actualInvested != 0.0) { anyActual = true; break; }
+                }
+            }
+            needsMfActualRefresh = hasPositiveAmount && !anyActual;
+        }
+        knownRevision = (this.database != null && !needsMfActualRefresh) ? EncryptedCacheHelper.readDbRevision(context) : null;
         if (knownRevision != null && !knownRevision.isEmpty()) {
             url += "&ifRevision=" + java.net.URLEncoder.encode(knownRevision, "UTF-8");
+        } else if (needsMfActualRefresh) {
+            url += "&force=1";
         }
 
         String resultJson = executeHttpGetWithRedirect(url);
-
-        if (resultJson != null && !resultJson.isEmpty()) {
-            JsonObject root = JsonParser.parseString(resultJson).getAsJsonObject();
-            String status = root.has("status") && !root.get("status").isJsonNull()
-                    ? root.get("status").getAsString() : "";
-            if ("not_modified".equalsIgnoreCase(status) && this.database != null) {
-                if (root.has("revision") && !root.get("revision").isJsonNull()) {
-                    EncryptedCacheHelper.writeDbRevision(context, root.get("revision").getAsString());
-                }
-                return this.database;
-            }
-            if (root.has("revision") && !root.get("revision").isJsonNull()) {
-                EncryptedCacheHelper.writeDbRevision(context, root.get("revision").getAsString());
-            }
-            if (root.has("data") && root.get("data").isJsonObject()) {
-                JsonObject dataObj = root.getAsJsonObject("data");
-                FinanceDatabase freshDb = gson.fromJson(dataObj, FinanceDatabase.class);
-                if (freshDb != null) {
-                    return applyFreshDatabase(freshDb);
-                }
-            } else if ("error".equalsIgnoreCase(status)) {
-                String msg = root.has("message") ? root.get("message").getAsString() : "Error from Google Sheets";
-                throw new Exception(msg);
-            }
-        }
-        return this.database;
+        FinanceDatabase parsed = extractDatabaseFromResponse(resultJson);
+        return parsed != null ? parsed : this.database;
     }
 
     /**
@@ -350,19 +377,10 @@ public class FinanceRepository {
         boolean gotFreshDataAndRev = false;
         if (resp != null && !resp.trim().isEmpty()) {
             try {
-                JsonObject root = JsonParser.parseString(resp).getAsJsonObject();
-                String respRev = (root.has("revision") && !root.get("revision").isJsonNull())
-                        ? root.get("revision").getAsString() : null;
-                if (respRev != null) {
-                    EncryptedCacheHelper.writeDbRevision(context, respRev);
-                }
-                if (root.has("data") && root.get("data").isJsonObject()) {
-                    JsonObject dataObj = root.getAsJsonObject("data");
-                    FinanceDatabase freshDb = gson.fromJson(dataObj, FinanceDatabase.class);
-                    if (freshDb != null) {
-                        applyFreshDatabase(freshDb);
-                        gotFreshDataAndRev = (respRev != null && !respRev.isEmpty());
-                    }
+                FinanceDatabase extracted = extractDatabaseFromResponse(resp);
+                String updatedRev = EncryptedCacheHelper.readDbRevision(context);
+                if (extracted != null && updatedRev != null && !updatedRev.isEmpty()) {
+                    gotFreshDataAndRev = true;
                 }
             } catch (Exception e) {
                 Log.d(TAG, "Could not extract full database directly from POST response: " + e.getMessage());
@@ -556,6 +574,75 @@ public class FinanceRepository {
         }
     }
 
+    private double computeTransactionNet(Transaction tx) {
+        if (tx == null) return 0.0;
+        return (tx.credit > 0 ? tx.credit : 0) +
+                (tx.debit != 0 ? tx.debit : (tx.debitWithoutSign > 0 ? -tx.debitWithoutSign : 0));
+    }
+
+    private String resolveTransactionEntity(Transaction tx) {
+        if (tx == null) return "";
+        if (tx.account != null && !tx.account.trim().isEmpty()) return tx.account.trim();
+        return tx.loans != null ? tx.loans.trim() : "";
+    }
+
+    private JsonObject buildBatchTransactionJson(Transaction tx, String op) {
+        JsonObject txObj = new JsonObject();
+        txObj.addProperty("op", op);
+        if (tx.id != 0) txObj.addProperty("id", tx.id);
+        txObj.addProperty("syncId", tx.syncId != null ? tx.syncId : "");
+        txObj.addProperty("syncUpdatedAt", tx.syncUpdatedAt != null ? tx.syncUpdatedAt : "");
+        txObj.addProperty("date", tx.date != null ? tx.date : "");
+        if (tx.credit != 0) txObj.addProperty("credit", tx.credit);
+        else if ("edit".equals(op)) txObj.addProperty("credit", 0);
+        else txObj.addProperty("credit", "");
+
+        if (tx.debitWithoutSign != 0) txObj.addProperty("debitWithoutSign", tx.debitWithoutSign);
+        else if ("edit".equals(op)) txObj.addProperty("debitWithoutSign", 0);
+        else txObj.addProperty("debitWithoutSign", "");
+
+        if (tx.debit != 0) txObj.addProperty("debit", tx.debit);
+        else if (tx.debitWithoutSign != 0) txObj.addProperty("debit", -Math.abs(tx.debitWithoutSign));
+        else if ("edit".equals(op)) txObj.addProperty("debit", 0);
+        else txObj.addProperty("debit", "");
+
+        if (tx.net != 0) txObj.addProperty("net", tx.net);
+        else if ("edit".equals(op)) txObj.addProperty("net", 0);
+        else txObj.addProperty("net", "");
+
+        if (tx.remainder != 0) txObj.addProperty("remainder", tx.remainder);
+        else if (!"edit".equals(op)) txObj.addProperty("remainder", "");
+
+        txObj.addProperty("type", tx.type != null ? tx.type : "");
+        txObj.addProperty("category", "");
+        txObj.addProperty("subCategory", tx.subCategory != null ? tx.subCategory : "");
+        txObj.addProperty("account", tx.account != null ? tx.account : "");
+        txObj.addProperty("loans", tx.loans != null ? tx.loans : "");
+        txObj.addProperty("year", tx.year);
+        txObj.addProperty("month", tx.month);
+        if (tx.taggedCreditCard != null && !tx.taggedCreditCard.trim().isEmpty()) {
+            txObj.addProperty("taggedCreditCard", tx.taggedCreditCard.trim());
+        } else if ("edit".equals(op)) {
+            txObj.addProperty("taggedCreditCard", "");
+        }
+        txObj.addProperty("isEffectingUnbilled", tx.isOffsetUnbilled());
+        if (tx.ccOffsetTarget != null && !tx.ccOffsetTarget.trim().isEmpty()) {
+            txObj.addProperty("ccOffsetTarget", tx.ccOffsetTarget.trim());
+        }
+        return txObj;
+    }
+
+    private void commitLocalTransactionState(FinanceDatabase targetDb) {
+        if (targetDb == null) return;
+        if (targetDb.transactions != null) {
+            java.util.Collections.sort(targetDb.transactions, Transaction.DATE_DESC_COMPARATOR);
+        }
+        CalculationEngine.recalculate(targetDb);
+        this.database = targetDb;
+        saveLocalCache();
+        notifySyncListeners();
+    }
+
     public void addTransaction(Transaction tx, DataCallback callback) {
         if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
             mainHandler.post(() -> {
@@ -564,26 +651,28 @@ public class FinanceRepository {
             return;
         }
 
-        enqueueMutation("Adding transaction to Google Sheets...", new QueuedMutation() {
-            @Override
-            public String getActionName() {
-                return "add transaction";
-            }
+        executor.execute(() -> {
+            try {
+                if (this.database == null) {
+                    loadLocalCache();
+                    if (this.database == null) this.database = new FinanceDatabase();
+                }
+                FinanceDatabase currentDb = this.database;
 
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
                 if (tx == null) {
-                    return "Transaction cannot be empty";
+                    mainHandler.post(() -> { if (callback != null) callback.onError("Transaction cannot be empty"); });
+                    return;
                 }
                 if (tx.date == null || tx.date.trim().isEmpty()) {
-                    return "Transaction date is required";
+                    mainHandler.post(() -> { if (callback != null) callback.onError("Transaction date is required"); });
+                    return;
                 }
-                double netVal = (tx.credit > 0 ? tx.credit : 0) +
-                        (tx.debit != 0 ? tx.debit : (tx.debitWithoutSign > 0 ? -tx.debitWithoutSign : 0));
+                double netVal = computeTransactionNet(tx);
                 if (netVal == 0 && tx.credit == 0 && tx.debit == 0 && tx.debitWithoutSign == 0) {
-                    return "Transaction amount must be greater than zero";
+                    mainHandler.post(() -> { if (callback != null) callback.onError("Transaction amount must be greater than zero"); });
+                    return;
                 }
-                if (tx.taggedCreditCard != null && !tx.taggedCreditCard.trim().isEmpty() && currentDb != null && currentDb.creditCards != null) {
+                if (tx.taggedCreditCard != null && !tx.taggedCreditCard.trim().isEmpty() && currentDb.creditCards != null) {
                     boolean foundCard = false;
                     for (CreditCard cc : currentDb.creditCards) {
                         if (cc != null && cc.cardName != null && cc.cardName.trim().equalsIgnoreCase(tx.taggedCreditCard.trim())) {
@@ -592,19 +681,13 @@ public class FinanceRepository {
                         }
                     }
                     if (!foundCard) {
-                        return "Tagged credit card '" + tx.taggedCreditCard + "' does not exist";
+                        String err = "Tagged credit card '" + tx.taggedCreditCard + "' does not exist";
+                        mainHandler.post(() -> { if (callback != null) callback.onError(err); });
+                        return;
                     }
                 }
-                return null;
-            }
 
-            @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
-                // Ensure net is accurately computed
-                double netVal = (tx.credit > 0 ? tx.credit : 0) +
-                        (tx.debit != 0 ? tx.debit : (tx.debitWithoutSign > 0 ? -tx.debitWithoutSign : 0));
                 tx.net = netVal;
-
                 if (tx.year == 0 || tx.month == 0) {
                     if (tx.date != null && tx.date.contains("/")) {
                         String[] p = tx.date.trim().split("/");
@@ -624,15 +707,13 @@ public class FinanceRepository {
                     }
                 }
 
-                // Calculate running remainder for the entity against currentDb
-                String entity = tx.account != null && !tx.account.trim().isEmpty() ? tx.account.trim() : (tx.loans != null ? tx.loans.trim() : "");
-                if (!entity.isEmpty() && currentDb != null) {
+                String entity = resolveTransactionEntity(tx);
+                if (!entity.isEmpty()) {
                     double prevRem = 0;
                     boolean foundPrev = false;
                     if (currentDb.transactions != null) {
                         for (Transaction t : currentDb.transactions) {
-                            String tEntity = t.account != null && !t.account.trim().isEmpty() ? t.account.trim() : (t.loans != null ? t.loans.trim() : "");
-                            if (tEntity.equalsIgnoreCase(entity)) {
+                            if (resolveTransactionEntity(t).equalsIgnoreCase(entity)) {
                                 prevRem = t.remainder;
                                 foundPrev = true;
                                 break;
@@ -658,64 +739,34 @@ public class FinanceRepository {
                         }
                     }
                     tx.remainder = Math.round((prevRem + netVal) * 100.0) / 100.0;
+                    updateEntityBalance(currentDb, entity, netVal);
                 }
 
-                // Resolve tagged credit card name and apply effect optimistically
                 String cardName = tx.taggedCreditCard != null ? tx.taggedCreditCard.trim() : "";
                 if (!cardName.isEmpty()) {
                     tx.taggedCreditCard = cardName;
                     applyCreditCardTransactionEffect(currentDb, cardName, tx);
-                    applyCreditCardTransactionEffect(FinanceRepository.this.database, cardName, tx);
                 }
 
-                JsonObject payload = new JsonObject();
-                payload.addProperty("action", "addTransaction");
-                JsonObject txObj = new JsonObject();
-                txObj.addProperty("date", tx.date);
-                if (tx.credit != 0) txObj.addProperty("credit", tx.credit);
-                else txObj.addProperty("credit", "");
+                tx.id = -Math.max(1L, System.currentTimeMillis() % 1_000_000_000L);
+                tx.syncId = SyncProtocol.isValidSyncId(tx.syncId) ? tx.syncId : SyncProtocol.newSyncId();
+                tx.syncUpdatedAt = SyncProtocol.nowIsoUtc();
+                tx.syncState = SyncProtocol.SYNC_STATE_DIRTY;
 
-                if (tx.debitWithoutSign != 0) txObj.addProperty("debitWithoutSign", tx.debitWithoutSign);
-                else txObj.addProperty("debitWithoutSign", "");
-
-                if (tx.debit != 0) txObj.addProperty("debit", tx.debit);
-                else if (tx.debitWithoutSign != 0) txObj.addProperty("debit", -Math.abs(tx.debitWithoutSign));
-                else txObj.addProperty("debit", "");
-
-                if (tx.net != 0) txObj.addProperty("net", tx.net);
-                else txObj.addProperty("net", "");
-
-                if (tx.remainder != 0) txObj.addProperty("remainder", tx.remainder);
-                else txObj.addProperty("remainder", "");
-
-                txObj.addProperty("type", tx.type);
-                txObj.addProperty("category", ""); // automatically decided inside sheet
-                txObj.addProperty("subCategory", tx.subCategory);
-                txObj.addProperty("account", tx.account);
-                txObj.addProperty("loans", tx.loans);
-                txObj.addProperty("year", tx.year);
-                txObj.addProperty("month", tx.month);
-                if (tx.taggedCreditCard != null && !tx.taggedCreditCard.trim().isEmpty()) {
-                    txObj.addProperty("taggedCreditCard", tx.taggedCreditCard.trim());
+                if (currentDb.transactions == null) {
+                    currentDb.transactions = new java.util.ArrayList<>();
                 }
-                txObj.addProperty("isEffectingUnbilled", tx.isOffsetUnbilled());
-                if (tx.ccOffsetTarget != null && !tx.ccOffsetTarget.trim().isEmpty()) {
-                    txObj.addProperty("ccOffsetTarget", tx.ccOffsetTarget.trim());
-                }
-                payload.add("transaction", txObj);
+                currentDb.transactions.add(0, tx);
 
-                String postBody = gson.toJson(payload);
-                return executePostAndSync(postBody);
-            }
+                JsonObject txObj = buildBatchTransactionJson(tx, "add");
+                OfflineSyncBridge.stageAddTransaction(context, gson.toJson(txObj), tx.syncId);
+                commitLocalTransactionState(currentDb);
 
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                FinanceDatabase finalDb = this.database;
+                mainHandler.post(() -> { if (callback != null) callback.onLoaded(finalDb); });
+            } catch (Exception e) {
+                Log.e(TAG, "Error staging local addTransaction", e);
+                mainHandler.post(() -> { if (callback != null) callback.onError(e.getMessage()); });
             }
         });
     }
@@ -728,70 +779,92 @@ public class FinanceRepository {
             return;
         }
 
-        enqueueMutation("Updating transaction in Google Sheets...", new QueuedMutation() {
-            @Override
-            public String getActionName() {
-                return "edit transaction";
-            }
+        executor.execute(() -> {
+            try {
+                if (this.database == null) {
+                    loadLocalCache();
+                    if (this.database == null) this.database = new FinanceDatabase();
+                }
+                FinanceDatabase currentDb = this.database;
 
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
-                if (tx == null || tx.id <= 1) {
-                    return "Invalid transaction row ID";
+                boolean hasValidIdOrSync = tx != null && (tx.id > 1 || tx.id < 0 || SyncProtocol.isValidSyncId(tx.syncId));
+                if (!hasValidIdOrSync) {
+                    mainHandler.post(() -> { if (callback != null) callback.onError("Invalid transaction row ID"); });
+                    return;
                 }
                 if (tx.date == null || tx.date.trim().isEmpty()) {
-                    return "Transaction date is required";
+                    mainHandler.post(() -> { if (callback != null) callback.onError("Transaction date is required"); });
+                    return;
                 }
-                double netVal = (tx.credit > 0 ? tx.credit : 0) +
-                        (tx.debit != 0 ? tx.debit : (tx.debitWithoutSign > 0 ? -tx.debitWithoutSign : 0));
+                double netVal = computeTransactionNet(tx);
                 if (netVal == 0 && tx.credit == 0 && tx.debit == 0 && tx.debitWithoutSign == 0) {
-                    return "Transaction amount must be greater than zero";
+                    mainHandler.post(() -> { if (callback != null) callback.onError("Transaction amount must be greater than zero"); });
+                    return;
                 }
-                return null;
-            }
 
-            @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
-                double netVal = (tx.credit > 0 ? tx.credit : 0) +
-                        (tx.debit != 0 ? tx.debit : (tx.debitWithoutSign > 0 ? -tx.debitWithoutSign : 0));
+                Transaction existing = null;
+                int existingIdx = -1;
+                if (currentDb.transactions != null) {
+                    for (int i = 0; i < currentDb.transactions.size(); i++) {
+                        Transaction candidate = currentDb.transactions.get(i);
+                        if (candidate == null) continue;
+                        if ((tx.id != 0 && candidate.id == tx.id) ||
+                                (SyncProtocol.isValidSyncId(tx.syncId) && tx.syncId.equalsIgnoreCase(candidate.syncId))) {
+                            existing = candidate;
+                            existingIdx = i;
+                            break;
+                        }
+                    }
+                }
+
+                if (existing != null) {
+                    String oldEntity = resolveTransactionEntity(existing);
+                    double oldNet = computeTransactionNet(existing);
+                    if (!oldEntity.isEmpty() && oldNet != 0) {
+                        updateEntityBalance(currentDb, oldEntity, -oldNet);
+                    }
+                    String oldCard = existing.taggedCreditCard != null ? existing.taggedCreditCard.trim() : "";
+                    if (!oldCard.isEmpty()) {
+                        revertCreditCardTransactionEffect(currentDb, oldCard, existing);
+                    }
+                    if (!SyncProtocol.isValidSyncId(tx.syncId) && SyncProtocol.isValidSyncId(existing.syncId)) {
+                        tx.syncId = existing.syncId;
+                    }
+                    if (tx.id == 0) tx.id = existing.id;
+                }
+
                 tx.net = netVal;
+                tx.syncId = SyncProtocol.isValidSyncId(tx.syncId) ? tx.syncId : SyncProtocol.newSyncId();
+                tx.syncUpdatedAt = SyncProtocol.nowIsoUtc();
+                tx.syncState = SyncProtocol.SYNC_STATE_DIRTY;
 
-                JsonObject payload = new JsonObject();
-                payload.addProperty("action", "editTransaction");
-                payload.addProperty("id", tx.id);
-                JsonObject txObj = new JsonObject();
-                txObj.addProperty("id", tx.id);
-                txObj.addProperty("date", tx.date);
-                txObj.addProperty("credit", tx.credit != 0 ? tx.credit : 0);
-                txObj.addProperty("debitWithoutSign", tx.debitWithoutSign != 0 ? tx.debitWithoutSign : 0);
-                txObj.addProperty("debit", tx.debit != 0 ? tx.debit : (tx.debitWithoutSign != 0 ? -Math.abs(tx.debitWithoutSign) : 0));
-                txObj.addProperty("net", tx.net);
-                txObj.addProperty("type", tx.type);
-                txObj.addProperty("subCategory", tx.subCategory);
-                txObj.addProperty("account", tx.account != null ? tx.account : "");
-                txObj.addProperty("loans", tx.loans != null ? tx.loans : "");
-                if (tx.taggedCreditCard != null && !tx.taggedCreditCard.trim().isEmpty()) {
-                    txObj.addProperty("taggedCreditCard", tx.taggedCreditCard.trim());
+                String newEntity = resolveTransactionEntity(tx);
+                if (!newEntity.isEmpty() && netVal != 0) {
+                    updateEntityBalance(currentDb, newEntity, netVal);
+                }
+                String newCard = tx.taggedCreditCard != null ? tx.taggedCreditCard.trim() : "";
+                if (!newCard.isEmpty()) {
+                    tx.taggedCreditCard = newCard;
+                    applyCreditCardTransactionEffect(currentDb, newCard, tx);
+                }
+
+                if (currentDb.transactions == null) currentDb.transactions = new java.util.ArrayList<>();
+                if (existingIdx >= 0) {
+                    currentDb.transactions.set(existingIdx, tx);
                 } else {
-                    txObj.addProperty("taggedCreditCard", "");
+                    currentDb.transactions.add(0, tx);
                 }
-                txObj.addProperty("isEffectingUnbilled", tx.isOffsetUnbilled());
-                if (tx.ccOffsetTarget != null && !tx.ccOffsetTarget.trim().isEmpty()) {
-                    txObj.addProperty("ccOffsetTarget", tx.ccOffsetTarget.trim());
-                }
-                payload.add("transaction", txObj);
 
-                return executePostAndSync(gson.toJson(payload));
-            }
+                String op = (tx.id > 1L) ? "edit" : "add";
+                JsonObject txObj = buildBatchTransactionJson(tx, op);
+                OfflineSyncBridge.stageEditTransaction(context, gson.toJson(txObj), tx.syncId);
+                commitLocalTransactionState(currentDb);
 
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                FinanceDatabase finalDb = this.database;
+                mainHandler.post(() -> { if (callback != null) callback.onLoaded(finalDb); });
+            } catch (Exception e) {
+                Log.e(TAG, "Error staging local editTransaction", e);
+                mainHandler.post(() -> { if (callback != null) callback.onError(e.getMessage()); });
             }
         });
     }
@@ -804,87 +877,50 @@ public class FinanceRepository {
             return;
         }
 
-        enqueueMutation("Deleting transaction from Google Sheets...", new QueuedMutation() {
-            private Transaction toRemove = null;
-            private String cardNameForReversal = "";
-
-            @Override
-            public String getActionName() {
-                return "delete transaction";
-            }
-
-            @Override
-            public String revalidate(FinanceDatabase currentDb) {
-                if (currentDb == null || currentDb.transactions == null) {
-                    return "No transactions found in current database";
+        executor.execute(() -> {
+            try {
+                if (this.database == null) {
+                    loadLocalCache();
+                    if (this.database == null) this.database = new FinanceDatabase();
                 }
-                toRemove = null;
+                FinanceDatabase currentDb = this.database;
+                if (currentDb.transactions == null) {
+                    mainHandler.post(() -> { if (callback != null) callback.onError("No transactions found in current database"); });
+                    return;
+                }
+
+                Transaction toRemove = null;
                 for (Transaction t : currentDb.transactions) {
-                    if (t.id == transactionId) {
+                    if (t != null && t.id == transactionId) {
                         toRemove = t;
                         break;
                     }
                 }
                 if (toRemove == null) {
-                    return "Transaction #" + transactionId + " does not exist or was already deleted";
+                    String err = "Transaction #" + transactionId + " does not exist or was already deleted";
+                    mainHandler.post(() -> { if (callback != null) callback.onError(err); });
+                    return;
                 }
 
+                String entity = resolveTransactionEntity(toRemove);
+                double oldNet = computeTransactionNet(toRemove);
+                if (!entity.isEmpty() && oldNet != 0) {
+                    updateEntityBalance(currentDb, entity, -oldNet);
+                }
                 String targetCard = toRemove.taggedCreditCard != null ? toRemove.taggedCreditCard.trim() : "";
-                cardNameForReversal = targetCard;
-                return null;
-            }
-
-            @Override
-            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
-                // Optimistic in-memory reversal of credit card effect and transaction list
-                if (toRemove != null && !cardNameForReversal.isEmpty()) {
-                    revertCreditCardTransactionEffect(currentDb, cardNameForReversal, toRemove);
-                    revertCreditCardTransactionEffect(FinanceRepository.this.database, cardNameForReversal, toRemove);
+                if (!targetCard.isEmpty()) {
+                    revertCreditCardTransactionEffect(currentDb, targetCard, toRemove);
                 }
-                if (currentDb != null && currentDb.transactions != null && toRemove != null) {
-                    currentDb.transactions.remove(toRemove);
-                }
-                if (FinanceRepository.this.database != null && FinanceRepository.this.database.transactions != null && toRemove != null) {
-                    FinanceRepository.this.database.transactions.remove(toRemove);
-                }
+                currentDb.transactions.remove(toRemove);
 
-                JsonObject payload = new JsonObject();
-                payload.addProperty("action", "deleteTransaction");
-                payload.addProperty("id", transactionId);
+                OfflineSyncBridge.stageDeleteTransaction(context, toRemove);
+                commitLocalTransactionState(currentDb);
 
-                if (toRemove != null) {
-                    JsonObject txObj = new JsonObject();
-                    txObj.addProperty("id", transactionId);
-                    txObj.addProperty("date", toRemove.date);
-                    txObj.addProperty("subCategory", toRemove.subCategory);
-                    txObj.addProperty("loans", toRemove.loans);
-                    txObj.addProperty("account", toRemove.account);
-                    txObj.addProperty("debitWithoutSign", toRemove.debitWithoutSign);
-                    txObj.addProperty("credit", toRemove.credit);
-                    txObj.addProperty("debit", toRemove.debit);
-                    txObj.addProperty("net", toRemove.net);
-                    if (!cardNameForReversal.isEmpty()) {
-                        txObj.addProperty("taggedCreditCard", cardNameForReversal);
-                    }
-                    txObj.addProperty("isEffectingUnbilled", toRemove.isOffsetUnbilled());
-                    if (toRemove.ccOffsetTarget != null && !toRemove.ccOffsetTarget.trim().isEmpty()) {
-                        txObj.addProperty("ccOffsetTarget", toRemove.ccOffsetTarget.trim());
-                    }
-                    payload.add("transaction", txObj);
-                }
-
-                String postBody = gson.toJson(payload);
-                return executePostAndSync(postBody);
-            }
-
-            @Override
-            public void onSuccess(FinanceDatabase syncedDb) {
-                if (callback != null) callback.onLoaded(syncedDb);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                if (callback != null) callback.onError(errorMessage);
+                FinanceDatabase finalDb = this.database;
+                mainHandler.post(() -> { if (callback != null) callback.onLoaded(finalDb); });
+            } catch (Exception e) {
+                Log.e(TAG, "Error staging local deleteTransaction", e);
+                mainHandler.post(() -> { if (callback != null) callback.onError(e.getMessage()); });
             }
         });
     }
@@ -1316,6 +1352,10 @@ public class FinanceRepository {
                 policyObj.addProperty("policyNumber", updatedPolicy.policyNumber);
                 policyObj.addProperty("lastPaid", updatedPolicy.lastPaid);
                 policyObj.addProperty("dueDate", updatedPolicy.dueDate);
+                if (updatedPolicy.installmentsRemaining != null
+                        && "0".equals(updatedPolicy.installmentsRemaining.trim())) {
+                    policyObj.addProperty("installmentsRemaining", "0");
+                }
 
                 postBody.add("policy", policyObj);
 
@@ -1869,8 +1909,11 @@ public class FinanceRepository {
             return;
         }
         long now = System.currentTimeMillis();
+        boolean hasBatchPending = OfflineSyncBridge.hasBatchPending(context);
         for (Transaction oldTx : oldDb.transactions) {
-            if (oldTx.id > 1000000000000L && (now - oldTx.id) < 180000) {
+            boolean isRecentLocal = (oldTx.id > 1000000000000L && (now - oldTx.id) < 180000) ||
+                    (hasBatchPending && (oldTx.id < 0 || SyncProtocol.SYNC_STATE_DIRTY.equalsIgnoreCase(oldTx.syncState)));
+            if (isRecentLocal) {
                 boolean foundInNew = false;
                 for (Transaction newTx : newDb.transactions) {
                     if (isSameTransaction(oldTx, newTx)) {
@@ -1897,6 +1940,10 @@ public class FinanceRepository {
 
     private boolean isSameTransaction(Transaction a, Transaction b) {
         if (a == null || b == null) return false;
+        if (SyncProtocol.isValidSyncId(a.syncId) && SyncProtocol.isValidSyncId(b.syncId)
+                && a.syncId.equalsIgnoreCase(b.syncId)) {
+            return true;
+        }
         boolean sameDate = isSameString(a.date, b.date);
         boolean sameCredit = Math.abs(a.credit - b.credit) < 0.01;
         double aDebit = a.debit != 0 ? a.debit : (a.debitWithoutSign > 0 ? -a.debitWithoutSign : 0);

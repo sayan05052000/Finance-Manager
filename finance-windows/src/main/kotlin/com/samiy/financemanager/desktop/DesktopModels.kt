@@ -3,6 +3,7 @@ package com.samiy.financemanager.desktop
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.core.SyncProtocol
 import java.util.Locale
 import kotlin.math.abs
 
@@ -50,6 +51,9 @@ data class DesktopDatabase(
     fun totalHoldingsInvested(): Double = holdings.sumOf { it.investedValue }
     fun totalOneDayChange(): Double = holdings.sumOf { it.oneDayChange }
     fun totalSipMonthly(): Double = sips.sumOf { it.currentSip }
+    fun totalAnnualInsurancePremiums(): Double = insurance.sumOf { it.premiumAmount }
+    fun healthAndLifeInsuranceGoal(): DesktopGoal? =
+        goals.firstOrNull { it.name.contains("health and life insurance", ignoreCase = true) }
     fun estimatedNetWorth(): Double = (totalBankBalance() + totalHoldingsValue()) - totalLoanDebt()
 
     fun calculateGoalBalance(g: DesktopGoal): Double {
@@ -131,7 +135,9 @@ data class DesktopSip(
     @SerializedName("nextMonth") val nextMonth: String = "",
     @SerializedName("nextStatus") val nextStatus: String = "Not Paid",
     @SerializedName("bankAccount") val bankAccount: String = "",
-    @SerializedName("platform") val platform: String = ""
+    @SerializedName("platform") val platform: String = "",
+    @SerializedName("syncId") val syncId: String = "",
+    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
 )
 
 data class DesktopCreditCard(
@@ -141,7 +147,9 @@ data class DesktopCreditCard(
     @SerializedName("unbilledAmount") val unbilledAmount: Double = 0.0,
     @SerializedName("dueDate") val dueDate: String = "",
     @SerializedName("lastPaid") val lastPaid: String = "",
-    @SerializedName("status") val status: String = "Unpaid"
+    @SerializedName("status") val status: String = "Unpaid",
+    @SerializedName("syncId") val syncId: String = "",
+    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
 ) {
     fun formattedDueDate(): String = DesktopDateHelper.formatDisplayDate(dueDate)
 }
@@ -163,7 +171,9 @@ data class DesktopGoal(
     @SerializedName("currentAmount") val currentAmount: Double = 0.0,
     @SerializedName("achievedPercent") val achievedPercent: Double = 0.0,
     @SerializedName("savingAllocationPercent") val savingAllocationPercent: Double = 0.0,
-    @SerializedName("contributionJson") val contributionJson: String = "{}"
+    @SerializedName("contributionJson") val contributionJson: String = "{}",
+    @SerializedName("syncId") val syncId: String = "",
+    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
 ) {
     fun contributionSummary(): String {
         val raw = contributionJson.trim()
@@ -196,16 +206,63 @@ data class DesktopGoal(
 
 data class DesktopInsurance(
     @SerializedName("policyNumber") val policyNumber: String = "",
+    @SerializedName("birthDate") val birthDate: String = "",
     @SerializedName("subCategory") val subCategory: String = "",
     @SerializedName("category") val category: String = "",
     @SerializedName("premiumAmount") val premiumAmount: Double = 0.0,
     @SerializedName("dueDate") val dueDate: String = "",
     @SerializedName("lastPaid") val lastPaid: String = "",
+    @SerializedName("lastDate") val lastDate: String = "",
     @SerializedName("installmentsRemaining") val installmentsRemaining: String = "",
-    @SerializedName("sumAssured") val sumAssured: Double = 0.0
+    @SerializedName("sumAssured") val sumAssured: Double = 0.0,
+    @SerializedName("notes") val notes: String = "",
+    @SerializedName("syncId") val syncId: String = "",
+    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
 ) {
     fun formattedDueDate(): String = DesktopDateHelper.formatDisplayDate(dueDate)
     fun formattedLastPaid(): String = DesktopDateHelper.formatDisplayDate(lastPaid)
+    fun formattedLastDate(): String = DesktopDateHelper.formatDisplayDate(lastDate)
+
+    fun isLicOrTataAia(): Boolean {
+        val sub = subCategory.uppercase(Locale.ROOT)
+        val cat = category.uppercase(Locale.ROOT)
+        val n = notes.uppercase(Locale.ROOT)
+        return sub.contains("LIC") || sub.contains("TATA") ||
+            cat.contains("LIC") || cat.contains("TATA") ||
+            n.contains("LIC") || n.contains("TATA")
+    }
+
+    fun isFullyPaidOrMatured(): Boolean {
+        val rem = installmentsRemaining.trim()
+        if (rem.isNotEmpty()) {
+            val remNum = rem.toDoubleOrNull()
+            if (remNum != null && remNum <= 0.0) return true
+            if (rem.equals("0", true) || rem.equals("0.0", true) ||
+                rem.equals("matured", true) || rem.equals("completed", true)
+            ) return true
+        }
+        val n = notes.lowercase(Locale.ROOT)
+        if (n.contains("fully paid") || n.contains("matured") ||
+            n.contains("surrender pending") || n.contains("stopped")
+        ) return true
+
+        val matDate = FinanceCoreMath.parseFlexibleDate(formattedLastDate())
+        val paidDate = FinanceCoreMath.parseFlexibleDate(formattedLastPaid())
+        if (matDate != null && paidDate != null) {
+            if (paidDate.year >= matDate.year) return true
+            val dueLocal = FinanceCoreMath.parseFlexibleDate(formattedDueDate())
+            if (dueLocal != null && !dueLocal.isBefore(matDate) && (!paidDate.isBefore(dueLocal) || !paidDate.isBefore(matDate))) {
+                return true
+            }
+        }
+        return false
+    }
+
+    fun daysRemaining(): Long? {
+        val d = FinanceCoreMath.parseFlexibleDate(formattedDueDate()) ?: return null
+        val today = FinanceCoreMath.currentIstDate()
+        return java.time.temporal.ChronoUnit.DAYS.between(today, d)
+    }
 }
 
 data class DesktopCategory(
@@ -227,7 +284,9 @@ data class DesktopMfTransaction(
     @SerializedName("actualInvested") val actualInvested: Double = 0.0,
     @SerializedName("units") val units: Double = 0.0,
     @SerializedName("nav") val nav: Double = 0.0,
-    @SerializedName("currentNav") val currentNav: Double = 0.0
+    @SerializedName("currentNav") val currentNav: Double = 0.0,
+    @SerializedName("syncId") val syncId: String = "",
+    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
 ) {
     fun formattedDate(): String = DesktopDateHelper.formatDisplayDate(date)
     fun isRedeem(): Boolean = units < 0
@@ -248,7 +307,12 @@ data class DesktopTransaction(
     @SerializedName("month") val month: Int = 0,
     @SerializedName("debitWithoutSign") val debitWithoutSign: Double = 0.0,
     @SerializedName("description") val description: String = "",
-    @SerializedName("taggedCreditCard") val taggedCreditCard: String = ""
+    @SerializedName("taggedCreditCard") val taggedCreditCard: String = "",
+    @SerializedName("isEffectingUnbilled") val isEffectingUnbilled: Boolean = true,
+    @SerializedName("ccOffsetTarget") val ccOffsetTarget: String = "",
+    @SerializedName("syncId") val syncId: String = "",
+    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = "",
+    @SerializedName("syncState") val syncState: String = SyncProtocol.SYNC_STATE_CLEAN
 ) {
     fun formattedDate(): String = FinanceCoreMath.correctCycleDate(date, year, month)
 

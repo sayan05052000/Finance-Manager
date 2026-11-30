@@ -85,6 +85,9 @@ object ThemeColors {
         UIManager.put("TableHeader.background", BG_SIDEBAR)
         UIManager.put("TableHeader.foreground", TEXT_SECONDARY)
         UIManager.put("ScrollPane.background", BG_CANVAS)
+        UIManager.put("ProgressBar.background", inputBg)
+        UIManager.put("ProgressBar.selectionForeground", Color(0x09, 0x0F, 0x1D))
+        UIManager.put("ProgressBar.selectionBackground", TEXT_PRIMARY)
     }
 }
 
@@ -131,6 +134,34 @@ object DesktopUiHelpers {
         override fun isCellEditable(row: Int, column: Int) = false
     }
 
+    private fun isNumericColumnHeader(header: String): Boolean {
+        val h = header.trim().lowercase()
+        return h == "id" || h == "year" || h == "schemes" || h == "days" ||
+            h.contains("amount") || h.contains("budget") || h.contains("spent") ||
+            h.contains("spend") || h.contains("remainder") || h.contains("per day") ||
+            h.contains("investment") || h.contains("balance") || h.contains("billed") ||
+            h.contains("value") || h.contains("invested") || h.contains("returns") ||
+            h.contains("change") || h.contains("share") || h.contains("sip") ||
+            h.contains("target") || h.contains("achieved") || h.contains("premium") ||
+            h.contains("remaining") || h.contains("sum assured") || h.contains("units") ||
+            (h.contains("nav") && !h.contains("date")) || h == "p&l" ||
+            h == "current" || h == "cost" || h == "cycle spend"
+    }
+
+    private fun isNumericCellText(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty() || t == "—" || t == "-") return false
+        if (t.startsWith("₹") || t.startsWith("+₹") || t.startsWith("-₹") || t.endsWith("%")) return true
+        return t.replace(",", "").toDoubleOrNull() != null
+    }
+
+    private fun resolveColumnAlignment(table: JTable, col: Int, cellText: String? = null): Int {
+        val header = table.columnModel.getColumn(col).headerValue?.toString() ?: ""
+        if (isNumericColumnHeader(header)) return SwingConstants.RIGHT
+        if (cellText != null && isNumericCellText(cellText)) return SwingConstants.RIGHT
+        return SwingConstants.CENTER
+    }
+
     fun styledTable(model: DefaultTableModel, signedAmountCol: Int = -1): JTable {
         val t = object : JTable(model) {
             override fun getScrollableTracksViewportWidth(): Boolean {
@@ -144,23 +175,45 @@ object DesktopUiHelpers {
         t.autoResizeMode = JTable.AUTO_RESIZE_OFF
         t.font = Font("Segoe UI", Font.PLAIN, 12)
         t.tableHeader.font = Font("Segoe UI", Font.BOLD, 12)
-        if (signedAmountCol >= 0) {
-            t.columnModel.getColumn(signedAmountCol).cellRenderer = object : DefaultTableCellRenderer() {
-                override fun getTableCellRendererComponent(
-                    table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, col: Int
-                ): Component {
-                    val c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col)
-                    val text = value?.toString() ?: ""
-                    if (!isSelected) {
-                        foreground = when {
+
+        val baseHeaderRenderer = t.tableHeader.defaultRenderer
+        t.tableHeader.defaultRenderer = javax.swing.table.TableCellRenderer { tbl, value, isSelected, hasFocus, row, col ->
+            val comp = baseHeaderRenderer.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, col)
+            if (comp is JLabel) {
+                val align = resolveColumnAlignment(tbl, col)
+                comp.horizontalAlignment = align
+                comp.border = EmptyBorder(4, 8, 4, if (align == SwingConstants.RIGHT) 12 else 8)
+            }
+            comp
+        }
+
+        val alignedRenderer = object : DefaultTableCellRenderer() {
+            override fun getTableCellRendererComponent(
+                table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, col: Int
+            ): Component {
+                val c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col)
+                val text = value?.toString() ?: ""
+                val align = resolveColumnAlignment(table, col, text)
+                horizontalAlignment = align
+                border = EmptyBorder(0, 8, 0, if (align == SwingConstants.RIGHT) 12 else 8)
+                val modelCol = table.convertColumnIndexToModel(col)
+                if (!isSelected) {
+                    foreground = if (signedAmountCol >= 0 && modelCol == signedAmountCol) {
+                        when {
                             text.startsWith("-") -> ThemeColors.ROSE
                             text.startsWith("+") || text.startsWith("₹") -> ThemeColors.MINT
                             else -> ThemeColors.TEXT_PRIMARY
                         }
+                    } else {
+                        ThemeColors.TEXT_PRIMARY
                     }
-                    return c
                 }
+                return c
             }
+        }
+        t.setDefaultRenderer(Any::class.java, alignedRenderer)
+        for (c in 0 until t.columnModel.columnCount) {
+            t.columnModel.getColumn(c).cellRenderer = alignedRenderer
         }
         return t
     }

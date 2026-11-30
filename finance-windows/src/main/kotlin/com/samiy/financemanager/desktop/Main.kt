@@ -43,7 +43,7 @@ fun main() {
     }
 }
 
-class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
+class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val repo = DesktopRepository()
     private var db: DesktopDatabase = repo.loadCache()
@@ -75,7 +75,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
     private val kpiReceivables = JLabel("₹0")
     private val kpiCycleSpent = JLabel("₹0")
     private val kpiMonthlySip = JLabel("₹0")
-    private val cycleProgressBar = JProgressBar(0, 100).apply { isStringPainted = true }
+    private val cycleProgressBar = FluidProgressBar()
     private val remindersModel = readOnlyModel("Item", "Kind", "Due Date", "Amount")
 
     // Ledger
@@ -90,6 +90,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
                 table: JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, col: Int
             ): Component {
                 val c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col)
+                horizontalAlignment = SwingConstants.CENTER
                 val v = value?.toString() ?: ""
                 if (!isSelected) {
                     foreground = when {
@@ -133,8 +134,25 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
     // Goals & Insurance
     private val goalsModel = readOnlyModel("Goal", "Target", "Current", "Achieved %", "Contributions")
     private val goalsTable = styledTable(goalsModel)
-    private val insuranceModel = readOnlyModel("Policy #", "Sub-Category", "Premium", "Due Date", "Last Paid", "Remaining", "Sum Assured")
-    private val insuranceTable = styledTable(insuranceModel)
+    private val lblInsAnnualPremium = JLabel("₹0")
+    private val lblInsGoalFunded = JLabel("₹0")
+    private val lblInsGoalTarget = JLabel("₹0")
+    private val lblInsPctBadge = JLabel("0.0% Funded")
+    private val lblInsRemainingNote = JLabel("Health & Life Insurance goal coverage")
+    private val insProgressBar = FluidProgressBar()
+    private val insuranceModel = readOnlyModel(
+        "Policy #", "Sub-Category", "Category", "Premium",
+        "Due Date / Status", "Last Paid", "Maturity", "Remaining", "Sum Assured", "Notes"
+    )
+    private val insuranceTable = styledTable(insuranceModel).apply {
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2 && selectedRow >= 0) {
+                    showEditPolicyDialog(autoMarkPaid = false)
+                }
+            }
+        })
+    }
 
     init {
         defaultCloseOperation = EXIT_ON_CLOSE
@@ -144,7 +162,19 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         contentPane.background = ThemeColors.BG_CANVAS
         layout = BorderLayout()
 
-        loadAppIcon()?.let { iconImage = it }
+        loadAppIcon()?.let { img ->
+            iconImages = listOf(16, 24, 32, 48, 64, 128, 256).map { sz ->
+                img.getScaledInstance(sz, sz, Image.SCALE_SMOOTH)
+            }
+            try {
+                if (Taskbar.isTaskbarSupported()) {
+                    val tb = Taskbar.getTaskbar()
+                    if (tb.isSupported(Taskbar.Feature.ICON_IMAGE)) {
+                        tb.iconImage = img
+                    }
+                }
+            } catch (_: Exception) {}
+        }
 
         add(buildSidebar(), BorderLayout.WEST)
 
@@ -221,7 +251,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
             font = Font("Segoe UI", Font.BOLD, 18)
             foreground = ThemeColors.TEAL
         }
-        val ver = JLabel("v3.5").apply {
+        val ver = JLabel("v3.6").apply {
             font = Font("Segoe UI", Font.PLAIN, 11)
             foreground = ThemeColors.TEXT_SECONDARY
         }
@@ -510,14 +540,58 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         })
 
         val insToolbar = JPanel(WrapLayout(FlowLayout.LEFT, 6, 4)).apply { isOpaque = false }
-        insToolbar.add(FluidPillButton("Edit Policy", PillTone.AMBER_ORANGE, VectorIcon(IconKind.EDIT, 13) { Color.WHITE }).apply { addActionListener { showEditPolicyDialog() } })
+        insToolbar.add(FluidPillButton("Mark Paid", PillTone.EMERALD_TEAL, VectorIcon(IconKind.CHECK, 13) { Color.WHITE }).apply { addActionListener { showEditPolicyDialog(autoMarkPaid = true) } })
+        insToolbar.add(FluidPillButton("Edit Policy", PillTone.AMBER_ORANGE, VectorIcon(IconKind.EDIT, 13) { Color.WHITE }).apply { addActionListener { showEditPolicyDialog(autoMarkPaid = false) } })
         insToolbar.add(FluidPillButton("Add Policy", PillTone.PRIMARY_VIOLET, VectorIcon(IconKind.PLUS, 13) { Color.WHITE }).apply {
             addActionListener { showAddPolicyDialog() }
         })
 
-        stack.add(wrapTable("Financial Goals", goalsTable, goalToolbar, minHeight = 270, accentColor = ThemeColors.PINK))
+        // Insurance Financing Summary Card (matches Android AccountsFragment Health & Life Goal Financing)
+        val insFinCard = FluidCardPanel(BorderLayout(10, 10), accentColor = ThemeColors.MINT).apply {
+            maximumSize = Dimension(Int.MAX_VALUE, 155)
+            val topBar = JPanel(BorderLayout()).apply { isOpaque = false }
+            val titleLbl = JLabel("Health & Life Insurance Goal Financing").apply {
+                font = Font("Segoe UI", Font.BOLD, 14)
+                foreground = ThemeColors.TEXT_PRIMARY
+            }
+            lblInsPctBadge.font = Font("Segoe UI", Font.BOLD, 12)
+            lblInsPctBadge.foreground = ThemeColors.AMBER
+            topBar.add(titleLbl, BorderLayout.WEST)
+            topBar.add(lblInsPctBadge, BorderLayout.EAST)
+
+            val metricsRow = JPanel(GridLayout(1, 3, 14, 0)).apply { isOpaque = false }
+            fun metricBox(label: String, valueLbl: JLabel, color: Color): JPanel {
+                val p = JPanel(BorderLayout(2, 2)).apply { isOpaque = false }
+                p.add(JLabel(label).apply {
+                    font = Font("Segoe UI", Font.PLAIN, 11)
+                    foreground = ThemeColors.TEXT_SECONDARY
+                }, BorderLayout.NORTH)
+                valueLbl.font = Font("Segoe UI", Font.BOLD, 16)
+                valueLbl.foreground = color
+                p.add(valueLbl, BorderLayout.CENTER)
+                return p
+            }
+            metricsRow.add(metricBox("Total Annual Premiums", lblInsAnnualPremium, ThemeColors.AMBER))
+            metricsRow.add(metricBox("Goal Funded (Health & Life)", lblInsGoalFunded, ThemeColors.MINT))
+            metricsRow.add(metricBox("Goal Target", lblInsGoalTarget, ThemeColors.CYAN))
+
+            val bottomBox = JPanel(BorderLayout(4, 6)).apply { isOpaque = false }
+            insProgressBar.foreground = ThemeColors.MINT
+            lblInsRemainingNote.font = Font("Segoe UI", Font.PLAIN, 11)
+            lblInsRemainingNote.foreground = ThemeColors.TEXT_SECONDARY
+            bottomBox.add(insProgressBar, BorderLayout.NORTH)
+            bottomBox.add(lblInsRemainingNote, BorderLayout.SOUTH)
+
+            add(topBar, BorderLayout.NORTH)
+            add(metricsRow, BorderLayout.CENTER)
+            add(bottomBox, BorderLayout.SOUTH)
+        }
+
+        stack.add(insFinCard)
         stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Insurance Policies (LIC / Tata AIA)", insuranceTable, insToolbar, minHeight = 270, accentColor = ThemeColors.CYAN))
+        stack.add(wrapTable("Financial Goals", goalsTable, goalToolbar, minHeight = 240, accentColor = ThemeColors.PINK))
+        stack.add(Box.createVerticalStrut(12))
+        stack.add(wrapTable("Insurance Policies (LIC / Tata AIA) — Double-click row to update", insuranceTable, insToolbar, minHeight = 270, accentColor = ThemeColors.CYAN))
         return wrapPageScroll(stack)
     }
 
@@ -537,6 +611,23 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         return panel
     }
 
+    private fun updateSyncBadge() {
+        val qCount = repo.pendingMutationCount()
+        btnSync.text = if (qCount > 0) "Sync ($qCount)" else "Sync Now"
+    }
+
+    private fun stageMutation(label: String, mutator: (DesktopDatabase) -> DesktopDatabase) {
+        try {
+            db = mutator(db)
+            refreshUi()
+            val qCount = repo.pendingMutationCount()
+            updateSyncBadge()
+            lblStatus.text = "$label (Saved locally • $qCount pending — Click Sync / F5 to push to Sheet)"
+        } catch (e: Exception) {
+            JOptionPane.showMessageDialog(this, e.message ?: "Local save failed", "Error", JOptionPane.ERROR_MESSAGE)
+        }
+    }
+
     private fun runAsync(statusMsg: String, block: () -> DesktopDatabase) {
         btnSync.isEnabled = false
         lblStatus.text = statusMsg
@@ -546,25 +637,19 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
                 db = fresh
                 refreshUi()
                 val qCount = repo.pendingMutationCount()
+                updateSyncBadge()
                 lblStatus.text = if (qCount > 0) {
-                    "Synced (${db.transactions.size} tx, ${db.sips.size} SIPs) • $qCount offline queued"
+                    "Synced (${db.transactions.size} tx, ${db.sips.size} SIPs) • $qCount pending"
                 } else {
                     "Synced (${db.transactions.size} transactions, ${db.sips.size} SIPs)"
                 }
-            } catch (oq: OfflineQueuedException) {
-                lblStatus.text = oq.message ?: "Saved offline — queued for sync"
-                JOptionPane.showMessageDialog(
-                    this@FinanceDesktopFrame,
-                    oq.message ?: "Saved offline — will auto-sync on next connection.",
-                    "Offline Queue",
-                    JOptionPane.INFORMATION_MESSAGE
-                )
             } catch (e: Exception) {
-                lblStatus.text = "Error: ${e.message}"
+                updateSyncBadge()
+                lblStatus.text = "Sync paused: ${e.message}"
                 JOptionPane.showMessageDialog(
                     this@FinanceDesktopFrame,
                     e.message ?: "Operation failed",
-                    "Error",
+                    "Sync Error",
                     JOptionPane.ERROR_MESSAGE
                 )
             } finally {
@@ -574,7 +659,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
     }
 
     private fun triggerSync(force: Boolean = false) =
-        runAsync("Syncing with Google Sheets...") { repo.syncAll(force = force) }
+        runAsync("Syncing Push & Pull with Google Sheets...") { repo.syncAll(force = force) }
 
     private fun currentIstCycle(): Pair<Int, Int> =
         FinanceCoreMath.currentIstCycleYear() to FinanceCoreMath.currentIstCycleMonth()
@@ -601,17 +686,37 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         kpiCycleSpent.text = fmt(cycleSpent)
 
         val activeBudget = db.budget.firstOrNull { it.year == cycYear && it.monthNumber == cycMonth }?.budget ?: 0.0
-        val pct = if (activeBudget > 0) ((cycleSpent / activeBudget) * 100).toInt().coerceIn(0, 100) else 0
-        cycleProgressBar.value = pct
-        cycleProgressBar.string = if (activeBudget > 0) "${fmt(cycleSpent)} / ${fmt(activeBudget)} ($pct%)" else fmt(cycleSpent)
+        val rawPct = if (activeBudget > 0) kotlin.math.round((cycleSpent / activeBudget) * 100.0).toInt() else 0
+        cycleProgressBar.value = rawPct.coerceIn(0, 100)
+        cycleProgressBar.foreground = when {
+            rawPct > 100 -> ThemeColors.ROSE
+            rawPct >= 85 -> ThemeColors.AMBER
+            else -> ThemeColors.MINT
+        }
+        cycleProgressBar.string = if (activeBudget > 0) "${fmt(cycleSpent)} / ${fmt(activeBudget)} ($rawPct%)" else fmt(cycleSpent)
 
         remindersModel.rowCount = 0
         db.creditCards.filter { it.billedAmount > 0 && !it.status.equals("Paid", true) }.forEach {
             remindersModel.addRow(arrayOf(it.cardName, "Credit Card Bill", it.formattedDueDate(), fmt(it.billedAmount)))
         }
-        db.insurance.filter { it.formattedDueDate().isNotBlank() }.forEach {
-            remindersModel.addRow(arrayOf(it.subCategory.ifBlank { it.policyNumber }, "Insurance", it.formattedDueDate(), fmt(it.premiumAmount)))
-        }
+        db.insurance
+            .filter { it.isLicOrTataAia() && !it.isFullyPaidOrMatured() }
+            .forEach {
+                val days = it.daysRemaining()
+                if (days != null && days in 0..14) {
+                    val dueInfo = when (days) {
+                        0L -> "${it.formattedDueDate()} (DUE TODAY)"
+                        1L -> "${it.formattedDueDate()} (1 day left)"
+                        else -> "${it.formattedDueDate()} ($days days left)"
+                    }
+                    remindersModel.addRow(arrayOf(
+                        "${it.subCategory.ifBlank { "Policy" }} (${it.policyNumber})",
+                        "Policy Premium",
+                        dueInfo,
+                        fmt(it.premiumAmount)
+                    ))
+                }
+            }
 
         val currentSource = cmbSourceFilter.selectedItem?.toString() ?: "All Sources"
         val sources = mutableListOf("All Sources")
@@ -704,11 +809,45 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
             ))
         }
 
+        // Insurance Financing Summary (matches Android AccountsFragment)
+        val totalPremiums = db.totalAnnualInsurancePremiums()
+        val healthGoal = db.healthAndLifeInsuranceGoal()
+        val goalFunded = healthGoal?.let { db.calculateGoalBalance(it) } ?: 0.0
+        val goalTarget = healthGoal?.targetAmount ?: 0.0
+        val pctFunded = if (totalPremiums > 0) (goalFunded / totalPremiums) * 100.0 else 0.0
+        lblInsAnnualPremium.text = fmt(totalPremiums)
+        lblInsGoalFunded.text = fmt(goalFunded)
+        lblInsGoalTarget.text = fmt(goalTarget)
+        insProgressBar.value = pctFunded.toInt().coerceIn(0, 100)
+        insProgressBar.string = String.format(Locale.US, "%.1f%% Funded", pctFunded)
+        lblInsPctBadge.text = String.format(Locale.US, "%.1f%% Funded", pctFunded)
+        if (pctFunded >= 100.0) {
+            lblInsPctBadge.foreground = ThemeColors.MINT
+            lblInsRemainingNote.text = "Annual insurance premiums are 100% funded by your Health & Life Goal!"
+            lblInsRemainingNote.foreground = ThemeColors.MINT
+        } else {
+            lblInsPctBadge.foreground = ThemeColors.AMBER
+            val remaining = maxOf(0.0, totalPremiums - goalFunded)
+            lblInsRemainingNote.text = "${fmt(remaining)} remaining in goal to fully fund annual premiums"
+            lblInsRemainingNote.foreground = ThemeColors.TEXT_SECONDARY
+        }
+
         insuranceModel.rowCount = 0
         db.insurance.forEach {
+            val isMatured = it.isFullyPaidOrMatured()
+            val catDisplay = if (it.category.isNotBlank() && !it.category.equals("Insurance", true) && !it.category.equals(it.subCategory, true)) it.category else "—"
+            val dueOrStatus = if (isMatured) "Stopped / Fully Paid" else it.formattedDueDate().ifBlank { "No Due Date" }
             insuranceModel.addRow(arrayOf(
-                it.policyNumber, it.subCategory, fmt(it.premiumAmount),
-                it.formattedDueDate(), it.formattedLastPaid(), it.installmentsRemaining, fmt(it.sumAssured)
+                it.policyNumber,
+                it.subCategory.ifBlank { "Insurance" },
+                catDisplay,
+                fmt(it.premiumAmount),
+                dueOrStatus,
+                it.formattedLastPaid().ifBlank { "N/A" },
+                it.formattedLastDate().ifBlank { "—" },
+                it.installmentsRemaining.ifBlank { "—" },
+                if (it.sumAssured > 0) fmt(it.sumAssured) else "—",
+                it.notes.ifBlank { "—" }
             ))
         }
         autoFitColumns(budgetTable)
@@ -778,7 +917,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         when (picked) {
             0 -> showEditTransactionDialog(tx)
             1 -> if (JOptionPane.showConfirmDialog(this, "Delete transaction #${tx.id}?", "Confirm Delete", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-                runAsync("Deleting transaction #${tx.id}...") { repo.deleteTransaction(tx.id) }
+                stageMutation("Deleted transaction") { cur -> repo.stageDeleteTransaction(cur, tx) }
             }
         }
     }
@@ -790,13 +929,13 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
 
     private fun showAddTransactionDialog() {
         DesktopForms.showAddTransaction(this, db) { txMap ->
-            runAsync("Adding transaction...") { repo.addTransaction(txMap) }
+            stageMutation("Added transaction") { cur -> repo.stageAddTransaction(cur, txMap) }
         }
     }
 
     private fun showEditTransactionDialog(tx: DesktopTransaction) {
         DesktopForms.showEditTransaction(this, db, tx) { txMap ->
-            runAsync("Updating transaction #${tx.id}...") { repo.editTransaction(tx.id, txMap) }
+            stageMutation("Updated transaction") { cur -> repo.stageEditTransaction(cur, tx, txMap) }
         }
     }
 
@@ -812,14 +951,24 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         val viewRow = ledgerTable.selectedRow
         if (viewRow < 0) return
         val id = (ledgerModel.getValueAt(ledgerTable.convertRowIndexToModel(viewRow), 0) as? Number)?.toLong() ?: return
+        val tx = db.transactions.firstOrNull { it.id == id } ?: return
         if (JOptionPane.showConfirmDialog(this, "Delete transaction #$id?", "Confirm Delete", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-            runAsync("Deleting transaction #$id...") { repo.deleteTransaction(id) }
+            stageMutation("Deleted transaction") { cur -> repo.stageDeleteTransaction(cur, tx) }
         }
     }
 
     private fun showAddCreditCardDialog() {
         DesktopForms.showAddCreditCard(this) { card ->
-            runAsync("Adding credit card...") { repo.addCreditCard(card) }
+            stageMutation("Added card") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "addCreditCard", "card" to card)) { d ->
+                    val cc = DesktopCreditCard(
+                        cardName = card["cardName"]?.toString() ?: "",
+                        billedAmount = (card["billedAmount"] as? Number)?.toDouble() ?: 0.0,
+                        dueDate = card["dueDate"]?.toString() ?: ""
+                    )
+                    d.copy(creditCards = d.creditCards + cc)
+                }
+            }
         }
     }
 
@@ -828,7 +977,13 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         if (row < 0) { JOptionPane.showMessageDialog(this, "Select a credit card row first."); return }
         val cardName = cardsModel.getValueAt(cardsTable.convertRowIndexToModel(row), 0).toString()
         val card = db.creditCards.firstOrNull { it.cardName == cardName } ?: return
-        runAsync("Generating bill for $cardName...") { repo.markCreditCardBillGenerated(cardName, card.unbilledAmount) }
+        stageMutation("Generated bill for $cardName") { cur ->
+            repo.stageRawAction(cur, mapOf("action" to "markCreditCardBillGenerated", "card" to mapOf("cardName" to cardName, "unbilledAmount" to card.unbilledAmount))) { d ->
+                d.copy(creditCards = d.creditCards.map { c ->
+                    if (c.cardName == cardName) c.copy(billedAmount = c.billedAmount + c.unbilledAmount, unbilledAmount = 0.0, status = "Unpaid") else c
+                })
+            }
+        }
     }
 
     private fun markSelectedCardPaid() {
@@ -836,7 +991,13 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         if (row < 0) { JOptionPane.showMessageDialog(this, "Select a credit card row first."); return }
         val cardName = cardsModel.getValueAt(cardsTable.convertRowIndexToModel(row), 0).toString()
         if (JOptionPane.showConfirmDialog(this, "Mark $cardName as Paid and advance due date by 1 month?", "Mark Paid", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-            runAsync("Marking $cardName paid...") { repo.markCreditCardPaid(cardName) }
+            stageMutation("Marked $cardName Paid") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "markCreditCardPaid", "card" to mapOf("cardName" to cardName))) { d ->
+                    d.copy(creditCards = d.creditCards.map { c ->
+                        if (c.cardName == cardName) c.copy(billedAmount = 0.0, status = "Paid") else c
+                    })
+                }
+            }
         }
     }
 
@@ -870,7 +1031,8 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
             .forEach {
                 mfModel.addRow(arrayOf(
                     it.formattedDate(), it.schemeName.ifBlank { it.schemeId }, it.platform, it.folioNumber,
-                    String.format(Locale.US, "%.3f", it.units), fmt(it.nav), fmt(it.amount), fmt(it.actualInvested)
+                    String.format(Locale.US, "%.3f", it.units), fmt(it.nav), fmt(it.amount),
+                    if (it.actualInvested != 0.0) fmt(it.actualInvested) else "—"
                 ))
             }
         tabs.addTab("MF Transactions (${mfModel.rowCount})", JScrollPane(styledTable(mfModel)))
@@ -915,7 +1077,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
                 String.format(Locale.US, "%.3f", it.units),
                 fmt(it.nav),
                 fmt(it.amount),
-                fmt(it.actualInvested)
+                if (it.actualInvested != 0.0) fmt(it.actualInvested) else "—"
             ))
         }
         val title = if (filterScheme.isNullOrBlank()) {
@@ -932,7 +1094,9 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
 
     private fun showAddMfTransactionDialog() {
         DesktopForms.showAddMfTransaction(this, db) { tx ->
-            runAsync("Adding MF transaction...") { repo.addMutualFundTransaction(tx) }
+            stageMutation("Added MF transaction") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "addMutualFundTransaction", "transaction" to tx))
+            }
         }
     }
 
@@ -943,12 +1107,22 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         val sip = db.sips.firstOrNull { it.fundName == fundName } ?: return
         val cur = if (targetMonth == "next") sip.nextStatus else sip.currentStatus
         val next = if (cur.equals("Paid", true)) "Not Paid" else "Paid"
-        runAsync("Updating SIP status...") { repo.updateSipStatus(fundName, targetMonth, next) }
+        stageMutation("Updated SIP $fundName") { d ->
+            repo.stageRawAction(d, mapOf("action" to "updateSipStatus", "fundName" to fundName, "targetMonth" to targetMonth, "status" to next)) { db2 ->
+                db2.copy(sips = db2.sips.map { s ->
+                    if (s.fundName == fundName) {
+                        if (targetMonth == "next") s.copy(nextStatus = next) else s.copy(currentStatus = next)
+                    } else s
+                })
+            }
+        }
     }
 
     private fun showAddSipDialog() {
         DesktopForms.showAddSip(this, db) { sip ->
-            runAsync("Adding SIP...") { repo.addSip(sip) }
+            stageMutation("Added SIP") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "addSip", "sip" to sip))
+            }
         }
     }
 
@@ -957,7 +1131,11 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         if (row < 0) return
         val fundName = sipsModel.getValueAt(sipsTable.convertRowIndexToModel(row), 0).toString()
         if (JOptionPane.showConfirmDialog(this, "Delete SIP '$fundName'?", "Delete SIP", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-            runAsync("Deleting SIP...") { repo.deleteSip(fundName) }
+            stageMutation("Deleted SIP $fundName") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "deleteSip", "fundName" to fundName)) { d ->
+                    d.copy(sips = d.sips.filterNot { it.fundName == fundName })
+                }
+            }
         }
     }
 
@@ -967,7 +1145,9 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         val cardName = cardsModel.getValueAt(cardsTable.convertRowIndexToModel(row), 0).toString()
         val card = db.creditCards.firstOrNull { it.cardName == cardName } ?: return
         DesktopForms.showEditCreditCard(this, card) { updated ->
-            runAsync("Updating credit card...") { repo.updateCreditCard(updated) }
+            stageMutation("Updated card $cardName") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "updateCreditCard", "card" to updated))
+            }
         }
     }
 
@@ -977,7 +1157,9 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         val fundName = sipsModel.getValueAt(sipsTable.convertRowIndexToModel(row), 0).toString()
         val sip = db.sips.firstOrNull { it.fundName == fundName } ?: return
         DesktopForms.showEditSip(this, db, sip) { updated ->
-            runAsync("Updating SIP...") { repo.updateSip(updated) }
+            stageMutation("Updated SIP $fundName") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "updateSip", "sip" to updated))
+            }
         }
     }
 
@@ -987,23 +1169,41 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         val oldName = goalsModel.getValueAt(goalsTable.convertRowIndexToModel(row), 0).toString()
         val goal = db.goals.firstOrNull { it.name == oldName } ?: return
         DesktopForms.showEditGoal(this, db, goal) { updated ->
-            runAsync("Updating goal...") { repo.updateGoal(oldName, updated) }
+            stageMutation("Updated goal $oldName") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "updateGoal", "oldName" to oldName, "goal" to updated))
+            }
         }
     }
 
-    private fun showEditPolicyDialog() {
+    private fun showEditPolicyDialog(autoMarkPaid: Boolean = false) {
         val row = insuranceTable.selectedRow
         if (row < 0) { JOptionPane.showMessageDialog(this, "Select a policy row first."); return }
         val policyNumber = insuranceModel.getValueAt(insuranceTable.convertRowIndexToModel(row), 0).toString()
         val pol = db.insurance.firstOrNull { it.policyNumber == policyNumber } ?: return
-        DesktopForms.showEditPolicy(this, pol) { updated ->
-            runAsync("Updating policy...") { repo.updatePolicy(updated) }
+        DesktopForms.showEditPolicy(this, pol, autoMarkPaid = autoMarkPaid) { updated ->
+            val label = if (autoMarkPaid) "Marked policy $policyNumber paid" else "Updated policy $policyNumber"
+            stageMutation(label) { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "updatePolicy", "policy" to updated)) { d ->
+                    d.copy(insurance = d.insurance.map { existing ->
+                        if (existing.policyNumber == policyNumber) {
+                            val nextRem = updated["installmentsRemaining"]?.toString()?.takeIf { it.isNotBlank() } ?: existing.installmentsRemaining
+                            existing.copy(
+                                lastPaid = updated["lastPaid"]?.toString() ?: existing.lastPaid,
+                                dueDate = updated["dueDate"]?.toString() ?: existing.dueDate,
+                                installmentsRemaining = nextRem
+                            )
+                        } else existing
+                    })
+                }
+            }
         }
     }
 
     private fun showAddGoalDialog() {
         DesktopForms.showAddGoal(this, db) { goal ->
-            runAsync("Adding goal...") { repo.addGoal(goal) }
+            stageMutation("Added goal") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "addGoal", "goal" to goal))
+            }
         }
     }
 
@@ -1012,13 +1212,33 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.5") {
         if (row < 0) return
         val name = goalsModel.getValueAt(goalsTable.convertRowIndexToModel(row), 0).toString()
         if (JOptionPane.showConfirmDialog(this, "Delete goal '$name'?", "Delete Goal", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-            runAsync("Deleting goal...") { repo.deleteGoal(name) }
+            stageMutation("Deleted goal $name") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "deleteGoal", "name" to name)) { d ->
+                    d.copy(goals = d.goals.filterNot { it.name == name })
+                }
+            }
         }
     }
 
     private fun showAddPolicyDialog() {
         DesktopForms.showAddPolicy(this) { pol ->
-            runAsync("Adding policy...") { repo.addPolicy(pol) }
+            stageMutation("Added policy") { cur ->
+                repo.stageRawAction(cur, mapOf("action" to "addPolicy", "policy" to pol)) { d ->
+                    val created = DesktopInsurance(
+                        policyNumber = pol["policyNumber"]?.toString() ?: "",
+                        birthDate = pol["birthDate"]?.toString() ?: "05/05/2000",
+                        subCategory = pol["subCategory"]?.toString() ?: "LIC Policies",
+                        category = pol["category"]?.toString() ?: "Savings",
+                        premiumAmount = (pol["premiumAmount"] as? Number)?.toDouble() ?: 0.0,
+                        dueDate = pol["dueDate"]?.toString() ?: "",
+                        lastPaid = pol["lastPaid"]?.toString() ?: "",
+                        lastDate = pol["lastDate"]?.toString() ?: "",
+                        sumAssured = (pol["sumAssured"] as? Number)?.toDouble() ?: 0.0,
+                        notes = pol["notes"]?.toString() ?: ""
+                    )
+                    d.copy(insurance = d.insurance + created)
+                }
+            }
         }
     }
 
