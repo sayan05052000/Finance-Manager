@@ -2,56 +2,18 @@ package com.samiy.financemanager.desktop
 
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
-import java.text.SimpleDateFormat
-import java.util.Date
+import com.samiy.financemanager.core.FinanceCoreMath
 import java.util.Locale
-import java.util.TimeZone
 import kotlin.math.abs
 
 object DesktopDateHelper {
-    private val UTC_TZ = TimeZone.getTimeZone("UTC")
-    private val IST_TZ = TimeZone.getTimeZone("Asia/Kolkata")
-
-    fun formatDisplayDate(dateStr: String?): String {
-        if (dateStr.isNullOrBlank()) return ""
-        val trimmed = dateStr.trim()
-        if (trimmed.contains("T")) {
-            val patterns = listOf(
-                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-                "yyyy-MM-dd'T'HH:mm:ss'Z'",
-                "yyyy-MM-dd'T'HH:mm:ss"
-            )
-            for (p in patterns) {
-                try {
-                    val parser = SimpleDateFormat(p, Locale.US).apply { timeZone = UTC_TZ }
-                    val d: Date = parser.parse(trimmed) ?: continue
-                    val out = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { timeZone = IST_TZ }
-                    return out.format(d)
-                } catch (_: Exception) {}
-            }
-        }
-        if (trimmed.contains("/")) {
-            val parts = trimmed.split("/")
-            if (parts.size == 3) {
-                val d = parts[0].trim().toIntOrNull()
-                val m = parts[1].trim().toIntOrNull()
-                val y = parts[2].trim().toIntOrNull()
-                if (d != null && m != null && y != null) {
-                    return String.format(Locale.US, "%02d/%02d/%04d", d, m, y)
-                }
-            }
-        }
-        return trimmed
-    }
+    fun formatDisplayDate(dateStr: String?): String = FinanceCoreMath.formatDisplayDate(dateStr)
 
     fun epochDay(dateStr: String?): Long {
         val clean = formatDisplayDate(dateStr)
-        val parts = clean.split("/", "-")
-        if (parts.size == 3) {
-            val p0 = parts[0].trim().toIntOrNull() ?: return 0L
-            val p1 = parts[1].trim().toIntOrNull() ?: return 0L
-            val p2 = parts[2].trim().toIntOrNull() ?: return 0L
-            return if (p0 > 1000) p0 * 10000L + p1 * 100L + p2 else p2 * 10000L + p1 * 100L + p0
+        val parsed = FinanceCoreMath.parseFlexibleDate(clean)
+        if (parsed != null) {
+            return parsed.year * 10000L + parsed.monthValue * 100L + parsed.dayOfMonth
         }
         return 0L
     }
@@ -77,7 +39,7 @@ data class DesktopDatabase(
 
     fun creditCardDueAmount(): Double {
         val cc = loans.firstOrNull { it.name.equals("CREDIT CARD", ignoreCase = true) } ?: return 0.0
-        return maxOf(0.0, abs(cc.outstanding) - creditCardPaymentBalance())
+        return FinanceCoreMath.creditCardDueAmount(cc.outstanding, creditCardPaymentBalance())
     }
 
     fun totalLoanDebt(): Double = loans.filter { it.isDebt }.sumOf { abs(it.outstanding) }
@@ -288,21 +250,7 @@ data class DesktopTransaction(
     @SerializedName("description") val description: String = "",
     @SerializedName("taggedCreditCard") val taggedCreditCard: String = ""
 ) {
-    fun formattedDate(): String {
-        val formatted = DesktopDateHelper.formatDisplayDate(date)
-        if (month > 0 && formatted.contains("/")) {
-            val parts = formatted.split("/")
-            if (parts.size == 3) {
-                val d = parts[0].trim().toIntOrNull()
-                val m = parts[1].trim().toIntOrNull()
-                val y = parts[2].trim().toIntOrNull()
-                if (d == 5 && m == month && (year == 0 || y == year)) {
-                    return String.format(Locale.US, "06/%02d/%04d", m, y)
-                }
-            }
-        }
-        return formatted
-    }
+    fun formattedDate(): String = FinanceCoreMath.correctCycleDate(date, year, month)
 
     fun epochDay(): Long = DesktopDateHelper.epochDay(formattedDate())
 
@@ -321,15 +269,6 @@ data class DesktopTransaction(
         else -> 0.0
     }
 
-    fun isInCycle(cycleYear: Int, cycleMonth: Int): Boolean {
-        if (year > 0 && month > 0) return year == cycleYear && month == cycleMonth
-        val parts = formattedDate().split("/", "-")
-        if (parts.size != 3) return false
-        val d = parts[0].trim().toIntOrNull() ?: return false
-        val m = parts[1].trim().toIntOrNull() ?: return false
-        val y = parts[2].trim().toIntOrNull() ?: return false
-        val effM = if (d < 6) (if (m == 1) 12 else m - 1) else m
-        val effY = if (d < 6 && m == 1) y - 1 else y
-        return effY == cycleYear && effM == cycleMonth
-    }
+    fun isInCycle(cycleYear: Int, cycleMonth: Int): Boolean =
+        FinanceCoreMath.isTransactionInCycle(year, month, formattedDate(), cycleYear, cycleMonth)
 }

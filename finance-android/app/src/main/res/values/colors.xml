@@ -1,51 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand / Primary (Refined Sage Teal) -->
-    <color name="colorPrimary">#0D9488</color>
-    <color name="colorPrimaryDark">#E2E8F0</color>
-    <color name="colorAccent">#0D9488</color>
+    <!-- Brand / Primary (Vibrant Indigo & Cyan) -->
+    <color name="colorPrimary">#4F46E5</color>
+    <color name="colorPrimaryDark">#E0E7FF</color>
+    <color name="colorAccent">#06B6D4</color>
     <color name="colorOnPrimary">#FFFFFF</color>
     <color name="text_on_primary">#FFFFFF</color>
 
-    <!-- Theme & Backgrounds (Pastel Light: Soothing Cool Slate & Pure White Cards) -->
-    <color name="bg_dark">#F1F5F9</color>
-    <color name="bg_card">#FFFFFF</color>
-    <color name="bg_card_secondary">#F8FAFC</color>
-    <color name="border_dark">#E2E8F0</color>
-    <color name="nav_bottom_bg">#FFFFFF</color>
+    <!-- Theme & Backgrounds (Soft Mist Canvas & Calm Tinted Surfaces) -->
+    <color name="bg_dark">#F2F4F8</color>
+    <color name="bg_card">#FAFBFD</color>
+    <color name="bg_card_secondary">#F3F6FA</color>
+    <color name="border_dark">#CBD5E1</color>
+    <color name="nav_bottom_bg">#FAFBFD</color>
 
-    <!-- Text Colors (Deep Slate Navy for Rich High Contrast) -->
-    <color name="text_primary">#0F172A</color>
-    <color name="text_secondary">#475569</color>
-    <color name="text_muted">#94A3B8</color>
+    <!-- Text Colors -->
+    <color name="text_primary">#1E293B</color>
+    <color name="text_secondary">#546278</color>
+    <color name="text_muted">#7A879C</color>
 
-    <!-- Pastel Mint / Emerald (Credits & Inflows - Rich Sage Green with High Legibility) -->
-    <color name="green_emerald">#059669</color>
-    <color name="green_mint">#047857</color>
-    <color name="green_bg">#ECFDF5</color>
-    <color name="green_chip">#D1FAE5</color>
+    <!-- Emerald / Mint (Toned down for lower glare) -->
+    <color name="green_emerald">#129A70</color>
+    <color name="green_mint">#0E8460</color>
+    <color name="green_bg">#E2F5ED</color>
+    <color name="green_chip">#C5ECD9</color>
 
-    <!-- Pastel Coral / Rose (Debits & Expenses - Warm Elegant Rose, Not Aggressive Red) -->
-    <color name="red_rose">#E05263</color>
-    <color name="red_bg">#FFF1F2</color>
+    <!-- Soft Coral / Rose -->
+    <color name="red_rose">#C8435E</color>
+    <color name="red_bg">#FCE8EC</color>
 
-    <!-- Pastel Honey / Amber (Badges, Loans & Investments - Warm Creamy Honey) -->
-    <color name="amber_gold">#B45309</color>
-    <color name="amber_bg">#FEF3C7</color>
-    <color name="amber_badge">#FEF3C7</color>
+    <!-- Muted Warm Amber / Gold -->
+    <color name="amber_gold">#C47B1E</color>
+    <color name="amber_bg">#FBF1DA</color>
+    <color name="amber_badge">#F5E2B3</color>
 
-    <!-- Pastel Powder Sky (Remainders, Cycles & Credit Cards - Serene Azure) -->
-    <color name="blue_sky">#0284C7</color>
-    <color name="blue_royal">#2563EB</color>
-    <color name="blue_bg">#F0F9FF</color>
+    <!-- Soft Sky / Royal Blue -->
+    <color name="blue_sky">#1B7EB5</color>
+    <color name="blue_royal">#3A6ED6</color>
+    <color name="blue_bg">#E4F1FA</color>
 
-    <!-- Pastel Lavender / Lilac -->
-    <color name="purple_royal">#7C3AED</color>
-    <color name="purple_bg">#FAF5FF</color>
+    <!-- Soft Violet / Purple -->
+    <color name="purple_royal">#6E4FD6</color>
+    <color name="purple_bg">#EFEAFC</color>
 
     <!-- Glassmorphic & Fluent Fluid Palette (Light Mode) -->
-    <color name="glass_surface_start">#FFFFFF</color>
-    <color name="glass_surface_end">#F8FAFC</color>
-    <color name="glass_pill_bg">#F1F5F9</color>
-    <color name="glass_border_luminous">#CBD5E1</color>
+    <color name="glass_surface_start">#FAFBFD</color>
+    <color name="glass_surface_end">#F1F4FA</color>
+    <color name="glass_pill_bg">#E7ECF7</color>
+    <color name="glass_border_luminous">#C4CEE6</color>
+
+    <!-- Balanced Colorful Card Gradients & Soft Borders (Light Mode) -->
+    <color name="header_aurora_start">#E8ECFA</color>
+    <color name="header_aurora_end">#E6F2FA</color>
+    <color name="card_violet_start">#F0ECFC</color>
+    <color name="card_violet_end">#F8F7FC</color>
+    <color name="card_violet_border">#D3C7F5</color>
+    <color name="card_emerald_start">#E4F5EE</color>
+    <color name="card_emerald_end">#F5FBF8</color>
+    <color name="card_emerald_border">#B7E2CF</color>
+    <color name="card_sky_start">#E5F2FC</color>
+    <color name="card_sky_end">#F5FAFE</color>
+    <color name="card_sky_border">#BBDDF5</color>
+    <color name="card_rose_start">#FCEBEE</color>
+    <color name="card_rose_end">#FDF7F8</color>
+    <color name="card_rose_border">#F0C6CE</color>
+    <color name="card_amber_start">#FBF2DF</color>
+    <color name="card_amber_end">#FDFAF3</color>
+    <color name="card_amber_border">#EAD3A4</color>
 </resources>

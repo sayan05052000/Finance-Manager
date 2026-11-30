@@ -128,6 +128,15 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
 
     public static final String ARG_LOCKED_TYPE = "arg_locked_type";
     public static final String ARG_TARGET_NAME = "arg_target_name";
+    public static final String ARG_EDIT_TRANSACTION = "arg_edit_transaction";
+
+    public static AddTransactionBottomSheet newInstanceForEdit(Transaction transaction) {
+        AddTransactionBottomSheet sheet = new AddTransactionBottomSheet();
+        Bundle b = new Bundle();
+        b.putSerializable(ARG_EDIT_TRANSACTION, transaction);
+        sheet.setArguments(b);
+        return sheet;
+    }
 
     public static AddTransactionBottomSheet newInstanceForAccount(String accountName) {
         AddTransactionBottomSheet sheet = new AddTransactionBottomSheet();
@@ -361,7 +370,7 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
             actvSubCategory.setError(null);
         });
 
-        // Real-time TextWatcher on Sub-Category: alert user if query does not match any available option
+        // Real-time TextWatcher on Sub-Category: alert user or suggest smart keyword match
         actvSubCategory.addTextChangedListener(new android.text.TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -380,7 +389,13 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
                     }
                 }
                 if (!hasMatch) {
-                    actvSubCategory.setError("No matching option found");
+                    String smart = com.samiy.financemanager.core.FinanceCoreMath.suggestSubCategory(
+                            q, subCatList, java.util.Collections.emptyMap());
+                    if (smart != null) {
+                        actvSubCategory.setError("Smart match: " + smart + " (tap search icon)");
+                    } else {
+                        actvSubCategory.setError("No matching option found");
+                    }
                 } else {
                     actvSubCategory.setError(null);
                 }
@@ -449,12 +464,29 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
                         }
                     }
                     if (matchedCount == 0) {
-                        TextView tvEmpty = new TextView(getContext());
-                        tvEmpty.setText("⚠️ No matching sub-categories found. Please choose an existing option.");
-                        tvEmpty.setTextColor(ContextCompat.getColor(requireContext(), R.color.red_rose));
-                        tvEmpty.setTextSize(12);
-                        tvEmpty.setPadding(0, 24, 0, 24);
-                        layoutItems.addView(tvEmpty);
+                        String smart = com.samiy.financemanager.core.FinanceCoreMath.suggestSubCategory(
+                                q, subCatList, java.util.Collections.emptyMap());
+                        if (smart != null) {
+                            View itemView = LayoutInflater.from(requireContext()).inflate(R.layout.item_folio_suggestion, layoutItems, false);
+                            TextView tvVal = itemView.findViewById(R.id.tvFolioValue);
+                            if (tvVal != null) tvVal.setText(smart + "  (Smart match)");
+                            itemView.setOnClickListener(vItem -> {
+                                actvSubCategory.setText(smart);
+                                actvSubCategory.setError(null);
+                                com.samiy.financemanager.util.KeyboardHelper.hideKeyboard(etSearch);
+                                com.samiy.financemanager.util.KeyboardHelper.hideKeyboard(actvSubCategory);
+                                actvSubCategory.clearFocus();
+                                dialog.dismiss();
+                            });
+                            layoutItems.addView(itemView);
+                        } else {
+                            TextView tvEmpty = new TextView(getContext());
+                            tvEmpty.setText("⚠️ No matching sub-categories found. Please choose an existing option.");
+                            tvEmpty.setTextColor(ContextCompat.getColor(requireContext(), R.color.red_rose));
+                            tvEmpty.setTextSize(12);
+                            tvEmpty.setPadding(0, 24, 0, 24);
+                            layoutItems.addView(tvEmpty);
+                        }
                     }
                     if (scrollSubCategories != null) {
                         scrollSubCategories.post(() -> {
@@ -597,6 +629,68 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
 
         TextView tvSourceLockHint = v.findViewById(R.id.tvSourceLockHint);
         Bundle args = getArguments();
+        final Transaction editingTx = (args != null && args.containsKey(ARG_EDIT_TRANSACTION))
+                ? (Transaction) args.getSerializable(ARG_EDIT_TRANSACTION) : null;
+
+        if (editingTx != null) {
+            etDate.setText(editingTx.getFormattedDate());
+            String tType = editingTx.type != null ? editingTx.type.trim() : "Expense";
+            if ("Income".equalsIgnoreCase(tType)) {
+                rbIncome.setChecked(true);
+                layoutDebitField.setVisibility(View.GONE);
+                layoutCreditField.setVisibility(View.VISIBLE);
+            } else if ("Do not Consider".equalsIgnoreCase(tType)) {
+                rbDoNotConsider.setChecked(true);
+                layoutDebitField.setVisibility(View.VISIBLE);
+                layoutCreditField.setVisibility(View.VISIBLE);
+            } else {
+                rbExpense.setChecked(true);
+                layoutDebitField.setVisibility(View.VISIBLE);
+                layoutCreditField.setVisibility(View.GONE);
+            }
+            double dAmt = editingTx.debitWithoutSign > 0 ? editingTx.debitWithoutSign : (editingTx.debit < 0 ? Math.abs(editingTx.debit) : 0.0);
+            if (dAmt > 0) etDebit.setText(String.valueOf(dAmt).replaceAll("\\.0$", ""));
+            if (editingTx.credit > 0) etCredit.setText(String.valueOf(editingTx.credit).replaceAll("\\.0$", ""));
+            if (editingTx.subCategory != null && !editingTx.subCategory.trim().isEmpty()) {
+                actvSubCategory.setText(editingTx.subCategory.trim());
+                actvSubCategory.setError(null);
+            }
+            boolean hasLoan = editingTx.loans != null && !editingTx.loans.trim().isEmpty();
+            if (hasLoan) {
+                rbTagLoan.setChecked(true);
+                updateSourceSpinner.run();
+                for (int i = 0; i < loanList.size(); i++) {
+                    if (loanList.get(i).name.equalsIgnoreCase(editingTx.loans.trim())) {
+                        spSourceSelector.setSelection(i);
+                        break;
+                    }
+                }
+            } else if (editingTx.account != null && !editingTx.account.trim().isEmpty()) {
+                rbTagAccount.setChecked(true);
+                updateSourceSpinner.run();
+                for (int i = 0; i < accountList.size(); i++) {
+                    if (accountList.get(i).name.equalsIgnoreCase(editingTx.account.trim())) {
+                        spSourceSelector.setSelection(i);
+                        break;
+                    }
+                }
+            }
+            updateCreditCardVisibility.run();
+            if (editingTx.taggedCreditCard != null && !editingTx.taggedCreditCard.trim().isEmpty() && spCreditCardSelector != null) {
+                for (int i = 0; i < creditCardNames.size(); i++) {
+                    if (creditCardNames.get(i).equalsIgnoreCase(editingTx.taggedCreditCard.trim())) {
+                        spCreditCardSelector.setSelection(i);
+                        break;
+                    }
+                }
+            }
+            if (cbOffsetUnbilled != null) {
+                cbOffsetUnbilled.setChecked(editingTx.isOffsetUnbilled());
+            }
+            updateOffsetCheckboxState.run();
+            btnSubmit.setText("Update Transaction");
+        }
+
         if (args != null && args.containsKey(ARG_LOCKED_TYPE)) {
             String lockedType = args.getString(ARG_LOCKED_TYPE, "");
             String targetName = args.getString(ARG_TARGET_NAME, "");
@@ -895,13 +989,15 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
             }
 
             btnSubmit.setEnabled(false);
-            btnSubmit.setText("Syncing to Google Sheet...");
+            btnSubmit.setText(editingTx != null ? "Updating Google Sheet..." : "Syncing to Google Sheet...");
 
-            FinanceRepository.getInstance(requireContext()).addTransaction(tx, new FinanceRepository.DataCallback() {
+            FinanceRepository.DataCallback submitCallback = new FinanceRepository.DataCallback() {
                 @Override
                 public void onLoaded(FinanceDatabase updatedDb) {
                     if (isAdded()) {
-                        FinMngrToast.show(getContext(), "Transaction added to Google Sheet!", Toast.LENGTH_LONG);
+                        FinMngrToast.show(getContext(),
+                                editingTx != null ? "Transaction updated in Google Sheet!" : "Transaction added to Google Sheet!",
+                                Toast.LENGTH_LONG);
                         if (listener != null) listener.onTransactionAdded();
                         dismiss();
                     }
@@ -915,7 +1011,14 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
                         dismiss();
                     }
                 }
-            });
+            };
+
+            if (editingTx != null) {
+                tx.id = editingTx.id;
+                FinanceRepository.getInstance(requireContext()).editTransaction(tx, submitCallback);
+            } else {
+                FinanceRepository.getInstance(requireContext()).addTransaction(tx, submitCallback);
+            }
         });
 
         return v;

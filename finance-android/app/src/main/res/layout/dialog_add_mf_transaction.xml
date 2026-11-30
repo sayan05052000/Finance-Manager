@@ -159,7 +159,7 @@
                 android:layout_height="32dp"
                 android:padding="6dp"
                 android:src="@drawable/ic_chevron_down"
-                android:tint="@color/text_secondary"
+                app:tint="@color/text_secondary"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Pick Folio" />
         </LinearLayout>

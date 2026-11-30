@@ -15,7 +15,9 @@ import java.lang.reflect.Type;
 import com.google.gson.JsonDeserializationContext;
 import com.samiy.financemanager.BuildConfig;
 import com.samiy.financemanager.auth.GoogleAuthManager;
+import com.samiy.financemanager.data.local.EncryptedCacheHelper;
 import com.samiy.financemanager.data.local.OfflineSyncBridge;
+import com.samiy.financemanager.data.remote.OkHttpGasClient;
 import com.samiy.financemanager.data.model.CategoryItem;
 import com.samiy.financemanager.data.model.CurrentCycle;
 import com.samiy.financemanager.data.model.FinanceDatabase;
@@ -148,14 +150,12 @@ public class FinanceRepository {
 
     private void loadLocalCache() {
         try {
-            // First try reading from internal cache file
-            File cacheFile = new File(context.getFilesDir(), "finance_cache.json");
-            if (cacheFile.exists()) {
-                try (InputStream is = new FileInputStream(cacheFile);
-                     BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                    database = gson.fromJson(reader, FinanceDatabase.class);
+            String cachedJson = EncryptedCacheHelper.readCacheJson(context);
+            if (cachedJson != null && !cachedJson.trim().isEmpty()) {
+                try {
+                    database = gson.fromJson(cachedJson, FinanceDatabase.class);
                 } catch (Exception e) {
-                    Log.w(TAG, "Failed reading cache file, fallback to asset", e);
+                    Log.w(TAG, "Failed parsing encrypted cache, fallback to asset", e);
                 }
             }
 
@@ -182,12 +182,10 @@ public class FinanceRepository {
     private void saveLocalCache() {
         try {
             if (database == null) return;
-            File cacheFile = new File(context.getFilesDir(), "finance_cache.json");
             String json = gson.toJson(database);
-            try (FileOutputStream fos = new FileOutputStream(cacheFile)) {
-                fos.write(json.getBytes(StandardCharsets.UTF_8));
-            }
+            EncryptedCacheHelper.writeCacheJson(context, json);
             OfflineSyncBridge.mirrorTransactionsToRoom(context, database.transactions);
+            com.samiy.financemanager.widget.BudgetWidgetProvider.updateAll(context, database);
         } catch (Exception e) {
             Log.e(TAG, "Error saving local cache", e);
         }
@@ -301,18 +299,33 @@ public class FinanceRepository {
         String nonce = UUID.randomUUID().toString().substring(0, 8);
 
         String url = GAS_URL + (GAS_URL.contains("?") ? "&" : "?") + "action=all&_t=" + ts + "&_nonce=" + nonce;
+        String knownRevision = (this.database != null) ? EncryptedCacheHelper.readDbRevision(context) : null;
+        if (knownRevision != null && !knownRevision.isEmpty()) {
+            url += "&ifRevision=" + java.net.URLEncoder.encode(knownRevision, "UTF-8");
+        }
 
         String resultJson = executeHttpGetWithRedirect(url);
 
         if (resultJson != null && !resultJson.isEmpty()) {
             JsonObject root = JsonParser.parseString(resultJson).getAsJsonObject();
+            String status = root.has("status") && !root.get("status").isJsonNull()
+                    ? root.get("status").getAsString() : "";
+            if ("not_modified".equalsIgnoreCase(status) && this.database != null) {
+                if (root.has("revision") && !root.get("revision").isJsonNull()) {
+                    EncryptedCacheHelper.writeDbRevision(context, root.get("revision").getAsString());
+                }
+                return this.database;
+            }
+            if (root.has("revision") && !root.get("revision").isJsonNull()) {
+                EncryptedCacheHelper.writeDbRevision(context, root.get("revision").getAsString());
+            }
             if (root.has("data") && root.get("data").isJsonObject()) {
                 JsonObject dataObj = root.getAsJsonObject("data");
                 FinanceDatabase freshDb = gson.fromJson(dataObj, FinanceDatabase.class);
                 if (freshDb != null) {
                     return applyFreshDatabase(freshDb);
                 }
-            } else if (root.has("status") && "error".equalsIgnoreCase(root.get("status").getAsString())) {
+            } else if ("error".equalsIgnoreCase(status)) {
                 String msg = root.has("message") ? root.get("message").getAsString() : "Error from Google Sheets";
                 throw new Exception(msg);
             }
@@ -322,7 +335,7 @@ public class FinanceRepository {
 
     /**
      * Executes a POST mutation, checks for errors, extracts and applies fresh data if present,
-     * performs full sync from Google Sheets to ensure 100% synchronization across all sheets,
+     * performs conditional revision sync from Google Sheets (instant when revision already matches),
      * and returns the synced database.
      */
     private FinanceDatabase executePostAndSync(String jsonBody) throws Exception {
@@ -334,19 +347,29 @@ public class FinanceRepository {
             throw new Exception("Saved offline — will auto-sync when online", ioEx);
         }
         checkJsonResponseForError(resp);
+        boolean gotFreshDataAndRev = false;
         if (resp != null && !resp.trim().isEmpty()) {
             try {
                 JsonObject root = JsonParser.parseString(resp).getAsJsonObject();
+                String respRev = (root.has("revision") && !root.get("revision").isJsonNull())
+                        ? root.get("revision").getAsString() : null;
+                if (respRev != null) {
+                    EncryptedCacheHelper.writeDbRevision(context, respRev);
+                }
                 if (root.has("data") && root.get("data").isJsonObject()) {
                     JsonObject dataObj = root.getAsJsonObject("data");
                     FinanceDatabase freshDb = gson.fromJson(dataObj, FinanceDatabase.class);
                     if (freshDb != null) {
                         applyFreshDatabase(freshDb);
+                        gotFreshDataAndRev = (respRev != null && !respRev.isEmpty());
                     }
                 }
             } catch (Exception e) {
                 Log.d(TAG, "Could not extract full database directly from POST response: " + e.getMessage());
             }
+        }
+        if (gotFreshDataAndRev && OfflineSyncBridge.getPendingCount(context) == 0 && this.database != null) {
+            return this.database;
         }
         return performSyncInternal();
     }
@@ -683,6 +706,82 @@ public class FinanceRepository {
 
                 String postBody = gson.toJson(payload);
                 return executePostAndSync(postBody);
+            }
+
+            @Override
+            public void onSuccess(FinanceDatabase syncedDb) {
+                if (callback != null) callback.onLoaded(syncedDb);
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                if (callback != null) callback.onError(errorMessage);
+            }
+        });
+    }
+
+    public void editTransaction(Transaction tx, DataCallback callback) {
+        if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
+            mainHandler.post(() -> {
+                if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
+            });
+            return;
+        }
+
+        enqueueMutation("Updating transaction in Google Sheets...", new QueuedMutation() {
+            @Override
+            public String getActionName() {
+                return "edit transaction";
+            }
+
+            @Override
+            public String revalidate(FinanceDatabase currentDb) {
+                if (tx == null || tx.id <= 1) {
+                    return "Invalid transaction row ID";
+                }
+                if (tx.date == null || tx.date.trim().isEmpty()) {
+                    return "Transaction date is required";
+                }
+                double netVal = (tx.credit > 0 ? tx.credit : 0) +
+                        (tx.debit != 0 ? tx.debit : (tx.debitWithoutSign > 0 ? -tx.debitWithoutSign : 0));
+                if (netVal == 0 && tx.credit == 0 && tx.debit == 0 && tx.debitWithoutSign == 0) {
+                    return "Transaction amount must be greater than zero";
+                }
+                return null;
+            }
+
+            @Override
+            public FinanceDatabase execute(FinanceDatabase currentDb) throws Exception {
+                double netVal = (tx.credit > 0 ? tx.credit : 0) +
+                        (tx.debit != 0 ? tx.debit : (tx.debitWithoutSign > 0 ? -tx.debitWithoutSign : 0));
+                tx.net = netVal;
+
+                JsonObject payload = new JsonObject();
+                payload.addProperty("action", "editTransaction");
+                payload.addProperty("id", tx.id);
+                JsonObject txObj = new JsonObject();
+                txObj.addProperty("id", tx.id);
+                txObj.addProperty("date", tx.date);
+                txObj.addProperty("credit", tx.credit != 0 ? tx.credit : 0);
+                txObj.addProperty("debitWithoutSign", tx.debitWithoutSign != 0 ? tx.debitWithoutSign : 0);
+                txObj.addProperty("debit", tx.debit != 0 ? tx.debit : (tx.debitWithoutSign != 0 ? -Math.abs(tx.debitWithoutSign) : 0));
+                txObj.addProperty("net", tx.net);
+                txObj.addProperty("type", tx.type);
+                txObj.addProperty("subCategory", tx.subCategory);
+                txObj.addProperty("account", tx.account != null ? tx.account : "");
+                txObj.addProperty("loans", tx.loans != null ? tx.loans : "");
+                if (tx.taggedCreditCard != null && !tx.taggedCreditCard.trim().isEmpty()) {
+                    txObj.addProperty("taggedCreditCard", tx.taggedCreditCard.trim());
+                } else {
+                    txObj.addProperty("taggedCreditCard", "");
+                }
+                txObj.addProperty("isEffectingUnbilled", tx.isOffsetUnbilled());
+                if (tx.ccOffsetTarget != null && !tx.ccOffsetTarget.trim().isEmpty()) {
+                    txObj.addProperty("ccOffsetTarget", tx.ccOffsetTarget.trim());
+                }
+                payload.add("transaction", txObj);
+
+                return executePostAndSync(gson.toJson(payload));
             }
 
             @Override
@@ -1885,157 +1984,13 @@ public class FinanceRepository {
     }
 
     private String executeHttpGetWithRedirect(String urlStr) throws Exception {
-
-        URL url = new URL(urlStr);
-
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-
-        conn.setRequestMethod("GET");
-
-        conn.setInstanceFollowRedirects(true);
-
-        conn.setUseCaches(false);
-
-        conn.setDefaultUseCaches(false);
-
-        conn.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate");
-
-        conn.setRequestProperty("Pragma", "no-cache");
-
-        conn.setRequestProperty("Expires", "0");
-
-        conn.setConnectTimeout(30000);
-
-        conn.setReadTimeout(90000);
-
-
-
-        int status = conn.getResponseCode();
-
-        if (status == HttpURLConnection.HTTP_MOVED_TEMP || status == HttpURLConnection.HTTP_MOVED_PERM || status == HttpURLConnection.HTTP_SEE_OTHER) {
-
-            String redirectUrl = conn.getHeaderField("Location");
-
-            conn.disconnect();
-
-            if (redirectUrl != null) {
-
-                return executeHttpGetWithRedirect(redirectUrl);
-
-            }
-
-        }
-
-
-
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-
-            StringBuilder response = new StringBuilder();
-
-            String inputLine;
-
-            while ((inputLine = in.readLine()) != null) {
-
-                response.append(inputLine);
-
-            }
-
-            return response.toString();
-
-        } finally {
-
-            conn.disconnect();
-
-        }
-
+        return OkHttpGasClient.get(urlStr);
     }
 
-
-
     private String executeHttpPost(String urlStr, String jsonBody) throws Exception {
-
-        URL url = new URL(urlStr);
-
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-
-        conn.setRequestMethod("POST");
-
-        conn.setDoOutput(true);
-
-        conn.setUseCaches(false);
-
-        conn.setDefaultUseCaches(false);
-
-        conn.setConnectTimeout(30000);
-
-        conn.setReadTimeout(90000);
-
-        conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-
-        conn.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate");
-
-        conn.setRequestProperty("Pragma", "no-cache");
-
-        conn.setRequestProperty("Expires", "0");
-
-
-
-        try (OutputStream os = conn.getOutputStream()) {
-
-            byte[] input = jsonBody.getBytes(StandardCharsets.UTF_8);
-
-            os.write(input, 0, input.length);
-
-        }
-
-
-
-        int status = conn.getResponseCode();
-
-        if (status == HttpURLConnection.HTTP_MOVED_TEMP || status == HttpURLConnection.HTTP_MOVED_PERM || status == HttpURLConnection.HTTP_SEE_OTHER) {
-
-            String redirectUrl = conn.getHeaderField("Location");
-
-            conn.disconnect();
-
-            if (redirectUrl != null) {
-
-                String resp = executeHttpGetWithRedirect(redirectUrl);
-
-                checkJsonResponseForError(resp);
-
-                return resp;
-
-            }
-
-        }
-
-
-
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-
-            StringBuilder response = new StringBuilder();
-
-            String inputLine;
-
-            while ((inputLine = in.readLine()) != null) {
-
-                response.append(inputLine);
-
-            }
-
-            String resp = response.toString();
-
-            checkJsonResponseForError(resp);
-
-            return resp;
-
-        } finally {
-
-            conn.disconnect();
-
-        }
-
+        String resp = OkHttpGasClient.post(urlStr, jsonBody);
+        checkJsonResponseForError(resp);
+        return resp;
     }
 
 }

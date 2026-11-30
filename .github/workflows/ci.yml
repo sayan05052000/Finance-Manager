@@ -1,0 +1,33 @@
+name: Finance Manager CI
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Run Android Unit Tests & Lint
+        working-directory: finance-android
+        run: ./gradlew testDebugUnitTest lintDebug --no-daemon
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Build & Test Windows Desktop App
+        run: .\finance-android\gradlew.bat -p finance-windows check --no-daemon

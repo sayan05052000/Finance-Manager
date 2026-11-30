@@ -33,7 +33,12 @@ public class TransactionDetailsBottomSheet extends BaseBottomSheetDialogFragment
         void onDeleteRequested(Transaction tx);
     }
 
+    public interface OnTransactionEditRequestedListener {
+        void onEditRequested(Transaction tx);
+    }
+
     private OnTransactionDeleteRequestedListener deleteListener;
+    private OnTransactionEditRequestedListener editListener;
 
     public static TransactionDetailsBottomSheet newInstance(Transaction transaction) {
         TransactionDetailsBottomSheet sheet = new TransactionDetailsBottomSheet();
@@ -45,6 +50,10 @@ public class TransactionDetailsBottomSheet extends BaseBottomSheetDialogFragment
 
     public void setOnTransactionDeleteRequestedListener(OnTransactionDeleteRequestedListener listener) {
         this.deleteListener = listener;
+    }
+
+    public void setOnTransactionEditRequestedListener(OnTransactionEditRequestedListener listener) {
+        this.editListener = listener;
     }
 
     @NonNull
@@ -95,6 +104,7 @@ public class TransactionDetailsBottomSheet extends BaseBottomSheetDialogFragment
         TextView tvTaggedCard = v.findViewById(R.id.tvTxDetailsTaggedCard);
         TextView tvCategory = v.findViewById(R.id.tvTxDetailsCategory);
         TextView tvRemainder = v.findViewById(R.id.tvTxDetailsRemainder);
+        View btnEdit = v.findViewById(R.id.btnEditTxInModal);
         View btnDelete = v.findViewById(R.id.btnDeleteTxInModal);
 
         if (tvSubtitle != null) {
@@ -175,6 +185,16 @@ public class TransactionDetailsBottomSheet extends BaseBottomSheetDialogFragment
             tvRemainder.setText(formatCurrency(currencyFormat, transaction.remainder));
         } else {
             tvRemainder.setText("₹0.00");
+        }
+
+        // Edit button
+        if (btnEdit != null) {
+            btnEdit.setOnClickListener(view -> {
+                dismiss();
+                if (editListener != null) {
+                    editListener.onEditRequested(transaction);
+                }
+            });
         }
 
         // Delete button

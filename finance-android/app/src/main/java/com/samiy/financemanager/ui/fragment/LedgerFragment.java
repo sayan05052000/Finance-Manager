@@ -613,6 +613,19 @@ public class LedgerFragment extends Fragment {
         }
         TransactionDetailsBottomSheet dialog = TransactionDetailsBottomSheet.newInstance(tx);
         dialog.setOnTransactionDeleteRequestedListener(this::confirmDeleteTransaction);
+        dialog.setOnTransactionEditRequestedListener(editTx -> {
+            com.samiy.financemanager.ui.dialog.AddTransactionBottomSheet editSheet =
+                    com.samiy.financemanager.ui.dialog.AddTransactionBottomSheet.newInstanceForEdit(editTx);
+            editSheet.setOnTransactionAddedListener(() -> {
+                if (isAdded()) {
+                    if (getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).updateHeaderInfo();
+                    }
+                    populateUI();
+                }
+            });
+            editSheet.show(getChildFragmentManager(), "EditTxModal");
+        });
         dialog.show(getChildFragmentManager(), "TxDetailsModal");
     }
 

@@ -10,8 +10,8 @@
  */
 
 /**
- * Executes recalculation functions if present in the Apps Script project
- * and flushes spreadsheet modifications.
+ * Executes recalculation functions if present in the Apps Script project,
+ * invalidates response cache, bumps DB revision, and flushes spreadsheet modifications.
  */
 function runCalculationScriptsAndFlush() {
   if (typeof processTransactionsRows === 'function') {
@@ -43,6 +43,91 @@ function runCalculationScriptsAndFlush() {
     }
   }
   SpreadsheetApp.flush();
+  invalidateDbCacheAndBumpRevision();
+}
+
+const DB_CACHE_PREFIX = 'fm_db_v1_';
+
+function getDbRevision() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let rev = props.getProperty('DB_REVISION');
+    if (!rev) {
+      rev = String(Date.now());
+      props.setProperty('DB_REVISION', rev);
+    }
+    return rev;
+  } catch (e) {
+    return String(Date.now());
+  }
+}
+
+function invalidateDbCacheAndBumpRevision() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    props.setProperty('DB_REVISION', String(Date.now()));
+    const cache = CacheService.getScriptCache();
+    const metaRaw = cache.get(DB_CACHE_PREFIX + 'meta');
+    const keys = [DB_CACHE_PREFIX + 'meta'];
+    if (metaRaw) {
+      const n = parseInt(metaRaw, 10) || 0;
+      for (let i = 0; i < n; i++) keys.push(DB_CACHE_PREFIX + 'c_' + i);
+    }
+    cache.removeAll(keys);
+  } catch (e) {
+    console.warn('Cache invalidation skipped: ' + e);
+  }
+}
+
+function getCachedOrFreshDatabase(ss, allowCache) {
+  const rev = getDbRevision();
+  if (allowCache) {
+    try {
+      const cache = CacheService.getScriptCache();
+      const cachedRev = cache.get(DB_CACHE_PREFIX + 'rev');
+      const chunksRaw = cache.get(DB_CACHE_PREFIX + 'meta');
+      if (cachedRev === rev && chunksRaw) {
+        const count = parseInt(chunksRaw, 10) || 0;
+        if (count > 0) {
+          const keys = [];
+          for (let i = 0; i < count; i++) keys.push(DB_CACHE_PREFIX + 'c_' + i);
+          const map = cache.getAll(keys);
+          let joined = '';
+          let ok = true;
+          for (let i = 0; i < count; i++) {
+            const part = map[DB_CACHE_PREFIX + 'c_' + i];
+            if (!part) { ok = false; break; }
+            joined += part;
+          }
+          if (ok && joined) {
+            return JSON.parse(joined);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Cache read failed, fetching fresh: ' + e);
+    }
+  }
+
+  const db = getFullDatabase(ss);
+  try {
+    const raw = JSON.stringify(db);
+    const chunkSize = 85000; // safely below 100 KB per ScriptCache key
+    const totalChunks = Math.ceil(raw.length / chunkSize);
+    if (totalChunks > 0 && totalChunks <= 20) {
+      const cache = CacheService.getScriptCache();
+      const entries = {};
+      for (let i = 0; i < totalChunks; i++) {
+        entries[DB_CACHE_PREFIX + 'c_' + i] = raw.substring(i * chunkSize, (i + 1) * chunkSize);
+      }
+      entries[DB_CACHE_PREFIX + 'meta'] = String(totalChunks);
+      entries[DB_CACHE_PREFIX + 'rev'] = rev;
+      cache.putAll(entries, 300);
+    }
+  } catch (e) {
+    console.warn('Cache write skipped: ' + e);
+  }
+  return db;
 }
 
 /**
@@ -106,10 +191,23 @@ function doGet(e) {
     }
 
     if (action === 'all') {
-      SpreadsheetApp.flush();
+      const clientRev = e && e.parameter && e.parameter.ifRevision;
+      const force = e && e.parameter && (e.parameter.force === '1' || e.parameter.force === 'true');
+      const currentRev = getDbRevision();
+      if (!force && clientRev && String(clientRev) === String(currentRev)) {
+        return jsonResponse({
+          status: 'not_modified',
+          revision: currentRev
+        });
+      }
+      if (force) {
+        SpreadsheetApp.flush();
+      }
+      const db = getCachedOrFreshDatabase(ss, !force);
       return jsonResponse({
         status: 'success',
-        data: getFullDatabase(ss)
+        revision: getDbRevision(),
+        data: db
       });
     }
 
@@ -453,6 +551,139 @@ function doPost(e) {
       return jsonResponse({
         status: 'success',
         message: 'Transaction deleted successfully',
+        data: getFullDatabase(ss)
+      });
+    }
+
+    if (action === 'editTransaction') {
+      const sheet = ss.getSheetByName('Transactions');
+      if (!sheet) throw new Error('Transactions sheet not found');
+
+      const tx = data.transaction || {};
+      const rowId = Number(data.id || tx.id);
+      const lastRow = sheet.getLastRow();
+      const lastCol = sheet.getLastColumn();
+      if (!rowId || rowId < 2 || rowId > lastRow) {
+        throw new Error('Invalid transaction row ID: ' + (data.id || tx.id));
+      }
+
+      const transHeaders = sheet.getRange(1, 1, 1, Math.max(15, lastCol)).getValues()[0];
+      const cols = findTransactionsColumnIndices(transHeaders);
+      const readCols = Math.max(lastCol, cols.colDate, cols.colCredit, cols.colDebit, cols.colSubCategory, cols.colType, cols.colLoans, cols.colAccount, cols.colDebitWithoutSign, cols.colTaggedCard, cols.colCcOffsetTarget);
+      const oldValues = sheet.getRange(rowId, 1, 1, readCols).getValues()[0];
+
+      // Reverse prior credit card offset if old row was tagged
+      const oldTaggedCard = (cols.colTaggedCard > 0 && oldValues[cols.colTaggedCard - 1]) ? String(oldValues[cols.colTaggedCard - 1]).trim() : '';
+      if (oldTaggedCard) {
+        try {
+          const ctx = getCreditCardContext(ss);
+          if (ctx && ctx.values.length >= 2) {
+            const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
+            const targetName = oldTaggedCard.toLowerCase().trim();
+            const oldCr = cols.colCredit > 0 ? (Number(oldValues[cols.colCredit - 1]) || 0) : 0;
+            const oldDws = cols.colDebitWithoutSign > 0 ? (Number(oldValues[cols.colDebitWithoutSign - 1]) || 0) : 0;
+            const oldDebit = cols.colDebit > 0 ? (Number(oldValues[cols.colDebit - 1]) || 0) : 0;
+            const rawOldOffset = cols.colCcOffsetTarget > 0 ? oldValues[cols.colCcOffsetTarget - 1] : '';
+            let oldUnbilled = true;
+            if (oldCr === 0 && (oldDws > 0 || oldDebit < 0)) {
+              oldUnbilled = true;
+            } else if (rawOldOffset !== '' && rawOldOffset !== null && rawOldOffset !== undefined) {
+              const s = String(rawOldOffset).toLowerCase().trim();
+              oldUnbilled = !(s === 'false' || s === 'billed' || s === 'no' || s === '0');
+            }
+            for (let i = 1; i < ccValues.length; i++) {
+              if (String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim() === targetName) {
+                if (!oldUnbilled && oldCr > 0) {
+                  const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
+                  ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round((currBilled + oldCr) * 100) / 100);
+                  if (ccCols.colStatus > 0) ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
+                } else {
+                  const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
+                  let delta = 0;
+                  if (oldDws > 0) delta += oldDws;
+                  if (oldCr > 0) delta -= oldCr;
+                  if (delta === 0 && oldDebit !== 0) delta = -oldDebit;
+                  let restored = Math.round((currUnbilled - delta) * 100) / 100;
+                  if (restored < 0) restored = 0;
+                  ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(restored);
+                }
+                break;
+              }
+            }
+          }
+        } catch (revErr) {
+          console.warn('Error reversing card on editTransaction: ' + revErr);
+        }
+      }
+
+      const newDate = tx.date || oldValues[cols.colDate - 1];
+      const newCredit = (tx.credit !== undefined && tx.credit !== null && tx.credit !== '' && Number(tx.credit) > 0) ? Number(tx.credit) : 0;
+      const newDws = (tx.debitWithoutSign !== undefined && tx.debitWithoutSign !== null && tx.debitWithoutSign !== '' && Number(tx.debitWithoutSign) > 0) ? Number(tx.debitWithoutSign) : 0;
+      const newSubCat = tx.subCategory !== undefined ? tx.subCategory : (cols.colSubCategory > 0 ? oldValues[cols.colSubCategory - 1] : '');
+      const newType = tx.type || (cols.colType > 0 ? oldValues[cols.colType - 1] : 'Expense');
+      const newLoans = tx.loans !== undefined ? tx.loans : '';
+      const newAccount = tx.account !== undefined ? tx.account : '';
+      const newTaggedCard = String(tx.taggedCreditCard || '').trim();
+      const newEffectingUnbilled = (newCredit === 0 && newDws > 0)
+        ? true
+        : (tx.isEffectingUnbilled === true || String(tx.isEffectingUnbilled).toLowerCase().trim() === 'true' || String(tx.ccOffsetTarget || '').toLowerCase().trim() !== 'billed');
+
+      if (cols.colDate > 0) sheet.getRange(rowId, cols.colDate).setValue(newDate);
+      if (cols.colCredit > 0) sheet.getRange(rowId, cols.colCredit).setValue(newCredit > 0 ? newCredit : '');
+      if (cols.colDebitWithoutSign > 0) sheet.getRange(rowId, cols.colDebitWithoutSign).setValue(newDws);
+      if (cols.colSubCategory > 0) sheet.getRange(rowId, cols.colSubCategory).setValue(newSubCat);
+      if (cols.colType > 0) sheet.getRange(rowId, cols.colType).setValue(newType);
+      if (cols.colLoans > 0) sheet.getRange(rowId, cols.colLoans).setValue(newLoans);
+      if (cols.colAccount > 0) sheet.getRange(rowId, cols.colAccount).setValue(newAccount);
+      if (cols.colTaggedCard > 0) sheet.getRange(rowId, cols.colTaggedCard).setValue(newTaggedCard);
+      if (cols.colCcOffsetTarget > 0) {
+        if (newTaggedCard || String(newLoans).toUpperCase() === 'CREDIT CARD') {
+          sheet.getRange(rowId, cols.colCcOffsetTarget).setValue(newEffectingUnbilled);
+        } else {
+          sheet.getRange(rowId, cols.colCcOffsetTarget).setValue('');
+        }
+      }
+
+      // Re-apply credit card effect for new tagged card
+      if (newTaggedCard) {
+        try {
+          const ctx = getCreditCardContext(ss);
+          if (ctx && ctx.values.length >= 2) {
+            const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
+            const targetName = newTaggedCard.toLowerCase().trim();
+            for (let i = 1; i < ccValues.length; i++) {
+              if (String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim() === targetName) {
+                const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
+                const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
+                if (!newEffectingUnbilled && newCredit > 0) {
+                  const updatedBilled = currBilled - newCredit;
+                  if (currBilled > 0 && (updatedBilled <= 0 || Math.abs(newCredit - currBilled) < 0.01)) {
+                    applyMarkCreditCardPaid(ccSheet, ccCols, i + 1, ccValues);
+                  } else {
+                    ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round(updatedBilled * 100) / 100);
+                    if (updatedBilled > 0 && ccCols.colStatus > 0) ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
+                  }
+                } else {
+                  let delta = 0;
+                  if (newDws > 0) delta += newDws;
+                  if (newCredit > 0) delta -= newCredit;
+                  let updatedUnbilled = currUnbilled + delta;
+                  if (currUnbilled >= 0 && updatedUnbilled < 0) updatedUnbilled = 0;
+                  ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(Math.round(updatedUnbilled * 100) / 100);
+                }
+                break;
+              }
+            }
+          }
+        } catch (applyErr) {
+          console.warn('Error applying card on editTransaction: ' + applyErr);
+        }
+      }
+
+      runCalculationScriptsAndFlush();
+      return jsonResponse({
+        status: 'success',
+        message: 'Transaction updated successfully',
         data: getFullDatabase(ss)
       });
     }
@@ -1006,6 +1237,9 @@ function doPost(e) {
 }
 
 function jsonResponse(obj) {
+  if (obj && obj.status === 'success' && obj.revision === undefined) {
+    obj.revision = getDbRevision();
+  }
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }

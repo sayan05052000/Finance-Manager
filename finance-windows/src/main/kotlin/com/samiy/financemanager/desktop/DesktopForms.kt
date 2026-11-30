@@ -3,8 +3,8 @@ package com.samiy.financemanager.desktop
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.samiy.financemanager.core.FinanceCoreMath
 import java.awt.*
-import java.text.SimpleDateFormat
 import java.util.*
 import javax.swing.*
 import javax.swing.border.EmptyBorder
@@ -17,9 +17,7 @@ import javax.swing.event.DocumentListener
  */
 object DesktopForms {
 
-    private fun todayIst(): String = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
-        timeZone = TimeZone.getTimeZone("Asia/Kolkata")
-    }.format(Date())
+    private fun todayIst(): String = FinanceCoreMath.todayIstString()
 
     private fun styleField(c: JComponent): JComponent {
         c.preferredSize = Dimension(300, 34)
@@ -36,7 +34,7 @@ object DesktopForms {
         border = EmptyBorder(12, 16, 12, 16)
     }
 
-    private fun addRow(panel: JPanel, row: Int, label: String, comp: JComponent) {
+    private fun addRow(panel: JPanel, row: Int, label: String, comp: JComponent): JLabel {
         val gbcL = GridBagConstraints().apply {
             gridx = 0; gridy = row; anchor = GridBagConstraints.WEST
             insets = Insets(6, 4, 6, 14)
@@ -52,6 +50,7 @@ object DesktopForms {
         }
         panel.add(lbl, gbcL)
         panel.add(comp, gbcF)
+        return lbl
     }
 
     private fun showModernModal(
@@ -120,11 +119,37 @@ object DesktopForms {
         dlg.isVisible = true
     }
 
-    fun showAddTransaction(parent: Component, db: DesktopDatabase, onSubmit: (Map<String, Any?>) -> Unit) {
+    /**
+     * Validates and resolves (debitVal, creditVal) for Expense, Income, or Do not Consider.
+     */
+    internal fun resolveTransactionAmounts(
+        type: String,
+        debitText: String,
+        creditText: String
+    ): Pair<Double, Double> = FinanceCoreMath.resolveTransactionAmounts(type, debitText, creditText)
+
+    fun showAddTransaction(parent: Component, db: DesktopDatabase, onSubmit: (Map<String, Any?>) -> Unit) =
+        showTransactionForm(parent, db, null, onSubmit)
+
+    fun showEditTransaction(parent: Component, db: DesktopDatabase, existing: DesktopTransaction, onSubmit: (Map<String, Any?>) -> Unit) =
+        showTransactionForm(parent, db, existing, onSubmit)
+
+    private fun showTransactionForm(
+        parent: Component,
+        db: DesktopDatabase,
+        existing: DesktopTransaction?,
+        onSubmit: (Map<String, Any?>) -> Unit
+    ) {
+        val isEdit = existing != null
         val form = makeFormGrid()
-        val txtDate = JTextField(todayIst())
-        val cmbType = JComboBox(arrayOf("Expense", "Income", "Transfer", "Investment", "Do not Consider"))
-        val txtAmount = JTextField()
+        val txtDate = JTextField(existing?.formattedDate()?.ifBlank { todayIst() } ?: todayIst())
+        val cmbType = JComboBox(arrayOf("Expense", "Income", "Do not Consider"))
+        val txtDebit = JTextField()
+        val txtCredit = JTextField()
+        val lblTypeHint = JLabel("Expense: counted in cycle spend").apply {
+            font = Font("Segoe UI", Font.ITALIC, 11)
+            foreground = ThemeColors.SKY
+        }
 
         val allSubCats = db.categories.flatMap { it.subCategories }.filter { it.isNotBlank() }.distinct().ifEmpty {
             listOf("Food", "Groceries", "Transit", "Mutual Fund", "Kuvera Surplus(Family)", "Family Mutual Fund", "Shopping", "Utilities", "Salary", "Other")
@@ -138,44 +163,140 @@ object DesktopForms {
         val cmbAccount = JComboBox(accounts)
         val cmbLoan = JComboBox(loans)
         val cmbCard = JComboBox(cards)
-        val cmbOffset = JComboBox(arrayOf("Unbilled", "Billed"))
-        val txtNotes = JTextField()
+        val cmbOffset = JComboBox(arrayOf("Unbilled", "Billed")).apply { isEnabled = false }
+        val txtNotes = JTextField(existing?.description ?: "")
+
+        if (existing != null) {
+            cmbType.selectedItem = when {
+                existing.type.equals("Income", ignoreCase = true) -> "Income"
+                existing.type.equals("Do not Consider", ignoreCase = true) -> "Do not Consider"
+                else -> "Expense"
+            }
+            val dAmt = if (existing.debitWithoutSign > 0) existing.debitWithoutSign else if (existing.debit < 0) -existing.debit else 0.0
+            if (dAmt > 0) txtDebit.text = dAmt.toString().removeSuffix(".0")
+            if (existing.credit > 0) txtCredit.text = existing.credit.toString().removeSuffix(".0")
+            if (existing.subCategory.isNotBlank()) cmbSubCat.selectedItem = existing.subCategory
+            if (existing.account.isNotBlank()) cmbAccount.selectedItem = existing.account
+            if (existing.loans.isNotBlank()) cmbLoan.selectedItem = existing.loans
+            if (existing.taggedCreditCard.isNotBlank()) cmbCard.selectedItem = existing.taggedCreditCard
+        }
+
+        val historicalNotesMap = db.transactions
+            .filter { it.description.isNotBlank() && it.subCategory.isNotBlank() }
+            .associate { it.description to it.subCategory }
+        var userPickedSubCat = isEdit
+        cmbSubCat.addActionListener { userPickedSubCat = true }
+        txtNotes.document.addDocumentListener(object : DocumentListener {
+            private fun trySuggest() {
+                if (userPickedSubCat) return
+                val match = FinanceCoreMath.suggestSubCategory(txtNotes.text, allSubCats, historicalNotesMap)
+                if (match != null) {
+                    cmbSubCat.selectedItem = match
+                    userPickedSubCat = false
+                }
+            }
+            override fun insertUpdate(e: DocumentEvent?) = trySuggest()
+            override fun removeUpdate(e: DocumentEvent?) = trySuggest()
+            override fun changedUpdate(e: DocumentEvent?) = trySuggest()
+        })
 
         addRow(form, 0, "Date (dd/MM/yyyy)", txtDate)
         addRow(form, 1, "Type", cmbType)
-        addRow(form, 2, "Amount (₹)", txtAmount)
-        addRow(form, 3, "Sub-Category", cmbSubCat)
-        addRow(form, 4, "Bank Account", cmbAccount)
-        addRow(form, 5, "Loan (Optional)", cmbLoan)
-        addRow(form, 6, "Tag Credit Card", cmbCard)
-        addRow(form, 7, "CC Offset Target", cmbOffset)
-        addRow(form, 8, "Notes", txtNotes)
+        val gbcHint = GridBagConstraints().apply {
+            gridx = 1; gridy = 2; anchor = GridBagConstraints.WEST
+            insets = Insets(0, 4, 4, 4)
+        }
+        form.add(lblTypeHint, gbcHint)
+        val lblDebit = addRow(form, 3, "Debit Amount (₹)", txtDebit)
+        val lblCredit = addRow(form, 4, "Credit Amount (₹)", txtCredit)
+        addRow(form, 5, "Sub-Category", cmbSubCat)
+        addRow(form, 6, "Bank Account", cmbAccount)
+        addRow(form, 7, "Loan (Optional)", cmbLoan)
+        addRow(form, 8, "Tag Credit Card", cmbCard)
+        addRow(form, 9, "CC Offset Target", cmbOffset)
+        addRow(form, 10, "Notes", txtNotes)
 
-        showModernModal(parent, "Add Transaction", "Syncs directly with Google Sheets Transactions tab", form, "Add Tx") {
-            val amt = txtAmount.text.trim().toDoubleOrNull()
-            if (amt == null || amt <= 0) {
-                JOptionPane.showMessageDialog(parent, "Enter a valid positive amount.")
+        fun updateAmountVisibility() {
+            val selected = cmbType.selectedItem?.toString() ?: "Expense"
+            when {
+                selected.equals("Expense", ignoreCase = true) -> {
+                    lblDebit.isVisible = true; txtDebit.isVisible = true
+                    lblCredit.isVisible = false; txtCredit.isVisible = false
+                    txtCredit.text = ""
+                    lblTypeHint.text = "Recorded as Debit (counts toward cycle budget spend)"
+                    lblTypeHint.foreground = ThemeColors.ROSE
+                }
+                selected.equals("Income", ignoreCase = true) -> {
+                    lblDebit.isVisible = false; txtDebit.isVisible = false
+                    txtDebit.text = ""
+                    lblCredit.isVisible = true; txtCredit.isVisible = true
+                    lblTypeHint.text = "Recorded as Credit (not counted as cycle expense)"
+                    lblTypeHint.foreground = ThemeColors.MINT
+                }
+                else -> {
+                    lblDebit.isVisible = true; txtDebit.isVisible = true
+                    lblCredit.isVisible = true; txtCredit.isVisible = true
+                    lblTypeHint.text = "Enter Debit, Credit, or both (excluded from cycle spend)"
+                    lblTypeHint.foreground = ThemeColors.AMBER
+                }
+            }
+            form.revalidate()
+            form.repaint()
+            SwingUtilities.getWindowAncestor(form)?.pack()
+        }
+
+        fun updateOffsetState() {
+            val loanSel = cmbLoan.selectedItem?.toString()?.trim() ?: ""
+            val cardSel = cmbCard.selectedItem?.toString()?.trim() ?: ""
+            val hasTaggedCard = cardSel.isNotBlank() && !cardSel.startsWith("None")
+            cmbOffset.isEnabled = hasTaggedCard || loanSel.equals("CREDIT CARD", ignoreCase = true)
+        }
+
+        cmbType.addActionListener { updateAmountVisibility() }
+        cmbLoan.addActionListener { updateOffsetState() }
+        cmbCard.addActionListener { updateOffsetState() }
+        updateAmountVisibility()
+        updateOffsetState()
+
+        val title = if (isEdit) "Edit Transaction #${existing!!.id}" else "Add Transaction"
+        val subtitle = if (isEdit) "Updates row #${existing!!.id} directly in Google Sheets" else "Syncs directly with Google Sheets Transactions tab"
+        showModernModal(parent, title, subtitle, form, if (isEdit) "Update Tx" else "Add Tx") {
+            val type = cmbType.selectedItem?.toString() ?: "Expense"
+            val (debitVal, creditVal) = try {
+                resolveTransactionAmounts(type, txtDebit.text, txtCredit.text)
+            } catch (ex: IllegalArgumentException) {
+                JOptionPane.showMessageDialog(parent, ex.message ?: "Enter a valid positive amount.")
                 return@showModernModal false
             }
-            val type = cmbType.selectedItem?.toString() ?: "Expense"
-            val isIncome = type.equals("Income", true)
-            val cardSel = cmbCard.selectedItem?.toString() ?: ""
+
+            val loanSel = cmbLoan.selectedItem?.toString()?.trim() ?: ""
+            val cardSel = cmbCard.selectedItem?.toString()?.trim() ?: ""
             val taggedCard = if (cardSel.startsWith("None")) "" else cardSel
             val subCat = cmbSubCat.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbSubCat.selectedItem?.toString() ?: "" }
 
-            onSubmit(mapOf(
+            val payload = linkedMapOf<String, Any?>(
                 "date" to txtDate.text.trim(),
                 "type" to type,
-                "credit" to if (isIncome) amt else 0.0,
-                "debitWithoutSign" to if (!isIncome) amt else 0.0,
+                "credit" to creditVal,
+                "debit" to -debitVal,
+                "debitWithoutSign" to debitVal,
+                "net" to (creditVal - debitVal),
                 "subCategory" to subCat,
                 "account" to (cmbAccount.selectedItem?.toString() ?: ""),
-                "loans" to (cmbLoan.selectedItem?.toString() ?: ""),
+                "loans" to loanSel,
                 "taggedCreditCard" to taggedCard,
-                "isEffectingUnbilled" to (cmbOffset.selectedItem?.toString() == "Unbilled"),
-                "ccOffsetTarget" to (cmbOffset.selectedItem?.toString()?.lowercase(Locale.ROOT) ?: "unbilled"),
                 "description" to txtNotes.text.trim()
-            ))
+            )
+            if (isEdit) {
+                payload["id"] = existing!!.id
+            }
+            if (taggedCard.isNotEmpty() || loanSel.equals("CREDIT CARD", ignoreCase = true)) {
+                val offsetUnbilled = cmbOffset.selectedItem?.toString() == "Unbilled"
+                payload["isEffectingUnbilled"] = offsetUnbilled
+                payload["ccOffsetTarget"] = if (offsetUnbilled) "unbilled" else "billed"
+            }
+
+            onSubmit(payload)
             true
         }
     }
@@ -483,8 +604,8 @@ object DesktopForms {
                 background = Color(0x0F, 0x17, 0x2A)
                 foreground = ThemeColors.TEXT_PRIMARY
             }
-            val btnRm = FluidPillButton("✕").apply {
-                preferredSize = Dimension(42, 30)
+            val btnRm = FluidPillButton("", dangerAccent = true, icon = VectorIcon(IconKind.TRASH, 12) { ThemeColors.ROSE }).apply {
+                preferredSize = Dimension(38, 30)
             }
             val holder = ContribRow(cmb, pct, rowPanel)
             btnRm.addActionListener {
@@ -525,12 +646,12 @@ object DesktopForms {
             } catch (_: Exception) {}
         }
 
-        val btnAddAcc = FluidPillButton("+ Account %").apply {
+        val btnAddAcc = FluidPillButton("Account %", icon = VectorIcon(IconKind.PLUS, 12) { ThemeColors.TEXT_PRIMARY }).apply {
             addActionListener {
                 if (accountNames.isNotEmpty()) addContribRow(accListPanel, accRows, accountNames)
             }
         }
-        val btnAddMf = FluidPillButton("+ Mutual Fund %").apply {
+        val btnAddMf = FluidPillButton("Mutual Fund %", icon = VectorIcon(IconKind.PLUS, 12) { ThemeColors.TEXT_PRIMARY }).apply {
             addActionListener {
                 if (mfNames.isNotEmpty()) addContribRow(mfListPanel, mfRows, mfNames)
             }

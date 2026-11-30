@@ -296,19 +296,42 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Delete Transaction Action Button -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnDeleteTxInModal"
+    <!-- Edit & Delete Transaction Action Buttons -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
-        app:cornerRadius="24dp"
-        app:backgroundTint="@color/red_bg"
-        app:strokeColor="@color/red_rose"
-        app:strokeWidth="1dp"
-        android:text="Delete Transaction"
-        android:textColor="@color/red_rose"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        android:textAllCaps="false" />
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnEditTxInModal"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            app:cornerRadius="24dp"
+            app:backgroundTint="@color/blue_bg"
+            app:strokeColor="@color/blue_sky"
+            app:strokeWidth="1dp"
+            android:text="Edit"
+            android:textColor="@color/blue_sky"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDeleteTxInModal"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            app:cornerRadius="24dp"
+            app:backgroundTint="@color/red_bg"
+            app:strokeColor="@color/red_rose"
+            app:strokeWidth="1dp"
+            android:text="Delete"
+            android:textColor="@color/red_rose"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textAllCaps="false" />
+    </LinearLayout>
 </LinearLayout>

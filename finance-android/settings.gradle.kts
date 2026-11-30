@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "FinanceManager"
 include(":app")
+include(":finance-core")
+project(":finance-core").projectDir = file("../finance-core")

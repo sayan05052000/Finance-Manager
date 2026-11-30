@@ -52,6 +52,18 @@
                 <action android:name="com.samiy.financemanager.ACTION_AUTO_SYNC" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".widget.BudgetWidgetProvider"
+            android:exported="true"
+            android:label="FinMngr Cycle Budget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/budget_widget_info" />
+        </receiver>
     </application>
 
     <!-- Permissions -->

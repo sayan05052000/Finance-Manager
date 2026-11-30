@@ -221,6 +221,7 @@ public class KeyboardHelper {
      * Intercepts touch events for any Dialog window to immediately dismiss
      * soft keyboard when tapping anywhere outside the currently focused EditText.
      */
+    @android.annotation.SuppressLint("RestrictedApi")
     public static void setupOutsideTouchDismiss(Dialog dialog) {
         if (dialog == null || dialog.getWindow() == null) return;
         Window window = dialog.getWindow();

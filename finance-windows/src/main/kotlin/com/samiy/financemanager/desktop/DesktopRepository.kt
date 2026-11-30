@@ -4,13 +4,24 @@ import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializer
 import com.google.gson.JsonParser
+import com.google.gson.reflect.TypeToken
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.File
+import java.io.IOException
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+
+class OfflineQueuedException(message: String) : RuntimeException(message)
+
+data class DesktopPendingMutation(
+    val id: String = UUID.randomUUID().toString(),
+    val createdAt: Long = System.currentTimeMillis(),
+    val payloadJson: String
+)
 
 class DesktopRepository(
     private val gasUrl: String = System.getenv("FINMNGR_GAS_URL")
@@ -49,12 +60,13 @@ class DesktopRepository(
         .registerTypeAdapter(java.lang.Long::class.java, safeLong)
         .create()
 
-    private val cacheFile = File(System.getProperty("user.home"), ".financemanager/cache.json")
+    private val queueType = object : TypeToken<List<DesktopPendingMutation>>() {}.type
 
     fun loadCache(): DesktopDatabase {
         return try {
-            if (cacheFile.exists()) {
-                gson.fromJson(cacheFile.readText(), DesktopDatabase::class.java) ?: DesktopDatabase()
+            val json = DesktopSecurity.readEncryptedCache()
+            if (!json.isNullOrBlank()) {
+                gson.fromJson(json, DesktopDatabase::class.java) ?: DesktopDatabase()
             } else {
                 DesktopDatabase()
             }
@@ -64,26 +76,98 @@ class DesktopRepository(
     }
 
     private fun saveCache(db: DesktopDatabase) {
-        cacheFile.parentFile?.mkdirs()
-        cacheFile.writeText(gson.toJson(db))
+        DesktopSecurity.writeEncryptedCache(gson.toJson(db))
     }
 
-    fun syncAll(): DesktopDatabase {
+    internal fun serializeQueue(items: List<DesktopPendingMutation>): String = gson.toJson(items)
+
+    internal fun parseQueue(raw: String?): MutableList<DesktopPendingMutation> {
+        if (raw.isNullOrBlank()) return mutableListOf()
+        return try {
+            gson.fromJson<List<DesktopPendingMutation>>(raw, queueType)?.toMutableList() ?: mutableListOf()
+        } catch (_: Exception) {
+            mutableListOf()
+        }
+    }
+
+    fun pendingMutationCount(): Int = parseQueue(DesktopSecurity.readPendingMutations()).size
+
+    private fun enqueueOfflineMutation(payloadJson: String) {
+        val list = parseQueue(DesktopSecurity.readPendingMutations())
+        list.add(DesktopPendingMutation(payloadJson = payloadJson))
+        DesktopSecurity.writePendingMutations(serializeQueue(list))
+    }
+
+    private fun executePostRaw(payloadJson: String): String {
+        val req = Request.Builder()
+            .url(gasUrl)
+            .header("Cache-Control", "no-cache, no-store, max-age=0")
+            .post(payloadJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val body = resp.body?.string() ?: ""
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")
+            if (body.isNotBlank()) {
+                val root = JsonParser.parseString(body).asJsonObject
+                if (root.has("status") && root.get("status").asString.equals("error", true)) {
+                    throw IllegalStateException(root.get("message")?.asString ?: "Request failed")
+                }
+            }
+            return body
+        }
+    }
+
+    fun flushPendingMutations(): Int {
+        val queue = parseQueue(DesktopSecurity.readPendingMutations())
+        if (queue.isEmpty()) return 0
+        var flushed = 0
+        val remaining = queue.toMutableList()
+        for (item in queue) {
+            try {
+                executePostRaw(item.payloadJson)
+                remaining.removeFirstOrNull()
+                flushed++
+            } catch (_: IOException) {
+                break // still offline
+            } catch (_: Exception) {
+                // Drop invalid/rejected mutation so queue doesn't jam permanently
+                remaining.removeFirstOrNull()
+            }
+        }
+        DesktopSecurity.writePendingMutations(serializeQueue(remaining))
+        return flushed
+    }
+
+    fun syncAll(force: Boolean = false): DesktopDatabase {
+        val flushed = flushPendingMutations()
+        val cached = loadCache()
         val ts = System.currentTimeMillis()
         val nonce = UUID.randomUUID().toString().substring(0, 8)
         val sep = if (gasUrl.contains("?")) "&" else "?"
-        val url = "$gasUrl${sep}action=all&_t=$ts&_nonce=$nonce"
+        val sb = StringBuilder("$gasUrl${sep}action=all&_t=$ts&_nonce=$nonce")
+        val knownRev = if (!force && flushed == 0 && cached.accounts.isNotEmpty()) DesktopSecurity.readDbRevision() else null
+        if (!knownRev.isNullOrBlank()) {
+            sb.append("&ifRevision=").append(URLEncoder.encode(knownRev, StandardCharsets.UTF_8.name()))
+        }
+        if (force) sb.append("&force=1")
+
         val req = Request.Builder()
-            .url(url)
+            .url(sb.toString())
             .header("Cache-Control", "no-cache, no-store, max-age=0")
             .get()
             .build()
         client.newCall(req).execute().use { resp ->
             val body = resp.body?.string() ?: throw IllegalStateException("Empty response")
             val root = JsonParser.parseString(body).asJsonObject
-            if (root.has("status") && root.get("status").asString.equals("error", true)) {
+            val status = root.get("status")?.asString ?: ""
+            if (status.equals("not_modified", true) && cached.accounts.isNotEmpty()) {
+                root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
+                return cached
+            }
+            if (status.equals("error", true)) {
                 throw IllegalStateException(root.get("message")?.asString ?: "Sync error")
             }
+            root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
             val dataObj = root.getAsJsonObject("data") ?: throw IllegalStateException("Missing data")
             val db = gson.fromJson(dataObj, DesktopDatabase::class.java)
             saveCache(db)
@@ -93,6 +177,9 @@ class DesktopRepository(
 
     fun addTransaction(tx: Map<String, Any?>): DesktopDatabase =
         postAndSync(mapOf("action" to "addTransaction", "transaction" to tx))
+
+    fun editTransaction(id: Long, tx: Map<String, Any?>): DesktopDatabase =
+        postAndSync(mapOf("action" to "editTransaction", "id" to id, "transaction" to tx))
 
     fun deleteTransaction(id: Long): DesktopDatabase =
         postAndSync(mapOf("action" to "deleteTransaction", "id" to id))
@@ -143,21 +230,27 @@ class DesktopRepository(
         postAndSync(mapOf("action" to "updatePolicy", "policy" to policy))
 
     private fun postAndSync(payload: Map<String, Any?>): DesktopDatabase {
+        flushPendingMutations()
         val json = gson.toJson(payload)
-        val req = Request.Builder()
-            .url(gasUrl)
-            .header("Cache-Control", "no-cache, no-store, max-age=0")
-            .post(json.toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .build()
-        client.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: ""
-            if (body.isNotBlank()) {
-                val root = JsonParser.parseString(body).asJsonObject
-                if (root.has("status") && root.get("status").asString.equals("error", true)) {
-                    throw IllegalStateException(root.get("message")?.asString ?: "Request failed")
-                }
-            }
+        val body = try {
+            executePostRaw(json)
+        } catch (io: IOException) {
+            enqueueOfflineMutation(json)
+            throw OfflineQueuedException("Saved offline (${pendingMutationCount()} queued) — will auto-sync when online")
         }
-        return syncAll()
+        if (body.isNotBlank()) {
+            try {
+                val root = JsonParser.parseString(body).asJsonObject
+                root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
+                if (root.has("data") && root.get("data").isJsonObject) {
+                    val fresh = gson.fromJson(root.getAsJsonObject("data"), DesktopDatabase::class.java)
+                    if (fresh != null) {
+                        saveCache(fresh)
+                        return fresh
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        return syncAll(force = true)
     }
 }

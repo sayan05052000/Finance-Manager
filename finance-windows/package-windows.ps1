@@ -1,0 +1,36 @@
+$ErrorActionPreference = "Stop"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$DistDir = Join-Path $PSScriptRoot "build\install\FinanceManagerWindows\lib"
+$JPackageOut = Join-Path $PSScriptRoot "build\jpackage"
+$InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
+$Version = "3.5"
+
+Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
+& (Join-Path $RepoRoot "finance-android\gradlew.bat") -p $PSScriptRoot check installDist --no-daemon
+if ($LASTEXITCODE -ne 0) { throw "Gradle build failed." }
+
+$running = Get-Process -Name "Finance Manager" -ErrorAction SilentlyContinue
+if ($running) {
+    Write-Host "Stopping running Finance Manager process before updating binaries..." -ForegroundColor Yellow
+    $running | Stop-Process -Force
+    Start-Sleep -Milliseconds 600
+}
+
+$AppImage = Join-Path $JPackageOut "Finance Manager"
+if (Test-Path $AppImage) { Remove-Item $AppImage -Recurse -Force }
+
+Write-Host "Packaging Windows app-image v$Version via jpackage..." -ForegroundColor Cyan
+jpackage `
+    --type app-image `
+    --name "Finance Manager" `
+    --app-version $Version `
+    --input $DistDir `
+    --main-jar FinanceManagerWindows.jar `
+    --main-class com.samiy.financemanager.desktop.MainKt `
+    --icon (Join-Path $PSScriptRoot "src\main\resources\finmngr.ico") `
+    --dest $JPackageOut
+if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }
+
+New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+Copy-Item (Join-Path $AppImage "*") -Destination $InstallDir -Recurse -Force
+Write-Host "Installed Finance Manager v$Version to $InstallDir" -ForegroundColor Green

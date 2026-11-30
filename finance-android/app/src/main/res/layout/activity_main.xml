@@ -23,7 +23,7 @@
             android:paddingEnd="16dp"
             android:paddingTop="12dp"
             android:paddingBottom="12dp"
-            android:background="@color/bg_dark">
+            android:background="@drawable/bg_header_aurora">
 
             <!-- App Logo Pill (FinMngr) -->
             <LinearLayout
@@ -83,7 +83,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
-                            android:text="v3.4"
+                            android:text="v3.5"
                             android:textColor="@color/text_muted"
                             android:textSize="9.5sp"
                             android:textStyle="bold" />

@@ -341,7 +341,7 @@ class HoldingsGrowthChartPanel : JPanel() {
 
     private fun updateRangeButtons(active: String) {
         rangeButtons.forEach { (k, b) ->
-            b.background = if (k == active) Color(0x0D, 0x94, 0x88) else ThemeColors.BG_SIDEBAR
+            b.background = if (k == active) Color(0x4F, 0x46, 0xE5) else ThemeColors.BG_SIDEBAR
             b.foreground = if (k == active) Color.WHITE else ThemeColors.TEXT_SECONDARY
         }
     }
