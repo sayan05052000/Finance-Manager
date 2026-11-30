@@ -121,22 +121,26 @@ The application manages sensitive personal financial data, investment balances, 
 
 ---
 
-### Zero-Latency Sync Engine & Cache-Busting Architecture
-Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies and mobile carriers that can cache unparameterized GET responses, while full-spreadsheet serializations take several seconds when unchanged. FinMngr v3.5 solves both with a two-sided optimization pipeline:
+### Zero-Latency Local-First Batch Sync & Cache-Busting Architecture
+Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies and mobile carriers that can cache unparameterized GET responses, while full-spreadsheet serializations take several seconds when unchanged. FinMngr v3.6 pairs conditional reads with **100% free local-first batch sync**:
 
-1. **Client-Side Cache-Busting & Conditional `ifRevision` Sync (`FinanceRepository.java` & `DesktopRepository.kt`)**:
-   - Every sync appends a timestamp + nonce (`&_t=<ms>&_nonce=<8hex>`) plus `&ifRevision=<lastKnownRev>` when local encrypted cache is warm.
-   - If no sheet write occurred since the last sync, `androidscript.gs` checks `PropertiesService` (`DB_REVISION`) and returns `{ "status": "not_modified", "revision": "..." }` immediately—avoiding all `SpreadsheetApp` reads and JSON parsing on both Android and Windows.
-   - Manual refresh (`Force` sync / `F5` on Windows) passes `&force=1` to bypass script cache and reflect external Google Sheet browser edits immediately.
+1. **Instant Local-First CRUD & `SyncProtocol` (`SyncProtocol.kt`):**
+   - Every synced sheet (`Transactions`, `Credit Cards`, `Goals`, `SIP Tracer`, `LIC AND TATA AIA`, `Mutual Fund Transactions`) carries **`Sync ID`** (UUID v4) and **`Sync Updated At`** (UTC ISO-8601) columns; `ensureSheetSyncIds()` auto-backfills any missing or placeholder (`"Done"`) IDs during sync.
+   - All Transaction adds/edits/deletes and domain mutations (`addGoal`, `updatePolicy`, `addSip`, `markCreditCardPaid`, `addMutualFundTransaction`, etc.) apply optimistically in memory and stage encrypted local queues (`dirtyTransactions`, `tombstones`, `rawActions`) in **< 10 ms**, showing `⬆N queued` in the header.
+   - Local offline edit+edit and add+delete pairs on the same `syncId` are automatically coalesced/canceled before network push.
+   - **Sync on Launch:** Both Android (`MainActivity`) and Windows (`Main.kt`) trigger an automatic push-and-pull sync on startup.
 
-2. **Server-Side Chunked `CacheService` & Write Lock (`androidscript.gs`)**:
-   - `doPost(e)` acquires `LockService.getScriptLock().tryLock(30000)` to prevent race conditions across concurrent mobile & desktop writes.
-   - Every mutation runs `runCalculationScriptsAndFlush()`, clears cached chunks (`CacheService.getScriptCache()`), increments `DB_REVISION`, and returns the updated `data` + `revision` in the POST response itself—eliminating the redundant second `action=all` round-trip.
-   - Read-heavy `action=all` requests read/write 85 KB chunked JSON into `ScriptCache` (300s TTL) keyed by `DB_REVISION`.
+2. **Single-Roundtrip `batchPushAndPull` + Conditional `ifRevision` Sync:**
+   - When pending local edits exist, clients send one `POST { action: "batchPushAndPull", dirtyTransactions, tombstones, rawActions, ifRevision }` payload to `androidscript.gs` (falling back seamlessly to individual legacy POST actions if an older script deployment is live).
+   - Server-side `batchPushAndPull` resolves rows by `syncId` first (`findTransactionRowBySyncIdOrId`), processes tombstones bottom-up to preserve row indices, applies adds/edits/rawActions, runs `ensureSheetSyncIds()` + `runCalculationScriptsAndFlush()`, and returns `{ status: "success", revision, pushStats, data }` in one roundtrip.
+   - When no pending changes exist, clients append a cache-busting timestamp + nonce (`&_t=<ms>&_nonce=<8hex>`) and `&ifRevision=<lastKnownRev>`. If unchanged, the server checks `PropertiesService` (`DB_REVISION`) and returns `{ "status": "not_modified", "revision": "..." }` immediately.
+   - **Schema Auto-Refresh & Manual Force Sync:** Pressing **F5 / Sync Now** passes `&force=1`. Clients also detect legacy caches lacking newly introduced fields (`needsMfActualRefresh` when all cached positive MF buys have `actualInvested == 0`) and automatically bypass `ifRevision` once to pull fresh data.
 
-3. **Offline Mutation Queues & AES-256-GCM Encrypted Persistence**:
-   - **Android (`OfflineSyncBridge.kt` + `Room` + `WorkManager` + `EncryptedCacheHelper.kt`):** Local DB cache is encrypted via Android Keystore AES-256-GCM (`finance_cache.enc.json`). Failed offline writes enqueue into Room `PendingMutationEntity` and flush automatically via `BackgroundSyncWorker` or on next sync.
-   - **Windows (`DesktopSecurity.kt` + `DesktopRepository.kt`):** Local cache (`~/.financemanager/cache.enc`) and offline writes (`~/.financemanager/pending_mutations.enc`) are encrypted with AES-256-GCM (`~/.financemanager/.key`), queuing offline edits cleanly and flushing before every `syncAll()` / `postAndSync()`.
+3. **Server-Side Chunked `CacheService`, Write Lock & Encrypted Persistence:**
+   - `doPost(e)` acquires `LockService.getScriptLock().tryLock(30000)` to serialize concurrent Android & Windows writes.
+   - `action=all` reads/writes 85 KB chunked JSON into `ScriptCache` (300s TTL) keyed by `DB_REVISION`.
+   - **Android (`OfflineSyncBridge.kt` + `Room` + `WorkManager` + `EncryptedCacheHelper.kt`):** Local DB cache (`finance_cache.enc.json`) and pending sync JSON are encrypted via Android Keystore AES-256-GCM and flushed automatically via `WorkManager` or launch/manual sync.
+   - **Windows (`DesktopSecurity.kt` + `DesktopRepository.kt`):** Local cache (`~/.financemanager/cache.enc`) and staged sync queue (`~/.financemanager/pending_mutations.enc`) are encrypted with AES-256-GCM (`~/.financemanager/.key`).
 
 ---
 
@@ -153,10 +157,10 @@ Both Android and Windows support **Add**, **Edit**, and **Delete** workflows acr
 2. **Smart Sub-Category Matching (`FinanceCoreMath.suggestSubCategory`)**:
    - Typing keywords into `Sub-Category` (Android) or `Notes` (Windows)—for example `swiggy`, `uber`, `blinkit`, `airtel`, `lic`, or phrases matching past ledger notes—checks historical notes frequency first and built-in merchant heuristics second, automatically suggesting or selecting the matching sub-category.
 
-3. **In-Place Edit Transaction (`editTransaction`)**:
-   - **Android:** Tap any Ledger item → click **Edit** in `TransactionDetailsBottomSheet` → `AddTransactionBottomSheet.newInstanceForEdit(tx)` opens pre-filled and submits `action: "editTransaction"`.
-   - **Windows:** Select a row in **Ledger** and click **Edit** (or double-click → **Edit**) → `DesktopForms.showEditTransaction` updates the exact Google Sheet row (`id`) in place.
-   - **Atomic Card Adjustment:** Server-side `editTransaction` in `androidscript.gs` reverses the previous credit card billed/unbilled offset (if any) before writing updated values and applying any new credit card tag, then invokes `runCalculationScriptsAndFlush()`.
+3. **In-Place Edit Transaction (`editTransaction`) & Unbilled/Billed Offset Resolution (`resolveTransactionOffsetTarget`)**:
+   - **Android:** Tap any Ledger item → click **Edit** in `TransactionDetailsBottomSheet` → `AddTransactionBottomSheet.newInstanceForEdit(tx)` opens pre-filled (preserving `syncId`) and stages an instant local edit pushed via `batchPushAndPull` (or `action: "editTransaction"`).
+   - **Windows:** Select a row in **Ledger** and click **Edit** (or double-click → **Edit**) → `DesktopForms.showEditTransaction` stages the local edit by `syncId`/`id`.
+   - **Atomic Card & Offset Adjustment:** Server-side `addTransaction` and `editTransaction` both resolve `Is Effecting Unbilled Amount` via shared helper `resolveTransactionOffsetTarget(tx, forceUnbilledForDebit)`, respecting explicit `isEffectingUnbilled: false` even if `ccOffsetTarget` is omitted. On edit, the previous credit card billed/unbilled offset is reversed before writing updated values and applying any new tag.
 
 4. **Viewing Details & Deleting Transactions (`deleteTransaction`)**:
    - Clicking **Delete** (in Android `TransactionDetailsBottomSheet` / Ledger card or Windows Ledger toolbar / Details dialog) removes the row after confirmation and reverses its tagged credit card offset (`Unbilled` delta or `Billed` restoration + `Unpaid` status + 1-month due date rollback if a payment had settled a bill).
@@ -194,14 +198,13 @@ The application distinguishes between two different concepts of "sub-category":
 ### SIP Tracer Architecture & Constraints
 The SIP Tracer tracks systematic investment commitments across multiple platforms and bank accounts:
 * **Dual Month View**: Monitors "This Month's SIP" vs "Next Month's SIP (Final)".
-* **Controlled Creation**: New SIP entries **cannot** be added from the mobile app; they require direct Google Sheet entry.
-* **Full In-App Modification**: Existing SIPs can be fully modified from the app:
+* **Full Cross-Platform CRUD (`addSip`, `updateSip`, `updateSipStatus`, `deleteSip`)**: SIP entries can be added, edited, toggled, or deleted directly from both Android and Windows (including `Sync ID` / `Sync Updated At` tracking):
   - This Month Amount & Next Month Amount (Numeric).
   - This Month & Next Month selections (`Jan`, `Feb`, ... `Dec`).
   - Payment Statuses (`Not Paid` / `Paid`).
   - Platform (`amc/upiauto`, `indmoney`, `amc/enach`, `groww`, `NA`).
   - Linked Bank Account (`Slice`, `sbi`, `Pnb`, `Hdfc`, etc.).
-* **1-Tap Quick Toggles**: Main list cards have direct `Not Paid` / `Paid` buttons for fast 1-tap toggling without opening the full edit sheet.
+* **1-Tap Quick Toggles**: Main list cards (Android) and toolbar buttons (Windows) support fast `Not Paid` / `Paid` toggling without opening the full edit form.
 
 ---
 
@@ -274,19 +277,21 @@ The application tracks life, health, and vehicle insurance policies across LIC a
 
 * **13-Column Schema with Birth & Maturity Dates**:
   - Policy Number, Birth Date, Amount, Last Paid Date, Due Date, Maturity Date (Last Date), Installments Remaining (Formula), Sub-Category, Category, ID, Password, Sum Assured, Status / Notes.
-* **Controlled Date Editor & 'Mark as Paid' (`EditPolicyBottomSheet`)**:
-  - **Lockdown on Core Terms**: Policy Number, Premium Amount, Category, Sum Assured, and Notes remain locked to protect policy structure.
-  - **'Mark as Paid' 1-Tap Action**:
+* **Controlled Date Editor & 'Mark as Paid' (`EditPolicyBottomSheet` on Android, `DesktopForms.showEditPolicy` on Windows)**:
+  - **Lockdown on Core Terms**: Policy Number, Premium Amount, Category, Sum Assured, and Notes remain locked on edit to protect policy structure.
+  - **'Mark Paid' Quick Action**:
     - Sets Last Paid Date to **Today** (`dd/MM/yyyy`).
-    - Automatically advances Due Date by **+1 year** (e.g. `14/11/2026` $\rightarrow$ `14/11/2027`).
-    - **Maturity Date Cap**: The advanced Due Date is strictly capped so it cannot exceed the policy's Maturity Date.
-* **Strict Date Boundary Enforcement (`DateTimeHelper`)**:
-  - **Last Paid Date**: Restricted to past or present dates only via `setupPastDatePicker`. Cannot select future dates.
-  - **Due Date**: Restricted to present or future dates only via `setupFutureDatePicker`.
-  - **Maturity Boundary**: Due date picker disables dates beyond policy maturity via `setupDueDatePicker`.
-* **Add Policy Option (`AddPolicyBottomSheet`)**:
-  - Fields: Policy Number, Birth Date, Due Date, Last Paid Date, Maturity Date, Premium Amount, Sum Assured, Sub-Category, Category, Notes.
-  - **Auto-Calculated Installments**: Manual entry for "Installments Remaining" is removed; Google Sheet formulas automatically calculate remaining installments based on duration and payment frequency.
+    - Automatically advances Due Date by **+1 year** (e.g. `14/11/2026` $\rightarrow$ `14/11/2027`), locking manual due date editing while checked.
+    - **Maturity Date Cap**: The advanced Due Date is strictly capped so it cannot exceed the policy's Maturity Date (`lastDate`), and sets `installmentsRemaining = "0"` on the final installment (serialized cleanly by both Android `FinanceRepository.updatePolicy` and Windows `showEditPolicy`).
+* **Matured / Stopped Policy Detection (`isPolicyFullyPaidOrMatured` / `isFullyPaidOrMatured`)**:
+  - Consistently flags policies as `"Stopped / Fully Paid"` across both Android and Windows when `installmentsRemaining <= 0` / `"matured"` / `"completed"`, when `notes` mention `"fully paid"`, `"matured"`, `"surrender pending"`, or `"stopped"`, or when `lastPaid` / `dueDate` reaches maturity.
+  - Matured/stopped policies hide the `Mark Paid` option and are automatically excluded from Upcoming Due Reminders and daily notifications.
+* **Strict Date Boundary Enforcement (`DateTimeHelper` / Windows Form Validation)**:
+  - **Last Paid Date**: Restricted to past or present dates on Android via `setupPastDatePicker`.
+  - **Due Date & Maturity Boundary**: Restricted to present/future and capped at Maturity Date (`Due Date <= Maturity Date`).
+* **Add Policy Option (`AddPolicyBottomSheet` & `DesktopForms.showAddPolicy`)**:
+  - Aligned fields across both platforms: Policy Number, Sub-Category (`LIC Policies`, `Tata AIA Policy`, `Health Insurance`, `Term Insurance`, `Brother LIC Policies`, `Sister LIC Policies`), derived Category (`Savings`, `Brother Savings`, `Sister Savings`, `Insurance`), Birth Date, Due Date, Last Paid Date, Maturity Date (`lastDate`), Premium Amount, Sum Assured, Notes, plus `Sync ID` & `Sync Updated At`.
+  - **Auto-Calculated Installments**: `Installment Remains` is computed automatically on `LIC AND TATA AIA` via Row 2 `=MAP(...)` formula (`Category` in Col I is also `=MAP(...)`).
 * **Dynamic Badges**: Policy cards in `AccountsFragment` display the actual policy sub-category as a badge instead of hardcoded labels.
 
 ---
@@ -373,19 +378,17 @@ To prevent missed credit card statements or lapsed insurance policies, FinMngr i
 ---
 
 ### Insurance Financing Visual Representation
-* **Business Logic**: The total annual insurance premiums across all active policies are financed by the `Health And Life Insurance` goal fund.
-* **Visual Representation Card (Accounts Screen)**:
+* **Business Logic**: The total annual insurance premiums across all policies are financed by the `Health And Life Insurance` goal fund.
+* **Visual Representation Card (Android `AccountsFragment` & Windows `Goals & Insurance` tab)**:
   - **3-Column KPI Metric Row**:
-    1. **Annual Premiums** (Sky Blue `#38BDF8`): Sum of all active policy premiums ($$\sum \text{Policy Premiums} = \text{₹53,694.00}$$).
-    2. **Funded in Goal** (Emerald `#34D399`): Accumulated balance in `Health And Life Insurance` goal ($$\text{₹15,190.28}$$).
-    3. **Goal Target** (Amber `#F59E0B`): Full target capacity ($$\text{₹60,000.00}$$).
+    1. **Total Annual Premiums** (Amber/Sky): Sum of policy premiums ($\sum \text{Policy Premiums}$).
+    2. **Goal Funded (Health & Life)** (Mint Green): Accumulated balance in `Health And Life Insurance` goal.
+    3. **Goal Target** (Cyan/Amber): Full target capacity (e.g. `₹60,000`).
   - **Funding Percentage Badge**:
-    $$\text{Funding \%} = \frac{\text{Goal Accumulated}}{\text{Total Annual Premiums}} \times 100 = 28.3\%$$
-    - Styled with emerald badge (`bg_badge_good`) if $$\ge 100\%$$, or amber badge (`bg_badge_amber`) if underfunded.
-  - **Progress Bar**: Horizontal visual progress bar comparing funded balance against total annual obligations.
-  - **Dynamic Remaining Deficit Note**:
-    - When underfunded: Displays exact shortage, e.g. *"₹38,503.72 remaining in goal to fully fund annual premiums"*.
-    - When fully funded ($$\ge 100\%$$): Displays confirmation *"Annual insurance premiums are 100% funded by your Health & Life Goal!"*.
+    $$\text{Funding \%} = \frac{\text{Goal Accumulated}}{\text{Total Annual Premiums}} \times 100$$
+    - Styled Mint if $\ge 100\%$, or Amber if underfunded.
+  - **Progress Bar**: High-contrast progress bar comparing funded balance against total annual obligations (`FluidProgressBar` on Windows).
+  - **Dynamic Remaining Deficit Note**: Shows exact remaining deficit or `"Annual insurance premiums are 100% funded by your Health & Life Goal!"`.
 
 ---
 
@@ -407,28 +410,31 @@ The custom calendar dialog (`CustomCalendarDialog.java` & `dialog_custom_calenda
 
 ---
 
-### Mutual Fund Transactions (Buy vs. Redeem)
+### Mutual Fund Transactions (`Amount` vs. `Actual Inv`) & Holdings Pipeline
 * **Buy / SIP**:
-  - Positive units.
-  - User enters Amount, NAV, and Units.
-  - Amount is written to `Actual Invested` (Column 10).
+  - Positive units; user enters Amount, NAV, and Units.
+  - Paid amount is written to **`Actual Invested`** (Column J / 10), while **`Invested / Redeemed Amount`** (Column I / 9) is computed by sheet formula (`ROUND(Units * NAV, 2)`), cleanly capturing minor stamp-duty differences (`Cost = Actual - Amount` in Column K).
 * **Redeem**:
-  - Negative units.
-  - Amount is left blank or computed via sheet formula.
+  - Negative units; `Actual Invested` is left blank (displays `—` in Windows `Actual Inv` column when empty), while `Amount` shows the redeemed proceeds (`-Units * NAV`).
+* **Strict Field Separation (`getMutualFundTransactions`)**:
+  - `androidscript.gs` returns `amount` strictly from Column I (`Invested / Redeemed Amount`) and `actualInvested` strictly from Column J (`Actual Invested`), plus `cost`.
+  - Both Windows (`Main.kt`) and Android (`MutualFundTransaction`) keep `Amount` = Column I and `Actual Inv` = Column J (`—` if zero/blank) without conflating the two.
+* **Holdings Aggregation & NAV Resolution (`processMutualFunds` & `applyXlookupFormula`)**:
+  - `applyXlookupFormula()` maps `All Nav` case-insensitively and preserves existing `Scheme Id` (Col B) and `Current NAV` (Col N) if a scheme is missing from `All Nav`.
+  - `doesHoldingMatchMfTx_()` normalizes numeric/string `Scheme Code`s, refuses cross-scheme matches when both sides have distinct non-empty codes, and falls back to `Scheme Name` only when a code is missing, while separating holdings by `Category`, `Sub-category`, `Savings Type`, and `Platform`.
+  - `processMutualFunds()` locates the `Processed` header (`Col Q / 17`) dynamically (never overwriting `Sync ID` in Col S), guards against floating-point dust (`holdingsToUpdate > 0.0001`), and preserves Row 2 `=MAP(...)` formulas even when Row 2 holdings are fully redeemed.
 * **Direct Add MF Transaction from Holdings with Locked Auto-Selection**:
-  - Each individual mutual fund item in the Holdings screen includes a direct `[＋ Add MF Tx]` action button alongside `[📜 Transactions]`.
-  - When invoked from a holding card, `AddMutualFundTransactionBottomSheet.newInstanceForHolding(holding)` auto-selects the Fund Scheme and Sub-Category (Savings Type), pre-fills the latest NAV, and **strictly locks** both inputs (disabled with touch rejection `setOnTouchListener((v, e) -> true)`).
-  - Displays a high-contrast amber banner: `🔒 Auto-selected Fund: [SchemeName] • Sub-Category: [SubCat] (Cannot be changed)`.
-  - Folio autocomplete suggestions dynamically filter to only folios previously used for that exact fund.
+  - Each holding card (Android) / toolbar (Windows) supports adding transactions pre-filled and locked to that fund's scheme & `Savings Type`, with folio autocomplete filtered to that scheme.
 
 ---
 
-### Sheet Formula Co-existence
-To prevent the mobile app from overwriting automated formulas in Google Sheets, specific columns are deliberately left blank in POST requests:
-* **Column 1 (`Scheme Name`)**: Left blank so Google Sheet's `=VLOOKUP(Scheme Id, ...)` dynamically resolves the name.
-* **Column 9 (`Invested / Redeemed Amount`)**: Left blank so sheet formulas (`=ROUND(Units * NAV, 2)`) calculate values.
-* **Column 14 (`Processed / Scanned Flag`)**: Kept clean so backend budget scripts set `Done`.
-* **Column 18 (`Scheme Code`)**: Sent for historical NAV sync lookups.
+### Sheet Row 2 `=MAP(...)` Formula Co-existence
+Several live sheets use Row 2 `=MAP(...)` array formulas that fail with `#REF!` if any data cell (or Row 2 itself) in a formula column is written via API. Both `androidscript.gs` writes and deletions explicitly skip formula columns:
+* **`Mutual Fund Transactions`**: Targeted writes touch only input columns (`B:H`, `J`, `L:N`, `R:T`), leaving Row 2 `=MAP(...)` columns **A (`Scheme Name`)**, **I (`Invested / Redeemed Amount`)**, **K (`Cost`)**, **O (`P&L`)**, and **P (`Days Invested`)** untouched; `Processed` is written strictly to **Q (`17`)**.
+* **`Mutual Investment Holdings`**: `writeMfHoldingValueColumns_()` writes only **B (`Scheme Code`)**, **D:F (`Category`, `Sub-category`, `Savings Type`)**, and **H:K (`Source`, `Units`, `Avg Buying Nav`, `Invested Value`)**, leaving **A (`Scheme Name`)**, **C (`Scheme Id`)**, **G (`Savings Catgory`)**, and **L:Q (`NAV` through `After tax Return Approx`)** `=MAP(...)` formulas untouched. When all holdings are exhausted, Row 2 is cleared selectively without deleting its formulas.
+* **`Transactions`**: `addTransaction` and `editTransaction` never overwrite formula columns **C (`Debit`)**, **D (`NET`)**, or **J (`Category`)**.
+* **`Goals` & `LIC AND TATA AIA`**: `updateGoal` skips **D (`Achived Till Date`)**; `addPolicy`/`updatePolicy` preserve **G (`Installment Remains`)** and **I (`Category`)** formulas.
+* **`Goals` Column Aliasing (`updateGoalsOccurredTillDate`)**: Resolves shorthand/misspelled `Contribution JSON` keys (`"catgory"`, `"category"`, `"savings category"` → `Savings Catgory`; `"savings type"`, `"type"` → `Savings Type`; with fallback from `"catgory"` to `Savings Type` when a value like `"Emergency Mutual Fund"` resides in Col F).
 
 ---
 
@@ -483,8 +489,8 @@ The **Expense Tracker** compares itemized spending and investments between the *
 
 ### App Branding & UX Modernization
 * **Visual Identity**:
-  - **Icon**: Stylized teal/cyan piggy bank with gold coin (`$`), bar chart graphic on body, and upward trending orange arrow inside a deep navy squircle (`#071727`).
-  - **Logo Wordmark**: `FinMngr` typography with custom color split (**F** in `#FFFFFF`, **in** in `#1BB5A6`, **Mngr** in `#F59E0B`) with subtitle **SMART WEALTH TRACKING**.
+  - **Modern Punch-Color App Icon**: Electric violet → cyan → emerald-mint upward growth ribbon & arrow with a warm amber-gold orb on a deep midnight-obsidian canvas (`#090E24`). Exported across all Android mipmaps (`mdpi`–`xxxhdpi`), adaptive foreground/background (`@color/ic_launcher_background`), header logo pill (`ic_finmngr_piggy.png`), and multi-resolution Windows `finmngr.ico` (`16`–`256` px) + `logo_finmngr.png` (`256×256` square squircle) + multi-size `Taskbar`/`JFrame` `iconImages`.
+  - **Logo Wordmark**: `FinMngr` typography with custom color split (**F** in `#FFFFFF`, **in** in `#1BB5A6`, **Mngr** in `#F59E0B`) + dynamic `BuildConfig.VERSION_NAME` (`v3.6`).
 * **Contextual Action Buttons (FAB Removal)**:
   - The floating action button (FAB) has been removed to maximize viewable screen space and avoid covering cards.
   - Contextual buttons are embedded cleanly in their respective screens:
@@ -505,7 +511,7 @@ FinMngr v3.5 upgrades the UI to a low-glare **Aurora Fintech** design system wit
 1. **Dark Aurora Palette (`values-night/colors.xml` / `ThemeColors.applyTheme(true)`):**
    - **Canvas & Cards:** Deep slate indigo canvas (`#111625`), elevated card surfaces (`#1A2236`), soft `1dp` category borders (`card_violet_border`, `card_emerald_border`, `card_sky_border`, `card_rose_border`, `card_amber_border`), and low-glare primary text (`#E5EAF3`).
    - **Gradient Card Drawables (`finance-android`):** [`bg_header_aurora.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_header_aurora.xml), [`bg_card_violet.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_violet.xml), [`bg_card_emerald.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_emerald.xml), [`bg_card_sky.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_sky.xml), [`bg_card_rose.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_rose.xml), and [`bg_card_amber.xml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-android/app/src/main/res/drawable/bg_card_amber.xml).
-   - **Windows Vector Icons ([`VectorIcons.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/VectorIcons.kt)):** Procedural `Graphics2D` icons replace emoji glyphs so navigation tabs, buttons, and theme toggles render crisply on any Windows DPI scaling.
+   - **Windows Vector Icons & UI Polish ([`VectorIcons.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/VectorIcons.kt), [`FluidComponents.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/FluidComponents.kt), [`DesktopUiHelpers.kt`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/DesktopUiHelpers.kt)):** Procedural `Graphics2D` icons replace emoji glyphs (`⚡`/`✓` tofu-free); `FluidProgressBar` adds luminance-aware label contrast and `Mint`/`Amber`/`Rose` budget status coloring; `styledTable()` right-aligns numeric/currency columns and center-aligns text/date/status columns across every table.
 
 2. **Light Aurora Palette (`values/colors.xml` / `ThemeColors.applyTheme(false)`):**
    - **Canvas & Cards:** Cool mist canvas (`#F2F4F8`), soft porcelain surfaces (`#FAFBFD`), muted pastel gradient stops, charcoal text (`#1E293B`), and soft pastel borders.
@@ -579,39 +585,39 @@ FinMngr replaces native unstyled OS-level toasts with a centralized floating HUD
 ```mermaid
 flowchart TD
     Core["finance-core (Pure-JVM Kotlin)
-FinanceCoreMath: 6th-to-5th Cycle, Goals, CC Due, Suggest"]
+FinanceCoreMath + SyncProtocol (UUID Sync IDs, Tombstones, batchPushAndPull)"]
 
-    subgraph AndroidApp["Android Client (finance-android v3.5)"]
+    subgraph AndroidApp["Android Client (finance-android v3.6)"]
         Auth["GoogleAuthManager + BiometricLockHelper"]
         UI_A["UI Layer (MainActivity, Fragments, BottomSheets, Widget)"]
-        Repo_A["FinanceRepository + OkHttpGasClient"]
+        Repo_A["FinanceRepository + OfflineSyncBridge + OkHttpGasClient"]
         Room["Room DB (Transactions + PendingMutationEntity) + WorkManager"]
-        Enc_A[("AES-256-GCM EncryptedCacheHelper")]
+        Enc_A[("AES-256-GCM EncryptedCacheHelper + pending_sync")]
         UI_A --> Repo_A
         Repo_A --> Enc_A
         Repo_A --> Room
         Auth --> UI_A
     end
 
-    subgraph WindowsApp["Windows Desktop Client (finance-windows v3.5)"]
-        UI_W["MainKt + DesktopForms + DesktopCharts + VectorIcons (FlatLaf + Coroutines)"]
-        Repo_W["DesktopRepository (OkHttp + Offline Queue)"]
+    subgraph WindowsApp["Windows Desktop Client (finance-windows v3.6)"]
+        UI_W["MainKt + DesktopForms + DesktopCharts + FluidComponents + VectorIcons"]
+        Repo_W["DesktopRepository (Local-First Batch Sync + Offline Queue)"]
         Enc_W[("AES-256-GCM cache.enc + pending_mutations.enc")]
         UI_W --> Repo_W
         Repo_W --> Enc_W
     end
 
     subgraph Backend["Google Cloud Backend"]
-        GAS["Google Apps Script (androidscript.gs)
-LockService | CacheService (85KB chunks) | DB_REVISION | API_SECRET"]
-        Sheet[("Google Sheets Database (12 Tabs)")]
+        GAS["Google Apps Script (androidscript.gs / Combined.gs)
+LockService | CacheService | ensureSheetSyncIds | DB_REVISION | API_SECRET"]
+        Sheet[("Google Sheets Database (Finance Report)")]
         GAS <-->|"SpreadsheetApp API + Flush"| Sheet
     end
 
     Core --> AndroidApp
     Core --> WindowsApp
-    Repo_A <-->|"HTTPS JSON (302 Redirect, ifRevision, Nonce)"| GAS
-    Repo_W <-->|"HTTPS JSON (302 Redirect, ifRevision, Nonce)"| GAS
+    Repo_A <-->|"HTTPS JSON (302 Redirect, batchPushAndPull, ifRevision)"| GAS
+    Repo_W <-->|"HTTPS JSON (302 Redirect, batchPushAndPull, ifRevision)"| GAS
 ```
 
 ---
@@ -623,39 +629,39 @@ sequenceDiagram
     autonumber
     actor User as User
     participant Client as Android / Windows Client
-    participant Queue as Offline Queue & Encrypted Cache
+    participant Queue as Local Cache & Pending Sync State
     participant GAS as Apps Script (androidscript.gs)
     participant Cache as ScriptCache & Properties
     participant GSheet as Google Sheets
 
-    User->>Client: Opens App / Presses Sync
-    Client->>Queue: Flush any pending offline mutations
-    Client->>GAS: GET ?action=all&ifRevision=rev&_t=...&_nonce=...
-    GAS->>Cache: Check DB_REVISION == ifRevision?
-    alt Unchanged Revision
-        Cache-->>GAS: Match
-        GAS-->>Client: 200 OK { status: "not_modified", revision }
-    else Changed or Forced
-        GAS->>Cache: Try chunked ScriptCache
-        opt Cache Miss
-            GAS->>GSheet: Read all 12 sheets
-            GSheet-->>GAS: Normalized JSON DTOs
-            GAS->>Cache: Write 85KB JSON chunks (300s TTL)
-        end
-        GAS-->>Client: 200 OK { status: "success", revision, data }
-        Client->>Queue: Save AES-256-GCM encrypted cache + revision
-    end
+    User->>Client: Adds / Edits / Deletes Transaction
+    Client->>Queue: Apply optimistic DB + stage dirtyTx/tombstone/rawAction (<10ms)
+    Client-->>User: Immediate UI update + "queued" badge
 
-    User->>Client: Adds or Edits Transaction
-    alt Offline (IOException)
-        Client->>Queue: Persist mutation encrypted locally
-        Client-->>User: "Saved offline — will auto-sync when online"
-    else Online
-        Client->>GAS: POST { action: "addTransaction" / "editTransaction", ... }
+    User->>Client: App Launch / Manual Sync (F5)
+    alt Pending Local Changes Exist
+        Client->>GAS: POST { action: "batchPushAndPull", dirtyTransactions, tombstones, rawActions, ifRevision }
         GAS->>GAS: LockService.getScriptLock().tryLock(30000)
-        GAS->>GSheet: Write row -> runCalculationScriptsAndFlush() -> bump DB_REVISION
-        GAS-->>Client: 200 OK { status: "success", revision, data }
-        Client->>Queue: Apply data & revision immediately (no second GET needed)
+        GAS->>GSheet: Apply tombstones bottom-up -> upserts by syncId -> rawActions -> ensureSheetSyncIds()
+        GAS->>GSheet: runCalculationScriptsAndFlush() -> bump DB_REVISION
+        GAS-->>Client: 200 OK { status: "success", revision, pushStats, data }
+        Client->>Queue: Clear pending queue, save encrypted cache & revision
+    else Queue Empty
+        Client->>GAS: GET ?action=all&ifRevision=rev&_t=...&_nonce=...
+        GAS->>Cache: Check DB_REVISION == ifRevision (unless force=1 / needsMfActualRefresh)
+        alt Unchanged Revision
+            Cache-->>GAS: Match
+            GAS-->>Client: 200 OK { status: "not_modified", revision }
+        else Changed or Forced
+            GAS->>Cache: Try chunked ScriptCache
+            opt Cache Miss
+                GAS->>GSheet: ensureSheetSyncIds() + Read sheets
+                GSheet-->>GAS: Normalized JSON DTOs
+                GAS->>Cache: Write 85KB JSON chunks (300s TTL)
+            end
+            GAS-->>Client: 200 OK { status: "success", revision, data }
+            Client->>Queue: Save AES-256-GCM encrypted cache + revision
+        end
     end
 ```
 
@@ -698,19 +704,19 @@ The Google Spreadsheet acts as the relational database across 12 specialized she
 
 | Sheet Name | Key Columns | Purpose |
 |---|---|---|
-| **Transactions** | Date, Credit, Debit, Net, Remainder, Sub Category, Type, Loans, Account, Category, Year, Month, Debit Without Sign, Tagged Credit Card (Col 14), Scanned / Processed Flag (Col 15) | General ledger of all income, expenses, and tagged credit card spends (15 columns; 100% dynamically resolved by header names via `findTransactionsColumnIndices`) |
+| **Transactions** | Date, Credit, Debit (`=MAP`), NET (`=MAP`), Remainder, Sub Category, Type, Loans, Account, Category (`=MAP`), Year, Month, Debit with out Sign, Tagged Credit Card, Is Effecting Unbilled Amount, Scanned For Budget Analisys, **Sync ID**, **Sync Updated At** | General ledger (`A:R`, 18 columns; dynamically resolved via `findTransactionsColumnIndices`) |
 | **Account Opening Balance** | Account Name, Opening Balance | Initial liquid account baseline for running balance calculations |
 | **Loans Opening Balance** | Loan Name, Opening Balance | Initial liability baseline for running balance calculations |
-| **Mutual Investment Holdings** | Scheme Name, Scheme Code, Scheme Id, Category, Sub-category, Savings Type, Units, Avg Buying NAV, Invested Value, NAV, Current Value, 1D Change | Current portfolio valuation and live NAV tracking |
-| **Mutual Fund Transactions** | Scheme Name, Scheme Id, Date, Fund Category, Fund Sub Category, Platform, Sub Category, Folio, Actual Invested, Units, NAV, Processed, Scheme Code | Detailed mutual fund transaction ledger (Buy/Redeem) |
-| **SIP Tracer** | Fund Name, Role in Architecture, This Month's SIP, This Month, Payment Status, Next SIP (Final), Next Month, Next Month's Payment Status, Linked Bank Account, Platform | Monthly SIP deployment roadmap and status |
+| **Mutual Investment Holdings** | Scheme Name (`=MAP`), Scheme Code, Scheme Id (`=MAP`), Category, Sub-category, Savings Type, Savings Catgory (`=MAP`), Source, Units, Avg Buying Nav, Invested Value, NAV..AfterTax (`L:Q =MAP`), Previous Value (`R`) | Current portfolio valuation & live AMFI NAV tracking (`A:R`, 18 columns; Row 2 `=MAP` preserved by `writeMfHoldingValueColumns_`) |
+| **Mutual Fund Transactions** | Scheme Name (`=MAP`), Scheme Id, Date, Fund Category, Fund Sub Category, Platform, Sub Category, Folio Number, Invested / Redeemed Amount (`=MAP`), Actual Invested, Cost (`=MAP`), Units, Buy NAV/Reedem NAV, Current NAV, P&L (`=MAP`), Days Invested (`=MAP`), Processed, Scheme Code, **Sync ID**, **Sync Updated At** | Detailed Buy/Redeem ledger (`A:T`, 20 columns; returns both `amount` and `actualInvested`) |
+| **SIP Tracer** | Fund Name, Role in Architecture, This Month's SIP, This Month, Payment Status, Next SIP (Final), Next Month, Next Month's Payment Status, Linked Bank Account, Platform, **Sync ID**, **Sync Updated At** | Monthly SIP deployment roadmap (`A:L`, 12 columns; full CRUD) |
 | **Current Account Balance** | Accounts, Current Balance | Liquid bank account balances |
 | **Current Loan OutStanding** | Loans, Current OutStanding, Interest Rate, IsDebt | Liabilities and debt tracking |
 | **Budget** | Year, Month, Month Number, BUDGET, Spend, Remainder, Can Spend Per Day, Investment | Budget limits and daily spending allowances |
 | **Category Tables** | Category Name, SubCategory | Category hierarchy definitions |
-| **Goals** | Goals Name, Goal Amount, Occured Till Date, Percentage Of saving To Put | Long-term savings goals (View Only in app) |
-| **LIC AND TATA AIA** | Policy Number, Birth Date, Amount, Last Paid, Due Date, Maturity Date (Last Date), Installment Remains (Formula), Sub Category, Category, Id, Password, Sum Assured, Status / Notes | Insurance policy master ledger (13 columns) |
-| **Credit Cards** | Card Name, Billed Amount, Unbilled Amount, Due Date, Last Paid, Status | Credit card statement bills, unbilled spends, and due tracking (6 columns) |
+| **Goals** | Goals Name, Goal Amount, Occured Till Date, Achived Till Date (`=MAP`), Contribution JSON, **Sync ID**, **Sync Updated At** | Dynamic multi-asset goals (`A:G`, 7 columns; full CRUD + `Contribution JSON` alias support) |
+| **LIC AND TATA AIA** | Policy Number, Birth Date, Amount, Last Paid, Due Date, Last Date (Maturity), Installment Remains (`=MAP`), Sub Category, Category (`=MAP`), Id, Password, Sum Assured, Status / Notes, **Sync ID**, **Sync Updated At** | Insurance policy master ledger (`A:O`, 15 columns) |
+| **Credit Cards** | Card Name, Due Date, Unbilled Amount, Billed Amount, Last Paid, Paid Status, **Sync ID**, **Sync Updated At** | Credit card statement bills, unbilled spends, and due tracking (`A:H`, 8 columns; dynamically resolved via `findCreditCardColumnIndices`) |
 
 ---
 
@@ -719,33 +725,35 @@ The Google Spreadsheet acts as the relational database across 12 specialized she
 ```text
 Finance-Manager/
 ├── .github/workflows/ci.yml              # GitHub Actions CI (Android unit+lint, Windows + finance-core check)
-├── CHANGELOG.md                          # Version-by-version release history (up to v3.5)
+├── CHANGELOG.md                          # Version-by-version release history (up to v3.6)
 ├── FinanceManager-Windows.bat            # Windows desktop quick launcher (dist binary or Gradle run)
-├── FinanceManager.apk                    # Ready-to-install Android debug APK (v3.5, 9.67 MB)
+├── FinanceManager.apk                    # Ready-to-install Android debug APK (v3.6, 10.52 MB)
 ├── README.md                             # System design, working methodology, build, run & debug guide
 ├── google-apps-script/
-│   └── androidscript.gs                  # Google Apps Script REST gateway (CacheService, LockService, editTransaction)
+│   └── androidscript.gs                  # Google Apps Script REST gateway (batchPushAndPull, CacheService, LockService)
 ├── finance-core/                         # Shared pure-JVM Kotlin domain module
 │   ├── build.gradle.kts
 │   └── src/
-│       ├── main/kotlin/com/samiy/financemanager/core/FinanceCoreMath.kt
+│       ├── main/kotlin/com/samiy/financemanager/core/
+│       │   ├── FinanceCoreMath.kt
+│       │   └── SyncProtocol.kt           # Shared UUID Sync ID, Tombstone & batchPushAndPull payload builder
 │       └── test/kotlin/com/samiy/financemanager/core/FinanceCoreMathTest.kt
 ├── finance-windows/                      # Native Windows Desktop App (FlatLaf + Coroutines + jpackage)
 │   ├── build.gradle.kts                  # Depends on :finance-core, OkHttp, Gson, FlatLaf, Coroutines
 │   ├── settings.gradle.kts
-│   ├── package-windows.ps1               # Automated test, installDist, jpackage EXE build & install script
+│   ├── package-windows.ps1               # Automated test, installDist, jpackage EXE build & icon cache refresh
 │   └── src/
 │       ├── main/kotlin/com/samiy/financemanager/desktop/
-│       │   ├── Main.kt                   # Main desktop window, navigation, tables & keyboard shortcuts
-│       │   ├── DesktopUiHelpers.kt       # ThemeColors (Dark/Light Aurora), WrapLayout, KPI/table builders
-│       │   ├── DesktopForms.kt           # Dynamic Debit/Credit tx modal, Add/Edit Tx, Smart Sub-Category
+│       │   ├── Main.kt                   # Main desktop window, Goal Financing, Insurance Mark Paid, shortcuts
+│       │   ├── DesktopUiHelpers.kt       # ThemeColors, right/center table alignment, KPI/table builders
+│       │   ├── DesktopForms.kt           # Dynamic Debit/Credit, Mark Policy Paid, Edit/Add forms
 │       │   ├── DesktopCharts.kt          # Graphics2D Cycle Bar, Trajectory & Holdings Growth charts
-│       │   ├── DesktopModels.kt          # Desktop DTOs delegating core math to FinanceCoreMath
-│       │   ├── DesktopRepository.kt      # OkHttp sync, ifRevision conditional sync, offline retry queue
+│       │   ├── DesktopModels.kt          # Desktop DTOs (Sync IDs, matured policy check, FinanceCoreMath)
+│       │   ├── DesktopRepository.kt      # Local-first batchPushAndPull, ifRevision, schema auto-refresh
 │       │   ├── DesktopSecurity.kt        # AES-256-GCM encryption (~/.financemanager/*.enc) & prefs
-│       │   ├── FluidComponents.kt        # Glassmorphic card panels & pill buttons
+│       │   ├── FluidComponents.kt        # FluidCardPanel, FluidPillButton, FluidProgressBar
 │       │   └── VectorIcons.kt            # DPI-crisp Graphics2D vector icons
-│       ├── main/resources/               # App icon (.ico / .png)
+│       ├── main/resources/               # Punch-color app icon (finmngr.ico multi-res, logo_finmngr.png)
 │       └── test/kotlin/com/samiy/financemanager/desktop/DesktopModelsTest.kt
 └── finance-android/                      # Native Android App (Kotlin + Java + KSP + Hilt + Room + WorkManager)
     ├── build.gradle.kts
@@ -754,7 +762,7 @@ Finance-Manager/
     ├── settings.gradle.kts               # Includes :app and :finance-core
     ├── gradlew / gradlew.bat
     └── app/
-        ├── build.gradle.kts              # compileSdk 34, targetSdk 34, minSdk 26, versionName "3.5" (vCode 24)
+        ├── build.gradle.kts              # compileSdk 34, targetSdk 34, minSdk 26, versionName "3.6" (vCode 25)
         ├── src/test/java/com/samiy/financemanager/
         │   ├── CalculationEngineGoalTest.java
         │   ├── FinanceDatabaseTest.java
@@ -782,13 +790,13 @@ Finance-Manager/
 
 | Component | Platform | Responsibility |
 |---|---|---|
-| `FinanceCoreMath` | Shared Core | Single source of truth for 6th–5th cycle boundaries, credit card due offsets, goal weighted asset totals, `Expense`/`Income`/`Do not Consider` validation, and smart sub-category suggestion. |
+| `FinanceCoreMath` / `SyncProtocol` | Shared Core | Single source of truth for 6th–5th cycle boundaries, credit card due offsets, goal weighted asset totals, `Expense`/`Income`/`Do not Consider` validation, smart sub-category suggestion, UUID `Sync ID` generation, and `batchPushAndPull` payload construction. |
 | `GoogleAuthManager` / `BiometricLockHelper` | Android | Enforces `AUTHORIZED_EMAIL` Google Sign-In + optional biometric prompt lock. |
-| `FinanceRepository` / `OkHttpGasClient` / `EncryptedCacheHelper` | Android | Executes `OkHttp` requests with `ifRevision` conditional sync, stores AES-256-GCM encrypted cache, mirrors to Room SQLite, and flushes `PendingMutationEntity` via `WorkManager`. |
-| `TransactionDetailsBottomSheet` / `AddTransactionBottomSheet` | Android | Inspects transaction rows and handles both creating and in-place editing (`newInstanceForEdit`) with smart sub-category matching. |
-| `Main.kt` / `DesktopUiHelpers.kt` / `DesktopForms.kt` | Windows | FlatLaf multi-tab desktop UI with `kotlinx-coroutines-swing`, keyboard shortcuts, dynamic Debit/Credit modals, Edit Transaction, and `DesktopCharts`. |
-| `DesktopRepository` / `DesktopSecurity` | Windows | Encrypts `~/.financemanager/cache.enc` & `pending_mutations.enc` with AES-256-GCM; queues offline writes (`OfflineQueuedException`) and syncs via `ifRevision`. |
-| `androidscript.gs` | Google Apps Script | `LockService` write mutex, 85 KB chunked `ScriptCache`, `DB_REVISION` change tracking, optional `API_SECRET`, and CRUD actions including `editTransaction`. |
+| `FinanceRepository` / `OfflineSyncBridge` / `EncryptedCacheHelper` | Android | Stages `<10ms` local-first CRUD, merges `dirtyTransactions` & `tombstones` via `batchPushAndPull`, stores AES-256-GCM cache, mirrors to Room SQLite, auto-syncs on launch, and flushes via `WorkManager`. |
+| `TransactionDetailsBottomSheet` / `AddTransactionBottomSheet` | Android | Inspects transaction rows and handles both creating and in-place editing (`newInstanceForEdit`) preserving `syncId` with smart sub-category matching. |
+| `Main.kt` / `DesktopUiHelpers.kt` / `DesktopForms.kt` / `FluidComponents.kt` | Windows | FlatLaf multi-tab desktop UI with `FluidProgressBar`, right/center-aligned tables, Health & Life Insurance Financing card, `Mark Paid` policy workflow, keyboard shortcuts, and `DesktopCharts`. |
+| `DesktopRepository` / `DesktopSecurity` | Windows | Encrypts `~/.financemanager/cache.enc` & `pending_mutations.enc` with AES-256-GCM; stages local-first CRUD, pushes `batchPushAndPull` with legacy fallback, and auto-refreshes schema on cache upgrade. |
+| `androidscript.gs` (`Combined.gs`) | Google Apps Script | `LockService` write mutex, 85 KB chunked `ScriptCache`, `ensureSheetSyncIds()`, `batchPushAndPull`, `DB_REVISION`, Row 2 `=MAP` formula preservation in `processMutualFunds()` / `addMutualFundTransaction`, `actualInvested` exposure, and Goal alias mapping. |
 
 ---
 
@@ -847,12 +855,12 @@ Update versions across **three places** before tagging a release:
        applicationId = "com.samiy.financemanager"
        minSdk = 26
        targetSdk = 34
-       versionCode = 24       // Increment by 1 for each release
-       versionName = "3.5"    // Semantic version string
+       versionCode = 25       // Increment by 1 for each release
+       versionName = "3.6"    // Semantic version string
    }
    ```
-2. **Windows Title (`finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/Main.kt`):** Update frame title / sidebar badge (`v3.5`).
-3. **Windows Packaging (`finance-windows/package-windows.ps1`):** Update `$Version = "3.5"`.
+2. **Windows Title (`finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/Main.kt`):** Update frame title / sidebar badge (`v3.6`).
+3. **Windows Packaging (`finance-windows/package-windows.ps1`):** Update `$Version = "3.6"`.
 
 ---
 
@@ -882,8 +890,8 @@ Update versions across **three places** before tagging a release:
 1. **How [`package-windows.ps1`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/package-windows.ps1) Builds & Installs `Finance Manager.exe`:**
    - Runs `.\finance-android\gradlew.bat -p finance-windows check installDist --no-daemon` (compiles `:finance-core`, compiles desktop Kotlin, runs JUnit tests, creates standalone JAR distribution in `finance-windows/build/install/FinanceManagerWindows/lib`).
    - Checks if `Finance Manager.exe` is currently open and stops it cleanly so runtime DLLs aren't file-locked.
-   - Runs JDK 17 `jpackage --type app-image --name "Finance Manager" --app-version "3.5" --icon finance-windows/src/main/resources/finmngr.ico ...` to generate a self-contained app image with a bundled minimal JVM runtime (no system JRE required to run!).
-   - Copies the packaged app to `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`.
+   - Runs JDK 17 `jpackage --type app-image --name "Finance Manager" --app-version "3.6" --icon finance-windows/src/main/resources/finmngr.ico ...` to generate a self-contained app image with a bundled minimal JVM runtime (no system JRE required to run!).
+   - Copies the packaged app to `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` and refreshes Start Menu shortcut & Windows Explorer icon cache (`ie4uinit.exe`).
 2. **Launching the Installed Desktop App:**
    - Double-click **`%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`** (or run `& "$env:LOCALAPPDATA\Programs\FinanceManagerApp\Finance Manager.exe"`).
    - Data and AES-256-GCM encryption keys live outside the install folder under `%USERPROFILE%\.financemanager\`, so reinstalling or upgrading preserves your cache, offline queue, and Light/Dark theme preference.
