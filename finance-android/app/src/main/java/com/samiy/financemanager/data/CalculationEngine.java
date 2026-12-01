@@ -141,27 +141,12 @@ public class CalculationEngine {
         }
 
         // Determine current date in Asia/Kolkata timezone (current cycle is always based on current date)
-        java.time.LocalDate todayIst = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        java.time.LocalDate todayIst = com.samiy.financemanager.core.FinanceCoreMath.currentIstDate();
         lastRecalculatedDayKey = todayIst.toString();
 
-        int currYear = todayIst.getYear();
-        int currMonth = todayIst.getMonthValue();
-        int currDay = todayIst.getDayOfMonth();
-
-        // Cycle rule: starts on 6th of month and ends on 5th of next month
-        int cMonth, cYear;
-        if (currDay >= 6) {
-            cMonth = currMonth;
-            cYear = currYear;
-        } else {
-            if (currMonth == 1) {
-                cMonth = 12;
-                cYear = currYear - 1;
-            } else {
-                cMonth = currMonth - 1;
-                cYear = currYear;
-            }
-        }
+        kotlin.Pair<Integer, Integer> cyc = com.samiy.financemanager.core.FinanceCoreMath.cycleForDate(todayIst);
+        int cYear = cyc.getFirst();
+        int cMonth = cyc.getSecond();
 
         int nextMonth = (cMonth == 12) ? 1 : cMonth + 1;
         int nextYear = (cMonth == 12) ? cYear + 1 : cYear;
@@ -172,9 +157,7 @@ public class CalculationEngine {
         String cycleStartStr = String.format(Locale.US, "06/%02d/%04d", cMonth, cYear);
         String cycleEndStr = String.format(Locale.US, "05/%02d/%04d", nextMonth, nextYear);
 
-        // Exact inclusive calendar-day count in IST (e.g. Dec 1 .. Dec 5 = 5 days, Dec 5 .. Dec 5 = 1 day)
-        java.time.LocalDate cycleEndLocal = java.time.LocalDate.of(nextYear, nextMonth, 5);
-        int daysLeft = (int) Math.max(1L, java.time.temporal.ChronoUnit.DAYS.between(todayIst, cycleEndLocal) + 1L);
+        int daysLeft = Math.max(1, com.samiy.financemanager.core.FinanceCoreMath.computeCycleDaysLeft(cYear, cMonth, todayIst));
 
         db.currentCycle.cycleYear = cYear;
         db.currentCycle.cycleMonthNumber = cMonth;

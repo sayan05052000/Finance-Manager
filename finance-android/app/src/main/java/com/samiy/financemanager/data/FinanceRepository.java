@@ -32,15 +32,6 @@ import com.samiy.financemanager.data.model.MutualFundTransaction;
 import com.samiy.financemanager.data.model.SipItem;
 import com.samiy.financemanager.data.model.Transaction;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -48,9 +39,11 @@ import java.util.TimeZone;
 import java.util.UUID;
 import com.samiy.financemanager.util.DateTimeHelper;
 
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import kotlinx.coroutines.flow.MutableStateFlow;
+import kotlinx.coroutines.flow.StateFlow;
+import kotlinx.coroutines.flow.StateFlowKt;
 
 public class FinanceRepository {
     private static final String TAG = "FinanceRepository";
@@ -124,6 +117,12 @@ public class FinanceRepository {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private FinanceDatabase database;
+    private final MutableStateFlow<FinanceDatabase> databaseStateFlow =
+            kotlinx.coroutines.flow.StateFlowKt.MutableStateFlow(null);
+
+    public StateFlow<FinanceDatabase> getDatabaseFlow() {
+        return databaseStateFlow;
+    }
 
     public interface DataCallback {
         void onLoaded(FinanceDatabase db);
@@ -166,27 +165,23 @@ public class FinanceRepository {
                 try {
                     database = gson.fromJson(cachedJson, FinanceDatabase.class);
                 } catch (Exception e) {
-                    Log.w(TAG, "Failed parsing encrypted cache, fallback to asset", e);
+                    Log.w(TAG, "Failed parsing encrypted cache", e);
                 }
             }
 
-            // Fallback to assets/finance-db.json if database is null or has no accounts
-            if (database == null || database.accounts == null || database.accounts.isEmpty()) {
-                try (InputStream is = context.getAssets().open("finance-db.json");
-                     BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                    database = gson.fromJson(reader, FinanceDatabase.class);
-                }
+            if (database == null) {
+                database = new FinanceDatabase();
             }
 
-            if (database != null) {
-                if (database.transactions != null) {
-                    java.util.Collections.sort(database.transactions, Transaction.DATE_DESC_COMPARATOR);
-                }
-                CalculationEngine.recalculate(database);
+            if (database.transactions != null) {
+                java.util.Collections.sort(database.transactions, Transaction.DATE_DESC_COMPARATOR);
             }
+            CalculationEngine.recalculate(database);
+            databaseStateFlow.setValue(database);
         } catch (Exception e) {
             Log.e(TAG, "Error loading local cache", e);
             database = new FinanceDatabase();
+            databaseStateFlow.setValue(database);
         }
     }
 
@@ -259,6 +254,7 @@ public class FinanceRepository {
     }
 
     private void notifySyncListeners() {
+        databaseStateFlow.setValue(this.database);
         mainHandler.post(() -> {
             for (SyncListener l : syncListeners) {
                 try {
@@ -301,6 +297,10 @@ public class FinanceRepository {
      * and notifies listeners.
      */
     private FinanceDatabase extractDatabaseFromResponse(String resultJson) throws Exception {
+        return extractDatabaseFromResponse(resultJson, 0);
+    }
+
+    private FinanceDatabase extractDatabaseFromResponse(String resultJson, int sinceYearRequested) throws Exception {
         if (resultJson == null || resultJson.trim().isEmpty()) return null;
         JsonObject root = JsonParser.parseString(resultJson).getAsJsonObject();
         String status = root.has("status") && !root.get("status").isJsonNull()
@@ -319,6 +319,17 @@ public class FinanceRepository {
             JsonObject dataObj = root.getAsJsonObject("data");
             FinanceDatabase freshDb = gson.fromJson(dataObj, FinanceDatabase.class);
             if (freshDb != null) {
+                boolean partialTx = sinceYearRequested > 1900 && root.has("meta") && root.get("meta").isJsonObject()
+                        && root.getAsJsonObject("meta").has("partialTransactions")
+                        && root.getAsJsonObject("meta").get("partialTransactions").getAsBoolean();
+                if (partialTx && this.database != null && this.database.transactions != null && freshDb.transactions != null) {
+                    freshDb.transactions = SyncProtocol.mergeSinceYearTransactions(
+                            this.database.transactions,
+                            freshDb.transactions,
+                            sinceYearRequested,
+                            Transaction::getResolvedYear
+                    );
+                }
                 return applyFreshDatabase(freshDb);
             }
         } else if ("error".equalsIgnoreCase(status)) {
@@ -368,14 +379,30 @@ public class FinanceRepository {
         }
         boolean effectiveForce = force || needsMfActualRefresh;
         knownRevision = (this.database != null && !effectiveForce) ? EncryptedCacheHelper.readDbRevision(context) : null;
+        int curYear = com.samiy.financemanager.core.FinanceCoreMath.currentIstDate().getYear();
+        boolean hasOlderArchive = false;
+        if (!effectiveForce && this.database != null && this.database.transactions != null) {
+            for (Transaction t : this.database.transactions) {
+                if (t != null && t.getResolvedYear() > 1900 && t.getResolvedYear() <= curYear - 2) {
+                    hasOlderArchive = true;
+                    break;
+                }
+            }
+        }
+        int sinceYear = (!effectiveForce && this.database != null)
+                ? SyncProtocol.computeIncrementalSinceYear(false, hasOlderArchive, curYear)
+                : 0;
         if (knownRevision != null && !knownRevision.isEmpty()) {
             url += "&ifRevision=" + java.net.URLEncoder.encode(knownRevision, "UTF-8");
         } else if (effectiveForce) {
             url += "&force=1";
         }
+        if (sinceYear > 1900) {
+            url += "&sinceYear=" + sinceYear;
+        }
 
         String resultJson = executeHttpGetWithRedirect(url);
-        FinanceDatabase parsed = extractDatabaseFromResponse(resultJson);
+        FinanceDatabase parsed = extractDatabaseFromResponse(resultJson, sinceYear);
         return parsed != null ? parsed : this.database;
     }
 
@@ -573,86 +600,23 @@ public class FinanceRepository {
     }
 
     public void updateEntityBalance(String entityName, double delta) {
-        updateEntityBalance(this.database, entityName, delta);
+        OptimisticDatabaseMutator.updateEntityBalance(this.database, entityName, delta);
     }
 
     public void updateEntityBalance(FinanceDatabase targetDb, String entityName, double delta) {
-        if (targetDb == null || entityName == null || entityName.trim().isEmpty() || delta == 0) return;
-        String name = entityName.trim();
-        if (targetDb.accounts != null) {
-            for (Account a : targetDb.accounts) {
-                if (a != null && a.name != null && a.name.trim().equalsIgnoreCase(name)) {
-                    a.currentBalance = Math.round((a.currentBalance + delta) * 100.0) / 100.0;
-                    return;
-                }
-            }
-        }
-        if (targetDb.loans != null) {
-            for (Loan l : targetDb.loans) {
-                if (l != null && l.name != null && l.name.trim().equalsIgnoreCase(name)) {
-                    l.outstanding = Math.round((l.outstanding + delta) * 100.0) / 100.0;
-                    return;
-                }
-            }
-        }
+        OptimisticDatabaseMutator.updateEntityBalance(targetDb, entityName, delta);
     }
 
     private double computeTransactionNet(Transaction tx) {
-        if (tx == null) return 0.0;
-        return (tx.credit > 0 ? tx.credit : 0) +
-                (tx.debit != 0 ? tx.debit : (tx.debitWithoutSign > 0 ? -tx.debitWithoutSign : 0));
+        return OptimisticDatabaseMutator.computeTransactionNet(tx);
     }
 
     private String resolveTransactionEntity(Transaction tx) {
-        if (tx == null) return "";
-        if (tx.account != null && !tx.account.trim().isEmpty()) return tx.account.trim();
-        return tx.loans != null ? tx.loans.trim() : "";
+        return OptimisticDatabaseMutator.resolveTransactionEntity(tx);
     }
 
     private JsonObject buildBatchTransactionJson(Transaction tx, String op) {
-        JsonObject txObj = new JsonObject();
-        txObj.addProperty("op", op);
-        if (tx.id != 0) txObj.addProperty("id", tx.id);
-        txObj.addProperty("syncId", tx.syncId != null ? tx.syncId : "");
-        txObj.addProperty("syncUpdatedAt", tx.syncUpdatedAt != null ? tx.syncUpdatedAt : "");
-        txObj.addProperty("date", tx.date != null ? tx.date : "");
-        if (tx.credit != 0) txObj.addProperty("credit", tx.credit);
-        else if ("edit".equals(op)) txObj.addProperty("credit", 0);
-        else txObj.addProperty("credit", "");
-
-        if (tx.debitWithoutSign != 0) txObj.addProperty("debitWithoutSign", tx.debitWithoutSign);
-        else if ("edit".equals(op)) txObj.addProperty("debitWithoutSign", 0);
-        else txObj.addProperty("debitWithoutSign", "");
-
-        if (tx.debit != 0) txObj.addProperty("debit", tx.debit);
-        else if (tx.debitWithoutSign != 0) txObj.addProperty("debit", -Math.abs(tx.debitWithoutSign));
-        else if ("edit".equals(op)) txObj.addProperty("debit", 0);
-        else txObj.addProperty("debit", "");
-
-        if (tx.net != 0) txObj.addProperty("net", tx.net);
-        else if ("edit".equals(op)) txObj.addProperty("net", 0);
-        else txObj.addProperty("net", "");
-
-        if (tx.remainder != 0) txObj.addProperty("remainder", tx.remainder);
-        else if (!"edit".equals(op)) txObj.addProperty("remainder", "");
-
-        txObj.addProperty("type", tx.type != null ? tx.type : "");
-        txObj.addProperty("category", "");
-        txObj.addProperty("subCategory", tx.subCategory != null ? tx.subCategory : "");
-        txObj.addProperty("account", tx.account != null ? tx.account : "");
-        txObj.addProperty("loans", tx.loans != null ? tx.loans : "");
-        txObj.addProperty("year", tx.year);
-        txObj.addProperty("month", tx.month);
-        if (tx.taggedCreditCard != null && !tx.taggedCreditCard.trim().isEmpty()) {
-            txObj.addProperty("taggedCreditCard", tx.taggedCreditCard.trim());
-        } else if ("edit".equals(op)) {
-            txObj.addProperty("taggedCreditCard", "");
-        }
-        txObj.addProperty("isEffectingUnbilled", tx.isOffsetUnbilled());
-        if (tx.ccOffsetTarget != null && !tx.ccOffsetTarget.trim().isEmpty()) {
-            txObj.addProperty("ccOffsetTarget", tx.ccOffsetTarget.trim());
-        }
-        return txObj;
+        return OptimisticDatabaseMutator.buildBatchTransactionJson(tx, op);
     }
 
     private void commitLocalTransactionState(FinanceDatabase targetDb) {
@@ -1233,98 +1197,8 @@ public class FinanceRepository {
         });
     }
 
-    private Holding findMatchingHoldingForMfTx(FinanceDatabase currentDb, MutualFundTransaction mfTx) {
-        if (currentDb == null || currentDb.holdings == null || mfTx == null) return null;
-        String tCode = mfTx.schemeCode != null ? mfTx.schemeCode.trim() : "";
-        String tId = mfTx.schemeId != null ? mfTx.schemeId.trim() : "";
-        String tName = mfTx.schemeName != null ? mfTx.schemeName.trim() : "";
-        String tSavings = mfTx.subCategory != null ? mfTx.subCategory.trim() : "";
-        String tPlatform = mfTx.platform != null ? mfTx.platform.trim() : "";
-
-        // Prefer exact scheme + savingsType + platform match (handles same scheme across Family/Emergency buckets)
-        for (Holding h : currentDb.holdings) {
-            if (h == null) continue;
-            boolean schemeMatch = (!tCode.isEmpty() && h.schemeCode != null && tCode.equalsIgnoreCase(h.schemeCode.trim()))
-                    || (!tId.isEmpty() && h.schemeId != null && tId.equalsIgnoreCase(h.schemeId.trim()))
-                    || (!tName.isEmpty() && h.schemeName != null && tName.equalsIgnoreCase(h.schemeName.trim()));
-            if (!schemeMatch) continue;
-            boolean bucketMatch = tSavings.isEmpty() || h.savingsType == null || h.savingsType.trim().isEmpty()
-                    || tSavings.equalsIgnoreCase(h.savingsType.trim());
-            boolean platMatch = tPlatform.isEmpty() || h.source == null || h.source.trim().isEmpty()
-                    || tPlatform.equalsIgnoreCase(h.source.trim());
-            if (bucketMatch && platMatch) return h;
-        }
-        // Fallback match by scheme only
-        for (Holding h : currentDb.holdings) {
-            if (h == null) continue;
-            if ((!tCode.isEmpty() && h.schemeCode != null && tCode.equalsIgnoreCase(h.schemeCode.trim()))
-                    || (!tId.isEmpty() && h.schemeId != null && tId.equalsIgnoreCase(h.schemeId.trim()))
-                    || (!tName.isEmpty() && h.schemeName != null && tName.equalsIgnoreCase(h.schemeName.trim()))) {
-                return h;
-            }
-        }
-        return null;
-    }
-
     private void applyMfTxEffectToHoldings(FinanceDatabase currentDb, MutualFundTransaction mfTx, boolean reverse) {
-        if (currentDb == null || mfTx == null) return;
-        if (currentDb.holdings == null) {
-            currentDb.holdings = new java.util.ArrayList<>();
-        }
-        double deltaUnits = reverse ? -mfTx.units : mfTx.units;
-        if (Math.abs(deltaUnits) <= 0.00001) return;
-
-        double txCost = mfTx.actualInvested > 0
-                ? mfTx.actualInvested
-                : (mfTx.amount != 0 ? Math.abs(mfTx.amount) : (Math.abs(mfTx.units) * mfTx.nav));
-        Holding matchedHolding = findMatchingHoldingForMfTx(currentDb, mfTx);
-
-        if (matchedHolding != null) {
-            double prevUnits = matchedHolding.units;
-            double newUnits = prevUnits + deltaUnits;
-            if (newUnits <= 0.0001) {
-                currentDb.holdings.remove(matchedHolding);
-                return;
-            }
-            if (deltaUnits < 0) {
-                if (!reverse) {
-                    double ratio = prevUnits > 0 ? (newUnits / prevUnits) : 1.0;
-                    matchedHolding.investedValue = Math.max(0.0, matchedHolding.investedValue * ratio);
-                } else {
-                    matchedHolding.investedValue = Math.max(0.0, matchedHolding.investedValue - txCost);
-                }
-            } else {
-                if (!reverse) {
-                    matchedHolding.investedValue += txCost;
-                } else {
-                    double restoreNav = matchedHolding.avgBuyingNav > 0 ? matchedHolding.avgBuyingNav : mfTx.nav;
-                    matchedHolding.investedValue += Math.abs(deltaUnits) * restoreNav;
-                }
-            }
-            matchedHolding.units = newUnits;
-            matchedHolding.avgBuyingNav = newUnits > 0 ? (matchedHolding.investedValue / newUnits) : matchedHolding.avgBuyingNav;
-            double unitPrice = matchedHolding.nav > 0 ? matchedHolding.nav : mfTx.nav;
-            if (unitPrice > 0) matchedHolding.currentValue = newUnits * unitPrice;
-            matchedHolding.returns = matchedHolding.currentValue - matchedHolding.investedValue;
-            matchedHolding.absReturn = matchedHolding.investedValue > 0 ? (matchedHolding.returns / matchedHolding.investedValue) * 100.0 : 0.0;
-        } else if (deltaUnits > 0.0001) {
-            Holding h = new Holding();
-            h.schemeName = mfTx.schemeName != null ? mfTx.schemeName : "";
-            h.schemeCode = mfTx.schemeCode != null ? mfTx.schemeCode : "";
-            h.schemeId = mfTx.schemeId != null ? mfTx.schemeId : "";
-            h.category = mfTx.fundCategory != null ? mfTx.fundCategory : "Equity";
-            h.subCategory = mfTx.fundSubCategory != null ? mfTx.fundSubCategory : "Small Cap";
-            h.savingsType = mfTx.subCategory != null ? mfTx.subCategory : "Mutual Fund";
-            h.source = mfTx.platform != null ? mfTx.platform : "Groww";
-            h.units = deltaUnits;
-            h.nav = mfTx.nav;
-            h.avgBuyingNav = mfTx.nav > 0 ? mfTx.nav : (txCost > 0 ? (txCost / deltaUnits) : 0.0);
-            h.investedValue = (!reverse && txCost > 0) ? txCost : (h.avgBuyingNav * deltaUnits);
-            h.currentValue = mfTx.nav > 0 ? (deltaUnits * mfTx.nav) : h.investedValue;
-            h.returns = h.currentValue - h.investedValue;
-            h.absReturn = h.investedValue > 0 ? (h.returns / h.investedValue) * 100.0 : 0.0;
-            currentDb.holdings.add(h);
-        }
+        OptimisticDatabaseMutator.applyMfTxEffectToHoldings(currentDb, mfTx, reverse);
     }
 
     public void addMutualFundTransaction(MutualFundTransaction mfTx, DataCallback callback) {
@@ -1341,7 +1215,7 @@ public class FinanceRepository {
                     return "Transaction date is required";
                 }
                 if (mfTx.units < 0) {
-                    Holding h = findMatchingHoldingForMfTx(currentDb, mfTx);
+                    Holding h = OptimisticDatabaseMutator.findMatchingHoldingForMfTx(currentDb, mfTx);
                     if (h != null && h.units < Math.abs(mfTx.units) - 0.0001) {
                         return "Insufficient units to redeem: holding has " + h.units + " units, cannot redeem " + Math.abs(mfTx.units);
                     }
@@ -1968,129 +1842,15 @@ public class FinanceRepository {
     }
 
     private void mergeRecentLocalTransactions(FinanceDatabase oldDb, FinanceDatabase newDb) {
-        if (oldDb == null || oldDb.transactions == null || newDb == null || newDb.transactions == null) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        boolean hasBatchPending = OfflineSyncBridge.hasBatchPending(context);
-        for (Transaction oldTx : oldDb.transactions) {
-            boolean isRecentLocal = (oldTx.id > 1000000000000L && (now - oldTx.id) < 180000) ||
-                    (hasBatchPending && (oldTx.id < 0 || SyncProtocol.SYNC_STATE_DIRTY.equalsIgnoreCase(oldTx.syncState)));
-            if (isRecentLocal) {
-                boolean foundInNew = false;
-                for (Transaction newTx : newDb.transactions) {
-                    if (isSameTransaction(oldTx, newTx)) {
-                        foundInNew = true;
-                        if (newTx.net == 0 && oldTx.net != 0) {
-                            newTx.net = oldTx.net;
-                        }
-                        if (newTx.remainder == 0 && oldTx.remainder != 0) {
-                            newTx.remainder = oldTx.remainder;
-                        }
-                        if ((newTx.taggedCreditCard == null || newTx.taggedCreditCard.trim().isEmpty()) &&
-                                oldTx.taggedCreditCard != null && !oldTx.taggedCreditCard.trim().isEmpty()) {
-                            newTx.taggedCreditCard = oldTx.taggedCreditCard;
-                        }
-                        break;
-                    }
-                }
-                if (!foundInNew) {
-                    newDb.transactions.add(0, oldTx);
-                }
-            }
-        }
-    }
-
-    private boolean isSameTransaction(Transaction a, Transaction b) {
-        if (a == null || b == null) return false;
-        if (SyncProtocol.isValidSyncId(a.syncId) && SyncProtocol.isValidSyncId(b.syncId)
-                && a.syncId.equalsIgnoreCase(b.syncId)) {
-            return true;
-        }
-        boolean sameDate = isSameString(a.date, b.date);
-        boolean sameCredit = Math.abs(a.credit - b.credit) < 0.01;
-        double aDebit = a.debit != 0 ? a.debit : (a.debitWithoutSign > 0 ? -a.debitWithoutSign : 0);
-        double bDebit = b.debit != 0 ? b.debit : (b.debitWithoutSign > 0 ? -b.debitWithoutSign : 0);
-        boolean sameDebit = Math.abs(aDebit - bDebit) < 0.01;
-        boolean sameSubCat = isSameString(a.subCategory, b.subCategory);
-        boolean sameAccount = isSameString(a.account, b.account);
-        boolean sameLoans = isSameString(a.loans, b.loans);
-        return sameDate && sameCredit && sameDebit && sameSubCat && sameAccount && sameLoans;
-    }
-
-    private boolean isSameString(String s1, String s2) {
-        String str1 = s1 != null ? s1.trim() : "";
-        String str2 = s2 != null ? s2.trim() : "";
-        return str1.equalsIgnoreCase(str2);
+        OptimisticDatabaseMutator.mergeRecentLocalTransactions(context, oldDb, newDb);
     }
 
     private void applyCreditCardTransactionEffect(FinanceDatabase db, String cardName, Transaction tx) {
-        if (db == null || db.creditCards == null || cardName == null || tx == null) return;
-        for (CreditCard card : db.creditCards) {
-            if (card != null && card.cardName != null && card.cardName.trim().equalsIgnoreCase(cardName.trim())) {
-                boolean offsetUnbilled = tx.isOffsetUnbilled();
-                if (offsetUnbilled) {
-                    double delta = 0.0;
-                    if (tx.debitWithoutSign > 0) delta += tx.debitWithoutSign;
-                    else if (tx.debit < 0) delta += Math.abs(tx.debit);
-                    if (tx.credit > 0) delta -= tx.credit;
-                    if (delta == 0 && tx.net != 0) {
-                        delta = -tx.net;
-                    }
-                    double newUnbilled = card.unbilledAmount + delta;
-                    if (card.unbilledAmount >= 0 && newUnbilled < 0) newUnbilled = 0;
-                    card.unbilledAmount = Math.round(newUnbilled * 100.0) / 100.0;
-                } else {
-                    // Offset Billed Amount
-                    double creditAmount = tx.credit > 0 ? tx.credit : (tx.net > 0 ? tx.net : 0);
-                    double newBilled = card.billedAmount - creditAmount;
-                    if (newBilled <= 0 || Math.abs(creditAmount - card.billedAmount) < 0.01) {
-                        card.billedAmount = 0.0;
-                        card.dueDate = DateTimeHelper.advanceDateByOneMonth(card.dueDate);
-                        SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", Locale.US);
-                        sdf.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));
-                        card.lastPaid = sdf.format(new Date());
-                        card.status = "Paid";
-                    } else {
-                        card.billedAmount = Math.round(newBilled * 100.0) / 100.0;
-                        card.status = "Unpaid";
-                    }
-                }
-                break;
-            }
-        }
+        OptimisticDatabaseMutator.applyCreditCardTransactionEffect(db, cardName, tx);
     }
 
     private void revertCreditCardTransactionEffect(FinanceDatabase db, String cardName, Transaction tx) {
-        if (db == null || db.creditCards == null || cardName == null || tx == null) return;
-        for (CreditCard card : db.creditCards) {
-            if (card != null && card.cardName != null && card.cardName.trim().equalsIgnoreCase(cardName.trim())) {
-                boolean offsetUnbilled = tx.isOffsetUnbilled();
-                if (offsetUnbilled) {
-                    double delta = 0.0;
-                    if (tx.debitWithoutSign > 0) delta += tx.debitWithoutSign;
-                    else if (tx.debit < 0) delta += Math.abs(tx.debit);
-                    if (tx.credit > 0) delta -= tx.credit;
-                    if (delta == 0 && tx.net != 0) {
-                        delta = -tx.net;
-                    }
-                    double newUnbilled = card.unbilledAmount - delta;
-                    if (newUnbilled < 0) newUnbilled = 0;
-                    card.unbilledAmount = Math.round(newUnbilled * 100.0) / 100.0;
-                } else {
-                    // Reversing effect on Billed Amount
-                    double creditAmount = tx.credit > 0 ? tx.credit : (tx.net > 0 ? tx.net : 0);
-                    double newBilled = card.billedAmount + creditAmount;
-                    boolean wasPaid = (card.billedAmount == 0 || "Paid".equalsIgnoreCase(card.status));
-                    card.billedAmount = Math.round(newBilled * 100.0) / 100.0;
-                    if (wasPaid) {
-                        card.dueDate = DateTimeHelper.rollbackDateByOneMonth(card.dueDate);
-                        card.status = "Unpaid";
-                    }
-                }
-                break;
-            }
-        }
+        OptimisticDatabaseMutator.revertCreditCardTransactionEffect(db, cardName, tx);
     }
 
     private String executeHttpGetWithRedirect(String urlStr) throws Exception {

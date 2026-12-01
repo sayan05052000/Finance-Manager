@@ -1,10 +1,14 @@
 package com.samiy.financemanager.data.remote
 
+import com.google.gson.JsonParser
+import com.samiy.financemanager.BuildConfig
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
 /**
@@ -29,17 +33,37 @@ object OkHttpGasClient {
 
     private val JSON_MEDIA = "application/json; charset=UTF-8".toMediaType()
 
+    private fun appendSecretQuery(url: String): String {
+        val secret = BuildConfig.GAS_API_SECRET.trim()
+        if (secret.isEmpty() || url.contains("apiSecret=")) return url
+        val sep = if (url.contains("?")) "&" else "?"
+        return "${url}${sep}apiSecret=${URLEncoder.encode(secret, StandardCharsets.UTF_8.name())}"
+    }
+
+    private fun appendSecretBody(jsonBody: String): String {
+        val secret = BuildConfig.GAS_API_SECRET.trim()
+        if (secret.isEmpty()) return jsonBody
+        return try {
+            val obj = JsonParser.parseString(jsonBody).asJsonObject
+            if (!obj.has("apiSecret")) {
+                obj.addProperty("apiSecret", secret)
+            }
+            obj.toString()
+        } catch (_: Exception) {
+            jsonBody
+        }
+    }
+
     @JvmStatic
     @Throws(IOException::class)
     fun get(url: String): String {
-        val req = Request.Builder()
-            .url(url)
+        val reqBuilder = Request.Builder()
+            .url(appendSecretQuery(url))
             .header("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate")
             .header("Pragma", "no-cache")
             .header("Expires", "0")
             .get()
-            .build()
-        client.newCall(req).execute().use { resp ->
+        client.newCall(reqBuilder.build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")
             return resp.body?.string() ?: ""
         }
@@ -53,7 +77,7 @@ object OkHttpGasClient {
             .header("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate")
             .header("Pragma", "no-cache")
             .header("Expires", "0")
-            .post(jsonBody.toRequestBody(JSON_MEDIA))
+            .post(appendSecretBody(jsonBody).toRequestBody(JSON_MEDIA))
             .build()
         postClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")

@@ -22,6 +22,19 @@ object DesktopSecurity {
     private val legacyPlainFile = File(appDir, "cache.json")
     private val encQueueFile = File(appDir, "pending_mutations.enc")
     private val prefsFile = File(appDir, "prefs.properties")
+    private val configFile = File(appDir, "config.properties")
+
+    fun readConfigProperty(key: String, default: String = ""): String {
+        System.getProperty("finmngr.$key")?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        if (configFile.exists()) {
+            try {
+                val p = Properties()
+                configFile.inputStream().use { p.load(it) }
+                p.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+            } catch (_: Exception) {}
+        }
+        return loadProps().getProperty(key)?.trim()?.takeIf { it.isNotEmpty() } ?: default
+    }
 
     private fun getOrCreateKey(): SecretKey {
         appDir.mkdirs()

@@ -2,12 +2,12 @@ package com.samiy.financemanager.desktop
 
 import com.formdev.flatlaf.FlatDarkLaf
 import com.formdev.flatlaf.FlatLightLaf
+import com.samiy.financemanager.core.FinanceCoreMath
 import java.awt.*
 import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
 import java.awt.event.KeyAdapter
 import java.awt.event.KeyEvent
-import java.text.NumberFormat
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.*
@@ -309,22 +309,9 @@ object DesktopUiHelpers {
         return card
     }
 
-    fun fmtInrCompact(amount: Double): String {
-        val nf = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
-        val neg = amount < -0.004
-        val raw = nf.format(kotlin.math.abs(amount))
-            .replace("INR", "₹")
-            .replace("\u00A0", "")
-            .trim()
-            .replace(Regex("\\.00$"), "")
-        return if (neg) "-$raw" else raw
-    }
+    fun fmtInrCompact(amount: Double): String = FinanceCoreMath.formatInrCompact(amount)
 
-    fun fmtUnitsCompact(units: Double): String {
-        if (kotlin.math.abs(units) < 0.0001) return ""
-        val formatted = String.format(Locale.US, "%.2f", units).trimEnd('0').trimEnd('.')
-        return "${formatted}u"
-    }
+    fun fmtUnitsCompact(units: Double): String = FinanceCoreMath.formatUnitsCompact(units)
 
     fun stringOptions(items: Iterable<String>): List<SelectOption> =
         items.distinct().map { SelectOption(it, it) }

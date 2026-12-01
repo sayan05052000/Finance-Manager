@@ -9,7 +9,7 @@ A cross-platform, offline-capable wealth management suite comprising a native **
 - **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, Gson) domain math & `SyncProtocol` shared across Android & Windows
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`9.52 MB`, debug signed)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.5 MB`, debug signed)
 - **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`
 
 > [!TIP]
@@ -140,8 +140,9 @@ Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies and m
 3. **Server-Side Chunked `CacheService`, Write Lock & Encrypted Persistence:**
    - `doPost(e)` acquires `LockService.getScriptLock().tryLock(30000)` to serialize concurrent Android & Windows writes.
    - `action=all` reads/writes 85 KB chunked JSON into `ScriptCache` (300s TTL) keyed by `DB_REVISION`.
-   - **Android (`OfflineSyncBridge.kt` + `Room` + `WorkManager` + `EncryptedCacheHelper.kt`):** Local DB cache (`finance_cache.enc.json`) and pending sync JSON are encrypted via Android Keystore AES-256-GCM and flushed automatically via `WorkManager` or launch/manual sync.
-   - **Windows (`DesktopSecurity.kt` + `DesktopRepository.kt`):** Local cache (`~/.financemanager/cache.enc`) and staged sync queue (`~/.financemanager/pending_mutations.enc`) are encrypted with AES-256-GCM (`~/.financemanager/.key`).
+   - **Queue Inspector Drawer (`Show Queue` / `Queue (N)`):** Tapping the queued badge in Android `MainActivity` or Windows `Main.kt` opens a modal listing every staged local Add/Edit/Delete/MF/SIP/Policy/Card/Goal item (`SyncProtocol.describePendingState`), allowing per-item **Discard**, **Clear All**, or **Sync Now**.
+   - **Android (`OfflineSyncBridge.kt` + `Room` + `WorkManager` + `EncryptedCacheHelper.kt`):** Local DB cache (`finance_cache.enc.json`) and pending sync JSON are encrypted directly with Android Keystore `KeyGenParameterSpec` AES-256-GCM (`FMGCM1` format) without deprecated Jetpack `security-crypto`, and optional `GAS_API_SECRET` (`local.properties`) attaches `apiSecret` to requests.
+   - **Windows (`DesktopSecurity.kt` + `DesktopRepository.kt`):** Local cache (`~/.financemanager/cache.enc`) and staged sync queue (`~/.financemanager/pending_mutations.enc`) are encrypted with AES-256-GCM (`~/.financemanager/.key`), reading optional overrides (`gasUrl`, `apiSecret`) from env vars, JVM `-Dfinmngr.*`, or `~/.financemanager/config.properties`.
 
 ---
 

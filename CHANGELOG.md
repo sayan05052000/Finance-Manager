@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [v3.6] - 2026-12-01
 
 ### Added & Enhanced (2026-12-01)
+- **Architecture Cleanup, Gzip `ScriptCache` & Client `sinceYear` Fast Sync (`OptimisticDatabaseMutator`, `FinanceCoreMath`, `SyncProtocol`, `androidscript.gs`, `clasp-deploy.ps1`)**:
+  - Removed plaintext `1.12 MB` `assets/finance-db.json` seed snapshot and dead `Retrofit`/`GasApiService` dependencies, updated `AppModule.kt` to provide `OkHttpGasClient` and `FinanceRepository`, extracted `OptimisticDatabaseMutator.kt` (~250 lines out of `FinanceRepository.java`), exposed reactive `databaseStateFlow` (`StateFlow<FinanceDatabase>`) wired into `LedgerViewModel.kt`, and reduced `FinanceManager.apk` to `8.5 MB`.
+  - Unified `computeMfHoldingDelta` and `computeCycleDaysLeft` into `:finance-core` (`FinanceCoreMath.kt`) across Android and Windows.
+  - Upgraded Google Apps Script `ScriptCache` serialization with `GZIP:` compression (`Utilities.gzip`), added client `sinceYear` incremental archival merging (`SyncProtocol.mergeSinceYearTransactions`), added `google-apps-script/clasp-deploy.ps1` + `.clasp.json.example`, and added Node `vm.Script` GAS syntax checking to `.github/workflows/ci.yml`.
+- **Queue Inspector & Discard Drawer (`SyncProtocol`, `OfflineSyncBridge`, `FinMngrDialog`, `MainActivity`, `DesktopRepository`, `Main.kt`)**:
+  - Added `QueuedMutationItem`, `SyncProtocol.describePendingState`, and `SyncProtocol.removeQueuedItem` in `:finance-core`.
+  - Tapping the header `⬆N queued` cycle pill on Android or `Queue (N)` pill on Windows opens an interactive **Queued Local Changes** modal with per-item **Discard**, **Clear All**, and **Sync Now** controls.
+- **Shared Core Formatters & Goal Allocation Deduplication (`FinanceCoreMath`, `AllocationSourceAdapter`)**:
+  - Consolidated `formatInrCompact`, `formatUnitsCompact`, `formatBankAccountLabel`, `formatCreditCardLabel`, and `formatHoldingLabel` into `FinanceCoreMath.kt` (consumed by both Android `SearchablePickerHelper` and Windows `DesktopUiHelpers`).
+  - Consolidated duplicate Goal allocation option builders out of `AddGoalBottomSheet` & `EditGoalBottomSheet` into `AllocationSourceAdapter.buildAccountAllocationOptions` / `buildMfAllocationOptions`.
+- **Debounced Search, One-Tap Filter Reset, Windows Holdings Search & Picker Auto-Focus**:
+  - Debounced (`120 ms`) Ledger search on both Android (`LedgerFragment`) and Windows (`Main.kt`), added **`↺ Reset`** / **`Reset`** filter buttons on both platforms, added **`txtHoldingsSearch`** on Windows Holdings, and enabled auto-focus search input in `FinMngrDialog.showSingleChoiceOptions` for pickers with 6+ items.
+- **Security, Config & Backend Hardening (`EncryptedCacheHelper`, `OkHttpGasClient`, `DesktopSecurity`, `androidscript.gs`)**:
+  - Migrated Android encrypted local cache directly to Android Keystore `KeyGenParameterSpec` (`AES/GCM/NoPadding`, `FMGCM1`), removing deprecated `androidx-security-crypto:1.1.0-alpha06` and reducing `FinanceManager.apk` from `9.52 MB` to `8.64 MB`.
+  - Added optional `GAS_API_SECRET` injection (`local.properties` on Android, `FINMNGR_API_SECRET` / `~/.financemanager/config.properties` on Windows), externalized Windows `gasUrl` override, and added optional `?sinceYear=YYYY` transaction slicing on `action=all` in `androidscript.gs`.
 - **Contextual Balances Across All Selectors (Android + Windows)**:
   - Displayed live balances beside entity names across every dropdown, picker, and filter while preserving clean underlying keys on submission:
     - **Bank Accounts:** `<Name> • ₹<balance>` (including Transaction forms, SIP Bank pickers, Goal allocations, and Ledger source filters).

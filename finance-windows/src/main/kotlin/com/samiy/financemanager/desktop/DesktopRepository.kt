@@ -29,8 +29,13 @@ data class DesktopPendingMutation(
 )
 
 class DesktopRepository(
-    private val gasUrl: String = System.getenv("FINMNGR_GAS_URL")
-        ?: "https://script.google.com/macros/s/AKfycbxf7IJ4H37TBhZBl4Jids7zZnZ-lJYW2gfu1fRH4nwgTdHvamO2uKklCbw75dzaMXQq/exec"
+    private val gasUrl: String = System.getenv("FINMNGR_GAS_URL")?.takeIf { it.isNotBlank() }
+        ?: DesktopSecurity.readConfigProperty(
+            "gasUrl",
+            "https://script.google.com/macros/s/AKfycbxf7IJ4H37TBhZBl4Jids7zZnZ-lJYW2gfu1fRH4nwgTdHvamO2uKklCbw75dzaMXQq/exec"
+        ),
+    private val apiSecret: String = System.getenv("FINMNGR_API_SECRET")?.takeIf { it.isNotBlank() }
+        ?: DesktopSecurity.readConfigProperty("apiSecret", "")
 ) {
     private val client = OkHttpClient.Builder()
         .followRedirects(true)
@@ -128,6 +133,19 @@ class DesktopRepository(
     }
 
     fun pendingMutationCount(): Int = loadPendingState().totalPendingCount()
+
+    fun getQueuedItems() = SyncProtocol.describePendingState(loadPendingState())
+
+    fun discardQueuedItem(category: String, index: Int): Boolean {
+        val state = loadPendingState()
+        val removed = SyncProtocol.removeQueuedItem(state, category, index)
+        if (removed) savePendingState(state)
+        return removed
+    }
+
+    fun clearAllQueued() {
+        savePendingState(PendingSyncState())
+    }
 
     // -------------------- INSTANT LOCAL-FIRST MUTATIONS (< 5 ms) --------------------
 
@@ -421,49 +439,55 @@ class DesktopRepository(
             db.holdings.mapIndexedNotNull { idx, h ->
                 if (idx != matchIdx) h
                 else {
-                    val newUnits = h.units + deltaUnits
-                    if (newUnits <= 0.0001) {
+                    val delta = FinanceCoreMath.computeMfHoldingDelta(
+                        prevUnits = h.units,
+                        prevInvested = h.investedValue,
+                        holdingNav = h.nav,
+                        holdingAvgNav = h.avgBuyingNav,
+                        holdingCurrentValue = h.currentValue,
+                        deltaUnits = deltaUnits,
+                        txCost = txCost,
+                        txNav = mfTx.nav,
+                        reverse = reverse
+                    )
+                    if (delta.removeHolding) {
                         null
                     } else {
-                        val newInvested = if (deltaUnits < 0) {
-                            if (!reverse && h.units > 0) kotlin.math.max(0.0, h.investedValue * (newUnits / h.units))
-                            else kotlin.math.max(0.0, h.investedValue - txCost)
-                        } else {
-                            if (!reverse) h.investedValue + txCost
-                            else h.investedValue + kotlin.math.abs(deltaUnits) * (if (h.avgBuyingNav > 0) h.avgBuyingNav else mfTx.nav)
-                        }
-                        val unitPrice = if (h.nav > 0) h.nav else mfTx.nav
-                        val newCurrent = if (unitPrice > 0) newUnits * unitPrice else h.currentValue
-                        val newReturns = newCurrent - newInvested
-                        val newAbsRet = if (newInvested > 0) (newReturns / newInvested) * 100.0 else 0.0
                         h.copy(
-                            units = newUnits,
-                            investedValue = newInvested,
-                            avgBuyingNav = if (newUnits > 0) newInvested / newUnits else h.avgBuyingNav,
-                            currentValue = newCurrent,
-                            returns = newReturns,
-                            absReturn = newAbsRet
+                            units = delta.units,
+                            investedValue = delta.investedValue,
+                            avgBuyingNav = delta.avgBuyingNav,
+                            currentValue = delta.currentValue,
+                            returns = delta.returns,
+                            absReturn = delta.absReturn
                         )
                     }
                 }
             }
         } else if (deltaUnits > 0.0001) {
-            val avgNav = if (mfTx.nav > 0) mfTx.nav else (if (txCost > 0) txCost / deltaUnits else 0.0)
-            val invested = if (!reverse && txCost > 0) txCost else avgNav * deltaUnits
-            val curVal = if (mfTx.nav > 0) deltaUnits * mfTx.nav else invested
-            val ret = curVal - invested
+            val delta = FinanceCoreMath.computeMfHoldingDelta(
+                prevUnits = 0.0,
+                prevInvested = 0.0,
+                holdingNav = mfTx.nav,
+                holdingAvgNav = 0.0,
+                holdingCurrentValue = 0.0,
+                deltaUnits = deltaUnits,
+                txCost = txCost,
+                txNav = mfTx.nav,
+                reverse = reverse
+            )
             db.holdings + DesktopHolding(
                 schemeName = mfTx.schemeName,
                 category = mfTx.fundCategory.ifBlank { "Equity" },
                 subCategory = mfTx.fundCategory.ifBlank { "Mutual Fund" },
                 savingsType = mfTx.subCategory.ifBlank { "Mutual Fund" },
-                units = deltaUnits,
-                avgBuyingNav = avgNav,
-                investedValue = invested,
+                units = delta.units,
+                avgBuyingNav = delta.avgBuyingNav,
+                investedValue = delta.investedValue,
                 nav = mfTx.nav,
-                currentValue = curVal,
-                returns = ret,
-                absReturn = if (invested > 0) (ret / invested) * 100.0 else 0.0
+                currentValue = delta.currentValue,
+                returns = delta.returns,
+                absReturn = delta.absReturn
             )
         } else {
             db.holdings
@@ -532,10 +556,21 @@ class DesktopRepository(
     // -------------------- PUSH & PULL SYNC --------------------
 
     private fun executePostRaw(payloadJson: String): String {
+        val bodyToSend = if (apiSecret.isNotBlank()) {
+            try {
+                val obj = JsonParser.parseString(payloadJson).asJsonObject
+                if (!obj.has("apiSecret")) obj.addProperty("apiSecret", apiSecret)
+                obj.toString()
+            } catch (_: Exception) {
+                payloadJson
+            }
+        } else {
+            payloadJson
+        }
         val req = Request.Builder()
             .url(gasUrl)
             .header("Cache-Control", "no-cache, no-store, max-age=0")
-            .post(payloadJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .post(bodyToSend.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
         postClient.newCall(req).execute().use { resp ->
             val body = resp.body?.string() ?: ""
@@ -623,10 +658,22 @@ class DesktopRepository(
             cached.mutualFundTransactions.all { it.actualInvested == 0.0 }
         val effectiveForce = force || needsMfActualRefresh
         val knownRev = if (!effectiveForce && cached.accounts.isNotEmpty()) DesktopSecurity.readDbRevision() else null
+        val curYear = FinanceCoreMath.currentIstDate().year
+        val hasOlderArchive = !effectiveForce && cached.transactions.any {
+            val y = if (it.year > 0) it.year else (FinanceCoreMath.parseFlexibleDate(it.formattedDate())?.year ?: 0)
+            y in 1901..(curYear - 2)
+        }
+        val sinceYear = if (!effectiveForce && cached.accounts.isNotEmpty()) {
+            SyncProtocol.computeIncrementalSinceYear(false, hasOlderArchive, curYear)
+        } else 0
         if (!knownRev.isNullOrBlank()) {
             sb.append("&ifRevision=").append(URLEncoder.encode(knownRev, StandardCharsets.UTF_8.name()))
         }
         if (effectiveForce) sb.append("&force=1")
+        if (sinceYear > 1900) sb.append("&sinceYear=").append(sinceYear)
+        if (apiSecret.isNotBlank()) {
+            sb.append("&apiSecret=").append(URLEncoder.encode(apiSecret, StandardCharsets.UTF_8.name()))
+        }
 
         val req = Request.Builder()
             .url(sb.toString())
@@ -646,7 +693,14 @@ class DesktopRepository(
             }
             root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
             val dataObj = root.getAsJsonObject("data") ?: throw IllegalStateException("Missing data")
-            val fresh = gson.fromJson(dataObj, DesktopDatabase::class.java)
+            var fresh = gson.fromJson(dataObj, DesktopDatabase::class.java)
+            val isPartial = sinceYear > 1900 && root.getAsJsonObject("meta")?.get("partialTransactions")?.asBoolean == true
+            if (isPartial && cached.transactions.isNotEmpty()) {
+                val mergedTx = SyncProtocol.mergeSinceYearTransactions(cached.transactions, fresh.transactions, sinceYear) { tx ->
+                    if (tx.year > 0) tx.year else (FinanceCoreMath.parseFlexibleDate(tx.formattedDate())?.year ?: 0)
+                }
+                fresh = fresh.copy(transactions = mergedTx)
+            }
             saveCache(fresh)
             return fresh
         }

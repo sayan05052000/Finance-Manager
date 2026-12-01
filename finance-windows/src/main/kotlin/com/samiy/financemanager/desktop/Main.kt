@@ -65,6 +65,11 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         tone = PillTone.PRIMARY_VIOLET,
         icon = VectorIcon(IconKind.REFRESH, 14) { Color.WHITE }
     )
+    private val btnQueue = FluidPillButton(
+        text = "Queue (0)",
+        tone = PillTone.AMBER_ORANGE,
+        icon = VectorIcon(IconKind.SORT, 13) { Color.WHITE }
+    ).apply { isVisible = false }
 
     // Overview KPIs & Reminders
     private val kpiNetWorth = JLabel("₹0")
@@ -127,6 +132,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
     private val cardsTable = styledTable(cardsModel)
 
     // Holdings & SIPs
+    private val txtHoldingsSearch = JTextField()
     private val holdingsModel = readOnlyModel("Scheme", "Category", "Sub-Category", "Savings Type", "Units", "NAV", "NAV Date", "Invested", "Current", "Returns", "1D Change")
     private val holdingsTable = styledTable(holdingsModel, signedAmountCol = 9)
     private val holdingsSummaryModel = readOnlyModel("Category / Sub-Category", "Schemes", "Invested", "Current Value", "Returns", "1D Change", "Share %")
@@ -343,8 +349,10 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
             dispose()
             FinanceDesktopFrame().isVisible = true
         }
+        btnQueue.addActionListener { showQueueInspectorDialog() }
         btnSync.addActionListener { triggerSync(force = true) }
         rightActions.add(btnThemeToggle)
+        rightActions.add(btnQueue)
         rightActions.add(btnSync)
         panel.add(left, BorderLayout.WEST)
         panel.add(rightActions, BorderLayout.EAST)
@@ -392,15 +400,20 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
 
         txtSearch.columns = 18
         txtSearch.putClientProperty("JTextField.placeholderText", "Search notes, sub-category, amount...")
+        val ledgerSearchTimer = javax.swing.Timer(120) { populateLedger() }.apply { isRepeats = false }
         txtSearch.document.addDocumentListener(object : DocumentListener {
-            override fun insertUpdate(e: DocumentEvent?) = populateLedger()
-            override fun removeUpdate(e: DocumentEvent?) = populateLedger()
-            override fun changedUpdate(e: DocumentEvent?) = populateLedger()
+            private fun schedule() = ledgerSearchTimer.restart()
+            override fun insertUpdate(e: DocumentEvent?) = schedule()
+            override fun removeUpdate(e: DocumentEvent?) = schedule()
+            override fun changedUpdate(e: DocumentEvent?) = schedule()
         })
         cmbTypeFilter.addActionListener { populateLedger() }
         cmbCycleFilter.addActionListener { populateLedger() }
         cmbSourceFilter.addActionListener { populateLedger() }
 
+        val btnResetFilters = FluidPillButton("Reset", PillTone.AMBER_ORANGE, VectorIcon(IconKind.REFRESH, 13) { Color.WHITE }).apply {
+            addActionListener { resetLedgerFilters() }
+        }
         val btnSort = FluidPillButton("Sort Sheet", PillTone.AMBER_ORANGE, VectorIcon(IconKind.SORT, 14) { Color.WHITE }).apply {
             addActionListener { sortSheetByDate() }
         }
@@ -422,6 +435,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         toolbar.add(cmbCycleFilter)
         toolbar.add(cmbTypeFilter)
         toolbar.add(cmbSourceFilter)
+        toolbar.add(btnResetFilters)
         toolbar.add(btnSort)
         toolbar.add(btnExport)
         toolbar.add(btnEdit)
@@ -492,10 +506,28 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         }
 
         val holdingsToolbar = JPanel(WrapLayout(FlowLayout.LEFT, 6, 4)).apply { isOpaque = false }
+        txtHoldingsSearch.columns = 16
+        txtHoldingsSearch.putClientProperty("JTextField.placeholderText", "Search scheme, savings type...")
+        val holdingsSearchTimer = javax.swing.Timer(120) { populateHoldingsTable() }.apply { isRepeats = false }
+        txtHoldingsSearch.document.addDocumentListener(object : DocumentListener {
+            private fun schedule() = holdingsSearchTimer.restart()
+            override fun insertUpdate(e: DocumentEvent?) = schedule()
+            override fun removeUpdate(e: DocumentEvent?) = schedule()
+            override fun changedUpdate(e: DocumentEvent?) = schedule()
+        })
         cmbHoldingsCatFilter.addActionListener { populateHoldingsTable() }
         cmbHoldingsSubCatFilter.addActionListener { populateHoldingsTable() }
+        holdingsToolbar.add(txtHoldingsSearch)
         holdingsToolbar.add(cmbHoldingsCatFilter)
         holdingsToolbar.add(cmbHoldingsSubCatFilter)
+        holdingsToolbar.add(FluidPillButton("Reset", PillTone.AMBER_ORANGE, VectorIcon(IconKind.REFRESH, 13) { Color.WHITE }).apply {
+            addActionListener {
+                txtHoldingsSearch.text = ""
+                DesktopUiHelpers.selectOptionByKey(cmbHoldingsCatFilter, "All Categories")
+                DesktopUiHelpers.selectOptionByKey(cmbHoldingsSubCatFilter, "All Sub-Categories")
+                populateHoldingsTable()
+            }
+        })
         holdingsToolbar.add(FluidPillButton("View MF Tx", PillTone.SKY_BLUE).apply { addActionListener { showMfTransactionsDialog() } })
         holdingsToolbar.add(FluidPillButton("Add MF Tx", PillTone.EMERALD_TEAL, VectorIcon(IconKind.PLUS, 13) { Color.WHITE }).apply {
             addActionListener { showAddMfTransactionDialog() }
@@ -624,6 +656,66 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
     private fun updateSyncBadge() {
         val qCount = repo.pendingMutationCount()
         btnSync.text = if (qCount > 0) "Sync ($qCount)" else "Sync Now"
+        btnQueue.text = "Queue ($qCount)"
+        btnQueue.isVisible = qCount > 0
+    }
+
+    private fun showQueueInspectorDialog() {
+        val qModel = readOnlyModel("Type", "Summary", "Details")
+        var items = repo.getQueuedItems()
+        fun reload() {
+            qModel.rowCount = 0
+            items = repo.getQueuedItems()
+            items.forEach { qModel.addRow(arrayOf(it.category.uppercase(), it.summary, it.detail)) }
+            updateSyncBadge()
+        }
+        reload()
+
+        val table = styledTable(qModel)
+        val dlg = JDialog(this, "Queued Local Changes (${items.size})", true)
+        dlg.setSize(760, 420)
+        dlg.setLocationRelativeTo(this)
+
+        val btnDiscard = FluidPillButton("Discard Selected", PillTone.ROSE_PINK, VectorIcon(IconKind.TRASH, 13) { Color.WHITE }).apply {
+            addActionListener {
+                val r = table.selectedRow
+                if (r < 0) return@addActionListener
+                val item = items.getOrNull(table.convertRowIndexToModel(r)) ?: return@addActionListener
+                repo.discardQueuedItem(item.category, item.index)
+                reload()
+                dlg.title = "Queued Local Changes (${items.size})"
+                lblStatus.text = "Discarded queued item — click Sync Now to reload sheet snapshot"
+            }
+        }
+        val btnClear = FluidPillButton("Clear All", PillTone.AMBER_ORANGE).apply {
+            addActionListener {
+                repo.clearAllQueued()
+                reload()
+                dlg.title = "Queued Local Changes (0)"
+                lblStatus.text = "Queue cleared — click Sync Now to refresh sheet state"
+            }
+        }
+        val btnSyncNow = FluidPillButton("Sync Now", PillTone.EMERALD_TEAL, VectorIcon(IconKind.REFRESH, 13) { Color.WHITE }).apply {
+            addActionListener {
+                dlg.dispose()
+                triggerSync(force = true)
+            }
+        }
+
+        val topBar = JPanel(FlowLayout(FlowLayout.RIGHT, 8, 6)).apply {
+            background = ThemeColors.BG_CANVAS
+            add(btnDiscard)
+            add(btnClear)
+            add(btnSyncNow)
+        }
+        val wrap = JPanel(BorderLayout()).apply {
+            background = ThemeColors.BG_CANVAS
+            border = EmptyBorder(10, 14, 14, 14)
+            add(topBar, BorderLayout.NORTH)
+            add(JScrollPane(table), BorderLayout.CENTER)
+        }
+        dlg.contentPane = wrap
+        dlg.isVisible = true
     }
 
     private fun stageMutation(label: String, mutator: (DesktopDatabase) -> DesktopDatabase) {
@@ -675,6 +767,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         FinanceCoreMath.currentIstCycleYear() to FinanceCoreMath.currentIstCycleMonth()
 
     private fun refreshUi() {
+        updateSyncBadge()
         val nw = db.estimatedNetWorth()
         val (cycYear, cycMonth) = currentIstCycle()
         val monthNames = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -1008,7 +1101,16 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         }
     }
 
+    private fun resetLedgerFilters() {
+        txtSearch.text = ""
+        DesktopUiHelpers.selectOptionByKey(cmbCycleFilter, "All Cycles")
+        DesktopUiHelpers.selectOptionByKey(cmbTypeFilter, "All Types")
+        DesktopUiHelpers.selectOptionByKey(cmbSourceFilter, "All Sources")
+        populateLedger()
+    }
+
     private fun populateHoldingsTable() {
+        val q = txtHoldingsSearch.text.trim().lowercase(Locale.ROOT)
         val catFilter = DesktopUiHelpers.optionKey(cmbHoldingsCatFilter).ifBlank { "All Categories" }
         val subCatFilter = DesktopUiHelpers.optionKey(cmbHoldingsSubCatFilter).ifBlank { "All Sub-Categories" }
         holdingsModel.rowCount = 0
@@ -1016,7 +1118,12 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
             val cOk = catFilter == "All Categories" || it.category.equals(catFilter, true)
             val sc = it.subCategory.ifBlank { it.savingsType }
             val scOk = subCatFilter == "All Sub-Categories" || sc.equals(subCatFilter, true)
-            cOk && scOk
+            val qOk = q.isEmpty() ||
+                it.schemeName.lowercase(Locale.ROOT).contains(q) ||
+                it.category.lowercase(Locale.ROOT).contains(q) ||
+                it.subCategory.lowercase(Locale.ROOT).contains(q) ||
+                it.savingsType.lowercase(Locale.ROOT).contains(q)
+            cOk && scOk && qOk
         }.forEach {
             val retPrefix = if (it.returns >= 0) "+" else ""
             holdingsModel.addRow(arrayOf(

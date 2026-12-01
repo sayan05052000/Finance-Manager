@@ -169,74 +169,12 @@ public class EditGoalBottomSheet extends BaseBottomSheetDialogFragment {
 
         FinanceDatabase db = FinanceRepository.getInstance(requireContext()).getDatabase();
 
-        // 1. Prepare Base Account Items (exempting this goal's own allocation)
+        // 1. Prepare Base Account & Mutual Fund Items (exempting this goal's own allocation)
         baseAccountItems.clear();
-        List<String> rawAccs = new ArrayList<>();
-        java.util.Map<String, Double> accBalances = new java.util.LinkedHashMap<>();
-        if (db != null && db.accounts != null) {
-            for (Account a : db.accounts) {
-                if (a != null && a.name != null && !a.name.trim().isEmpty()) {
-                    String nm = a.name.trim();
-                    if (!rawAccs.contains(nm)) rawAccs.add(nm);
-                    accBalances.put(nm.toLowerCase(Locale.ROOT), a.currentBalance);
-                }
-            }
-        }
-        if (rawAccs.isEmpty()) {
-            rawAccs.add("PNB");
-            rawAccs.add("HDFC SAVINGS");
-            rawAccs.add("SBI");
-            rawAccs.add("PURSE");
-        }
-        for (String accName : rawAccs) {
-            double alreadyUsed = CalculationEngine.getAccountAllocatedPercentage(accName, db != null ? db.goals : null, initialGoalName);
-            double available = Math.max(0.0, 100.0 - alreadyUsed);
-            Double bal = accBalances.get(accName.toLowerCase(Locale.ROOT));
-            if (bal != null) {
-                baseAccountItems.add(new AllocationSourceAdapter.SourceItem(accName, bal, true, available, alreadyUsed));
-            } else {
-                baseAccountItems.add(new AllocationSourceAdapter.SourceItem(accName, available, alreadyUsed));
-            }
-        }
+        baseAccountItems.addAll(AllocationSourceAdapter.buildAccountAllocationOptions(db, initialGoalName));
 
-        // 2. Prepare Base Mutual Fund Items (exempting this goal's own allocation)
         baseMfItems.clear();
-        List<String> rawMfTypes = new ArrayList<>();
-        java.util.Map<String, Double> mfBalances = new java.util.LinkedHashMap<>();
-        if (db != null && db.holdings != null) {
-            for (Holding h : db.holdings) {
-                if (h != null) {
-                    if (h.savingsType != null && !h.savingsType.trim().isEmpty()) {
-                        String st = h.savingsType.trim();
-                        if (!rawMfTypes.contains(st)) rawMfTypes.add(st);
-                        mfBalances.put(st.toLowerCase(Locale.ROOT), mfBalances.getOrDefault(st.toLowerCase(Locale.ROOT), 0.0) + h.currentValue);
-                    }
-                    if (h.savingsCategory != null && !h.savingsCategory.trim().isEmpty()) {
-                        String sc = h.savingsCategory.trim();
-                        if (!rawMfTypes.contains(sc)) rawMfTypes.add(sc);
-                        if (h.savingsType == null || !sc.equalsIgnoreCase(h.savingsType.trim())) {
-                            mfBalances.put(sc.toLowerCase(Locale.ROOT), mfBalances.getOrDefault(sc.toLowerCase(Locale.ROOT), 0.0) + h.currentValue);
-                        }
-                    }
-                }
-            }
-        }
-        if (rawMfTypes.isEmpty()) {
-            rawMfTypes.add("Mutual Fund");
-            rawMfTypes.add("Emergency Mutual Fund");
-            rawMfTypes.add("Family Savings");
-            rawMfTypes.add("Kuvera Surplus(Family)");
-        }
-        for (String mfName : rawMfTypes) {
-            double alreadyUsed = CalculationEngine.getMutualFundAllocatedPercentage(mfName, db != null ? db.goals : null, initialGoalName);
-            double available = Math.max(0.0, 100.0 - alreadyUsed);
-            Double bal = mfBalances.get(mfName.toLowerCase(Locale.ROOT));
-            if (bal != null) {
-                baseMfItems.add(new AllocationSourceAdapter.SourceItem(mfName, bal, true, available, alreadyUsed));
-            } else {
-                baseMfItems.add(new AllocationSourceAdapter.SourceItem(mfName, available, alreadyUsed));
-            }
-        }
+        baseMfItems.addAll(AllocationSourceAdapter.buildMfAllocationOptions(db, initialGoalName));
 
         // Wire up "Add" buttons
         btnAddAccountRow.setOnClickListener(vBtn -> {

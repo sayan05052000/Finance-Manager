@@ -55,9 +55,11 @@ public class LedgerFragment extends Fragment {
     private RecyclerView rvLedger;
     private TransactionsAdapter adapter;
 
-    private TextView btnSortByDateLedger, btnExportCsvLedger;
+    private TextView btnSortByDateLedger, btnExportCsvLedger, btnResetFiltersLedger;
     private EditText etLedgerSearch;
     private String searchQuery = "";
+    private final android.os.Handler searchDebounceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable pendingSearchRunnable;
     private List<Transaction> lastFilteredTransactions = new ArrayList<>();
     private View layoutSortProgressLedger;
     private TextView tvSortProgressMessage;
@@ -183,6 +185,7 @@ public class LedgerFragment extends Fragment {
 
         btnSortByDateLedger = v.findViewById(R.id.btnSortByDateLedger);
         btnExportCsvLedger = v.findViewById(R.id.btnExportCsvLedger);
+        btnResetFiltersLedger = v.findViewById(R.id.btnResetFiltersLedger);
         etLedgerSearch = v.findViewById(R.id.etLedgerSearch);
         layoutSortProgressLedger = v.findViewById(R.id.layoutSortProgressLedger);
         tvSortProgressMessage = v.findViewById(R.id.tvSortProgressMessage);
@@ -194,13 +197,24 @@ public class LedgerFragment extends Fragment {
 
                 @Override
                 public void onTextChanged(CharSequence s, int start, int before, int count) {
-                    searchQuery = s != null ? s.toString().trim().toLowerCase(Locale.ROOT) : "";
-                    applyFilters();
+                    final String q = s != null ? s.toString().trim().toLowerCase(Locale.ROOT) : "";
+                    if (pendingSearchRunnable != null) {
+                        searchDebounceHandler.removeCallbacks(pendingSearchRunnable);
+                    }
+                    pendingSearchRunnable = () -> {
+                        searchQuery = q;
+                        if (isAdded()) applyFilters();
+                    };
+                    searchDebounceHandler.postDelayed(pendingSearchRunnable, 120L);
                 }
 
                 @Override
                 public void afterTextChanged(Editable s) {}
             });
+        }
+
+        if (btnResetFiltersLedger != null) {
+            btnResetFiltersLedger.setOnClickListener(view -> resetAllFilters());
         }
 
         if (btnExportCsvLedger != null) {
@@ -260,6 +274,7 @@ public class LedgerFragment extends Fragment {
     public void onStop() {
         super.onStop();
         sortTimeoutHandler.removeCallbacks(sortTimeoutRunnable);
+        if (pendingSearchRunnable != null) searchDebounceHandler.removeCallbacks(pendingSearchRunnable);
         stopRefreshing();
         if (getContext() != null) {
             FinanceRepository.getInstance(requireContext()).removeSyncStatusListener(syncStatusListener);
@@ -270,10 +285,37 @@ public class LedgerFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         sortTimeoutHandler.removeCallbacks(sortTimeoutRunnable);
+        if (pendingSearchRunnable != null) searchDebounceHandler.removeCallbacks(pendingSearchRunnable);
         stopRefreshing();
         if (getContext() != null) {
             FinanceRepository.getInstance(requireContext()).removeSyncStatusListener(syncStatusListener);
         }
+    }
+
+    private void resetAllFilters() {
+        if (pendingSearchRunnable != null) {
+            searchDebounceHandler.removeCallbacks(pendingSearchRunnable);
+        }
+        searchQuery = "";
+        if (etLedgerSearch != null) {
+            etLedgerSearch.setText("");
+            com.samiy.financemanager.util.KeyboardHelper.hideKeyboard(etLedgerSearch);
+        }
+        savedSelectedCycle = "All Cycles";
+        savedSelectedType = "All Types";
+        savedSelectedAccount = "All Accounts";
+        savedSelectedLoan = "All Loan Accounts";
+        savedSelectedCategory = "All Categories";
+        savedSelectedYear = "All Years";
+
+        Spinner[] spinners = {spCycleFilter, spTypeFilter, spAccountFilter, spLoanFilter, spCategoryFilter, spYearFilter};
+        for (Spinner sp : spinners) {
+            if (sp != null && sp.getAdapter() != null && sp.getAdapter().getCount() > 0) {
+                sp.setSelection(0, false);
+            }
+        }
+        applyFilters();
+        FinMngrToast.showInfo(getContext(), "Filters reset");
     }
 
     @Override

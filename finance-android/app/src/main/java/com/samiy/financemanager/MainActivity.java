@@ -350,6 +350,32 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
             int pendingCount = com.samiy.financemanager.data.local.OfflineSyncBridge.getPendingCount(this);
             String pendingSuffix = pendingCount > 0 ? (" • ⬆" + pendingCount + " queued") : "";
             tvHeaderCycle.setText("⏳ " + cycle.cycleMonth + " • " + cycle.daysLeft + "d" + pendingSuffix);
+            tvHeaderCycle.setOnClickListener(view -> {
+                if (com.samiy.financemanager.data.local.OfflineSyncBridge.getPendingCount(this) > 0) {
+                    com.samiy.financemanager.ui.dialog.FinMngrDialog.showQueueInspector(
+                            this,
+                            () -> {
+                                startAutoSync();
+                                repository.syncWithGoogleSheets(true, new FinanceRepository.DataCallback() {
+                                    @Override
+                                    public void onLoaded(FinanceDatabase updatedDb) {
+                                        updateHeaderInfo();
+                                        notifyActiveFragment();
+                                    }
+
+                                    @Override
+                                    public void onError(String error) {}
+                                });
+                            },
+                            () -> {
+                                updateHeaderInfo();
+                                if (com.samiy.financemanager.data.local.OfflineSyncBridge.getPendingCount(this) == 0) {
+                                    com.samiy.financemanager.util.FinMngrToast.showInfo(this, "Queue cleared — tap Sync to refresh sheet state");
+                                }
+                            }
+                    );
+                }
+            });
 
             // Clear bottom nav badges to prevent numbers from overflowing icons
             try {

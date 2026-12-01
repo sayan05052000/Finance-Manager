@@ -10,10 +10,11 @@ import android.widget.ListAdapter;
 import android.widget.Spinner;
 import android.widget.SpinnerAdapter;
 
+import com.samiy.financemanager.R;
+import com.samiy.financemanager.core.FinanceCoreMath;
 import com.samiy.financemanager.ui.adapter.AllocationSourceAdapter;
 import com.samiy.financemanager.ui.dialog.FinMngrDialog;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -48,44 +49,23 @@ public final class SearchablePickerHelper {
     }
 
     public static String formatInrCompact(double amount) {
-        NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
-        boolean neg = amount < -0.004;
-        String raw = nf.format(Math.abs(amount))
-                .replace("INR", "₹")
-                .replace("\u00A0", "")
-                .trim()
-                .replaceAll("\\.00$", "");
-        return neg ? "-" + raw : raw;
+        return FinanceCoreMath.formatInrCompact(amount);
     }
 
     public static String formatUnitsCompact(double units) {
-        if (Math.abs(units) < 0.0001) return "";
-        String formatted = String.format(Locale.US, "%.2f", units)
-                .replaceAll("0+$", "")
-                .replaceAll("\\.$", "");
-        return formatted + "u";
+        return FinanceCoreMath.formatUnitsCompact(units);
     }
 
     public static String formatBankAccountLabel(String name, double balance) {
-        String cleanName = name != null ? name.trim() : "";
-        return cleanName + " • " + formatInrCompact(balance);
+        return FinanceCoreMath.formatBankAccountLabel(name, balance);
     }
 
     public static String formatCreditCardLabel(String cardName, double billed, double unbilled) {
-        String cleanName = cardName != null ? cardName.trim() : "";
-        return cleanName + " • Billed: " + formatInrCompact(billed) + " • Unbilled: " + formatInrCompact(unbilled);
+        return FinanceCoreMath.formatCreditCardLabel(cardName, billed, unbilled);
     }
 
     public static String formatHoldingLabel(String schemeName, double units, double currentValue, double lastNav) {
-        String cleanName = schemeName != null ? schemeName.trim() : "";
-        if (Math.abs(units) > 0.0001 || Math.abs(currentValue) > 0.01) {
-            String u = formatUnitsCompact(units);
-            return cleanName + " • " + (u.isEmpty() ? "0u" : u) + " • " + formatInrCompact(currentValue);
-        }
-        if (lastNav > 0) {
-            return cleanName + " • NAV: " + formatInrCompact(lastNav);
-        }
-        return cleanName;
+        return FinanceCoreMath.formatHoldingLabel(schemeName, units, currentValue, lastNav);
     }
 
     public static List<OptionItem> filterOptions(List<OptionItem> allItems, String query) {

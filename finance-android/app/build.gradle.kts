@@ -21,6 +21,7 @@ val gasUrl: String = localProps.getProperty(
     "GAS_URL",
     "https://script.google.com/macros/s/AKfycbxf7IJ4H37TBhZBl4Jids7zZnZ-lJYW2gfu1fRH4nwgTdHvamO2uKklCbw75dzaMXQq/exec"
 )
+val gasApiSecret: String = localProps.getProperty("GAS_API_SECRET", "")
 val authorizedEmail: String = localProps.getProperty("AUTHORIZED_EMAIL", "samiyasti@gmail.com")
 
 android {
@@ -40,6 +41,7 @@ android {
         versionName = "3.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GAS_URL", "\"$gasUrl\"")
+        buildConfigField("String", "GAS_API_SECRET", "\"$gasApiSecret\"")
         buildConfigField("String", "AUTHORIZED_EMAIL", "\"$authorizedEmail\"")
     }
 
@@ -76,7 +78,6 @@ dependencies {
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.biometric)
-    implementation(libs.androidx.security.crypto)
 
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -85,8 +86,6 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp)
     implementation(libs.gson)
     implementation(libs.kotlinx.coroutines.android)

@@ -31,3 +31,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
       - name: Build & Test Windows Desktop App
         run: .\finance-android\gradlew.bat -p finance-windows check --no-daemon
+
+  apps-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Validate Google Apps Script Syntax
+        run: node -e "const fs = require('fs'), vm = require('vm'); new vm.Script(fs.readFileSync('google-apps-script/androidscript.gs', 'utf8')); console.log('GAS syntax valid');"

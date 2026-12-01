@@ -1312,6 +1312,12 @@ function getCachedOrFreshDatabase(ss, allowCache) {
             joined += part;
           }
           if (ok && joined) {
+            if (joined.indexOf('GZIP:') === 0) {
+              const b64 = joined.substring(5);
+              const gzBlob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/x-gzip');
+              const plainJson = Utilities.ungzip(gzBlob).getDataAsString('UTF-8');
+              return JSON.parse(plainJson);
+            }
             return JSON.parse(joined);
           }
         }
@@ -1324,14 +1330,23 @@ function getCachedOrFreshDatabase(ss, allowCache) {
   ensureSheetSyncIds(ss);
   const db = getFullDatabase(ss);
   try {
-    const raw = JSON.stringify(db);
+    let payloadStr = JSON.stringify(db);
+    try {
+      const gz = Utilities.gzip(Utilities.newBlob(payloadStr, 'application/json'));
+      const b64 = 'GZIP:' + Utilities.base64Encode(gz.getBytes());
+      if (b64.length < payloadStr.length) {
+        payloadStr = b64;
+      }
+    } catch (gzErr) {
+      console.warn('Gzip compression skipped: ' + gzErr);
+    }
     const chunkSize = 85000; // safely below 100 KB per ScriptCache key
-    const totalChunks = Math.ceil(raw.length / chunkSize);
+    const totalChunks = Math.ceil(payloadStr.length / chunkSize);
     if (totalChunks > 0 && totalChunks <= 20) {
       const cache = CacheService.getScriptCache();
       const entries = {};
       for (let i = 0; i < totalChunks; i++) {
-        entries[DB_CACHE_PREFIX + 'c_' + i] = raw.substring(i * chunkSize, (i + 1) * chunkSize);
+        entries[DB_CACHE_PREFIX + 'c_' + i] = payloadStr.substring(i * chunkSize, (i + 1) * chunkSize);
       }
       entries[DB_CACHE_PREFIX + 'meta'] = String(totalChunks);
       entries[DB_CACHE_PREFIX + 'rev'] = rev;
@@ -1407,6 +1422,7 @@ function doGet(e) {
     if (action === 'all') {
       const clientRev = e && e.parameter && e.parameter.ifRevision;
       const force = e && e.parameter && (e.parameter.force === '1' || e.parameter.force === 'true');
+      const sinceYear = parseInt((e && e.parameter && e.parameter.sinceYear) || '0', 10) || 0;
       const currentRev = getDbRevision();
       if (!force && clientRev && String(clientRev) === String(currentRev)) {
         return jsonResponse({
@@ -1417,10 +1433,24 @@ function doGet(e) {
       if (force) {
         SpreadsheetApp.flush();
       }
-      const db = getCachedOrFreshDatabase(ss, !force);
+      let db = getCachedOrFreshDatabase(ss, !force);
+      let partialTransactions = false;
+      if (sinceYear > 1900 && db && Array.isArray(db.transactions)) {
+        partialTransactions = true;
+        db = Object.assign({}, db, {
+          transactions: db.transactions.filter(function(tx) {
+            const y = parseInt(tx && (tx.resolvedYear || tx.year), 10) || 0;
+            return y === 0 || y >= sinceYear;
+          })
+        });
+      }
       return jsonResponse({
         status: 'success',
         revision: getDbRevision(),
+        meta: {
+          sinceYear: partialTransactions ? sinceYear : 0,
+          partialTransactions: partialTransactions
+        },
         data: db
       });
     }

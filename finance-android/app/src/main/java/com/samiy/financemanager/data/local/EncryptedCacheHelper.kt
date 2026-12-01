@@ -1,15 +1,21 @@
 package com.samiy.financemanager.data.local
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.util.Log
-import androidx.security.crypto.EncryptedFile
-import androidx.security.crypto.MasterKey
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Encrypts the local FinanceDatabase JSON cache using Android Keystore AES256-GCM.
- * Seamlessly migrates existing plaintext finance_cache.json and falls back gracefully
+ * Encrypts the local FinanceDatabase JSON cache using Android Keystore AES256-GCM
+ * (`FMGCM1` header + 12-byte hardware IV + ciphertext).
+ * Seamlessly migrates existing plaintext finance_cache.json and falls back cleanly
  * if Keystore is unavailable on a device.
  */
 object EncryptedCacheHelper {
@@ -19,6 +25,11 @@ object EncryptedCacheHelper {
     private const val PREF_SYNC_META = "finmngr_sync_meta"
     private const val KEY_DB_REVISION = "db_revision"
     private const val KEY_PENDING_SYNC = "pending_batch_sync_json"
+    private const val KEYSTORE_ALIAS = "finmngr_cache_aes_gcm_key"
+    private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+    private val HEADER_MAGIC = byteArrayOf('F'.code.toByte(), 'M'.code.toByte(), 'G'.code.toByte(), 'C'.code.toByte(), 'M'.code.toByte(), '1'.code.toByte())
+    private const val GCM_IV_LEN = 12
+    private const val GCM_TAG_BITS = 128
 
     @JvmStatic
     fun readPendingSyncJson(context: Context): String? {
@@ -61,16 +72,37 @@ object EncryptedCacheHelper {
         } catch (_: Exception) {}
     }
 
-    private fun buildEncryptedFile(context: Context, file: File): EncryptedFile {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        return EncryptedFile.Builder(
-            context,
-            file,
-            masterKey,
-            EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB
-        ).build()
+    private fun getOrCreateSecretKey(): SecretKey {
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existing = ks.getKey(KEYSTORE_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        gen.init(
+            KeyGenParameterSpec.Builder(
+                KEYSTORE_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return gen.generateKey()
+    }
+
+    private fun decryptBytes(raw: ByteArray): String? {
+        val minLen = HEADER_MAGIC.size + GCM_IV_LEN + 1
+        if (raw.size < minLen) return null
+        for (i in HEADER_MAGIC.indices) {
+            if (raw[i] != HEADER_MAGIC[i]) return null
+        }
+        val ivStart = HEADER_MAGIC.size
+        val cipherStart = ivStart + GCM_IV_LEN
+        val iv = raw.copyOfRange(ivStart, cipherStart)
+        val cipherBytes = raw.copyOfRange(cipherStart, raw.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        return String(cipher.doFinal(cipherBytes), StandardCharsets.UTF_8)
     }
 
     @JvmStatic
@@ -78,18 +110,16 @@ object EncryptedCacheHelper {
         val encFile = File(context.filesDir, ENC_FILE_NAME)
         if (encFile.exists()) {
             try {
-                return buildEncryptedFile(context, encFile).openFileInput().use {
-                    it.readBytes().toString(StandardCharsets.UTF_8)
-                }
+                val decrypted = decryptBytes(encFile.readBytes())
+                if (decrypted != null) return decrypted
             } catch (e: Exception) {
-                Log.w(TAG, "Failed reading encrypted cache: ${e.message}")
+                Log.w(TAG, "Failed reading encrypted cache (will refresh on sync): ${e.message}")
             }
         }
         val plainFile = File(context.filesDir, PLAIN_FILE_NAME)
         if (plainFile.exists()) {
             return try {
                 val json = plainFile.readText(StandardCharsets.UTF_8)
-                // Migrate plaintext cache to encrypted storage
                 writeCacheJson(context, json)
                 json
             } catch (e: Exception) {
@@ -104,11 +134,15 @@ object EncryptedCacheHelper {
     fun writeCacheJson(context: Context, json: String) {
         val encFile = File(context.filesDir, ENC_FILE_NAME)
         try {
-            if (encFile.exists()) encFile.delete()
-            buildEncryptedFile(context, encFile).openFileOutput().use {
-                it.write(json.toByteArray(StandardCharsets.UTF_8))
-            }
-            // Remove legacy plaintext cache once encrypted write succeeds
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+            val iv = cipher.iv
+            val cipherText = cipher.doFinal(json.toByteArray(StandardCharsets.UTF_8))
+            val out = ByteArray(HEADER_MAGIC.size + iv.size + cipherText.size)
+            System.arraycopy(HEADER_MAGIC, 0, out, 0, HEADER_MAGIC.size)
+            System.arraycopy(iv, 0, out, HEADER_MAGIC.size, iv.size)
+            System.arraycopy(cipherText, 0, out, HEADER_MAGIC.size + iv.size, cipherText.size)
+            encFile.writeBytes(out)
             val plainFile = File(context.filesDir, PLAIN_FILE_NAME)
             if (plainFile.exists()) plainFile.delete()
         } catch (e: Exception) {

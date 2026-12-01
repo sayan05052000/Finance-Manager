@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class FinanceCoreMathTest {
 
@@ -61,5 +62,74 @@ class FinanceCoreMathTest {
         assertTrue(payload.contains(sid))
         assertTrue(payload.contains("deadbeef-1234"))
         assertTrue(payload.contains("updateSipStatus"))
+    }
+
+    @Test
+    fun `formatters and pending queue description work consistently`() {
+        assertEquals("₹12,500", FinanceCoreMath.formatInrCompact(12500.0))
+        assertEquals("-₹450.50", FinanceCoreMath.formatInrCompact(-450.5))
+        assertEquals("42.5u", FinanceCoreMath.formatUnitsCompact(42.50))
+        assertTrue(FinanceCoreMath.formatBankAccountLabel("PNB", 5975.0).contains("PNB • ₹5,975"))
+        assertTrue(FinanceCoreMath.formatCreditCardLabel("Cred", 2000.0, 500.0).contains("Billed: ₹2,000"))
+        assertTrue(FinanceCoreMath.formatHoldingLabel("Nifty 50", 12.25, 3100.0, 253.0).contains("12.25u"))
+
+        val state = PendingSyncState(
+            dirtyTransactions = mutableListOf("""{"op":"add","type":"Expense","subCategory":"Food","debitWithoutSign":250,"date":"01/12/2026","account":"PNB"}"""),
+            tombstones = mutableListOf(SyncTombstone(entityType = "transaction", id = 99L, subCategory = "Transit", date = "30/11/2026")),
+            rawActions = mutableListOf("""{"action":"addGoal","goal":{"name":"Emergency"}}""")
+        )
+        val items = SyncProtocol.describePendingState(state)
+        assertEquals(3, items.size)
+        assertTrue(items[0].summary.contains("Food"))
+        assertTrue(items[1].summary.contains("#99"))
+        assertTrue(items[2].summary.contains("Emergency"))
+
+        assertTrue(SyncProtocol.removeQueuedItem(state, "tx", 0))
+        assertEquals(2, state.totalPendingCount())
+        assertTrue(SyncProtocol.removeQueuedItem(state, "tombstone", 0))
+        assertEquals(1, state.totalPendingCount())
+    }
+
+    @Test
+    fun `mf holding delta, cycle daysLeft, and sinceYear merge behave deterministically`() {
+        assertEquals(5, FinanceCoreMath.computeCycleDaysLeft(2026, 11, LocalDate.of(2026, 12, 1)))
+        assertEquals(1, FinanceCoreMath.computeCycleDaysLeft(2026, 11, LocalDate.of(2026, 12, 5)))
+
+        val buyDelta = FinanceCoreMath.computeMfHoldingDelta(
+            prevUnits = 10.0,
+            prevInvested = 5000.0,
+            holdingNav = 520.0,
+            holdingAvgNav = 500.0,
+            holdingCurrentValue = 5200.0,
+            deltaUnits = 10.0,
+            txCost = 5200.0,
+            txNav = 520.0,
+            reverse = false
+        )
+        assertFalse(buyDelta.removeHolding)
+        assertEquals(20.0, buyDelta.units, 0.001)
+        assertEquals(10200.0, buyDelta.investedValue, 0.01)
+
+        val fullRedeem = FinanceCoreMath.computeMfHoldingDelta(
+            prevUnits = 20.0,
+            prevInvested = 10200.0,
+            holdingNav = 520.0,
+            holdingAvgNav = 510.0,
+            holdingCurrentValue = 10400.0,
+            deltaUnits = -20.0,
+            txCost = 10400.0,
+            txNav = 520.0,
+            reverse = false
+        )
+        assertTrue(fullRedeem.removeHolding)
+
+        assertEquals(0, SyncProtocol.computeIncrementalSinceYear(true, true, 2026))
+        assertEquals(0, SyncProtocol.computeIncrementalSinceYear(false, false, 2026))
+        assertEquals(2025, SyncProtocol.computeIncrementalSinceYear(false, true, 2026))
+
+        val older = listOf(2023 to "old23", 2024 to "old24", 2025 to "stale25")
+        val fresh = listOf(2025 to "fresh25", 2026 to "fresh26")
+        val merged = SyncProtocol.mergeSinceYearTransactions(older, fresh, 2025) { it.first }
+        assertEquals(listOf("fresh25", "fresh26", "old23", "old24"), merged.map { it.second })
     }
 }

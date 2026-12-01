@@ -173,6 +173,36 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
+    fun getQueuedItems(context: Context): List<com.samiy.financemanager.core.QueuedMutationItem> {
+        return SyncProtocol.describePendingState(loadPendingState(context))
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun discardQueuedItem(context: Context, category: String, index: Int): Boolean {
+        val state = loadPendingState(context)
+        val removed = SyncProtocol.removeQueuedItem(state, category, index)
+        if (removed) {
+            savePendingState(context, state)
+            Log.d(TAG, "Discarded queued item category=$category index=$index (pending=${state.totalPendingCount()})")
+        }
+        return removed
+    }
+
+    @JvmStatic
+    @Synchronized
+    fun clearAllQueued(context: Context) {
+        savePendingState(context, PendingSyncState())
+        try {
+            val dao = FinMngrRoomDatabase.getInstance(context).pendingMutationDao()
+            for (item in dao.getAllSync()) {
+                dao.deleteById(item.localId)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    @JvmStatic
     @Throws(Exception::class)
     fun flushBatchSync(
         context: Context,

@@ -8,6 +8,7 @@ build/
 
 # Local configuration & IDEs
 local.properties
+.clasp.json
 .idea/
 *.iml
 .vscode/

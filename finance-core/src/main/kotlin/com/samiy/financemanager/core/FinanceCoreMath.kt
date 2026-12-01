@@ -1,6 +1,7 @@
 package com.samiy.financemanager.core
 
 import com.google.gson.JsonParser
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -261,5 +262,123 @@ object FinanceCoreMath {
             }
         }
         return null
+    }
+
+    @JvmStatic
+    fun formatInrCompact(amount: Double): String {
+        val nf = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+        val neg = amount < -0.004
+        val raw = nf.format(abs(amount))
+            .replace("INR", "₹")
+            .replace("\u00A0", "")
+            .trim()
+            .replace(Regex("\\.00$"), "")
+        return if (neg) "-$raw" else raw
+    }
+
+    @JvmStatic
+    fun formatUnitsCompact(units: Double): String {
+        if (abs(units) < 0.0001) return ""
+        val formatted = String.format(Locale.US, "%.2f", units).trimEnd('0').trimEnd('.')
+        return "${formatted}u"
+    }
+
+    @JvmStatic
+    fun formatBankAccountLabel(name: String?, balance: Double): String =
+        "${name?.trim().orEmpty()} • ${formatInrCompact(balance)}"
+
+    @JvmStatic
+    fun formatCreditCardLabel(cardName: String?, billed: Double, unbilled: Double): String =
+        "${cardName?.trim().orEmpty()} • Billed: ${formatInrCompact(billed)} • Unbilled: ${formatInrCompact(unbilled)}"
+
+    @JvmStatic
+    fun formatHoldingLabel(schemeName: String?, units: Double, currentValue: Double, lastNav: Double): String {
+        val clean = schemeName?.trim().orEmpty()
+        if (abs(units) > 0.0001 || abs(currentValue) > 0.01) {
+            val u = formatUnitsCompact(units).ifEmpty { "0u" }
+            return "$clean • $u • ${formatInrCompact(currentValue)}"
+        }
+        if (lastNav > 0) {
+            return "$clean • NAV: ${formatInrCompact(lastNav)}"
+        }
+        return clean
+    }
+
+    data class MfHoldingDelta(
+        val removeHolding: Boolean,
+        val units: Double,
+        val investedValue: Double,
+        val avgBuyingNav: Double,
+        val currentValue: Double,
+        val returns: Double,
+        val absReturn: Double
+    )
+
+    /**
+     * Unified Mutual Fund holding delta calculation for Buy, Redeem, and Reversal
+     * shared identically across Android and Windows optimistic updates.
+     */
+    @JvmStatic
+    fun computeMfHoldingDelta(
+        prevUnits: Double,
+        prevInvested: Double,
+        holdingNav: Double,
+        holdingAvgNav: Double,
+        holdingCurrentValue: Double,
+        deltaUnits: Double,
+        txCost: Double,
+        txNav: Double,
+        reverse: Boolean
+    ): MfHoldingDelta {
+        val newUnits = prevUnits + deltaUnits
+        if (newUnits <= 0.0001) {
+            return MfHoldingDelta(
+                removeHolding = true,
+                units = 0.0,
+                investedValue = 0.0,
+                avgBuyingNav = holdingAvgNav,
+                currentValue = 0.0,
+                returns = 0.0,
+                absReturn = 0.0
+            )
+        }
+        val newInvested = if (deltaUnits < 0) {
+            if (!reverse) {
+                val ratio = if (prevUnits > 0) (newUnits / prevUnits) else 1.0
+                maxOf(0.0, prevInvested * ratio)
+            } else {
+                maxOf(0.0, prevInvested - txCost)
+            }
+        } else {
+            if (!reverse) {
+                if (prevUnits <= 0.0001 && txCost > 0) txCost else (prevInvested + txCost)
+            } else {
+                val restoreNav = if (holdingAvgNav > 0) holdingAvgNav else txNav
+                prevInvested + abs(deltaUnits) * restoreNav
+            }
+        }
+        val avgNav = if (newUnits > 0) (newInvested / newUnits) else (if (txNav > 0) txNav else holdingAvgNav)
+        val unitPrice = if (holdingNav > 0) holdingNav else txNav
+        val curVal = if (unitPrice > 0) (newUnits * unitPrice) else if (prevUnits > 0) holdingCurrentValue else newInvested
+        val ret = curVal - newInvested
+        val absRet = if (newInvested > 0) (ret / newInvested) * 100.0 else 0.0
+        return MfHoldingDelta(
+            removeHolding = false,
+            units = newUnits,
+            investedValue = newInvested,
+            avgBuyingNav = avgNav,
+            currentValue = curVal,
+            returns = ret,
+            absReturn = absRet
+        )
+    }
+
+    @JvmStatic
+    fun computeCycleDaysLeft(cycleYear: Int, cycleMonth: Int, today: LocalDate = currentIstDate()): Int {
+        if (cycleYear <= 0 || cycleMonth !in 1..12) return 0
+        val next = YearMonth.of(cycleYear, cycleMonth).plusMonths(1)
+        val cycleEnd = LocalDate.of(next.year, next.monthValue, 5)
+        val between = java.time.temporal.ChronoUnit.DAYS.between(today, cycleEnd) + 1L
+        return between.coerceIn(0L, 35L).toInt()
     }
 }
