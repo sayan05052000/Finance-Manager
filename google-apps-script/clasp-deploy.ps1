@@ -1,6 +1,6 @@
 param(
     [string]$DeploymentId = "",
-    [string]$Description = "v3.6 automated deploy"
+    [string]$Description = "v3.7 automated deploy"
 )
 
 $ErrorActionPreference = "Stop"

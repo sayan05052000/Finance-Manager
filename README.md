@@ -2,14 +2,14 @@
 
 A cross-platform, offline-capable wealth management suite comprising a native **Android App** (`finance-android`), a native **Windows Desktop App** (`finance-windows`), a shared pure-JVM **Domain Core Module** (`finance-core`), and a **Google Sheets REST API Backend** powered by Google Apps Script (`google-apps-script/androidscript.gs`).
 
-**Version:** `3.6` (`versionCode 25`)  
+**Version:** `3.7` (`versionCode 26`)  
 **Platforms:**
 - **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` (`-PFINMNGR_TARGET_SDK=35` + Edge-to-Edge WindowInsets ready for SDK 35) | `minSdk 26` (Android 8.0+) | Kotlin `1.9.22` + Java 17 + **KSP** (`1.9.22-1.0.17`) + Hilt `2.51.1` + ViewBinding + Room `2.6.1` + Robolectric `4.13` + R8 Minified Release Verified
 - **Windows Desktop (`finance-windows`):** JVM `17` | Kotlin `1.9.22` + Swing + FlatLaf `3.4` + `kotlinx-coroutines-swing` + AES-256-GCM Offline Cache/Queue + `jpackage` Native `.exe`
 - **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, Gson) domain math, `FinanceCoreRollup` & `SyncProtocol` shared across Android & Windows
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.78 MB` debug signed / `3.42 MB` R8-minified release build verified)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.55 MB` debug signed / `3.42 MB` R8-minified release build verified)
 - **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`
 
 > [!TIP]
@@ -862,12 +862,13 @@ Update versions across **three places** before tagging a release:
        applicationId = "com.samiy.financemanager"
        minSdk = 26
        targetSdk = 34
-       versionCode = 25       // Increment by 1 for each release
-       versionName = "3.6"    // Semantic version string
+       versionCode = 26       // Increment by 1 for each release
+       versionName = "3.7"    // Semantic version string
    }
    ```
-2. **Windows Title (`finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/Main.kt`):** Update frame title / sidebar badge (`v3.6`).
-3. **Windows Packaging (`finance-windows/package-windows.ps1`):** Update `$Version = "3.6"`.
+2. **Windows Title (`finance-windows/src/main/kotlin/com/samiy/financemanager/desktop/Main.kt`):** Update frame title / sidebar badge (`v3.7`).
+3. **Windows Packaging (`finance-windows/package-windows.ps1`):** Update `$Version = "3.7"`.
+4. **Publish GitHub Release:** Tag & push (`git tag -a v3.7 -m "Release v3.7" && git push origin master v3.7`) to trigger [`.github/workflows/release.yml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/.github/workflows/release.yml).
 
 ---
 

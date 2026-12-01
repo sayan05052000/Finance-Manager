@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [v3.6] - 2026-12-01
+## [v3.7] - 2026-12-01
 
-### Added & Enhanced (2026-12-01)
+### Release Highlights
+- **Cross-Platform Modernization, Automated GitHub Release Pipeline (`.github/workflows/release.yml`), and Version Bump (`v3.7` / `versionCode 26`)**:
+  - Updated Android (`versionCode 26`, `versionName "3.7"`), Windows desktop (`Finance Manager — Desktop v3.7`, `package-windows.ps1`), and GAS deploy metadata (`clasp-deploy.ps1`) to `v3.7`.
+  - Added tag-driven GitHub Release automation (`.github/workflows/release.yml`) publishing Android debug + R8-minified APKs, portable Windows distribution ZIP, and `androidscript.gs`.
+  - Verified [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.55 MB` debug signed / `3.42 MB` R8-minified release) and packaged Windows `v3.7` app-image to `%LOCALAPPDATA%\Programs\FinanceManagerApp`.
+
+### Architectural Upgrades & Modernizations Included in `v3.7`
 - **End-to-End `batchPushAndPull` `sinceYear` Slicing, `LedgerViewModel` + Room SQL Flow, Kotlin `MainActivity` + Core Dialogs, Modular Windows Panels & R8 Release Verification**:
   - **`batchPushAndPull` `sinceYear` Support (`SyncProtocol`, `OfflineSyncBridge`, `FinanceRepository`, `DesktopRepository`, `androidscript.gs`)**: Unified `sliceDatabaseSinceYear_(db, sinceYear)` across both `action=all` GET and `batchPushAndPull` POST in Google Apps Script, passed `sinceYear` inside `SyncProtocol.buildBatchPushAndPullPayload`, and wired client merge (`SyncProtocol.mergeSinceYearTransactions`) on both Android and Windows batch syncs.
   - **`LedgerViewModel` + Indexed Room SQL Search in `LedgerFragment`**: Marked `LedgerFragment` with `@AndroidEntryPoint`, wired `LedgerViewModel` (`combine(databaseFlow, filterState).flowOn(Dispatchers.IO)`), and delegated debounced text search to `TransactionDao.queryFilteredSync(...)`.

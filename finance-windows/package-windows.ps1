@@ -3,7 +3,7 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $DistDir = Join-Path $PSScriptRoot "build\install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $PSScriptRoot "build\jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "3.6"
+$Version = "3.7"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 & (Join-Path $RepoRoot "finance-android\gradlew.bat") -p $PSScriptRoot check installDist --no-daemon

@@ -43,7 +43,7 @@ fun main() {
     }
 }
 
-class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
+class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val repo = DesktopRepository()
     private var db: DesktopDatabase = repo.loadCache()
@@ -327,7 +327,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
             font = Font("Segoe UI", Font.BOLD, 18)
             foreground = ThemeColors.TEAL
         }
-        val ver = JLabel("v3.6").apply {
+        val ver = JLabel("v3.7").apply {
             font = Font("Segoe UI", Font.PLAIN, 11)
             foreground = ThemeColors.TEXT_SECONDARY
         }

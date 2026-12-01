@@ -1,0 +1,76 @@
+name: Release FinMngr
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Test, Lint & Build Android APKs
+        working-directory: finance-android
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease -Pproject.buildDir=/tmp/finmngr-build --no-daemon
+      - name: Stage Android APKs
+        shell: bash
+        run: |
+          mkdir -p dist-release
+          cp "/tmp/finmngr-build/app/outputs/apk/debug/app-debug.apk" "dist-release/FinanceManager-${GITHUB_REF_NAME}-debug.apk"
+          REL_APK=$(ls /tmp/finmngr-build/app/outputs/apk/release/*.apk | head -n 1)
+          cp "$REL_APK" "dist-release/FinanceManager-${GITHUB_REF_NAME}-release.apk"
+          ls -la dist-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: dist-release/*
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Verify GAS Syntax
+        run: node -e "const fs=require('fs'), vm=require('vm'); new vm.Script(fs.readFileSync('google-apps-script/androidscript.gs','utf8')); console.log('GAS syntax valid');"
+      - name: Test & Package Windows Distribution
+        run: .\finance-android\gradlew.bat -p finance-windows check installDist --no-daemon
+      - name: Archive Windows Bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
+          Compress-Archive -Path "finance-windows/build/install/FinanceManagerWindows/*" -DestinationPath "dist-windows/FinanceManager-Windows-$($env:GITHUB_REF_NAME).zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-bundle
+          path: dist-windows/*
+
+  publish-release:
+    needs: [build-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Finance Manager ${{ github.ref_name }}"
+          generate_release_notes: true
+          files: |
+            release-assets/*
+            google-apps-script/androidscript.gs
