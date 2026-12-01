@@ -88,7 +88,7 @@ public class AddMutualFundTransactionBottomSheet extends BaseBottomSheetDialogFr
         this.listener = listener;
     }
 
-    // Helper item to preserve scheme code while showing scheme name in spinner
+    // Helper item to preserve scheme code while showing scheme name + contextual holding balance in spinner
     public static class SchemeItem {
         public String schemeName = "";
         public String schemeCode = "";
@@ -100,11 +100,14 @@ public class AddMutualFundTransactionBottomSheet extends BaseBottomSheetDialogFr
         public String defaultFolio = "";
         public List<String> folios = new ArrayList<>();
         public double lastNav = 0.0;
+        public double totalUnits = 0.0;
+        public double totalValue = 0.0;
 
         @NonNull
         @Override
         public String toString() {
-            return schemeName;
+            return com.samiy.financemanager.util.SearchablePickerHelper.formatHoldingLabel(
+                    schemeName, totalUnits, totalValue, lastNav);
         }
     }
 
@@ -239,16 +242,24 @@ public class AddMutualFundTransactionBottomSheet extends BaseBottomSheetDialogFr
         if (db != null && db.holdings != null) {
             for (Holding h : db.holdings) {
                 if (h.schemeName != null && !h.schemeName.trim().isEmpty()) {
-                    SchemeItem item = new SchemeItem();
-                    item.schemeName = h.schemeName.trim();
-                    item.schemeCode = h.schemeCode != null ? h.schemeCode.trim() : "";
-                    item.schemeId = h.schemeId != null ? h.schemeId.trim() : "";
-                    item.fundCategory = h.category != null ? h.category : "Equity";
-                    item.fundSubCategory = h.subCategory != null ? h.subCategory : "Small Cap";
-                    item.platform = h.source != null ? h.source : "Groww";
-                    item.savingsType = h.savingsType != null ? h.savingsType : "Mutual Fund";
-                    item.lastNav = h.nav;
-                    schemeMap.put(item.schemeName, item);
+                    String sName = h.schemeName.trim();
+                    SchemeItem item = schemeMap.get(sName);
+                    if (item == null) {
+                        item = new SchemeItem();
+                        item.schemeName = sName;
+                        item.schemeCode = h.schemeCode != null ? h.schemeCode.trim() : "";
+                        item.schemeId = h.schemeId != null ? h.schemeId.trim() : "";
+                        item.fundCategory = h.category != null ? h.category : "Equity";
+                        item.fundSubCategory = h.subCategory != null ? h.subCategory : "Small Cap";
+                        item.platform = h.source != null ? h.source : "Groww";
+                        item.savingsType = h.savingsType != null ? h.savingsType : "Mutual Fund";
+                        item.lastNav = h.nav;
+                        schemeMap.put(sName, item);
+                    } else if (item.lastNav <= 0 && h.nav > 0) {
+                        item.lastNav = h.nav;
+                    }
+                    item.totalUnits += h.units;
+                    item.totalValue += h.currentValue;
                 }
             }
         }
@@ -710,6 +721,22 @@ public class AddMutualFundTransactionBottomSheet extends BaseBottomSheetDialogFr
                 tvMfLockHint.setVisibility(View.VISIBLE);
                 tvMfLockHint.setText("🔒 Auto-selected Fund: " + lockedSchemeName + " • Sub-Category: " + effectiveSavingsType + " (Cannot be changed)");
             }
+        }
+
+        if (spMfFund.isEnabled()) {
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spMfFund, "Select Mutual Fund Scheme");
+        }
+        if (spMfSavingsType.isEnabled()) {
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spMfSavingsType, "Select Savings Type");
+        }
+        if (spMfPlatform.isEnabled()) {
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spMfPlatform, "Select Platform");
+        }
+        if (spMfCategory.isEnabled()) {
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spMfCategory, "Select Fund Category");
+        }
+        if (spMfSubCategory.isEnabled()) {
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spMfSubCategory, "Select Fund Sub-Category");
         }
 
         // Toggle Buy vs Redeem

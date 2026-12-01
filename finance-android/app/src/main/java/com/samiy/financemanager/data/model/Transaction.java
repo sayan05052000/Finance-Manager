@@ -190,6 +190,19 @@ public class Transaction implements Serializable {
         if (day1 != day2) {
             return Long.compare(day2, day1); // descending (newest date first)
         }
+        // Local unsynced rows carry negative IDs; rank them at the top of their date group
+        boolean local1 = t1.id < 0;
+        boolean local2 = t2.id < 0;
+        if (local1 != local2) {
+            return local1 ? -1 : 1;
+        }
+        if (local1) {
+            String u1 = t1.syncUpdatedAt != null ? t1.syncUpdatedAt : "";
+            String u2 = t2.syncUpdatedAt != null ? t2.syncUpdatedAt : "";
+            int tsCmp = u2.compareTo(u1);
+            if (tsCmp != 0) return tsCmp;
+            return Long.compare(t1.id, t2.id); // larger epochMillis -> more negative id -> newer
+        }
         return Long.compare(t2.id, t1.id); // descending (newest row id first)
     };
 

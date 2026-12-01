@@ -125,13 +125,13 @@ public class EditCreditCardBottomSheet extends BaseBottomSheetDialogFragment {
             updatedCard.unbilledAmount = card.unbilledAmount;
 
             btnSubmit.setEnabled(false);
-            btnSubmit.setText("Updating Sheet...");
+            btnSubmit.setText("Saving locally...");
 
             FinanceRepository.getInstance(requireContext()).updateCreditCard(updatedCard, new FinanceRepository.DataCallback() {
                 @Override
                 public void onLoaded(FinanceDatabase db) {
                     if (isAdded()) {
-                        FinMngrToast.show(getContext(), card.cardName + " updated successfully!", Toast.LENGTH_SHORT);
+                        FinMngrToast.show(getContext(), card.cardName + " saved locally — Tap Sync to push", Toast.LENGTH_SHORT);
                         if (listener != null) listener.onCreditCardUpdated();
                         dismiss();
                     }

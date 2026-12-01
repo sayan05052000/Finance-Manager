@@ -153,7 +153,7 @@ public class AccountsFragment extends Fragment {
                 }
                 com.samiy.financemanager.ui.dialog.AddCreditCardBottomSheet sheet =
                         com.samiy.financemanager.ui.dialog.AddCreditCardBottomSheet.newInstance();
-                sheet.setOnCreditCardAddedListener(newCard -> refreshData());
+                sheet.setOnCreditCardAddedListener(newCard -> onLocalDataUpdated());
                 sheet.show(getChildFragmentManager(), "add_credit_card");
             });
         }
@@ -166,7 +166,7 @@ public class AccountsFragment extends Fragment {
                     return;
                 }
                 AddPolicyBottomSheet bottomSheet = AddPolicyBottomSheet.newInstance();
-                bottomSheet.setOnPolicyAddedListener(this::refreshData);
+                bottomSheet.setOnPolicyAddedListener(this::onLocalDataUpdated);
                 bottomSheet.show(getChildFragmentManager(), "add_policy");
             });
         }
@@ -181,7 +181,7 @@ public class AccountsFragment extends Fragment {
                 }
                 com.samiy.financemanager.ui.dialog.AddGoalBottomSheet bottomSheet =
                         com.samiy.financemanager.ui.dialog.AddGoalBottomSheet.newInstance();
-                bottomSheet.setOnGoalAddedListener(newGoal -> refreshData());
+                bottomSheet.setOnGoalAddedListener(newGoal -> onLocalDataUpdated());
                 bottomSheet.show(getChildFragmentManager(), "add_goal");
             });
         }
@@ -353,6 +353,7 @@ public class AccountsFragment extends Fragment {
                     if (btnViewTxs != null) {
                         btnViewTxs.setOnClickListener(v -> {
                             AccountTransactionsBottomSheet sheet = AccountTransactionsBottomSheet.newInstanceForAccount(a.name);
+                            sheet.setOnDismissCallback(this::onLocalDataUpdated);
                             sheet.show(getChildFragmentManager(), "txs_acc_" + a.name);
                         });
                     }
@@ -364,12 +365,7 @@ public class AccountsFragment extends Fragment {
                                 return;
                             }
                             AddTransactionBottomSheet addDialog = AddTransactionBottomSheet.newInstanceForAccount(a.name);
-                            addDialog.setListener(() -> {
-                                if (getActivity() instanceof MainActivity) {
-                                    ((MainActivity) getActivity()).updateHeaderInfo();
-                                }
-                                refreshData();
-                            });
+                            addDialog.setListener(this::onLocalDataUpdated);
                             addDialog.show(getChildFragmentManager(), "add_tx_acc_" + a.name);
                         });
                     }
@@ -473,6 +469,7 @@ public class AccountsFragment extends Fragment {
                     btnViewTxs.setOnClickListener(v -> {
                         AccountTransactionsBottomSheet sheet = AccountTransactionsBottomSheet.newInstanceForLoan(
                                 l.name, isCc ? (formatCurrency(ccAmount) + " • Due: " + formatCurrency(finalDue)) : formatCurrency(ccAmount));
+                        sheet.setOnDismissCallback(this::onLocalDataUpdated);
                         sheet.show(getChildFragmentManager(), "txs_loan_" + l.name);
                     });
                 }
@@ -484,12 +481,7 @@ public class AccountsFragment extends Fragment {
                             return;
                         }
                         AddTransactionBottomSheet addDialog = AddTransactionBottomSheet.newInstanceForLoan(l.name);
-                        addDialog.setListener(() -> {
-                            if (getActivity() instanceof MainActivity) {
-                                ((MainActivity) getActivity()).updateHeaderInfo();
-                            }
-                            refreshData();
-                        });
+                        addDialog.setListener(this::onLocalDataUpdated);
                         addDialog.show(getChildFragmentManager(), "add_tx_loan_" + l.name);
                     });
                 }
@@ -554,6 +546,7 @@ public class AccountsFragment extends Fragment {
                     btnViewTxs.setOnClickListener(v -> {
                         AccountTransactionsBottomSheet sheet = AccountTransactionsBottomSheet.newInstanceForLoan(
                                 l.name, "+" + formatCurrency(l.outstanding));
+                        sheet.setOnDismissCallback(this::onLocalDataUpdated);
                         sheet.show(getChildFragmentManager(), "txs_rec_" + l.name);
                     });
                 }
@@ -565,12 +558,7 @@ public class AccountsFragment extends Fragment {
                             return;
                         }
                         AddTransactionBottomSheet addDialog = AddTransactionBottomSheet.newInstanceForLoan(l.name);
-                        addDialog.setListener(() -> {
-                            if (getActivity() instanceof MainActivity) {
-                                ((MainActivity) getActivity()).updateHeaderInfo();
-                            }
-                            refreshData();
-                        });
+                        addDialog.setListener(this::onLocalDataUpdated);
                         addDialog.show(getChildFragmentManager(), "add_tx_rec_" + l.name);
                     });
                 }
@@ -642,6 +630,7 @@ public class AccountsFragment extends Fragment {
                     btnViewTxs.setOnClickListener(v -> {
                         String balText = l.outstanding < -0.001 ? ("-" + formatCurrency(Math.abs(l.outstanding))) : formatCurrency(0);
                         AccountTransactionsBottomSheet sheet = AccountTransactionsBottomSheet.newInstanceForLoan(l.name, balText);
+                        sheet.setOnDismissCallback(this::onLocalDataUpdated);
                         sheet.show(getChildFragmentManager(), "txs_ledger_" + l.name);
                     });
                 }
@@ -653,12 +642,7 @@ public class AccountsFragment extends Fragment {
                             return;
                         }
                         AddTransactionBottomSheet addDialog = AddTransactionBottomSheet.newInstanceForLoan(l.name);
-                        addDialog.setListener(() -> {
-                            if (getActivity() instanceof MainActivity) {
-                                ((MainActivity) getActivity()).updateHeaderInfo();
-                            }
-                            refreshData();
-                        });
+                        addDialog.setListener(this::onLocalDataUpdated);
                         addDialog.show(getChildFragmentManager(), "add_tx_ledger_" + l.name);
                     });
                 }
@@ -854,7 +838,7 @@ public class AccountsFragment extends Fragment {
                             return;
                         }
                         EditPolicyBottomSheet bottomSheet = EditPolicyBottomSheet.newInstance(p, true);
-                        bottomSheet.setOnPolicyUpdatedListener(this::refreshData);
+                        bottomSheet.setOnPolicyUpdatedListener(this::onLocalDataUpdated);
                         bottomSheet.show(getChildFragmentManager(), "mark_paid_" + p.policyNumber);
                     });
                 }
@@ -867,7 +851,7 @@ public class AccountsFragment extends Fragment {
                     return;
                 }
                 EditPolicyBottomSheet bottomSheet = EditPolicyBottomSheet.newInstance(p);
-                bottomSheet.setOnPolicyUpdatedListener(this::refreshData);
+                bottomSheet.setOnPolicyUpdatedListener(this::onLocalDataUpdated);
                 bottomSheet.show(getChildFragmentManager(), "edit_policy_" + p.policyNumber);
             });
 
@@ -929,6 +913,7 @@ public class AccountsFragment extends Fragment {
             if (btnViewCardTxs != null) {
                 btnViewCardTxs.setOnClickListener(v -> {
                     AccountTransactionsBottomSheet sheet = AccountTransactionsBottomSheet.newInstanceForCreditCard(card.cardName);
+                    sheet.setOnDismissCallback(this::onLocalDataUpdated);
                     sheet.show(getChildFragmentManager(), "txs_card_" + card.cardName);
                 });
             }
@@ -940,12 +925,7 @@ public class AccountsFragment extends Fragment {
                         return;
                     }
                     AddTransactionBottomSheet addDialog = AddTransactionBottomSheet.newInstanceForCreditCard(card.cardName);
-                    addDialog.setListener(() -> {
-                        if (getActivity() instanceof MainActivity) {
-                            ((MainActivity) getActivity()).updateHeaderInfo();
-                        }
-                        refreshData();
-                    });
+                    addDialog.setListener(this::onLocalDataUpdated);
                     addDialog.show(getChildFragmentManager(), "add_tx_card_" + card.cardName);
                 });
             }
@@ -1015,14 +995,15 @@ public class AccountsFragment extends Fragment {
                                         @Override
                                         public void onLoaded(FinanceDatabase updatedDb) {
                                             if (isAdded()) {
-                                                refreshData();
+                                                FinMngrToast.showSuccess(getContext(), card.cardName + " marked Paid locally — Tap Sync to push");
+                                                onLocalDataUpdated();
                                             }
                                         }
 
                                         @Override
                                         public void onError(String error) {
                                             if (isAdded()) {
-                                                refreshData();
+                                                FinMngrToast.showError(getContext(), error);
                                             }
                                         }
                                     });
@@ -1061,14 +1042,15 @@ public class AccountsFragment extends Fragment {
                                         @Override
                                         public void onLoaded(FinanceDatabase updatedDb) {
                                             if (isAdded()) {
-                                                refreshData();
+                                                FinMngrToast.showSuccess(getContext(), "Bill generated locally for " + card.cardName + " — Tap Sync to push");
+                                                onLocalDataUpdated();
                                             }
                                         }
 
                                         @Override
                                         public void onError(String error) {
                                             if (isAdded()) {
-                                                refreshData();
+                                                FinMngrToast.showError(getContext(), error);
                                             }
                                         }
                                     });
@@ -1088,7 +1070,7 @@ public class AccountsFragment extends Fragment {
                     }
                     com.samiy.financemanager.ui.dialog.EditCreditCardBottomSheet sheet =
                             com.samiy.financemanager.ui.dialog.EditCreditCardBottomSheet.newInstance(card);
-                    sheet.setOnCreditCardUpdatedListener(this::refreshData);
+                    sheet.setOnCreditCardUpdatedListener(this::onLocalDataUpdated);
                     sheet.show(getChildFragmentManager(), "edit_card_" + card.cardName);
                 });
             }
@@ -1170,8 +1152,8 @@ public class AccountsFragment extends Fragment {
                                     @Override
                                     public void onLoaded(FinanceDatabase updatedDb) {
                                         if (isAdded()) {
-                                            populateUI();
-                                            FinMngrToast.showSuccess(getContext(), "Goal \"" + g.name + "\" removed successfully");
+                                            onLocalDataUpdated();
+                                            FinMngrToast.showSuccess(getContext(), "Goal \"" + g.name + "\" removed locally — Tap Sync to push");
                                         }
                                     }
 
@@ -1192,8 +1174,16 @@ public class AccountsFragment extends Fragment {
         }
     }
 
+    private void onLocalDataUpdated() {
+        if (!isAdded()) return;
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).updateHeaderInfo();
+        }
+        populateUI();
+    }
+
     private void refreshData() {
-        FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(new FinanceRepository.DataCallback() {
+        FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(true, new FinanceRepository.DataCallback() {
             @Override
             public void onLoaded(FinanceDatabase db) {
                 com.samiy.financemanager.util.SwipeRefreshHelper.stop(swipeRefresh);

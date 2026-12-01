@@ -113,4 +113,53 @@ class DesktopModelsTest {
         assertEquals(10.0, afterRevRedeem.holdings[0].units, 0.001)
         assertEquals(5200.0, afterRevRedeem.holdings[0].investedValue, 0.01)
     }
+
+    @Test
+    fun `contextual balance options and searchable combo preserve clean keys`() {
+        val db = DesktopDatabase(
+            accounts = listOf(DesktopAccount("HDFC SAVINGS", 42500.0), DesktopAccount("PNB", -120.5)),
+            loans = listOf(
+                DesktopLoan("SLICE CREDIT", -8000.0, isDebt = true),
+                DesktopLoan("CREDIT CARD", -10000.0, isDebt = true),
+                DesktopLoan("PAYMENT", 2500.0, isDebt = false)
+            ),
+            creditCards = listOf(DesktopCreditCard(cardName = "Cred Card", billedAmount = 5000.0, unbilledAmount = 1250.0)),
+            holdings = listOf(
+                DesktopHolding("Bandhan Small Cap", units = 10.0, currentValue = 2000.0, savingsType = "Mutual Fund", nav = 200.0),
+                DesktopHolding("Bandhan Small Cap", units = 5.0, currentValue = 1000.0, savingsType = "Emergency Mutual Fund", nav = 200.0)
+            )
+        )
+
+        val accOpts = DesktopUiHelpers.buildAccountOptions(db, includeBlank = true)
+        assertEquals("", accOpts.first().key)
+        assertTrue(accOpts[1].label.contains("HDFC SAVINGS"))
+        assertTrue(accOpts[1].label.contains("42,500"))
+        assertTrue(accOpts[2].label.contains("-₹120.50"))
+
+        val loanOpts = DesktopUiHelpers.buildLoanOptions(db)
+        val ccOpt = loanOpts.first { it.key == "CREDIT CARD" }
+        assertTrue(ccOpt.label.contains("Due: ₹7,500"))
+        assertTrue(ccOpt.label.contains("Pay: ₹2,500"))
+
+        val cardOpts = DesktopUiHelpers.buildCreditCardOptions(db, includeNone = true)
+        assertEquals("", cardOpts[0].key)
+        assertEquals("Cred Card", cardOpts[1].key)
+        assertTrue(cardOpts[1].label.contains("Billed: ₹5,000"))
+        assertTrue(cardOpts[1].label.contains("Unbilled: ₹1,250"))
+
+        val holdOpts = DesktopUiHelpers.buildHoldingOptions(db)
+        assertEquals(1, holdOpts.size)
+        assertEquals("Bandhan Small Cap", holdOpts[0].key)
+        assertTrue(holdOpts[0].label.contains("15u"))
+        assertTrue(holdOpts[0].label.contains("3,000"))
+
+        val filtered = DesktopUiHelpers.filterSelectOptions(accOpts, "hdfc")
+        assertEquals(listOf("HDFC SAVINGS"), filtered.map { it.key })
+
+        val combo = javax.swing.JComboBox<SelectOption>()
+        DesktopUiHelpers.makeSearchable(combo, accOpts, initialKey = "PNB")
+        assertEquals("PNB", DesktopUiHelpers.optionKey(combo))
+        DesktopUiHelpers.selectOptionByKey(combo, "HDFC SAVINGS")
+        assertEquals("HDFC SAVINGS", DesktopUiHelpers.optionKey(combo))
+    }
 }

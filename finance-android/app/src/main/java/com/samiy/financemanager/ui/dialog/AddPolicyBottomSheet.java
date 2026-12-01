@@ -200,13 +200,13 @@ public class AddPolicyBottomSheet extends BaseBottomSheetDialogFragment {
             );
 
             btnSubmit.setEnabled(false);
-            btnSubmit.setText("Adding to Google Sheet...");
+            btnSubmit.setText("Saving locally...");
 
             FinanceRepository.getInstance(requireContext()).addPolicy(p, new FinanceRepository.DataCallback() {
                 @Override
                 public void onLoaded(FinanceDatabase updatedDb) {
                     if (isAdded()) {
-                        FinMngrToast.show(getContext(), "Policy added successfully!", Toast.LENGTH_SHORT);
+                        FinMngrToast.show(getContext(), "Policy saved locally — Tap Sync to push", Toast.LENGTH_SHORT);
                         if (listener != null) listener.onPolicyAdded();
                         dismiss();
                     }
@@ -216,7 +216,7 @@ public class AddPolicyBottomSheet extends BaseBottomSheetDialogFragment {
                 public void onError(String error) {
                     if (isAdded()) {
                         btnSubmit.setEnabled(true);
-                        btnSubmit.setText("Add Policy to Google Sheet");
+                        btnSubmit.setText("Add Policy");
                         FinMngrToast.show(getContext(), "Failed to add policy: " + error, Toast.LENGTH_LONG);
                     }
                 }

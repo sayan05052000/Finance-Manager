@@ -80,9 +80,15 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
 
     // Ledger
     private val txtSearch = JTextField()
-    private val cmbTypeFilter = JComboBox(arrayOf("All Types", "Expense", "Income", "Do not Consider"))
-    private val cmbCycleFilter = JComboBox(arrayOf("All Cycles", "Active Cycle"))
-    private val cmbSourceFilter = JComboBox(arrayOf("All Sources"))
+    private val cmbTypeFilter = JComboBox<SelectOption>().also {
+        DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("All Types", "Expense", "Income", "Do not Consider"))
+    }
+    private val cmbCycleFilter = JComboBox<SelectOption>().also {
+        DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("All Cycles", "Active Cycle"))
+    }
+    private val cmbSourceFilter = JComboBox<SelectOption>().also {
+        DesktopUiHelpers.makeSearchable(it, listOf(SelectOption("All Sources", "All Sources")))
+    }
     private val ledgerModel = readOnlyModel("ID", "Date", "Type", "Category", "Sub-Category", "Source", "Amount", "Notes")
     private val ledgerTable = styledTable(ledgerModel, signedAmountCol = 6).apply {
         columnModel.getColumn(2).cellRenderer = object : DefaultTableCellRenderer() {
@@ -125,8 +131,12 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
     private val holdingsTable = styledTable(holdingsModel, signedAmountCol = 9)
     private val holdingsSummaryModel = readOnlyModel("Category / Sub-Category", "Schemes", "Invested", "Current Value", "Returns", "1D Change", "Share %")
     private val holdingsSummaryTable = styledTable(holdingsSummaryModel, signedAmountCol = 4)
-    private val cmbHoldingsCatFilter = JComboBox(arrayOf("All Categories"))
-    private val cmbHoldingsSubCatFilter = JComboBox(arrayOf("All Sub-Categories"))
+    private val cmbHoldingsCatFilter = JComboBox<SelectOption>().also {
+        DesktopUiHelpers.makeSearchable(it, listOf(SelectOption("All Categories", "All Categories")))
+    }
+    private val cmbHoldingsSubCatFilter = JComboBox<SelectOption>().also {
+        DesktopUiHelpers.makeSearchable(it, listOf(SelectOption("All Sub-Categories", "All Sub-Categories")))
+    }
     private val sipsModel = readOnlyModel("Fund Name", "Role", "Current SIP", "Month", "Status", "Next SIP", "Bank", "Platform")
     private val sipsTable = styledTable(sipsModel)
     private val holdingsGrowthChart = HoldingsGrowthChartPanel()
@@ -718,12 +728,11 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
                 }
             }
 
-        val currentSource = cmbSourceFilter.selectedItem?.toString() ?: "All Sources"
-        val sources = mutableListOf("All Sources")
-        sources.addAll(db.accounts.map { it.name }.filter { it.isNotBlank() })
-        sources.addAll(db.loans.map { it.name }.filter { it.isNotBlank() })
-        cmbSourceFilter.model = DefaultComboBoxModel(sources.distinct().toTypedArray())
-        if (sources.contains(currentSource)) cmbSourceFilter.selectedItem = currentSource
+        val currentSource = DesktopUiHelpers.optionKey(cmbSourceFilter).ifBlank { "All Sources" }
+        val sources = mutableListOf(SelectOption("All Sources", "All Sources"))
+        sources.addAll(DesktopUiHelpers.buildAccountOptions(db))
+        sources.addAll(DesktopUiHelpers.buildLoanOptions(db))
+        DesktopUiHelpers.updateSearchableOptions(cmbSourceFilter, sources.distinctBy { it.key }, currentSource)
 
         populateLedger()
 
@@ -760,15 +769,13 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
             cardsModel.addRow(arrayOf(it.cardName, fmt(it.billedAmount), fmt(it.unbilledAmount), it.formattedDueDate(), it.status))
         }
 
-        val curCat = cmbHoldingsCatFilter.selectedItem?.toString() ?: "All Categories"
-        val cats = (listOf("All Categories") + db.holdings.map { it.category.trim() }.filter { it.isNotBlank() }.distinct()).toTypedArray()
-        cmbHoldingsCatFilter.model = DefaultComboBoxModel(cats)
-        if (cats.contains(curCat)) cmbHoldingsCatFilter.selectedItem = curCat
+        val curCat = DesktopUiHelpers.optionKey(cmbHoldingsCatFilter).ifBlank { "All Categories" }
+        val cats = listOf("All Categories") + db.holdings.map { it.category.trim() }.filter { it.isNotBlank() }.distinct()
+        DesktopUiHelpers.updateSearchableOptions(cmbHoldingsCatFilter, DesktopUiHelpers.stringOptions(cats), curCat)
 
-        val curSubCat = cmbHoldingsSubCatFilter.selectedItem?.toString() ?: "All Sub-Categories"
-        val subCats = (listOf("All Sub-Categories") + db.holdings.map { it.subCategory.ifBlank { it.savingsType }.trim() }.filter { it.isNotBlank() }.distinct()).toTypedArray()
-        cmbHoldingsSubCatFilter.model = DefaultComboBoxModel(subCats)
-        if (subCats.contains(curSubCat)) cmbHoldingsSubCatFilter.selectedItem = curSubCat
+        val curSubCat = DesktopUiHelpers.optionKey(cmbHoldingsSubCatFilter).ifBlank { "All Sub-Categories" }
+        val subCats = listOf("All Sub-Categories") + db.holdings.map { it.subCategory.ifBlank { it.savingsType }.trim() }.filter { it.isNotBlank() }.distinct()
+        DesktopUiHelpers.updateSearchableOptions(cmbHoldingsSubCatFilter, DesktopUiHelpers.stringOptions(subCats), curSubCat)
 
         populateHoldingsTable()
 
@@ -860,14 +867,14 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
 
     private fun populateLedger() {
         val q = txtSearch.text.trim().lowercase(Locale.ROOT)
-        val typeFilter = cmbTypeFilter.selectedItem?.toString() ?: "All Types"
-        val cycleFilter = cmbCycleFilter.selectedItem?.toString() ?: "All Cycles"
-        val sourceFilter = cmbSourceFilter.selectedItem?.toString() ?: "All Sources"
+        val typeFilter = DesktopUiHelpers.optionKey(cmbTypeFilter).ifBlank { "All Types" }
+        val cycleFilter = DesktopUiHelpers.optionKey(cmbCycleFilter).ifBlank { "All Cycles" }
+        val sourceFilter = DesktopUiHelpers.optionKey(cmbSourceFilter).ifBlank { "All Sources" }
         val (cycYear, cycMonth) = currentIstCycle()
 
         ledgerModel.rowCount = 0
         db.transactions
-            .sortedWith(compareByDescending<DesktopTransaction> { it.epochDay() }.thenByDescending { it.id })
+            .sortedWith(DesktopTransaction.DESC_COMPARATOR)
             .filter { tx ->
                 val cycleOk = cycleFilter == "All Cycles" || tx.isInCycle(cycYear, cycMonth)
                 val typeOk = typeFilter == "All Types" || tx.type.equals(typeFilter, true)
@@ -1002,8 +1009,8 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
     }
 
     private fun populateHoldingsTable() {
-        val catFilter = cmbHoldingsCatFilter.selectedItem?.toString() ?: "All Categories"
-        val subCatFilter = cmbHoldingsSubCatFilter.selectedItem?.toString() ?: "All Sub-Categories"
+        val catFilter = DesktopUiHelpers.optionKey(cmbHoldingsCatFilter).ifBlank { "All Categories" }
+        val subCatFilter = DesktopUiHelpers.optionKey(cmbHoldingsSubCatFilter).ifBlank { "All Sub-Categories" }
         holdingsModel.rowCount = 0
         db.holdings.filter {
             val cOk = catFilter == "All Categories" || it.category.equals(catFilter, true)
@@ -1106,7 +1113,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
                     (subCategory.isNotBlank() && it.subCategory.equals(subCategory, true)) ||
                     it.description.contains(scheme, ignoreCase = true)
             }
-            .sortedWith(compareByDescending<DesktopTransaction> { it.epochDay() }.thenByDescending { it.id })
+            .sortedWith(DesktopTransaction.DESC_COMPARATOR)
             .forEach { tx ->
                 val amt = tx.effectiveAmount()
                 ledgerTxModel.addRow(arrayOf(

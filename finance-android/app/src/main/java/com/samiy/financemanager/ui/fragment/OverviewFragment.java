@@ -80,12 +80,7 @@ public class OverviewFragment extends Fragment {
                     return;
                 }
                 AddTransactionBottomSheet dialog = new AddTransactionBottomSheet();
-                dialog.setListener(() -> {
-                    if (getActivity() instanceof MainActivity) {
-                        ((MainActivity) getActivity()).updateHeaderInfo();
-                    }
-                    refreshData();
-                });
+                dialog.setListener(this::onLocalDataUpdated);
                 dialog.show(getChildFragmentManager(), "AddTxDialog");
             });
         }
@@ -98,12 +93,7 @@ public class OverviewFragment extends Fragment {
                     return;
                 }
                 AddMutualFundTransactionBottomSheet dialog = new AddMutualFundTransactionBottomSheet();
-                dialog.setListener(() -> {
-                    if (getActivity() instanceof MainActivity) {
-                        ((MainActivity) getActivity()).updateHeaderInfo();
-                    }
-                    refreshData();
-                });
+                dialog.setListener(this::onLocalDataUpdated);
                 dialog.show(getChildFragmentManager(), "AddMfTxDialog");
             });
         }
@@ -195,8 +185,16 @@ public class OverviewFragment extends Fragment {
         }
     }
 
+    private void onLocalDataUpdated() {
+        if (!isAdded()) return;
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).updateHeaderInfo();
+        }
+        populateUI();
+    }
+
     private void refreshData() {
-        FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(new FinanceRepository.DataCallback() {
+        FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(true, new FinanceRepository.DataCallback() {
             @Override
             public void onLoaded(FinanceDatabase db) {
                 com.samiy.financemanager.util.SwipeRefreshHelper.stop(swipeRefresh);
@@ -288,7 +286,7 @@ public class OverviewFragment extends Fragment {
                             return;
                         }
                         com.samiy.financemanager.ui.dialog.EditPolicyBottomSheet dialog = com.samiy.financemanager.ui.dialog.EditPolicyBottomSheet.newInstance(p);
-                        dialog.setOnPolicyUpdatedListener(this::refreshData);
+                        dialog.setOnPolicyUpdatedListener(this::onLocalDataUpdated);
                         dialog.show(getChildFragmentManager(), "reminder_policy_" + p.policyNumber);
                     });
 

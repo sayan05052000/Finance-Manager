@@ -298,13 +298,13 @@ public class EditPolicyBottomSheet extends BaseBottomSheetDialogFragment {
             policy.lastPaid = newLastPaid;
 
             btnUpdate.setEnabled(false);
-            btnUpdate.setText("Updating in Google Sheet...");
+            btnUpdate.setText("Saving locally...");
 
             FinanceRepository.getInstance(requireContext()).updatePolicy(policy, new FinanceRepository.DataCallback() {
                 @Override
                 public void onLoaded(FinanceDatabase updatedDb) {
                     if (isAdded()) {
-                        FinMngrToast.show(getContext(), "Policy dates updated successfully!", Toast.LENGTH_SHORT);
+                        FinMngrToast.show(getContext(), "Policy saved locally — Tap Sync to push", Toast.LENGTH_SHORT);
                         if (listener != null) listener.onPolicyUpdated();
                         dismiss();
                     }

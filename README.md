@@ -9,7 +9,7 @@ A cross-platform, offline-capable wealth management suite comprising a native **
 - **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, Gson) domain math & `SyncProtocol` shared across Android & Windows
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`10.52 MB`, debug signed)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`9.52 MB`, debug signed)
 - **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`
 
 > [!TIP]
@@ -135,7 +135,7 @@ Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies and m
    - When pending local edits exist, clients send one `POST { action: "batchPushAndPull", dirtyTransactions, tombstones, rawActions, ifRevision }` payload to `androidscript.gs` (falling back seamlessly to individual legacy POST actions if an older script deployment is live).
    - Server-side `batchPushAndPull` resolves rows by `syncId` first (`findTransactionRowBySyncIdOrId`), processes tombstones bottom-up to preserve row indices, applies adds/edits/rawActions, runs `ensureSheetSyncIds()` + `runCalculationScriptsAndFlush()`, and returns `{ status: "success", revision, pushStats, data }` in one roundtrip.
    - When no pending changes exist, clients append a cache-busting timestamp + nonce (`&_t=<ms>&_nonce=<8hex>`) and `&ifRevision=<lastKnownRev>`. If unchanged, the server checks `PropertiesService` (`DB_REVISION`) and returns `{ "status": "not_modified", "revision": "..." }` immediately.
-   - **Schema Auto-Refresh & Manual Force Sync:** Pressing **F5 / Sync Now** passes `&force=1`. Clients also detect legacy caches lacking newly introduced fields (`needsMfActualRefresh` when all cached positive MF buys have `actualInvested == 0`) and automatically bypass `ifRevision` once to pull fresh data.
+   - **Schema Auto-Refresh, Midnight IST Clock & Direct Sheet Edit Invalidation:** Pressing **F5 / Sync Now** or swipe-to-refresh passes `&force=1`. Clients refresh `currentCycle.daysLeft` against the current `Asia/Kolkata` calendar date via `refreshLocalClockIfNeeded()` on launch/resume/`not_modified`/widget updates. On the backend (`androidscript.gs`), `calculateDailyInterest()`, `processTransactionsRows()`, `processMutualFunds()`, and an installable/simple `onEdit(e)` trigger call `invalidateDbCacheAndBumpRevision()` so direct Google Sheet edits sync reliably. Clients also detect legacy caches (`needsMfActualRefresh`) and pull fresh data once automatically.
 
 3. **Server-Side Chunked `CacheService`, Write Lock & Encrypted Persistence:**
    - `doPost(e)` acquires `LockService.getScriptLock().tryLock(30000)` to serialize concurrent Android & Windows writes.
@@ -564,9 +564,9 @@ To maintain a strict, cohesive pastel aesthetic, all bottom sheets, dialogs, and
 * **Standardized Clean Typography**:
   - Modal headers feature clean bold typography and explanatory subtitle text without visual emoji clutter.
   - Date inputs feature calendar vector indicators (`@drawable/ic_calendar` tinted with `@color/colorPrimary`).
-* **Universal Confirmation Engine (`FinMngrDialog`)**:
-  - Replaces raw Android OS `AlertDialog` instances with `FinMngrDialog.java` and `dialog_finmngr_modal.xml`.
-  - Supports standard confirmations (`showConfirmation`), destructive actions (`showDestructiveConfirmation` with coral rose styling), and account management (`showAccountDialog`).
+* **Universal Confirmation, Contextual Balances & Searchable Selectors (`FinMngrDialog`, `SearchablePickerHelper`, `DesktopUiHelpers`)**:
+  - Replaces raw Android OS `AlertDialog` instances with `FinMngrDialog.java` (`dialog_finmngr_modal.xml`, `dialog_finmngr_single_choice.xml`).
+  - Supports standard confirmations (`showConfirmation`), destructive actions (`showDestructiveConfirmation` with coral rose styling), account management (`showAccountDialog`), live substring type-to-search across all Android Spinners/pickers (`SearchablePickerHelper.attachSpinner`, `KeyboardHelper.createSubstringAdapter`) and all Windows `JComboBox` dropdowns (`DesktopUiHelpers.makeSearchable` + `SelectOption`), and inline contextual balance labels beside Bank Accounts, Loan Accounts, Credit Cards (`Billed` + `Unbilled`), and Mutual Fund Holdings (`Units` + `Current Value` / `NAV`).
 
 ---
 
@@ -770,6 +770,7 @@ Finance-Manager/
         ├── src/test/java/com/samiy/financemanager/
         │   ├── CalculationEngineGoalTest.java
         │   ├── FinanceDatabaseTest.java
+        │   ├── SearchablePickerHelperTest.java
         │   └── TransactionCycleTest.java
         └── src/main/
             ├── AndroidManifest.xml
@@ -780,7 +781,7 @@ Finance-Manager/
             │   ├── data/                 # FinanceRepository, CalculationEngine, OkHttpGasClient, Room, EncryptedCacheHelper
             │   ├── di/AppModule.kt
             │   ├── ui/                   # Fragments, Adapters, Dialogs/BottomSheets, Custom Charts
-            │   ├── util/                 # DateTimeHelper, KeyboardHelper, BackgroundSyncWorker, ThemeManager
+            │   ├── util/                 # DateTimeHelper, KeyboardHelper, SearchablePickerHelper, BackgroundSyncWorker, ThemeManager
             │   └── widget/BudgetWidgetProvider.java
             └── res/
                 ├── drawable/             # bg_card_{violet,emerald,sky,rose,amber}.xml, bg_header_aurora.xml
@@ -798,7 +799,8 @@ Finance-Manager/
 | `GoogleAuthManager` / `BiometricLockHelper` | Android | Enforces `AUTHORIZED_EMAIL` Google Sign-In + optional biometric prompt lock. |
 | `FinanceRepository` / `OfflineSyncBridge` / `EncryptedCacheHelper` | Android | Stages `<10ms` local-first CRUD, merges `dirtyTransactions` & `tombstones` via `batchPushAndPull`, stores AES-256-GCM cache, mirrors to Room SQLite, auto-syncs on launch, and flushes via `WorkManager`. |
 | `TransactionDetailsBottomSheet` / `AddTransactionBottomSheet` | Android | Inspects transaction rows and handles both creating and in-place editing (`newInstanceForEdit`) preserving `syncId` with smart sub-category matching. |
-| `Main.kt` / `DesktopUiHelpers.kt` / `DesktopForms.kt` / `FluidComponents.kt` | Windows | FlatLaf multi-tab desktop UI with `FluidProgressBar`, right/center-aligned tables, Health & Life Insurance Financing card, `Mark Paid` policy workflow, keyboard shortcuts, and `DesktopCharts`. |
+| `Main.kt` / `DesktopUiHelpers.kt` / `DesktopForms.kt` / `FluidComponents.kt` | Windows | FlatLaf multi-tab desktop UI with `FluidProgressBar`, right/center-aligned tables, contextual balance searchable dropdowns (`SelectOption` + `makeSearchable`), Health & Life Insurance Financing card, `Mark Paid` policy workflow, keyboard shortcuts, and `DesktopCharts`. |
+| `FinMngrDialog` / `SearchablePickerHelper` / `KeyboardHelper` | Android | Unified pastel confirmation/single-choice modals with live substring search and contextual balances across Spinners, `AutoCompleteTextView`s, and bottom sheets. |
 | `DesktopRepository` / `DesktopSecurity` | Windows | Encrypts `~/.financemanager/cache.enc` & `pending_mutations.enc` with AES-256-GCM; stages local-first CRUD, pushes `batchPushAndPull` with legacy fallback, and auto-refreshes schema on cache upgrade. |
 | `androidscript.gs` (`Combined.gs`) | Google Apps Script | `LockService` write mutex, 85 KB chunked `ScriptCache`, `ensureSheetSyncIds()`, `findSheetRowBySyncId_` idempotent `add*` dedup, `batchPushAndPull`, `deleteMutualFundTransaction` holding reversal, `DB_REVISION`, Row 2 `=MAP` formula preservation in `processMutualFunds()` / `addMutualFundTransaction`, `actualInvested` exposure, and Goal alias mapping. |
 

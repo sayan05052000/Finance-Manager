@@ -3,10 +3,26 @@ package com.samiy.financemanager.desktop
 import com.formdev.flatlaf.FlatDarkLaf
 import com.formdev.flatlaf.FlatLightLaf
 import java.awt.*
+import java.awt.event.FocusAdapter
+import java.awt.event.FocusEvent
+import java.awt.event.KeyAdapter
+import java.awt.event.KeyEvent
+import java.text.NumberFormat
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.*
 import javax.swing.border.EmptyBorder
+import javax.swing.event.DocumentEvent
+import javax.swing.event.DocumentListener
+import javax.swing.event.PopupMenuEvent
+import javax.swing.event.PopupMenuListener
 import javax.swing.table.DefaultTableCellRenderer
 import javax.swing.table.DefaultTableModel
+
+/** Represents a selectable item preserving a clean storage key while displaying rich contextual text. */
+data class SelectOption(val key: String, val label: String) {
+    override fun toString(): String = label
+}
 
 object ThemeColors {
     var isDark: Boolean = DesktopSecurity.isDarkTheme()
@@ -291,5 +307,381 @@ object DesktopUiHelpers {
             viewport.background = ThemeColors.BG_CARD
         }, BorderLayout.CENTER)
         return card
+    }
+
+    fun fmtInrCompact(amount: Double): String {
+        val nf = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+        val neg = amount < -0.004
+        val raw = nf.format(kotlin.math.abs(amount))
+            .replace("INR", "₹")
+            .replace("\u00A0", "")
+            .trim()
+            .replace(Regex("\\.00$"), "")
+        return if (neg) "-$raw" else raw
+    }
+
+    fun fmtUnitsCompact(units: Double): String {
+        if (kotlin.math.abs(units) < 0.0001) return ""
+        val formatted = String.format(Locale.US, "%.2f", units).trimEnd('0').trimEnd('.')
+        return "${formatted}u"
+    }
+
+    fun stringOptions(items: Iterable<String>): List<SelectOption> =
+        items.distinct().map { SelectOption(it, it) }
+
+    fun stringOptions(vararg items: String): List<SelectOption> =
+        items.distinct().map { SelectOption(it, it) }
+
+    fun buildAccountOptions(
+        db: DesktopDatabase,
+        includeBlank: Boolean = false,
+        blankLabel: String = ""
+    ): List<SelectOption> {
+        val out = mutableListOf<SelectOption>()
+        if (includeBlank) out += SelectOption("", blankLabel)
+        db.accounts.filter { it.name.isNotBlank() }.distinctBy { it.name.trim() }.forEach { acc ->
+            val name = acc.name.trim()
+            out += SelectOption(name, "$name • ${fmtInrCompact(acc.currentBalance)}")
+        }
+        return out
+    }
+
+    fun buildLoanOptions(
+        db: DesktopDatabase,
+        includeBlank: Boolean = false,
+        blankLabel: String = ""
+    ): List<SelectOption> {
+        val out = mutableListOf<SelectOption>()
+        if (includeBlank) out += SelectOption("", blankLabel)
+        val ccDue = db.creditCardDueAmount()
+        val ccPay = db.creditCardPaymentBalance()
+        db.loans.filter { it.name.isNotBlank() }.distinctBy { it.name.trim() }.forEach { loan ->
+            val name = loan.name.trim()
+            val label = if (name.equals("CREDIT CARD", true)) {
+                "$name • Due: ${fmtInrCompact(ccDue)} • Pay: ${fmtInrCompact(ccPay)}"
+            } else {
+                "$name • ${fmtInrCompact(loan.outstanding)}"
+            }
+            out += SelectOption(name, label)
+        }
+        return out
+    }
+
+    fun buildCreditCardOptions(
+        db: DesktopDatabase,
+        includeNone: Boolean = true,
+        noneLabel: String = "None (Optional)"
+    ): List<SelectOption> {
+        val out = mutableListOf<SelectOption>()
+        if (includeNone) out += SelectOption("", noneLabel)
+        db.creditCards.filter { it.cardName.isNotBlank() }.distinctBy { it.cardName.trim() }.forEach { cc ->
+            val name = cc.cardName.trim()
+            out += SelectOption(
+                name,
+                "$name • Billed: ${fmtInrCompact(cc.billedAmount)} • Unbilled: ${fmtInrCompact(cc.unbilledAmount)}"
+            )
+        }
+        return out
+    }
+
+    fun buildHoldingOptions(db: DesktopDatabase): List<SelectOption> {
+        val unitsByScheme = linkedMapOf<String, Double>()
+        val valByScheme = linkedMapOf<String, Double>()
+        val navByScheme = linkedMapOf<String, Double>()
+        db.holdings.filter { it.schemeName.isNotBlank() }.forEach { h ->
+            val name = h.schemeName.trim()
+            unitsByScheme[name] = (unitsByScheme[name] ?: 0.0) + h.units
+            valByScheme[name] = (valByScheme[name] ?: 0.0) + h.currentValue
+            if (h.nav > 0 && (navByScheme[name] ?: 0.0) <= 0.0) navByScheme[name] = h.nav
+        }
+        db.mutualFundTransactions.filter { it.schemeName.isNotBlank() }.forEach { tx ->
+            val name = tx.schemeName.trim()
+            if (!unitsByScheme.containsKey(name)) {
+                unitsByScheme[name] = 0.0
+                valByScheme[name] = 0.0
+                val txNav = if (tx.currentNav > 0) tx.currentNav else tx.nav
+                if (txNav > 0) navByScheme[name] = txNav
+            }
+        }
+        return unitsByScheme.keys.map { name ->
+            val u = unitsByScheme[name] ?: 0.0
+            val v = valByScheme[name] ?: 0.0
+            val nav = navByScheme[name] ?: 0.0
+            val label = when {
+                u > 0.0001 || kotlin.math.abs(v) > 0.01 -> "$name • ${fmtUnitsCompact(u).ifEmpty { "0u" }} • ${fmtInrCompact(v)}"
+                nav > 0 -> "$name • NAV: ${fmtInrCompact(nav)}"
+                else -> name
+            }
+            SelectOption(name, label)
+        }
+    }
+
+    fun buildMfBucketOptions(db: DesktopDatabase): List<SelectOption> {
+        val valByBucket = linkedMapOf<String, Double>()
+        db.holdings.forEach { h ->
+            val keys = listOf(h.savingsType.trim(), h.savingsCategory.trim()).filter { it.isNotBlank() }.distinct()
+            keys.forEach { k ->
+                valByBucket[k] = (valByBucket[k] ?: 0.0) + h.currentValue
+            }
+        }
+        val fallback = if (valByBucket.isEmpty()) {
+            listOf("Mutual Fund", "Emergency Mutual Fund", "Family Savings", "Kuvera Surplus(Family)")
+        } else emptyList()
+        return if (fallback.isNotEmpty()) {
+            fallback.map { SelectOption(it, it) }
+        } else {
+            valByBucket.entries.map { (k, v) -> SelectOption(k, "$k • ${fmtInrCompact(v)}") }
+        }
+    }
+
+    fun filterSelectOptions(allOptions: List<SelectOption>, query: String): List<SelectOption> {
+        val q = query.trim().lowercase(Locale.ROOT)
+        if (q.isEmpty()) return allOptions
+        return allOptions.filter { opt ->
+            opt.label.lowercase(Locale.ROOT).contains(q) || opt.key.lowercase(Locale.ROOT).contains(q)
+        }
+    }
+
+    private class SearchableComboState(
+        var allOptions: List<SelectOption>,
+        val allowCustom: Boolean,
+        val isUpdating: AtomicBoolean = AtomicBoolean(false),
+        var userTyping: Boolean = false,
+        var lastCommittedLabel: String = ""
+    )
+
+    private const val SEARCHABLE_PROP = "finmngr.searchableComboState"
+
+    /** Installs live substring type-to-search filtering on any JComboBox<SelectOption>. */
+    fun makeSearchable(
+        combo: JComboBox<SelectOption>,
+        options: List<SelectOption>,
+        initialKey: String? = null,
+        allowCustom: Boolean = false
+    ): JComboBox<SelectOption> {
+        val state = SearchableComboState(options.toList(), allowCustom)
+        combo.putClientProperty(SEARCHABLE_PROP, state)
+        combo.isEditable = true
+        combo.maximumRowCount = 12
+        combo.font = Font("Segoe UI", Font.PLAIN, 13)
+
+        val editorField = combo.editor.editorComponent as? JTextField
+        if (editorField != null) {
+            editorField.background = ThemeColors.BG_CARD
+            editorField.foreground = ThemeColors.TEXT_PRIMARY
+            editorField.caretColor = ThemeColors.MINT
+            editorField.font = Font("Segoe UI", Font.PLAIN, 13)
+            editorField.border = EmptyBorder(2, 6, 2, 6)
+        }
+
+        combo.model = DefaultComboBoxModel(state.allOptions.toTypedArray())
+        selectOptionByKey(combo, initialKey ?: state.allOptions.firstOrNull()?.key.orEmpty())
+
+        combo.addActionListener {
+            if (state.isUpdating.get()) return@addActionListener
+            val sel = combo.selectedItem as? SelectOption
+            if (sel != null) {
+                state.lastCommittedLabel = sel.label
+            }
+        }
+
+        combo.addPopupMenuListener(object : PopupMenuListener {
+            override fun popupMenuWillBecomeVisible(e: PopupMenuEvent?) {
+                if (state.isUpdating.get() || editorField == null) return
+                val curText = editorField.text ?: ""
+                // When user clicks arrow after an item was committed (or empty), show full unfiltered list
+                val isCommittedExact = state.allOptions.any { it.label == curText }
+                if (isCommittedExact && combo.model.size < state.allOptions.size) {
+                    state.isUpdating.set(true)
+                    val curKey = optionKey(combo)
+                    combo.model = DefaultComboBoxModel(state.allOptions.toTypedArray())
+                    val match = state.allOptions.firstOrNull { it.key.equals(curKey, true) }
+                        ?: state.allOptions.firstOrNull { it.label == curText }
+                    combo.selectedItem = match
+                    editorField.text = curText
+                    state.isUpdating.set(false)
+                }
+            }
+            override fun popupMenuWillBecomeInvisible(e: PopupMenuEvent?) {}
+            override fun popupMenuCanceled(e: PopupMenuEvent?) {}
+        })
+
+        if (editorField != null) {
+            editorField.addKeyListener(object : KeyAdapter() {
+                override fun keyPressed(e: KeyEvent) {
+                    val code = e.keyCode
+                    if (code != KeyEvent.VK_UP && code != KeyEvent.VK_DOWN &&
+                        code != KeyEvent.VK_ENTER && code != KeyEvent.VK_ESCAPE &&
+                        code != KeyEvent.VK_TAB && !e.isActionKey
+                    ) {
+                        state.userTyping = true
+                    }
+                    if (code == KeyEvent.VK_ENTER) {
+                        val cur = editorField.text.trim()
+                        val exact = state.allOptions.firstOrNull {
+                            it.label.equals(cur, true) || it.key.equals(cur, true)
+                        }
+                        if (exact != null) {
+                            state.isUpdating.set(true)
+                            combo.selectedItem = exact
+                            state.lastCommittedLabel = exact.label
+                            editorField.text = exact.label
+                            state.isUpdating.set(false)
+                        } else if (!state.allowCustom && combo.model.size > 0) {
+                            val first = combo.model.getElementAt(0)
+                            state.isUpdating.set(true)
+                            combo.selectedItem = first
+                            state.lastCommittedLabel = first.label
+                            editorField.text = first.label
+                            state.isUpdating.set(false)
+                        }
+                        combo.isPopupVisible = false
+                    }
+                }
+
+                override fun keyTyped(e: KeyEvent) {
+                    if (e.keyChar != KeyEvent.CHAR_UNDEFINED && !e.isActionKey) {
+                        state.userTyping = true
+                    }
+                }
+            })
+
+            editorField.addFocusListener(object : FocusAdapter() {
+                override fun focusLost(e: FocusEvent?) {
+                    if (state.isUpdating.get() || state.allowCustom) return
+                    val typed = editorField.text?.trim() ?: ""
+                    val exact = state.allOptions.firstOrNull {
+                        it.label.equals(typed, true) || it.key.equals(typed, true)
+                    }
+                    if (exact != null) {
+                        state.isUpdating.set(true)
+                        combo.selectedItem = exact
+                        state.lastCommittedLabel = exact.label
+                        editorField.text = exact.label
+                        state.isUpdating.set(false)
+                    } else if (combo.selectedItem is SelectOption) {
+                        val sel = combo.selectedItem as SelectOption
+                        state.isUpdating.set(true)
+                        editorField.text = sel.label
+                        state.lastCommittedLabel = sel.label
+                        state.isUpdating.set(false)
+                    }
+                }
+            })
+
+            editorField.document.addDocumentListener(object : DocumentListener {
+                private fun onDocChange() {
+                    if (state.isUpdating.get()) return
+                    SwingUtilities.invokeLater {
+                        if (state.isUpdating.get()) return@invokeLater
+                        val typed = editorField.text ?: ""
+                        if (!state.userTyping && typed == state.lastCommittedLabel) return@invokeLater
+                        state.userTyping = false
+                        val matches = filterSelectOptions(state.allOptions, typed)
+                        val caret = editorField.caretPosition
+                        state.isUpdating.set(true)
+                        try {
+                            if (combo.isPopupVisible) combo.isPopupVisible = false
+                            val newModel = DefaultComboBoxModel(matches.toTypedArray())
+                            newModel.selectedItem = null
+                            combo.model = newModel
+                            editorField.text = typed
+                            editorField.caretPosition = caret.coerceIn(0, typed.length)
+                            if (editorField.hasFocus() || combo.hasFocus()) {
+                                combo.isPopupVisible = matches.isNotEmpty()
+                            }
+                        } finally {
+                            state.isUpdating.set(false)
+                        }
+                    }
+                }
+
+                override fun insertUpdate(e: DocumentEvent?) = onDocChange()
+                override fun removeUpdate(e: DocumentEvent?) = onDocChange()
+                override fun changedUpdate(e: DocumentEvent?) = onDocChange()
+            })
+        }
+        return combo
+    }
+
+    fun updateSearchableOptions(
+        combo: JComboBox<SelectOption>,
+        newOptions: List<SelectOption>,
+        targetKey: String? = null
+    ) {
+        val state = combo.getClientProperty(SEARCHABLE_PROP) as? SearchableComboState
+        if (state == null) {
+            makeSearchable(combo, newOptions, targetKey)
+            return
+        }
+        val preserveKey = targetKey ?: optionKey(combo)
+        state.isUpdating.set(true)
+        try {
+            state.allOptions = newOptions.toList()
+            combo.model = DefaultComboBoxModel(state.allOptions.toTypedArray())
+            val match = state.allOptions.firstOrNull { it.key.equals(preserveKey, true) }
+                ?: state.allOptions.firstOrNull { it.label.equals(preserveKey, true) }
+                ?: if (state.allowCustom && preserveKey.isNotBlank()) SelectOption(preserveKey, preserveKey) else state.allOptions.firstOrNull()
+            combo.selectedItem = match
+            val txt = match?.label ?: ""
+            state.lastCommittedLabel = txt
+            (combo.editor.editorComponent as? JTextField)?.text = txt
+        } finally {
+            state.isUpdating.set(false)
+        }
+    }
+
+    fun selectOptionByKey(combo: JComboBox<SelectOption>, keyOrLabel: String) {
+        val state = combo.getClientProperty(SEARCHABLE_PROP) as? SearchableComboState
+        val target = keyOrLabel.trim()
+        val match = state?.allOptions?.firstOrNull { it.key.equals(target, true) }
+            ?: state?.allOptions?.firstOrNull { it.label.equals(target, true) }
+            ?: run {
+                val m = combo.model
+                (0 until m.size).mapNotNull { m.getElementAt(it) }.firstOrNull {
+                    it.key.equals(target, true) || it.label.equals(target, true)
+                }
+            }
+        val editorField = combo.editor.editorComponent as? JTextField
+        state?.isUpdating?.set(true)
+        try {
+            if (match != null) {
+                if (state != null && combo.model.size < state.allOptions.size) {
+                    combo.model = DefaultComboBoxModel(state.allOptions.toTypedArray())
+                }
+                combo.selectedItem = match
+                state?.lastCommittedLabel = match.label
+                editorField?.text = match.label
+            } else if (state?.allowCustom == true || target.isNotEmpty()) {
+                val customOpt = SelectOption(target, target)
+                combo.selectedItem = customOpt
+                state?.lastCommittedLabel = target
+                editorField?.text = target
+            } else {
+                combo.selectedItem = null
+                state?.lastCommittedLabel = ""
+                editorField?.text = ""
+            }
+        } finally {
+            state?.isUpdating?.set(false)
+        }
+    }
+
+    fun optionKey(combo: JComboBox<*>): String {
+        val state = combo.getClientProperty(SEARCHABLE_PROP) as? SearchableComboState
+        val sel = combo.selectedItem
+        val editorText = (combo.editor?.editorComponent as? JTextField)?.text?.trim() ?: ""
+        if (sel is SelectOption && (editorText.isEmpty() || editorText == sel.label)) {
+            return sel.key
+        }
+        val query = editorText.ifBlank { (sel as? SelectOption)?.label ?: sel?.toString()?.trim() ?: "" }
+        if (state != null) {
+            val match = state.allOptions.firstOrNull {
+                it.label.equals(query, true) || it.key.equals(query, true)
+            }
+            if (match != null) return match.key
+            return if (state.allowCustom) query else ""
+        }
+        return if (sel is SelectOption) sel.key else query
     }
 }

@@ -337,18 +337,20 @@ public class LedgerFragment extends Fragment {
         AdapterView.OnItemSelectedListener filterListener = new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (parent == spCycleFilter && parent.getSelectedItem() != null) {
-                    savedSelectedCycle = parent.getSelectedItem().toString();
-                } else if (parent == spTypeFilter && parent.getSelectedItem() != null) {
-                    savedSelectedType = parent.getSelectedItem().toString();
-                } else if (parent == spAccountFilter && parent.getSelectedItem() != null) {
-                    savedSelectedAccount = parent.getSelectedItem().toString();
-                } else if (parent == spLoanFilter && parent.getSelectedItem() != null) {
-                    savedSelectedLoan = parent.getSelectedItem().toString();
-                } else if (parent == spCategoryFilter && parent.getSelectedItem() != null) {
-                    savedSelectedCategory = parent.getSelectedItem().toString();
-                } else if (parent == spYearFilter && parent.getSelectedItem() != null) {
-                    savedSelectedYear = parent.getSelectedItem().toString();
+                Object item = parent.getSelectedItem();
+                String key = com.samiy.financemanager.util.SearchablePickerHelper.extractKey(item);
+                if (parent == spCycleFilter && item != null) {
+                    savedSelectedCycle = key;
+                } else if (parent == spTypeFilter && item != null) {
+                    savedSelectedType = key;
+                } else if (parent == spAccountFilter && item != null) {
+                    savedSelectedAccount = key;
+                } else if (parent == spLoanFilter && item != null) {
+                    savedSelectedLoan = key;
+                } else if (parent == spCategoryFilter && item != null) {
+                    savedSelectedCategory = key;
+                } else if (parent == spYearFilter && item != null) {
+                    savedSelectedYear = key;
                 }
                 applyFilters();
             }
@@ -363,9 +365,16 @@ public class LedgerFragment extends Fragment {
         spLoanFilter.setOnItemSelectedListener(filterListener);
         spCategoryFilter.setOnItemSelectedListener(filterListener);
         spYearFilter.setOnItemSelectedListener(filterListener);
+
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spCycleFilter, "Filter by Cycle");
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spTypeFilter, "Filter by Type");
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spAccountFilter, "Filter by Account");
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spLoanFilter, "Filter by Loan Account");
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spCategoryFilter, "Filter by Category");
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spYearFilter, "Filter by Year");
     }
 
-    private void updateSpinnerSafely(Spinner spinner, List<String> newItems, String targetSelection) {
+    private void updateSpinnerSafely(Spinner spinner, List<?> newItems, String targetSelection) {
         if (spinner == null || newItems == null || !isAdded()) return;
 
         SpinnerAdapter currentAdapter = spinner.getAdapter();
@@ -377,7 +386,8 @@ public class LedgerFragment extends Fragment {
                 boolean allMatch = true;
                 for (int i = 0; i < newItems.size(); i++) {
                     Object item = arrAdapter.getItem(i);
-                    if (item == null || !item.toString().equals(newItems.get(i))) {
+                    Object nxt = newItems.get(i);
+                    if (item == null || nxt == null || !item.toString().equals(nxt.toString())) {
                         allMatch = false;
                         break;
                     }
@@ -389,7 +399,7 @@ public class LedgerFragment extends Fragment {
         }
 
         if (needsNewAdapter) {
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(), R.layout.item_spinner_selected, newItems);
+            ArrayAdapter<Object> adapter = new ArrayAdapter<>(requireContext(), R.layout.item_spinner_selected, new java.util.ArrayList<>(newItems));
             adapter.setDropDownViewResource(R.layout.item_spinner_dropdown);
             spinner.setAdapter(adapter);
         }
@@ -397,7 +407,8 @@ public class LedgerFragment extends Fragment {
         // Restore target selection if available without triggering unexpected jumps
         if (targetSelection != null) {
             for (int i = 0; i < newItems.size(); i++) {
-                if (newItems.get(i).equalsIgnoreCase(targetSelection)) {
+                String k = com.samiy.financemanager.util.SearchablePickerHelper.extractKey(newItems.get(i));
+                if (k.equalsIgnoreCase(targetSelection)) {
                     if (spinner.getSelectedItemPosition() != i) {
                         spinner.setSelection(i, false);
                     }
@@ -448,22 +459,35 @@ public class LedgerFragment extends Fragment {
         }
         updateSpinnerSafely(spCycleFilter, cycles, savedSelectedCycle);
 
-        // 2. Populate Account Filter
-        List<String> accounts = new ArrayList<>();
-        accounts.add("All Accounts");
+        // 2. Populate Account Filter with current balances
+        List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> accounts = new ArrayList<>();
+        accounts.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem("All Accounts", "All Accounts"));
         if (db.accounts != null) {
             for (Account a : db.accounts) {
-                if (a != null && a.name != null && !a.name.isEmpty()) accounts.add(a.name);
+                if (a != null && a.name != null && !a.name.trim().isEmpty()) {
+                    String nm = a.name.trim();
+                    accounts.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem(
+                            nm, com.samiy.financemanager.util.SearchablePickerHelper.formatBankAccountLabel(nm, a.currentBalance)));
+                }
             }
         }
         updateSpinnerSafely(spAccountFilter, accounts, savedSelectedAccount);
 
-        // 3. Populate Loan Filter
-        List<String> loans = new ArrayList<>();
-        loans.add("All Loan Accounts");
+        // 3. Populate Loan Filter with current balances
+        List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> loans = new ArrayList<>();
+        loans.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem("All Loan Accounts", "All Loan Accounts"));
+        double ccDue = db.getCreditCardDueAmount();
+        double ccPay = db.getCreditCardPaymentBalance();
         if (db.loans != null) {
             for (Loan l : db.loans) {
-                if (l != null && l.name != null && !l.name.isEmpty()) loans.add(l.name);
+                if (l != null && l.name != null && !l.name.trim().isEmpty()) {
+                    String nm = l.name.trim();
+                    String label = "CREDIT CARD".equalsIgnoreCase(nm)
+                            ? nm + " • Due: " + com.samiy.financemanager.util.SearchablePickerHelper.formatInrCompact(ccDue)
+                                    + " • Pay: " + com.samiy.financemanager.util.SearchablePickerHelper.formatInrCompact(ccPay)
+                            : com.samiy.financemanager.util.SearchablePickerHelper.formatBankAccountLabel(nm, l.outstanding);
+                    loans.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem(nm, label));
+                }
             }
         }
         updateSpinnerSafely(spLoanFilter, loans, savedSelectedLoan);
@@ -491,12 +515,18 @@ public class LedgerFragment extends Fragment {
     }
 
     private void applyFilters() {
-        String selectedCycle = spCycleFilter.getSelectedItem() != null ? spCycleFilter.getSelectedItem().toString() : savedSelectedCycle;
-        String selectedType = spTypeFilter.getSelectedItem() != null ? spTypeFilter.getSelectedItem().toString() : savedSelectedType;
-        String selectedAccount = spAccountFilter.getSelectedItem() != null ? spAccountFilter.getSelectedItem().toString() : savedSelectedAccount;
-        String selectedLoan = spLoanFilter.getSelectedItem() != null ? spLoanFilter.getSelectedItem().toString() : savedSelectedLoan;
-        String selectedCategory = spCategoryFilter.getSelectedItem() != null ? spCategoryFilter.getSelectedItem().toString() : savedSelectedCategory;
-        String selectedYear = spYearFilter.getSelectedItem() != null ? spYearFilter.getSelectedItem().toString() : savedSelectedYear;
+        String selectedCycle = spCycleFilter.getSelectedItem() != null
+                ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spCycleFilter.getSelectedItem()) : savedSelectedCycle;
+        String selectedType = spTypeFilter.getSelectedItem() != null
+                ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spTypeFilter.getSelectedItem()) : savedSelectedType;
+        String selectedAccount = spAccountFilter.getSelectedItem() != null
+                ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spAccountFilter.getSelectedItem()) : savedSelectedAccount;
+        String selectedLoan = spLoanFilter.getSelectedItem() != null
+                ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spLoanFilter.getSelectedItem()) : savedSelectedLoan;
+        String selectedCategory = spCategoryFilter.getSelectedItem() != null
+                ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spCategoryFilter.getSelectedItem()) : savedSelectedCategory;
+        String selectedYear = spYearFilter.getSelectedItem() != null
+                ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spYearFilter.getSelectedItem()) : savedSelectedYear;
 
         Parcelable scrollState = rvLedger.getLayoutManager() != null ? rvLedger.getLayoutManager().onSaveInstanceState() : null;
 
@@ -586,7 +616,7 @@ public class LedgerFragment extends Fragment {
         if (swipeRefresh != null) {
             swipeRefresh.setRefreshing(true);
         }
-        FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(new FinanceRepository.DataCallback() {
+        FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(true, new FinanceRepository.DataCallback() {
             @Override
             public void onLoaded(FinanceDatabase db) {
                 stopRefreshing();

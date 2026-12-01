@@ -165,9 +165,28 @@ public class ViewMfTransactionsBottomSheet extends BaseBottomSheetDialogFragment
             }
         }
 
-        List<String> schemes = new ArrayList<>(schemeSet);
-        Collections.sort(schemes);
-        schemes.add(0, "All Schemes");
+        List<String> schemeNames = new ArrayList<>(schemeSet);
+        Collections.sort(schemeNames);
+        List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> schemeOptions = new ArrayList<>();
+        schemeOptions.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem("All Schemes", "All Schemes"));
+        java.util.Map<String, double[]> schemeTotals = new java.util.LinkedHashMap<>();
+        if (db != null && db.holdings != null) {
+            for (Holding h : db.holdings) {
+                if (h.schemeName != null && !h.schemeName.trim().isEmpty()) {
+                    double[] st = schemeTotals.computeIfAbsent(h.schemeName.trim().toLowerCase(Locale.ROOT), k -> new double[3]);
+                    st[0] += h.units;
+                    st[1] += h.currentValue;
+                    if (st[2] <= 0 && h.nav > 0) st[2] = h.nav;
+                }
+            }
+        }
+        for (String sn : schemeNames) {
+            double[] st = schemeTotals.get(sn.toLowerCase(Locale.ROOT));
+            String label = st != null
+                    ? com.samiy.financemanager.util.SearchablePickerHelper.formatHoldingLabel(sn, st[0], st[1], st[2])
+                    : sn;
+            schemeOptions.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem(sn, label));
+        }
 
         List<String> categories = new ArrayList<>(categorySet);
         Collections.sort(categories);
@@ -177,7 +196,7 @@ public class ViewMfTransactionsBottomSheet extends BaseBottomSheetDialogFragment
         Collections.sort(subCategories);
         subCategories.add(0, "All Sub Categories");
 
-        ArrayAdapter<String> schemeAdapter = new ArrayAdapter<>(requireContext(), R.layout.item_spinner_selected, schemes);
+        ArrayAdapter<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> schemeAdapter = new ArrayAdapter<>(requireContext(), R.layout.item_spinner_selected, schemeOptions);
         schemeAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown);
         spFilterScheme.setAdapter(schemeAdapter);
 
@@ -197,8 +216,8 @@ public class ViewMfTransactionsBottomSheet extends BaseBottomSheetDialogFragment
         // Pre-select if initial arguments passed
         String initScheme = getArguments() != null ? getArguments().getString(ARG_INITIAL_SCHEME) : null;
         if (initScheme != null) {
-            for (int i = 0; i < schemes.size(); i++) {
-                if (schemes.get(i).equalsIgnoreCase(initScheme.trim())) {
+            for (int i = 0; i < schemeOptions.size(); i++) {
+                if (schemeOptions.get(i).key.equalsIgnoreCase(initScheme.trim())) {
                     spFilterScheme.setSelection(i);
                     break;
                 }
@@ -240,11 +259,18 @@ public class ViewMfTransactionsBottomSheet extends BaseBottomSheetDialogFragment
         spFilterSubCategory.setOnItemSelectedListener(filterListener);
         spFilterType.setOnItemSelectedListener(filterListener);
 
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spFilterScheme, "Filter by Scheme");
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spFilterCategory, "Filter by Category");
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spFilterSubCategory, "Filter by Sub-Category");
+        com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spFilterType, "Filter by Action");
+
         applyFilters();
     }
 
     private void applyFilters() {
-        String selectedScheme = spFilterScheme.getSelectedItem() != null ? spFilterScheme.getSelectedItem().toString() : "All Schemes";
+        String selectedScheme = spFilterScheme.getSelectedItem() != null
+                ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spFilterScheme.getSelectedItem())
+                : "All Schemes";
         String selectedCategory = spFilterCategory.getSelectedItem() != null ? spFilterCategory.getSelectedItem().toString() : "All Categories";
         String selectedSubCategory = spFilterSubCategory.getSelectedItem() != null ? spFilterSubCategory.getSelectedItem().toString() : "All Sub Categories";
         String selectedType = spFilterType.getSelectedItem() != null ? spFilterType.getSelectedItem().toString() : "All Types";

@@ -7,9 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [v3.6] - 2026-11-30
+## [v3.6] - 2026-12-01
 
-### Added & Enhanced
+### Added & Enhanced (2026-12-01)
+- **Contextual Balances Across All Selectors (Android + Windows)**:
+  - Displayed live balances beside entity names across every dropdown, picker, and filter while preserving clean underlying keys on submission:
+    - **Bank Accounts:** `<Name> • ₹<balance>` (including Transaction forms, SIP Bank pickers, Goal allocations, and Ledger source filters).
+    - **Loan Accounts:** `<Name> • <+/-₹balance>` and `CREDIT CARD • Due: ₹<due> • Pay: ₹<pay>`.
+    - **Credit Cards:** `<Card Name> • Billed: ₹<billed> • Unbilled: ₹<unbilled>` in Transaction credit-card tagging (`AddTransactionBottomSheet` & `DesktopForms.showTransactionForm`).
+    - **Holdings / Mutual Funds:** `<Scheme Name> • <units>u • ₹<currentValue>` (or `NAV: ₹<nav>`) in MF Transaction, SIP Fund suggestions, MF History Scheme filters, and Goal MF bucket allocations.
+- **Universal Live Type-to-Search Filtering (`DesktopUiHelpers`, `SearchablePickerHelper`, `FinMngrDialog`, `KeyboardHelper`)**:
+  - Upgraded **all** Windows `JComboBox` dropdowns (`DesktopForms.kt`, `Main.kt`) with `SelectOption(key, label)` and `DesktopUiHelpers.makeSearchable(...)` for case-insensitive substring filtering on type while preserving clean keys.
+  - Added `SearchablePickerHelper.attachSpinner(...)`, upgraded `FinMngrDialog.showSingleChoice` / `showSingleChoiceOptions` (`dialog_finmngr_single_choice.xml`) with live substring search, and updated `KeyboardHelper.setupAutoComplete` with `createSubstringAdapter` across all Android spinners and pickers (respecting locked/disabled states).
+- **Unit Tests**: Added `SearchablePickerHelperTest.java`, expanded `DesktopModelsTest.kt`, `CalculationEngineGoalTest.java`, and `TransactionCycleTest.java`.
+
+### Fixed (2026-12-01)
+- **Immediate Android UI Refresh & Same-Date Local Ordering (`AccountsFragment`, `OverviewFragment`, `AccountTransactionsBottomSheet`, `SipTracerBottomSheet`, `TransactionsAdapter`, `CalculationEngine`, `Transaction`, `DesktopModels.kt`)**:
+  - Replaced premature network pulls after local-first CRUDs in Android fragments/sheets with immediate `onLocalDataUpdated()` UI updates, wired edit/dismiss callbacks in `AccountTransactionsBottomSheet`, guarded `SipTracerBottomSheet` against wiping pending queued SIP edits, completed `TransactionsAdapter` `DiffUtil` field comparisons, reset empty holding/goal/spend summaries accurately, and ranked unsynced local negative IDs (`id < 0`) above older entries on the same date.
+- **IST Midnight `daysLeft` Auto-Refresh & Manual Sheet Edit Sync (`CalculationEngine`, `FinanceRepository`, `MainActivity`, `BudgetWidgetProvider`, `androidscript.gs`)**:
+  - Switched `CalculationEngine.updateCurrentCycle` to exact `java.time.LocalDate` IST day math (`ChronoUnit.DAYS.between(todayIst, cycleEnd) + 1`) and added `refreshLocalClockIfNeeded()` on app resume, `not_modified` sync responses, and home widget updates.
+  - Added `&force=1` bypass on manual Sync / swipe-to-refresh; updated `androidscript.gs` `calculateDailyInterest()`, `processTransactionsRows()`, `processMutualFunds()`, and added `onEdit(e)` to invalidate `ScriptCache` and bump `DB_REVISION` automatically whenever rows or daily interest are added/edited directly in Google Sheets, plus applied 6th-to-5th cycle resolution when `Year`/`Month` columns are left blank.
+
+### Added & Enhanced (2026-11-30)
 - **100% Free Local-First Batch Sync Across All CRUDs (`SyncProtocol.kt`, Android + Windows + `androidscript.gs`)**:
   - Added UUID `Sync ID` and `Sync Updated At` tracking across `Transactions`, `Credit Cards`, `Goals`, `SIP Tracer`, `LIC AND TATA AIA`, and `Mutual Fund Transactions` (with `ensureSheetSyncIds()` auto-backfill on sync).
   - Converted **every** CRUD action on both Android (`OfflineSyncBridge.stageRawAction` + `FinanceRepository.stageLocalRawMutation`) and Windows (`DesktopRepository.stageRawAction` / `stageAddMfTransaction`) — covering ledger transactions, mutual fund buys/redemptions/deletions, SIPs, policies, credit cards, and goals — to instant `< 10 ms` local-first optimistic staging (`dirtyTransactions`, `tombstones`, `rawActions`) with `⬆N queued` badges so nothing pushes to Google Sheets until **Sync** (`batchPushAndPull`).

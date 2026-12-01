@@ -335,4 +335,20 @@ data class DesktopTransaction(
 
     fun isInCycle(cycleYear: Int, cycleMonth: Int): Boolean =
         FinanceCoreMath.isTransactionInCycle(year, month, formattedDate(), cycleYear, cycleMonth)
+
+    companion object {
+        val DESC_COMPARATOR: Comparator<DesktopTransaction> = Comparator { t1, t2 ->
+            val dayCmp = t2.epochDay().compareTo(t1.epochDay())
+            if (dayCmp != 0) return@Comparator dayCmp
+            val l1 = t1.id < 0
+            val l2 = t2.id < 0
+            if (l1 != l2) return@Comparator if (l1) -1 else 1
+            if (l1) {
+                val tsCmp = t2.syncUpdatedAt.compareTo(t1.syncUpdatedAt)
+                if (tsCmp != 0) return@Comparator tsCmp
+                return@Comparator t1.id.compareTo(t2.id)
+            }
+            t2.id.compareTo(t1.id)
+        }
+    }
 }

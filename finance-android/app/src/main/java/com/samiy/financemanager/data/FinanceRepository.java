@@ -149,6 +149,16 @@ public class FinanceRepository {
         return database;
     }
 
+    public boolean refreshLocalClockIfNeeded() {
+        if (this.database == null) return false;
+        if (CalculationEngine.refreshCycleClockIfDateChanged(this.database)) {
+            saveLocalCache();
+            notifySyncListeners();
+            return true;
+        }
+        return false;
+    }
+
     private void loadLocalCache() {
         try {
             String cachedJson = EncryptedCacheHelper.readCacheJson(context);
@@ -299,6 +309,10 @@ public class FinanceRepository {
             EncryptedCacheHelper.writeDbRevision(context, root.get("revision").getAsString());
         }
         if ("not_modified".equalsIgnoreCase(status) && this.database != null) {
+            if (CalculationEngine.refreshCycleClockIfDateChanged(this.database)) {
+                saveLocalCache();
+                notifySyncListeners();
+            }
             return this.database;
         }
         if (root.has("data") && root.get("data").isJsonObject()) {
@@ -315,9 +329,13 @@ public class FinanceRepository {
     }
 
     public FinanceDatabase performSyncInternal() throws Exception {
-        String knownRevision = (this.database != null) ? EncryptedCacheHelper.readDbRevision(context) : null;
+        return performSyncInternal(false);
+    }
+
+    public FinanceDatabase performSyncInternal(boolean force) throws Exception {
+        String knownRevision = (this.database != null && !force) ? EncryptedCacheHelper.readDbRevision(context) : null;
         if (OfflineSyncBridge.hasBatchPending(context)) {
-            String batchResp = OfflineSyncBridge.flushBatchSync(context, knownRevision, false, payloadJson -> {
+            String batchResp = OfflineSyncBridge.flushBatchSync(context, knownRevision, force, payloadJson -> {
                 String resp = executeHttpPost(GAS_URL, payloadJson);
                 checkJsonResponseForError(resp);
                 return resp;
@@ -348,10 +366,11 @@ public class FinanceRepository {
             }
             needsMfActualRefresh = hasPositiveAmount && !anyActual;
         }
-        knownRevision = (this.database != null && !needsMfActualRefresh) ? EncryptedCacheHelper.readDbRevision(context) : null;
+        boolean effectiveForce = force || needsMfActualRefresh;
+        knownRevision = (this.database != null && !effectiveForce) ? EncryptedCacheHelper.readDbRevision(context) : null;
         if (knownRevision != null && !knownRevision.isEmpty()) {
             url += "&ifRevision=" + java.net.URLEncoder.encode(knownRevision, "UTF-8");
-        } else if (needsMfActualRefresh) {
+        } else if (effectiveForce) {
             url += "&force=1";
         }
 
@@ -393,6 +412,10 @@ public class FinanceRepository {
     }
 
     public void syncWithGoogleSheets(DataCallback callback) {
+        syncWithGoogleSheets(false, callback);
+    }
+
+    public void syncWithGoogleSheets(boolean force, DataCallback callback) {
         if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
             mainHandler.post(() -> {
                 if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
@@ -403,7 +426,7 @@ public class FinanceRepository {
         notifySyncStarted("Syncing with live Google Sheet...");
         executor.execute(() -> {
             try {
-                FinanceDatabase fresh = performSyncInternal();
+                FinanceDatabase fresh = performSyncInternal(force);
                 notifySyncFinished("Google Sheet sync complete!", false);
                 mainHandler.post(() -> {
                     if (callback != null) callback.onLoaded(fresh != null ? fresh : this.database);
@@ -1752,6 +1775,12 @@ public class FinanceRepository {
                         c.billedAmount = 0.0;
                         c.status = "Paid";
                         c.lastPaid = todayStr;
+                        if (c.dueDate != null && !c.dueDate.trim().isEmpty()) {
+                            java.time.LocalDate parsedDue = com.samiy.financemanager.core.FinanceCoreMath.parseFlexibleDate(c.dueDate);
+                            if (parsedDue != null) {
+                                c.dueDate = parsedDue.plusMonths(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US));
+                            }
+                        }
                         c.syncUpdatedAt = nowIso;
                         break;
                     }

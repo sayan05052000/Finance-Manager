@@ -109,11 +109,21 @@ public class TransactionsAdapter extends RecyclerView.Adapter<TransactionsAdapte
                 return o.id == n.id
                         && o.credit == n.credit
                         && o.debit == n.debit
+                        && o.debitWithoutSign == n.debitWithoutSign
                         && o.net == n.net
+                        && o.remainder == n.remainder
+                        && o.isEffectingUnbilled == n.isEffectingUnbilled
                         && java.util.Objects.equals(o.date, n.date)
+                        && java.util.Objects.equals(o.type, n.type)
+                        && java.util.Objects.equals(o.category, n.category)
                         && java.util.Objects.equals(o.subCategory, n.subCategory)
+                        && java.util.Objects.equals(o.account, n.account)
+                        && java.util.Objects.equals(o.loans, n.loans)
                         && java.util.Objects.equals(o.description, n.description)
-                        && java.util.Objects.equals(o.taggedCreditCard, n.taggedCreditCard);
+                        && java.util.Objects.equals(o.taggedCreditCard, n.taggedCreditCard)
+                        && java.util.Objects.equals(o.ccOffsetTarget, n.ccOffsetTarget)
+                        && java.util.Objects.equals(o.syncId, n.syncId)
+                        && java.util.Objects.equals(o.syncState, n.syncState);
             }
         });
         this.items = newList;

@@ -172,10 +172,13 @@ public class EditGoalBottomSheet extends BaseBottomSheetDialogFragment {
         // 1. Prepare Base Account Items (exempting this goal's own allocation)
         baseAccountItems.clear();
         List<String> rawAccs = new ArrayList<>();
+        java.util.Map<String, Double> accBalances = new java.util.LinkedHashMap<>();
         if (db != null && db.accounts != null) {
             for (Account a : db.accounts) {
-                if (a != null && a.name != null && !a.name.trim().isEmpty() && !rawAccs.contains(a.name.trim())) {
-                    rawAccs.add(a.name.trim());
+                if (a != null && a.name != null && !a.name.trim().isEmpty()) {
+                    String nm = a.name.trim();
+                    if (!rawAccs.contains(nm)) rawAccs.add(nm);
+                    accBalances.put(nm.toLowerCase(Locale.ROOT), a.currentBalance);
                 }
             }
         }
@@ -188,20 +191,32 @@ public class EditGoalBottomSheet extends BaseBottomSheetDialogFragment {
         for (String accName : rawAccs) {
             double alreadyUsed = CalculationEngine.getAccountAllocatedPercentage(accName, db != null ? db.goals : null, initialGoalName);
             double available = Math.max(0.0, 100.0 - alreadyUsed);
-            baseAccountItems.add(new AllocationSourceAdapter.SourceItem(accName, available, alreadyUsed));
+            Double bal = accBalances.get(accName.toLowerCase(Locale.ROOT));
+            if (bal != null) {
+                baseAccountItems.add(new AllocationSourceAdapter.SourceItem(accName, bal, true, available, alreadyUsed));
+            } else {
+                baseAccountItems.add(new AllocationSourceAdapter.SourceItem(accName, available, alreadyUsed));
+            }
         }
 
         // 2. Prepare Base Mutual Fund Items (exempting this goal's own allocation)
         baseMfItems.clear();
         List<String> rawMfTypes = new ArrayList<>();
+        java.util.Map<String, Double> mfBalances = new java.util.LinkedHashMap<>();
         if (db != null && db.holdings != null) {
             for (Holding h : db.holdings) {
                 if (h != null) {
-                    if (h.savingsType != null && !h.savingsType.trim().isEmpty() && !rawMfTypes.contains(h.savingsType.trim())) {
-                        rawMfTypes.add(h.savingsType.trim());
+                    if (h.savingsType != null && !h.savingsType.trim().isEmpty()) {
+                        String st = h.savingsType.trim();
+                        if (!rawMfTypes.contains(st)) rawMfTypes.add(st);
+                        mfBalances.put(st.toLowerCase(Locale.ROOT), mfBalances.getOrDefault(st.toLowerCase(Locale.ROOT), 0.0) + h.currentValue);
                     }
-                    if (h.savingsCategory != null && !h.savingsCategory.trim().isEmpty() && !rawMfTypes.contains(h.savingsCategory.trim())) {
-                        rawMfTypes.add(h.savingsCategory.trim());
+                    if (h.savingsCategory != null && !h.savingsCategory.trim().isEmpty()) {
+                        String sc = h.savingsCategory.trim();
+                        if (!rawMfTypes.contains(sc)) rawMfTypes.add(sc);
+                        if (h.savingsType == null || !sc.equalsIgnoreCase(h.savingsType.trim())) {
+                            mfBalances.put(sc.toLowerCase(Locale.ROOT), mfBalances.getOrDefault(sc.toLowerCase(Locale.ROOT), 0.0) + h.currentValue);
+                        }
                     }
                 }
             }
@@ -215,7 +230,12 @@ public class EditGoalBottomSheet extends BaseBottomSheetDialogFragment {
         for (String mfName : rawMfTypes) {
             double alreadyUsed = CalculationEngine.getMutualFundAllocatedPercentage(mfName, db != null ? db.goals : null, initialGoalName);
             double available = Math.max(0.0, 100.0 - alreadyUsed);
-            baseMfItems.add(new AllocationSourceAdapter.SourceItem(mfName, available, alreadyUsed));
+            Double bal = mfBalances.get(mfName.toLowerCase(Locale.ROOT));
+            if (bal != null) {
+                baseMfItems.add(new AllocationSourceAdapter.SourceItem(mfName, bal, true, available, alreadyUsed));
+            } else {
+                baseMfItems.add(new AllocationSourceAdapter.SourceItem(mfName, available, alreadyUsed));
+            }
         }
 
         // Wire up "Add" buttons
@@ -659,6 +679,7 @@ public class EditGoalBottomSheet extends BaseBottomSheetDialogFragment {
             holder.isUpdatingAdapter = true;
             AllocationSourceAdapter adapter = new AllocationSourceAdapter(requireContext(), availableForThisRow);
             holder.spinner.setAdapter(adapter);
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(holder.spinner, "Select Bank Account");
             if (!availableForThisRow.isEmpty()) {
                 holder.spinner.setSelection(selectedIndex);
             }
@@ -721,6 +742,7 @@ public class EditGoalBottomSheet extends BaseBottomSheetDialogFragment {
             holder.isUpdatingAdapter = true;
             AllocationSourceAdapter adapter = new AllocationSourceAdapter(requireContext(), availableForThisRow);
             holder.spinner.setAdapter(adapter);
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(holder.spinner, "Select Mutual Fund");
             if (!availableForThisRow.isEmpty()) {
                 holder.spinner.setSelection(selectedIndex);
             }

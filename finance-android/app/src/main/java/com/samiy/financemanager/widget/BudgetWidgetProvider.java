@@ -26,7 +26,9 @@ public class BudgetWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-        FinanceDatabase db = FinanceRepository.getInstance(context).getDatabase();
+        FinanceRepository repo = FinanceRepository.getInstance(context);
+        repo.refreshLocalClockIfNeeded();
+        FinanceDatabase db = repo.getDatabase();
         for (int id : appWidgetIds) {
             updateWidget(context, appWidgetManager, id, db);
         }

@@ -194,7 +194,9 @@ public class SipTracerBottomSheet extends BaseBottomSheetDialogFragment {
         });
 
         loadData();
-        refreshSips();
+        if (!com.samiy.financemanager.data.local.OfflineSyncBridge.hasBatchPending(requireContext())) {
+            refreshSips();
+        }
 
         return v;
     }

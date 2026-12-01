@@ -217,6 +217,9 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
     protected void onResume() {
         super.onResume();
         if (authManager.isAuthorized()) {
+            repository.refreshLocalClockIfNeeded();
+            updateHeaderInfo();
+            notifyActiveFragment();
             startAutoSync();
         }
         if (com.samiy.financemanager.util.ThemeManager.hasPendingThemeToast()) {
@@ -317,7 +320,7 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
                 return;
             }
             startAutoSync();
-            repository.syncWithGoogleSheets(new FinanceRepository.DataCallback() {
+            repository.syncWithGoogleSheets(true, new FinanceRepository.DataCallback() {
                 @Override
                 public void onLoaded(FinanceDatabase db) {
                     updateHeaderInfo();
@@ -633,7 +636,7 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
     }
 
     public void notifyActiveFragment() {
-        if (!authManager.isAuthorized()) return;
+        if (!authManager.isAuthorized() || currentFragment == null || !currentFragment.isAdded()) return;
 
         if (currentFragment instanceof OverviewFragment) {
             ((OverviewFragment) currentFragment).populateUI();

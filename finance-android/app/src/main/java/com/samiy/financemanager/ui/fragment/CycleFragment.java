@@ -679,7 +679,7 @@ public class CycleFragment extends Fragment {
     }
 
     private void refreshData() {
-        FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(new FinanceRepository.DataCallback() {
+        FinanceRepository.getInstance(requireContext()).syncWithGoogleSheets(true, new FinanceRepository.DataCallback() {
             @Override
             public void onLoaded(FinanceDatabase db) {
                 com.samiy.financemanager.util.SwipeRefreshHelper.stop(swipeRefresh);

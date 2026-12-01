@@ -148,6 +148,13 @@ function processTransactionsRows() {
   calculateRemainders();
   updateGoalsOccurredTillDate();
   SpreadsheetApp.flush();
+  invalidateDbCacheAndBumpRevision();
+}
+
+function onEdit(e) {
+  try {
+    invalidateDbCacheAndBumpRevision();
+  } catch (ignored) {}
 }
 
 function onOpen() {
@@ -247,6 +254,7 @@ function sortTransactionsByDateAsc() {
   if (lastRow < 2) return;
   const range = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn());
   range.sort({ column: 1, ascending: true });
+  invalidateDbCacheAndBumpRevision();
 }
 
 function calculateDailyInterest() {
@@ -260,9 +268,9 @@ function calculateDailyInterest() {
   }
 
   const loanData = loanSheet.getDataRange().getValues();
-  const today = new Date();
-  const dateStr = `${today.getDate()}/${today.getMonth() + 1}/${today.getFullYear()}`;
-  const syncTimestamp = today.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const now = new Date();
+  const dateStr = Utilities.formatDate(now, 'Asia/Kolkata', 'dd/MM/yyyy');
+  const syncTimestamp = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
   const newRows = [];
 
   for (let i = 1; i < loanData.length; i++) {
@@ -299,6 +307,14 @@ function calculateDailyInterest() {
   if (newRows.length > 0) {
     const startRow = transSheet.getLastRow() + 1;
     transSheet.getRange(startRow, 1, newRows.length, newRows[0].length).setValues(newRows);
+    if (typeof processTransactionsRows === 'function') {
+      try {
+        processTransactionsRows();
+      } catch (eProc) {
+        console.warn('calculateDailyInterest processTransactionsRows error: ' + eProc);
+      }
+    }
+    invalidateDbCacheAndBumpRevision();
   }
 }
 
@@ -654,6 +670,7 @@ function processMutualFunds() {
 
   updateGoalsOccurredTillDate();
   SpreadsheetApp.flush();
+  invalidateDbCacheAndBumpRevision();
 }
 
 function applyXlookupFormula() {
@@ -2982,8 +2999,19 @@ function getTransactions(ss, limit, page) {
     if ((year === 0 || month === 0) && dateVal && dateVal.includes('/')) {
       const dParts = dateVal.split('/');
       if (dParts.length === 3) {
-        if (year === 0) year = Number(dParts[2]) || new Date().getFullYear();
-        if (month === 0) month = Number(dParts[1]) || (new Date().getMonth() + 1);
+        const dDay = Number(dParts[0]) || 0;
+        let resolvedM = Number(dParts[1]) || (new Date().getMonth() + 1);
+        let resolvedY = Number(dParts[2]) || new Date().getFullYear();
+        if (dDay >= 1 && dDay <= 5) {
+          if (resolvedM === 1) {
+            resolvedM = 12;
+            resolvedY -= 1;
+          } else {
+            resolvedM -= 1;
+          }
+        }
+        if (year === 0) year = resolvedY;
+        if (month === 0) month = resolvedM;
       }
     }
 

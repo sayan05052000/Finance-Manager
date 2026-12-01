@@ -20,11 +20,18 @@ object DesktopForms {
     private fun todayIst(): String = FinanceCoreMath.todayIstString()
 
     private fun styleField(c: JComponent): JComponent {
-        c.preferredSize = Dimension(300, 34)
+        c.preferredSize = Dimension(340, 34)
         c.font = Font("Segoe UI", Font.PLAIN, 13)
         if (c is JTextField || c is JComboBox<*>) {
             c.background = Color(0x0F, 0x17, 0x2A)
             c.foreground = ThemeColors.TEXT_PRIMARY
+            if (c is JComboBox<*>) {
+                (c.editor?.editorComponent as? JTextField)?.apply {
+                    background = Color(0x0F, 0x17, 0x2A)
+                    foreground = ThemeColors.TEXT_PRIMARY
+                    caretColor = ThemeColors.MINT
+                }
+            }
         }
         return c
     }
@@ -143,7 +150,9 @@ object DesktopForms {
         val isEdit = existing != null
         val form = makeFormGrid()
         val txtDate = JTextField(existing?.formattedDate()?.ifBlank { todayIst() } ?: todayIst())
-        val cmbType = JComboBox(arrayOf("Expense", "Income", "Do not Consider"))
+        val cmbType = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Expense", "Income", "Do not Consider"))
+        }
         val txtDebit = JTextField()
         val txtCredit = JTextField()
         val lblTypeHint = JLabel("Expense: counted in cycle spend").apply {
@@ -154,31 +163,37 @@ object DesktopForms {
         val allSubCats = db.categories.flatMap { it.subCategories }.filter { it.isNotBlank() }.distinct().ifEmpty {
             listOf("Food", "Groceries", "Transit", "Mutual Fund", "Kuvera Surplus(Family)", "Family Mutual Fund", "Shopping", "Utilities", "Salary", "Other")
         }
-        val cmbSubCat = JComboBox(allSubCats.toTypedArray()).apply { isEditable = true }
+        val cmbSubCat = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions(allSubCats), allowCustom = true)
+        }
 
-        val accounts = (listOf("") + db.accounts.map { it.name }.filter { it.isNotBlank() }).toTypedArray()
-        val loans = (listOf("") + db.loans.map { it.name }.filter { it.isNotBlank() }).toTypedArray()
-        val cards = (listOf("None (Optional)") + db.creditCards.map { it.cardName }.filter { it.isNotBlank() }).toTypedArray()
+        val accounts = DesktopUiHelpers.buildAccountOptions(db, includeBlank = true, blankLabel = "")
+        val loans = DesktopUiHelpers.buildLoanOptions(db, includeBlank = true, blankLabel = "")
+        val cards = DesktopUiHelpers.buildCreditCardOptions(db, includeNone = true)
 
-        val cmbAccount = JComboBox(accounts)
-        val cmbLoan = JComboBox(loans)
-        val cmbCard = JComboBox(cards)
-        val cmbOffset = JComboBox(arrayOf("Unbilled", "Billed")).apply { isEnabled = false }
+        val cmbAccount = JComboBox<SelectOption>().also { DesktopUiHelpers.makeSearchable(it, accounts) }
+        val cmbLoan = JComboBox<SelectOption>().also { DesktopUiHelpers.makeSearchable(it, loans) }
+        val cmbCard = JComboBox<SelectOption>().also { DesktopUiHelpers.makeSearchable(it, cards) }
+        val cmbOffset = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Unbilled", "Billed"))
+            it.isEnabled = false
+        }
         val txtNotes = JTextField(existing?.description ?: "")
 
         if (existing != null) {
-            cmbType.selectedItem = when {
+            val resolvedType = when {
                 existing.type.equals("Income", ignoreCase = true) -> "Income"
                 existing.type.equals("Do not Consider", ignoreCase = true) -> "Do not Consider"
                 else -> "Expense"
             }
+            DesktopUiHelpers.selectOptionByKey(cmbType, resolvedType)
             val dAmt = if (existing.debitWithoutSign > 0) existing.debitWithoutSign else if (existing.debit < 0) -existing.debit else 0.0
             if (dAmt > 0) txtDebit.text = dAmt.toString().removeSuffix(".0")
             if (existing.credit > 0) txtCredit.text = existing.credit.toString().removeSuffix(".0")
-            if (existing.subCategory.isNotBlank()) cmbSubCat.selectedItem = existing.subCategory
-            if (existing.account.isNotBlank()) cmbAccount.selectedItem = existing.account
-            if (existing.loans.isNotBlank()) cmbLoan.selectedItem = existing.loans
-            if (existing.taggedCreditCard.isNotBlank()) cmbCard.selectedItem = existing.taggedCreditCard
+            if (existing.subCategory.isNotBlank()) DesktopUiHelpers.selectOptionByKey(cmbSubCat, existing.subCategory)
+            if (existing.account.isNotBlank()) DesktopUiHelpers.selectOptionByKey(cmbAccount, existing.account)
+            if (existing.loans.isNotBlank()) DesktopUiHelpers.selectOptionByKey(cmbLoan, existing.loans)
+            if (existing.taggedCreditCard.isNotBlank()) DesktopUiHelpers.selectOptionByKey(cmbCard, existing.taggedCreditCard)
         }
 
         val historicalNotesMap = db.transactions
@@ -191,7 +206,7 @@ object DesktopForms {
                 if (userPickedSubCat) return
                 val match = FinanceCoreMath.suggestSubCategory(txtNotes.text, allSubCats, historicalNotesMap)
                 if (match != null) {
-                    cmbSubCat.selectedItem = match
+                    DesktopUiHelpers.selectOptionByKey(cmbSubCat, match)
                     userPickedSubCat = false
                 }
             }
@@ -217,7 +232,7 @@ object DesktopForms {
         addRow(form, 10, "Notes", txtNotes)
 
         fun updateAmountVisibility() {
-            val selected = cmbType.selectedItem?.toString() ?: "Expense"
+            val selected = DesktopUiHelpers.optionKey(cmbType).ifBlank { "Expense" }
             when {
                 selected.equals("Expense", ignoreCase = true) -> {
                     lblDebit.isVisible = true; txtDebit.isVisible = true
@@ -246,8 +261,8 @@ object DesktopForms {
         }
 
         fun updateOffsetState() {
-            val loanSel = cmbLoan.selectedItem?.toString()?.trim() ?: ""
-            val cardSel = cmbCard.selectedItem?.toString()?.trim() ?: ""
+            val loanSel = DesktopUiHelpers.optionKey(cmbLoan)
+            val cardSel = DesktopUiHelpers.optionKey(cmbCard)
             val hasTaggedCard = cardSel.isNotBlank() && !cardSel.startsWith("None")
             cmbOffset.isEnabled = hasTaggedCard || loanSel.equals("CREDIT CARD", ignoreCase = true)
         }
@@ -261,7 +276,7 @@ object DesktopForms {
         val title = if (isEdit) "Edit Transaction #${existing!!.id}" else "Add Transaction"
         val subtitle = if (isEdit) "Updates row #${existing!!.id} directly in Google Sheets" else "Syncs directly with Google Sheets Transactions tab"
         showModernModal(parent, title, subtitle, form, if (isEdit) "Update Tx" else "Add Tx") {
-            val type = cmbType.selectedItem?.toString() ?: "Expense"
+            val type = DesktopUiHelpers.optionKey(cmbType).ifBlank { "Expense" }
             val (debitVal, creditVal) = try {
                 resolveTransactionAmounts(type, txtDebit.text, txtCredit.text)
             } catch (ex: IllegalArgumentException) {
@@ -269,10 +284,10 @@ object DesktopForms {
                 return@showModernModal false
             }
 
-            val loanSel = cmbLoan.selectedItem?.toString()?.trim() ?: ""
-            val cardSel = cmbCard.selectedItem?.toString()?.trim() ?: ""
+            val loanSel = DesktopUiHelpers.optionKey(cmbLoan)
+            val cardSel = DesktopUiHelpers.optionKey(cmbCard)
             val taggedCard = if (cardSel.startsWith("None")) "" else cardSel
-            val subCat = cmbSubCat.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbSubCat.selectedItem?.toString() ?: "" }
+            val subCat = DesktopUiHelpers.optionKey(cmbSubCat)
 
             val payload = linkedMapOf<String, Any?>(
                 "date" to txtDate.text.trim(),
@@ -282,7 +297,7 @@ object DesktopForms {
                 "debitWithoutSign" to debitVal,
                 "net" to (creditVal - debitVal),
                 "subCategory" to subCat,
-                "account" to (cmbAccount.selectedItem?.toString() ?: ""),
+                "account" to DesktopUiHelpers.optionKey(cmbAccount),
                 "loans" to loanSel,
                 "taggedCreditCard" to taggedCard,
                 "description" to txtNotes.text.trim()
@@ -291,7 +306,7 @@ object DesktopForms {
                 payload["id"] = existing!!.id
             }
             if (taggedCard.isNotEmpty() || loanSel.equals("CREDIT CARD", ignoreCase = true)) {
-                val offsetUnbilled = cmbOffset.selectedItem?.toString() == "Unbilled"
+                val offsetUnbilled = DesktopUiHelpers.optionKey(cmbOffset).equals("Unbilled", true)
                 payload["isEffectingUnbilled"] = offsetUnbilled
                 payload["ccOffsetTarget"] = if (offsetUnbilled) "unbilled" else "billed"
             }
@@ -304,17 +319,29 @@ object DesktopForms {
     fun showAddMfTransaction(parent: Component, db: DesktopDatabase, onSubmit: (Map<String, Any?>) -> Unit) {
         val form = makeFormGrid()
         val txtDate = JTextField(todayIst())
-        val schemeNames = db.holdings.map { it.schemeName }.filter { it.isNotBlank() }.distinct().toTypedArray()
-        val cmbScheme = JComboBox(schemeNames).apply { isEditable = true }
-        val cmbAction = JComboBox(arrayOf("Buy", "Redeem (Sell)"))
-        val cmbCategory = JComboBox(arrayOf("Equity", "Debt", "Hybrid", "Commodity", "Other")).apply { isEditable = true }
+        val schemeOpts = DesktopUiHelpers.buildHoldingOptions(db)
+        val cmbScheme = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, schemeOpts, allowCustom = true)
+        }
+        val cmbAction = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Buy", "Redeem (Sell)"))
+        }
+        val cmbCategory = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Equity", "Debt", "Hybrid", "Commodity", "Other"), allowCustom = true)
+        }
         val subCatOpts = db.holdings.map { it.savingsType.ifBlank { it.subCategory } }.filter { it.isNotBlank() }.distinct().ifEmpty {
             listOf("Mutual Fund", "Kuvera Surplus(Family)", "Family Mutual Fund", "Credit Mutual Fund", "Emergency Mutual Fund")
         }
-        val cmbSubCat = JComboBox(subCatOpts.toTypedArray()).apply { isEditable = true }
-        val cmbPlatform = JComboBox(arrayOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Paytm Money", "Other")).apply { isEditable = true }
+        val cmbSubCat = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions(subCatOpts), allowCustom = true)
+        }
+        val cmbPlatform = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Paytm Money", "Other"), allowCustom = true)
+        }
 
-        val cmbFolio = JComboBox(emptyArray<String>()).apply { isEditable = true }
+        val cmbFolio = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, emptyList(), allowCustom = true)
+        }
 
         val txtNav = JTextField()
         val txtAmount = JTextField()
@@ -332,23 +359,21 @@ object DesktopForms {
                 .sortedByDescending { DesktopDateHelper.epochDay(it.formattedDate()) }
 
             if (h != null) {
-                if (h.category.isNotBlank()) cmbCategory.selectedItem = h.category
+                if (h.category.isNotBlank()) DesktopUiHelpers.selectOptionByKey(cmbCategory, h.category)
                 val sc = h.savingsType.ifBlank { h.subCategory }
-                if (sc.isNotBlank()) cmbSubCat.selectedItem = sc
+                if (sc.isNotBlank()) DesktopUiHelpers.selectOptionByKey(cmbSubCat, sc)
             }
 
             // Strictly ONLY folios that have been used before for this SAME scheme
             val schemeFolios = matchingTxs.map { it.folioNumber.trim() }.filter { it.isNotBlank() }.distinct()
-            cmbFolio.model = DefaultComboBoxModel(schemeFolios.toTypedArray())
-            if (schemeFolios.isNotEmpty()) {
-                cmbFolio.selectedItem = schemeFolios.first()
-            } else {
-                cmbFolio.selectedItem = null
-                cmbFolio.editor.item = ""
-            }
+            DesktopUiHelpers.updateSearchableOptions(
+                cmbFolio,
+                DesktopUiHelpers.stringOptions(schemeFolios),
+                schemeFolios.firstOrNull().orEmpty()
+            )
 
             val latestPlat = matchingTxs.firstOrNull { it.platform.isNotBlank() }?.platform
-            if (!latestPlat.isNullOrBlank()) cmbPlatform.selectedItem = latestPlat
+            if (!latestPlat.isNullOrBlank()) DesktopUiHelpers.selectOptionByKey(cmbPlatform, latestPlat)
 
             val suggestedNav = when {
                 h != null && h.nav > 0 -> h.nav
@@ -377,11 +402,11 @@ object DesktopForms {
         }
 
         cmbScheme.addActionListener {
-            val sel = cmbScheme.selectedItem?.toString()?.trim() ?: return@addActionListener
+            val sel = DesktopUiHelpers.optionKey(cmbScheme)
             if (sel.isNotBlank()) syncSuggestionsForScheme(sel)
         }
-        if (schemeNames.isNotEmpty()) {
-            syncSuggestionsForScheme(schemeNames.first())
+        if (schemeOpts.isNotEmpty()) {
+            syncSuggestionsForScheme(schemeOpts.first().key)
         }
 
         // Auto-calc Units from Amount / NAV
@@ -416,7 +441,7 @@ object DesktopForms {
         addRow(form, 10, "Units (Auto/Edit)", txtUnits)
 
         showModernModal(parent, "Add Mutual Fund Transaction", "Auto-suggests Folio & Latest NAV from your holdings", form, "Submit MF Tx") {
-            val scheme = cmbScheme.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbScheme.selectedItem?.toString()?.trim() ?: "" }
+            val scheme = DesktopUiHelpers.optionKey(cmbScheme)
             if (scheme.isBlank()) {
                 JOptionPane.showMessageDialog(parent, "Scheme name is required.")
                 return@showModernModal false
@@ -426,11 +451,11 @@ object DesktopForms {
                 JOptionPane.showMessageDialog(parent, "Units must not be zero.")
                 return@showModernModal false
             }
-            val isRedeem = cmbAction.selectedItem?.toString()?.startsWith("Redeem") == true
+            val isRedeem = DesktopUiHelpers.optionKey(cmbAction).startsWith("Redeem")
             val signedUnits = if (isRedeem) -kotlin.math.abs(rawUnits) else kotlin.math.abs(rawUnits)
             val amt = txtAmount.text.trim().toDoubleOrNull() ?: 0.0
             val nav = txtNav.text.trim().toDoubleOrNull() ?: 0.0
-            val folio = cmbFolio.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbFolio.selectedItem?.toString()?.trim() ?: "" }
+            val folio = DesktopUiHelpers.optionKey(cmbFolio)
             val matchedTx = db.mutualFundTransactions.firstOrNull {
                 it.schemeName.equals(scheme, true) || it.schemeId.equals(scheme, true)
             }
@@ -438,17 +463,17 @@ object DesktopForms {
             val resolvedSchemeId = matchedTx?.schemeId?.takeIf { it.isNotBlank() } ?: ""
             val resolvedSchemeCode = matchedTx?.schemeCode?.takeIf { it.isNotBlank() } ?: ""
             val resolvedFundSubCat = matchedHolding?.subCategory?.takeIf { it.isNotBlank() } ?: "Mutual Fund"
-            val savingsSubCat = (cmbSubCat.selectedItem?.toString() ?: "Mutual Fund").trim().ifBlank { "Mutual Fund" }
+            val savingsSubCat = DesktopUiHelpers.optionKey(cmbSubCat).ifBlank { "Mutual Fund" }
 
             onSubmit(mapOf(
                 "date" to txtDate.text.trim(),
                 "schemeName" to scheme,
                 "schemeId" to resolvedSchemeId,
                 "schemeCode" to resolvedSchemeCode,
-                "fundCategory" to (cmbCategory.selectedItem?.toString() ?: "Equity"),
+                "fundCategory" to DesktopUiHelpers.optionKey(cmbCategory).ifBlank { "Equity" },
                 "fundSubCategory" to resolvedFundSubCat,
                 "subCategory" to savingsSubCat,
-                "platform" to (cmbPlatform.selectedItem?.toString() ?: "Groww"),
+                "platform" to DesktopUiHelpers.optionKey(cmbPlatform).ifBlank { "Groww" },
                 "folioNumber" to folio,
                 "units" to signedUnits,
                 "nav" to nav,
@@ -462,13 +487,19 @@ object DesktopForms {
 
     fun showAddSip(parent: Component, db: DesktopDatabase, onSubmit: (Map<String, Any?>) -> Unit) {
         val form = makeFormGrid()
-        val schemes = db.holdings.map { it.schemeName }.filter { it.isNotBlank() }.distinct().toTypedArray()
-        val cmbFund = JComboBox(schemes).apply { isEditable = true }
-        val cmbRole = JComboBox(arrayOf("Core", "Satellite", "Emergency Corpus Build", "Insurance Shield", "Aggressor", "Debt", "Other")).apply { isEditable = true }
+        val cmbFund = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.buildHoldingOptions(db), allowCustom = true)
+        }
+        val cmbRole = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Core", "Satellite", "Emergency Corpus Build", "Insurance Shield", "Aggressor", "Debt", "Other"), allowCustom = true)
+        }
         val txtAmt = JTextField()
-        val accounts = (listOf("") + db.accounts.map { it.name }.filter { it.isNotBlank() }).toTypedArray()
-        val cmbBank = JComboBox(accounts).apply { isEditable = true }
-        val cmbPlatform = JComboBox(arrayOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other")).apply { isEditable = true }
+        val cmbBank = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.buildAccountOptions(db, includeBlank = true, blankLabel = ""), allowCustom = true)
+        }
+        val cmbPlatform = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other"), allowCustom = true)
+        }
 
         addRow(form, 0, "Fund Name", cmbFund)
         addRow(form, 1, "Role", cmbRole)
@@ -477,15 +508,15 @@ object DesktopForms {
         addRow(form, 4, "Platform", cmbPlatform)
 
         showModernModal(parent, "Add SIP", "Add a new scheme to SIP Tracer", form, "Add SIP") {
-            val fund = cmbFund.editor.item?.toString()?.trim().orEmpty().ifBlank { cmbFund.selectedItem?.toString() ?: "" }
+            val fund = DesktopUiHelpers.optionKey(cmbFund)
             val amt = txtAmt.text.toDoubleOrNull() ?: 0.0
             onSubmit(mapOf(
                 "fundName" to fund,
-                "role" to (cmbRole.selectedItem?.toString() ?: "Core"),
+                "role" to DesktopUiHelpers.optionKey(cmbRole).ifBlank { "Core" },
                 "currentSip" to amt,
                 "nextSip" to amt,
-                "bankAccount" to (cmbBank.selectedItem?.toString() ?: ""),
-                "platform" to (cmbPlatform.selectedItem?.toString() ?: "Groww")
+                "bankAccount" to DesktopUiHelpers.optionKey(cmbBank),
+                "platform" to DesktopUiHelpers.optionKey(cmbPlatform).ifBlank { "Groww" }
             ))
             true
         }
@@ -493,17 +524,37 @@ object DesktopForms {
 
     fun showEditSip(parent: Component, db: DesktopDatabase, sip: DesktopSip, onSubmit: (Map<String, Any?>) -> Unit) {
         val form = makeFormGrid()
-        val cmbRole = JComboBox(arrayOf("Core", "Satellite", "Emergency Corpus Build", "Insurance Shield", "Aggressor", "Debt", "Other")).apply {
-            isEditable = true; selectedItem = sip.role
+        val cmbRole = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(
+                it,
+                DesktopUiHelpers.stringOptions("Core", "Satellite", "Emergency Corpus Build", "Insurance Shield", "Aggressor", "Debt", "Other"),
+                initialKey = sip.role,
+                allowCustom = true
+            )
         }
         val txtCurSip = JTextField(sip.currentSip.toString())
-        val cmbCurStatus = JComboBox(arrayOf("Not Paid", "Paid", "Skipped")).apply { selectedItem = sip.currentStatus }
+        val cmbCurStatus = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Not Paid", "Paid", "Skipped"), initialKey = sip.currentStatus)
+        }
         val txtNextSip = JTextField(sip.nextSip.toString())
-        val cmbNextStatus = JComboBox(arrayOf("Not Paid", "Paid", "Skipped")).apply { selectedItem = sip.nextStatus }
-        val accounts = (listOf("") + db.accounts.map { it.name }.filter { it.isNotBlank() }).toTypedArray()
-        val cmbBank = JComboBox(accounts).apply { isEditable = true; selectedItem = sip.bankAccount }
-        val cmbPlatform = JComboBox(arrayOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other")).apply {
-            isEditable = true; selectedItem = sip.platform
+        val cmbNextStatus = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Not Paid", "Paid", "Skipped"), initialKey = sip.nextStatus)
+        }
+        val cmbBank = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(
+                it,
+                DesktopUiHelpers.buildAccountOptions(db, includeBlank = true, blankLabel = ""),
+                initialKey = sip.bankAccount,
+                allowCustom = true
+            )
+        }
+        val cmbPlatform = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(
+                it,
+                DesktopUiHelpers.stringOptions("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other"),
+                initialKey = sip.platform,
+                allowCustom = true
+            )
         }
 
         addRow(form, 0, "Fund Name", JLabel(sip.fundName).apply { foreground = ThemeColors.TEXT_PRIMARY })
@@ -518,13 +569,13 @@ object DesktopForms {
         showModernModal(parent, "Edit SIP", "Update SIP Tracer details for ${sip.fundName}", form, "Update SIP") {
             onSubmit(mapOf(
                 "fundName" to sip.fundName,
-                "role" to (cmbRole.selectedItem?.toString() ?: sip.role),
+                "role" to DesktopUiHelpers.optionKey(cmbRole).ifBlank { sip.role },
                 "currentSip" to (txtCurSip.text.toDoubleOrNull() ?: sip.currentSip),
-                "currentStatus" to (cmbCurStatus.selectedItem?.toString() ?: sip.currentStatus),
+                "currentStatus" to DesktopUiHelpers.optionKey(cmbCurStatus).ifBlank { sip.currentStatus },
                 "nextSip" to (txtNextSip.text.toDoubleOrNull() ?: sip.nextSip),
-                "nextStatus" to (cmbNextStatus.selectedItem?.toString() ?: sip.nextStatus),
-                "bankAccount" to (cmbBank.selectedItem?.toString() ?: sip.bankAccount),
-                "platform" to (cmbPlatform.selectedItem?.toString() ?: sip.platform)
+                "nextStatus" to DesktopUiHelpers.optionKey(cmbNextStatus).ifBlank { sip.nextStatus },
+                "bankAccount" to DesktopUiHelpers.optionKey(cmbBank).ifBlank { sip.bankAccount },
+                "platform" to DesktopUiHelpers.optionKey(cmbPlatform).ifBlank { sip.platform }
             ))
             true
         }
@@ -536,7 +587,9 @@ object DesktopForms {
         val txtBilled = JTextField("0")
         val txtUnbilled = JTextField("0")
         val txtDue = JTextField(todayIst())
-        val cmbStatus = JComboBox(arrayOf("Unpaid", "Paid"))
+        val cmbStatus = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(it, DesktopUiHelpers.stringOptions("Unpaid", "Paid"))
+        }
 
         addRow(form, 0, "Card Name", txtName)
         addRow(form, 1, "Billed Amount (₹)", txtBilled)
@@ -550,7 +603,7 @@ object DesktopForms {
                 "billedAmount" to (txtBilled.text.toDoubleOrNull() ?: 0.0),
                 "unbilledAmount" to (txtUnbilled.text.toDoubleOrNull() ?: 0.0),
                 "dueDate" to txtDue.text.trim(),
-                "status" to (cmbStatus.selectedItem?.toString() ?: "Unpaid")
+                "status" to DesktopUiHelpers.optionKey(cmbStatus).ifBlank { "Unpaid" }
             ))
             true
         }
@@ -575,7 +628,7 @@ object DesktopForms {
         }
     }
 
-    private data class ContribRow(val combo: JComboBox<String>, val pctField: JTextField, val rowPanel: JPanel)
+    private data class ContribRow(val combo: JComboBox<SelectOption>, val pctField: JTextField, val rowPanel: JPanel)
 
     private fun showGoalForm(
         parent: Component,
@@ -590,15 +643,16 @@ object DesktopForms {
         val txtCurrent = JTextField(existing?.currentAmount?.toString() ?: "0")
 
         val isInitiallyManual = existing == null || existing.contributionJson.isBlank() || existing.contributionJson.trim() == "{}"
-        val cmbMode = JComboBox(arrayOf("Dynamic Asset Contributions", "Manual Tracking")).apply {
-            selectedIndex = if (isInitiallyManual) 1 else 0
+        val cmbMode = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(
+                it,
+                DesktopUiHelpers.stringOptions("Dynamic Asset Contributions", "Manual Tracking"),
+                initialKey = if (isInitiallyManual) "Manual Tracking" else "Dynamic Asset Contributions"
+            )
         }
 
-        val accountNames = db.accounts.map { it.name }.filter { it.isNotBlank() }.distinct().toTypedArray()
-        val mfNames = db.holdings.map { it.savingsType.ifBlank { it.subCategory }.ifBlank { it.category } }
-            .filter { it.isNotBlank() }.distinct().ifEmpty {
-                listOf("Mutual Fund", "Kuvera Surplus(Family)", "Family Mutual Fund", "Credit Mutual Fund", "Emergency Mutual Fund")
-            }.toTypedArray()
+        val accountOptions = DesktopUiHelpers.buildAccountOptions(db)
+        val mfOptions = DesktopUiHelpers.buildMfBucketOptions(db)
 
         val accRows = mutableListOf<ContribRow>()
         val mfRows = mutableListOf<ContribRow>()
@@ -609,16 +663,14 @@ object DesktopForms {
         fun addContribRow(
             container: JPanel,
             rows: MutableList<ContribRow>,
-            options: Array<String>,
-            selectedVal: String? = null,
+            options: List<SelectOption>,
+            selectedKey: String? = null,
             pctVal: String = "50"
         ) {
             val rowPanel = JPanel(FlowLayout(FlowLayout.LEFT, 6, 3)).apply { isOpaque = false }
-            val cmb = JComboBox(options).apply {
-                preferredSize = Dimension(190, 30)
-                background = Color(0x0F, 0x17, 0x2A)
-                foreground = ThemeColors.TEXT_PRIMARY
-                if (selectedVal != null) selectedItem = selectedVal
+            val cmb = JComboBox<SelectOption>().apply {
+                preferredSize = Dimension(235, 30)
+                DesktopUiHelpers.makeSearchable(this, options, initialKey = selectedKey)
             }
             val pct = JTextField(pctVal).apply {
                 preferredSize = Dimension(64, 30)
@@ -652,7 +704,7 @@ object DesktopForms {
                 if (obj.has("accounts") && obj.get("accounts").isJsonObject) {
                     obj.getAsJsonObject("accounts").entrySet().forEach { (k, v) ->
                         val pctStr = String.format(Locale.US, "%.0f", v.asDouble * 100.0)
-                        addContribRow(accListPanel, accRows, accountNames, k, pctStr)
+                        addContribRow(accListPanel, accRows, accountOptions, k, pctStr)
                     }
                 }
                 val mfKey = if (obj.has("mutual_funds")) "mutual_funds" else "mutualFunds"
@@ -661,7 +713,7 @@ object DesktopForms {
                         val r = el.asJsonObject
                         val v = r.get("value")?.asString ?: ""
                         val p = (r.get("percentage")?.asDouble ?: 0.0) * 100.0
-                        addContribRow(mfListPanel, mfRows, mfNames, v, String.format(Locale.US, "%.0f", p))
+                        addContribRow(mfListPanel, mfRows, mfOptions, v, String.format(Locale.US, "%.0f", p))
                     }
                 }
             } catch (_: Exception) {}
@@ -669,12 +721,12 @@ object DesktopForms {
 
         val btnAddAcc = FluidPillButton("Account %", icon = VectorIcon(IconKind.PLUS, 12) { ThemeColors.TEXT_PRIMARY }).apply {
             addActionListener {
-                if (accountNames.isNotEmpty()) addContribRow(accListPanel, accRows, accountNames)
+                if (accountOptions.isNotEmpty()) addContribRow(accListPanel, accRows, accountOptions)
             }
         }
         val btnAddMf = FluidPillButton("Mutual Fund %", icon = VectorIcon(IconKind.PLUS, 12) { ThemeColors.TEXT_PRIMARY }).apply {
             addActionListener {
-                if (mfNames.isNotEmpty()) addContribRow(mfListPanel, mfRows, mfNames)
+                if (mfOptions.isNotEmpty()) addContribRow(mfListPanel, mfRows, mfOptions)
             }
         }
 
@@ -697,7 +749,7 @@ object DesktopForms {
         }
 
         fun updateModeVisibility() {
-            val dynamic = cmbMode.selectedIndex == 0
+            val dynamic = DesktopUiHelpers.optionKey(cmbMode) == "Dynamic Asset Contributions"
             contribSection.isVisible = dynamic
             txtCurrent.isEnabled = !dynamic
         }
@@ -724,17 +776,17 @@ object DesktopForms {
                 return@showModernModal false
             }
             var contribJson = "{}"
-            if (cmbMode.selectedIndex == 0) {
+            if (DesktopUiHelpers.optionKey(cmbMode) == "Dynamic Asset Contributions") {
                 val root = JsonObject()
                 val accObj = JsonObject()
                 accRows.forEach { r ->
-                    val k = r.combo.selectedItem?.toString()?.trim() ?: ""
+                    val k = DesktopUiHelpers.optionKey(r.combo)
                     val p = r.pctField.text.trim().toDoubleOrNull() ?: 0.0
                     if (k.isNotBlank() && p > 0) accObj.addProperty(k, p / 100.0)
                 }
                 val mfArr = JsonArray()
                 mfRows.forEach { r ->
-                    val v = r.combo.selectedItem?.toString()?.trim() ?: ""
+                    val v = DesktopUiHelpers.optionKey(r.combo)
                     val p = r.pctField.text.trim().toDoubleOrNull() ?: 0.0
                     if (v.isNotBlank() && p > 0) {
                         mfArr.add(JsonObject().apply {
@@ -767,16 +819,20 @@ object DesktopForms {
     fun showAddPolicy(parent: Component, onSubmit: (Map<String, Any?>) -> Unit) {
         val form = makeFormGrid()
         val txtNum = JTextField()
-        val cmbSub = JComboBox(
-            arrayOf(
-                "LIC Policies",
-                "Tata AIA Policy",
-                "Health Insurance",
-                "Term Insurance",
-                "Brother LIC Policies",
-                "Sister LIC Policies"
+        val cmbSub = JComboBox<SelectOption>().also {
+            DesktopUiHelpers.makeSearchable(
+                it,
+                DesktopUiHelpers.stringOptions(
+                    "LIC Policies",
+                    "Tata AIA Policy",
+                    "Health Insurance",
+                    "Term Insurance",
+                    "Brother LIC Policies",
+                    "Sister LIC Policies"
+                ),
+                allowCustom = true
             )
-        ).apply { isEditable = true }
+        }
         val txtBirth = JTextField("05/05/2000")
         val txtPrem = JTextField()
         val txtSum = JTextField("0")
@@ -818,7 +874,7 @@ object DesktopForms {
                 JOptionPane.showMessageDialog(parent, "Due date cannot be after maturity date.")
                 return@showModernModal false
             }
-            val subCat = (cmbSub.selectedItem?.toString() ?: "LIC Policies").trim().ifEmpty { "LIC Policies" }
+            val subCat = DesktopUiHelpers.optionKey(cmbSub).ifEmpty { "LIC Policies" }
             val derivedCategory = when {
                 subCat.contains("Brother", ignoreCase = true) -> "Brother Savings"
                 subCat.contains("Sister", ignoreCase = true) -> "Sister Savings"

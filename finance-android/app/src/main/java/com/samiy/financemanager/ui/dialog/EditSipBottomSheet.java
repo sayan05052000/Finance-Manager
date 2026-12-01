@@ -184,27 +184,18 @@ public class EditSipBottomSheet extends BaseBottomSheetDialogFragment {
             });
         }
 
-        // Bank Account Picker Click Listener
+        // Bank Account Picker Click Listener (with contextual balances)
         View btnSelectBankAccount = v.findViewById(R.id.btnSelectBankAccount);
         if (btnSelectBankAccount != null) {
             btnSelectBankAccount.setOnClickListener(view -> {
                 hideKeyboard();
-                List<String> banks = new ArrayList<>(Arrays.asList(DEFAULT_BANKS));
                 FinanceDatabase db = FinanceRepository.getInstance(requireContext()).getDatabase();
-                if (db != null && db.accounts != null) {
-                    for (Account a : db.accounts) {
-                        if (a.name != null && !a.name.trim().isEmpty() && !banks.contains(a.name.trim())) {
-                            banks.add(a.name.trim());
-                        }
-                    }
-                }
                 String curBank = tvSelectedBankAccount.getText().toString().trim();
-                if (!curBank.isEmpty() && !banks.contains(curBank)) {
-                    banks.add(curBank);
-                }
-                String[] bankArray = banks.toArray(new String[0]);
-                FinMngrDialog.showSingleChoice(requireContext(), "Select Linked Bank Account", bankArray, curBank, selected -> {
-                    tvSelectedBankAccount.setText(selected);
+                List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> options =
+                        com.samiy.financemanager.util.SearchablePickerHelper.buildBankAccountOptions(
+                                DEFAULT_BANKS, db != null ? db.accounts : null, curBank);
+                FinMngrDialog.showSingleChoiceOptions(requireContext(), "Select Linked Bank Account", options, curBank, selectedKey -> {
+                    tvSelectedBankAccount.setText(selectedKey);
                 });
             });
         }
@@ -478,7 +469,7 @@ public class EditSipBottomSheet extends BaseBottomSheetDialogFragment {
         updated.bankAccount = tvSelectedBankAccount.getText().toString().trim();
 
         btnSave.setEnabled(false);
-        btnSave.setText("⏳ Saving to Google Sheet...");
+        btnSave.setText("Saving locally...");
         View btnSipDelete = getView() != null ? getView().findViewById(R.id.btnSipDelete) : null;
         if (btnSipDelete != null) btnSipDelete.setEnabled(false);
         if (btnCancel != null) btnCancel.setEnabled(false);
@@ -487,7 +478,7 @@ public class EditSipBottomSheet extends BaseBottomSheetDialogFragment {
             @Override
             public void onLoaded(FinanceDatabase db) {
                 if (isAdded()) {
-                    FinMngrToast.show(getContext(), "SIP updated successfully", Toast.LENGTH_SHORT);
+                    FinMngrToast.show(getContext(), "SIP saved locally — Tap Sync to push", Toast.LENGTH_SHORT);
                     if (listener != null) {
                         listener.onSipUpdated(updated);
                     }

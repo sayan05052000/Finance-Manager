@@ -162,27 +162,18 @@ public class AddSipBottomSheet extends BaseBottomSheetDialogFragment {
             });
         }
 
-        // Bank Account Picker Click Listener
+        // Bank Account Picker Click Listener (with contextual balances)
         View btnSelectBankAccount = v.findViewById(R.id.btnSelectAddBankAccount);
         if (btnSelectBankAccount != null) {
             btnSelectBankAccount.setOnClickListener(view -> {
                 hideKeyboard();
-                List<String> banks = new ArrayList<>(Arrays.asList(EditSipBottomSheet.DEFAULT_BANKS));
                 FinanceDatabase db = FinanceRepository.getInstance(requireContext()).getDatabase();
-                if (db != null && db.accounts != null) {
-                    for (Account a : db.accounts) {
-                        if (a.name != null && !a.name.trim().isEmpty() && !banks.contains(a.name.trim())) {
-                            banks.add(a.name.trim());
-                        }
-                    }
-                }
                 String curBank = tvSelectedBankAccount.getText().toString().trim();
-                if (!curBank.isEmpty() && !banks.contains(curBank)) {
-                    banks.add(curBank);
-                }
-                String[] bankArray = banks.toArray(new String[0]);
-                FinMngrDialog.showSingleChoice(requireContext(), "Select Linked Bank Account", bankArray, curBank, selected -> {
-                    tvSelectedBankAccount.setText(selected);
+                List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> options =
+                        com.samiy.financemanager.util.SearchablePickerHelper.buildBankAccountOptions(
+                                EditSipBottomSheet.DEFAULT_BANKS, db != null ? db.accounts : null, curBank);
+                FinMngrDialog.showSingleChoiceOptions(requireContext(), "Select Linked Bank Account", options, curBank, selectedKey -> {
+                    tvSelectedBankAccount.setText(selectedKey);
                 });
             });
         }
@@ -278,23 +269,33 @@ public class AddSipBottomSheet extends BaseBottomSheetDialogFragment {
         FinanceDatabase db = FinanceRepository.getInstance(requireContext()).getDatabase();
         if (db == null) return;
 
-        Set<String> schemeNames = new HashSet<>();
+        java.util.Map<String, double[]> holdingStats = new java.util.LinkedHashMap<>();
         if (db.holdings != null) {
             for (Holding h : db.holdings) {
                 if (h.schemeName != null && !h.schemeName.trim().isEmpty()) {
-                    schemeNames.add(h.schemeName.trim());
+                    String sName = h.schemeName.trim();
+                    double[] stats = holdingStats.computeIfAbsent(sName, k -> new double[3]);
+                    stats[0] += h.units;
+                    stats[1] += h.currentValue;
+                    if (stats[2] <= 0 && h.nav > 0) stats[2] = h.nav;
                 }
             }
         }
 
-        List<String> suggestions = new ArrayList<>(schemeNames);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
-                R.layout.item_autocomplete_dropdown, suggestions);
+        List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> suggestions = new ArrayList<>();
+        for (java.util.Map.Entry<String, double[]> entry : holdingStats.entrySet()) {
+            double[] st = entry.getValue();
+            String label = com.samiy.financemanager.util.SearchablePickerHelper.formatHoldingLabel(
+                    entry.getKey(), st[0], st[1], st[2]);
+            suggestions.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem(entry.getKey(), label));
+        }
+        ArrayAdapter<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> adapter = new ArrayAdapter<>(
+                requireContext(), R.layout.item_autocomplete_dropdown, suggestions);
         actvFundName.setAdapter(adapter);
 
         View btnFundNameDropdown = v != null ? v.findViewById(R.id.btnFundNameDropdown) : null;
         KeyboardHelper.setupAutoComplete(actvFundName, btnFundNameDropdown, suggestions, (parent, view, position, id) -> {
-            String selected = (String) parent.getItemAtPosition(position);
+            String selected = com.samiy.financemanager.util.SearchablePickerHelper.extractKey(parent.getItemAtPosition(position));
             actvFundName.setText(selected);
             actvFundName.setSelection(selected.length());
             hideKeyboard();
@@ -437,14 +438,14 @@ public class AddSipBottomSheet extends BaseBottomSheetDialogFragment {
         newSip.bankAccount = tvSelectedBankAccount.getText().toString().trim();
 
         btnSubmit.setEnabled(false);
-        btnSubmit.setText("⏳ Adding to Google Sheet...");
+        btnSubmit.setText("Saving locally...");
         if (btnCancel != null) btnCancel.setEnabled(false);
 
         FinanceRepository.getInstance(requireContext()).addSip(newSip, new FinanceRepository.DataCallback() {
             @Override
             public void onLoaded(FinanceDatabase db) {
                 if (isAdded()) {
-                    FinMngrToast.showSuccess(getContext(), "SIP added successfully");
+                    FinMngrToast.showSuccess(getContext(), "SIP saved locally — Tap Sync to push");
                     if (listener != null) {
                         listener.onSipAdded(newSip);
                     }
@@ -456,7 +457,7 @@ public class AddSipBottomSheet extends BaseBottomSheetDialogFragment {
             public void onError(String error) {
                 if (isAdded()) {
                     btnSubmit.setEnabled(true);
-                    btnSubmit.setText("Add to Google Sheet");
+                    btnSubmit.setText("Add SIP");
                     FinMngrToast.show(getContext(), "Failed to add SIP: " + error, Toast.LENGTH_LONG);
                 }
             }

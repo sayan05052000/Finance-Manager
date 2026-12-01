@@ -26,6 +26,24 @@ public class FinMngrDialog {
     }
 
     public static Dialog showSingleChoice(Context context, String title, String[] items, String currentSelection, OnChoiceSelectedListener onSelected) {
+        java.util.List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> options = new java.util.ArrayList<>();
+        if (items != null) {
+            for (String s : items) {
+                if (s != null) {
+                    options.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem(s, s));
+                }
+            }
+        }
+        return showSingleChoiceOptions(context, title, options, currentSelection, onSelected);
+    }
+
+    public static Dialog showSingleChoiceOptions(
+            Context context,
+            String title,
+            java.util.List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> items,
+            String currentSelectionKey,
+            OnChoiceSelectedListener onSelected
+    ) {
         Dialog dialog = new Dialog(context);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
@@ -39,36 +57,39 @@ public class FinMngrDialog {
         }
 
         TextView tvTitle = v.findViewById(R.id.tvChoiceTitle);
+        android.widget.EditText etSearch = v.findViewById(R.id.etChoiceSearch);
+        View btnClear = v.findViewById(R.id.btnClearChoiceSearch);
+        TextView tvEmpty = v.findViewById(R.id.tvChoiceEmpty);
         android.widget.ListView lvList = v.findViewById(R.id.lvChoiceList);
         MaterialButton btnCancel = v.findViewById(R.id.btnChoiceCancel);
 
         tvTitle.setText(title);
 
-        int checkedIndex = -1;
-        if (currentSelection != null) {
-            for (int i = 0; i < items.length; i++) {
-                if (items[i].equalsIgnoreCase(currentSelection.trim())) {
-                    checkedIndex = i;
-                    break;
-                }
-            }
-        }
+        final java.util.List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> allItems =
+                items != null ? items : java.util.Collections.emptyList();
+        final java.util.List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> visibleItems =
+                new java.util.ArrayList<>(allItems);
+        final String selectedKey = currentSelectionKey != null ? currentSelectionKey.trim() : "";
 
-        final int selectedPos = checkedIndex;
         android.widget.BaseAdapter adapter = new android.widget.BaseAdapter() {
             @Override
             public int getCount() {
-                return items.length;
+                return visibleItems.size();
             }
 
             @Override
             public Object getItem(int position) {
-                return items[position];
+                return visibleItems.get(position);
             }
 
             @Override
             public long getItemId(int position) {
                 return position;
+            }
+
+            @Override
+            public boolean isEnabled(int position) {
+                return visibleItems.get(position).enabled;
             }
 
             @Override
@@ -79,14 +100,20 @@ public class FinMngrDialog {
                 android.widget.RadioButton rb = convertView.findViewById(R.id.rbChoiceItem);
                 TextView tv = convertView.findViewById(R.id.tvChoiceLabel);
 
-                String item = items[position];
-                tv.setText(item);
-                rb.setChecked(position == selectedPos);
+                com.samiy.financemanager.util.SearchablePickerHelper.OptionItem opt = visibleItems.get(position);
+                tv.setText(opt.label);
+                boolean isSelected = !selectedKey.isEmpty() && (opt.key.equalsIgnoreCase(selectedKey) || opt.label.equalsIgnoreCase(selectedKey));
+                rb.setChecked(isSelected);
+                convertView.setEnabled(opt.enabled);
+                convertView.setAlpha(opt.enabled ? 1.0f : 0.45f);
+                tv.setTextColor(ContextCompat.getColor(context, opt.enabled ? R.color.text_primary : R.color.red_rose));
 
                 convertView.setOnClickListener(view -> {
+                    if (!opt.enabled) return;
+                    if (etSearch != null) com.samiy.financemanager.util.KeyboardHelper.hideKeyboard(etSearch);
                     dialog.dismiss();
                     if (onSelected != null) {
-                        onSelected.onSelected(item);
+                        onSelected.onSelected(opt.key);
                     }
                 });
 
@@ -95,14 +122,22 @@ public class FinMngrDialog {
         };
 
         lvList.setAdapter(adapter);
-        if (selectedPos >= 0) {
-            lvList.setSelection(selectedPos);
+        for (int i = 0; i < visibleItems.size(); i++) {
+            com.samiy.financemanager.util.SearchablePickerHelper.OptionItem opt = visibleItems.get(i);
+            if (!selectedKey.isEmpty() && (opt.key.equalsIgnoreCase(selectedKey) || opt.label.equalsIgnoreCase(selectedKey))) {
+                lvList.setSelection(i);
+                break;
+            }
         }
 
-        // Only allocate that much space which is required:
-        lvList.post(() -> {
+        Runnable adjustListHeight = () -> {
+            if (tvEmpty != null) {
+                tvEmpty.setVisibility(visibleItems.isEmpty() ? View.VISIBLE : View.GONE);
+            }
+            lvList.setVisibility(visibleItems.isEmpty() ? View.GONE : View.VISIBLE);
+            if (visibleItems.isEmpty()) return;
             int totalHeight = 0;
-            int maxAllowed = (int) (context.getResources().getDisplayMetrics().heightPixels * 0.50);
+            int maxAllowed = (int) (context.getResources().getDisplayMetrics().heightPixels * 0.45);
             int widthSpec = View.MeasureSpec.makeMeasureSpec(
                     lvList.getWidth() > 0 ? lvList.getWidth() : (int) (context.getResources().getDisplayMetrics().widthPixels * 0.80),
                     View.MeasureSpec.AT_MOST);
@@ -121,9 +156,39 @@ public class FinMngrDialog {
                 lp.height = Math.min(totalHeight + (int) (adapter.getCount() * 1.5f), maxAllowed);
                 lvList.setLayoutParams(lp);
             }
-        });
+        };
 
-        btnCancel.setOnClickListener(view -> dialog.dismiss());
+        // Only allocate that much space which is required:
+        lvList.post(adjustListHeight);
+
+        if (etSearch != null) {
+            com.samiy.financemanager.util.KeyboardHelper.setupDoneAction(etSearch);
+            if (btnClear != null) {
+                btnClear.setOnClickListener(view -> etSearch.setText(""));
+            }
+            etSearch.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    String q = s != null ? s.toString() : "";
+                    if (btnClear != null) {
+                        btnClear.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
+                    }
+                    visibleItems.clear();
+                    visibleItems.addAll(com.samiy.financemanager.util.SearchablePickerHelper.filterOptions(allItems, q));
+                    adapter.notifyDataSetChanged();
+                    lvList.post(adjustListHeight);
+                }
+                @Override
+                public void afterTextChanged(android.text.Editable s) {}
+            });
+        }
+
+        btnCancel.setOnClickListener(view -> {
+            if (etSearch != null) com.samiy.financemanager.util.KeyboardHelper.hideKeyboard(etSearch);
+            dialog.dismiss();
+        });
         com.samiy.financemanager.util.KeyboardHelper.setupOutsideTouchDismiss(dialog);
 
         dialog.show();

@@ -96,7 +96,53 @@ public class KeyboardHelper {
         setupAutoComplete(actv, null, null, extraListener);
     }
 
-    public static void setupAutoComplete(AutoCompleteTextView actv, View dropdownArrow, java.util.List<String> allItems, AdapterView.OnItemClickListener extraListener) {
+    public static android.widget.ArrayAdapter<Object> createSubstringAdapter(
+            android.content.Context context,
+            java.util.List<?> items
+    ) {
+        final java.util.List<Object> all = items != null ? new java.util.ArrayList<>(items) : new java.util.ArrayList<>();
+        return new android.widget.ArrayAdapter<Object>(context, R.layout.item_autocomplete_dropdown, new java.util.ArrayList<>(all)) {
+            private final android.widget.Filter substringFilter = new android.widget.Filter() {
+                @Override
+                protected FilterResults performFiltering(CharSequence constraint) {
+                    FilterResults results = new FilterResults();
+                    java.util.List<Object> filtered = new java.util.ArrayList<>();
+                    String q = constraint != null ? constraint.toString().trim().toLowerCase(java.util.Locale.ROOT) : "";
+                    for (Object obj : all) {
+                        if (obj == null) continue;
+                        if (q.isEmpty() || obj.toString().toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                            filtered.add(obj);
+                        }
+                    }
+                    results.values = filtered;
+                    results.count = filtered.size();
+                    return results;
+                }
+
+                @Override
+                @SuppressWarnings("unchecked")
+                protected void publishResults(CharSequence constraint, FilterResults results) {
+                    clear();
+                    if (results.values instanceof java.util.List) {
+                        addAll((java.util.List<Object>) results.values);
+                    }
+                    notifyDataSetChanged();
+                }
+
+                @Override
+                public CharSequence convertResultToString(Object resultValue) {
+                    return SearchablePickerHelper.extractKey(resultValue);
+                }
+            };
+
+            @Override
+            public android.widget.Filter getFilter() {
+                return substringFilter;
+            }
+        };
+    }
+
+    public static void setupAutoComplete(AutoCompleteTextView actv, View dropdownArrow, java.util.List<?> allItems, AdapterView.OnItemClickListener extraListener) {
         if (actv == null) return;
         setupDoneAction(actv);
         try {
@@ -104,16 +150,22 @@ public class KeyboardHelper {
             actv.setDropDownHeight(android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
         } catch (Exception ignored) {}
 
+        if (allItems != null) {
+            actv.setAdapter(createSubstringAdapter(actv.getContext(), allItems));
+        }
+
+        Runnable showDropdownClean = () -> {
+            if (allItems != null && actv.getText().toString().trim().isEmpty()) {
+                actv.setAdapter(createSubstringAdapter(actv.getContext(), allItems));
+            }
+            try {
+                actv.showDropDown();
+            } catch (Exception ignored) {}
+        };
+
         actv.setOnClickListener(v -> {
             if (!actv.isPopupShowing()) {
-                if (allItems != null && actv.getText().toString().trim().isEmpty()) {
-                    android.widget.ArrayAdapter<String> fresh = new android.widget.ArrayAdapter<>(
-                            actv.getContext(), R.layout.item_autocomplete_dropdown, new java.util.ArrayList<>(allItems));
-                    actv.setAdapter(fresh);
-                }
-                try {
-                    actv.showDropDown();
-                } catch (Exception ignored) {}
+                showDropdownClean.run();
             }
         });
 
@@ -122,14 +174,7 @@ public class KeyboardHelper {
                 if (actv.isPopupShowing()) {
                     actv.dismissDropDown();
                 } else {
-                    if (allItems != null && actv.getText().toString().trim().isEmpty()) {
-                        android.widget.ArrayAdapter<String> fresh = new android.widget.ArrayAdapter<>(
-                                actv.getContext(), R.layout.item_autocomplete_dropdown, new java.util.ArrayList<>(allItems));
-                        actv.setAdapter(fresh);
-                    }
-                    try {
-                        actv.showDropDown();
-                    } catch (Exception ignored) {}
+                    showDropdownClean.run();
                 }
             });
         } else {
@@ -141,14 +186,7 @@ public class KeyboardHelper {
                         if (actv.isPopupShowing()) {
                             actv.dismissDropDown();
                         } else {
-                            if (allItems != null && actv.getText().toString().trim().isEmpty()) {
-                                android.widget.ArrayAdapter<String> fresh = new android.widget.ArrayAdapter<>(
-                                        actv.getContext(), R.layout.item_autocomplete_dropdown, new java.util.ArrayList<>(allItems));
-                                actv.setAdapter(fresh);
-                            }
-                            try {
-                                actv.showDropDown();
-                            } catch (Exception ignored) {}
+                            showDropdownClean.run();
                         }
                         return true;
                     }

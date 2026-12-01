@@ -186,6 +186,9 @@ public class AccountTransactionsBottomSheet extends BaseBottomSheetDialogFragmen
             if (onDismissCallback != null) {
                 onDismissCallback.run();
             }
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).updateHeaderInfo();
+            }
         });
         sheet.show(getChildFragmentManager(), "add_tx_locked");
     }
@@ -262,6 +265,21 @@ public class AccountTransactionsBottomSheet extends BaseBottomSheetDialogFragmen
         }
         TransactionDetailsBottomSheet dialog = TransactionDetailsBottomSheet.newInstance(tx);
         dialog.setOnTransactionDeleteRequestedListener(this::confirmDeleteTransaction);
+        dialog.setOnTransactionEditRequestedListener(editTx -> {
+            AddTransactionBottomSheet editSheet = AddTransactionBottomSheet.newInstanceForEdit(editTx);
+            editSheet.setOnTransactionAddedListener(() -> {
+                if (isAdded()) {
+                    loadTransactions();
+                    if (onDismissCallback != null) {
+                        onDismissCallback.run();
+                    }
+                    if (getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).updateHeaderInfo();
+                    }
+                }
+            });
+            editSheet.show(getChildFragmentManager(), "EditTxModal");
+        });
         dialog.show(getChildFragmentManager(), "TxDetailsModal");
     }
 

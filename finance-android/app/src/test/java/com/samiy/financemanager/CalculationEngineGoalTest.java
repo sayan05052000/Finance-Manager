@@ -47,4 +47,17 @@ public class CalculationEngineGoalTest {
 
         assertEquals(12345.67, CalculationEngine.calculateGoalBalance(goal, db), 0.01);
     }
+
+    @Test
+    public void recalculate_updatesManualGoalPercentAndEmptyHoldings() {
+        FinanceDatabase db = new FinanceDatabase();
+        db.portfolioSummary.currentValuation = 9999.0;
+        GoalItem manual = new GoalItem("Trip", 10000.0, 2500.0, 0.0, 0.0, "{}");
+        db.goals.add(manual);
+
+        CalculationEngine.recalculate(db);
+
+        assertEquals(0.0, db.portfolioSummary.currentValuation, 0.01);
+        assertEquals(25.0, db.goals.get(0).achievedPercent, 0.01);
+    }
 }

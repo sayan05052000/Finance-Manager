@@ -65,6 +65,30 @@ public class TransactionCycleTest {
     }
 
     @Test
+    public void dateDescComparator_placesLocalUnsyncedFirstWithinSameDate() {
+        Transaction synced = new Transaction();
+        synced.id = 2668;
+        synced.date = "30/11/2026";
+
+        Transaction localOld = new Transaction();
+        localOld.id = -100L;
+        localOld.date = "30/11/2026";
+        localOld.syncUpdatedAt = "2026-11-30T10:00:00Z";
+
+        Transaction localNew = new Transaction();
+        localNew.id = -200L;
+        localNew.date = "30/11/2026";
+        localNew.syncUpdatedAt = "2026-11-30T10:01:00Z";
+
+        List<Transaction> list = Arrays.asList(synced, localOld, localNew);
+        Collections.sort(list, Transaction.DATE_DESC_COMPARATOR);
+
+        assertEquals(-200L, list.get(0).id);
+        assertEquals(-100L, list.get(1).id);
+        assertEquals(2668L, list.get(2).id);
+    }
+
+    @Test
     public void expenseContribution_handlesExpenseAndBalancingOut() {
         Transaction normalExpense = new Transaction();
         normalExpense.type = "Expense";

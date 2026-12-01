@@ -101,10 +101,37 @@ public class CalculationEngine {
                 breakdown.add(sts);
             }
             db.portfolioSummary.savingsTypeBreakdown = breakdown;
+        } else {
+            if (db.portfolioSummary == null) {
+                db.portfolioSummary = new PortfolioSummary();
+            }
+            db.portfolioSummary.totalInvested = 0.0;
+            db.portfolioSummary.currentValuation = 0.0;
+            db.portfolioSummary.oneDayGain = 0.0;
+            db.portfolioSummary.oneDayGainPercent = 0.0;
+            db.portfolioSummary.totalReturns = 0.0;
+            db.portfolioSummary.totalReturnsRoi = 0.0;
+            db.portfolioSummary.afterTaxApprox = 0.0;
+            db.portfolioSummary.totalAssetsCount = 0;
+            db.portfolioSummary.totalUnits = 0.0;
+            db.portfolioSummary.latestNavDate = "";
+            db.portfolioSummary.savingsTypeBreakdown = new ArrayList<>();
         }
 
         // 2. Recalculate Current Cycle Budget, Spend, Days Left & Interest dynamically along with date
         updateCurrentCycle(db);
+    }
+
+    private static volatile String lastRecalculatedDayKey = "";
+
+    public static boolean refreshCycleClockIfDateChanged(FinanceDatabase db) {
+        if (db == null) return false;
+        String todayKey = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString();
+        if (!todayKey.equals(lastRecalculatedDayKey) || db.currentCycle == null || db.currentCycle.daysLeft <= 0) {
+            recalculate(db);
+            return true;
+        }
+        return false;
     }
 
     public static void updateCurrentCycle(FinanceDatabase db) {
@@ -114,11 +141,12 @@ public class CalculationEngine {
         }
 
         // Determine current date in Asia/Kolkata timezone (current cycle is always based on current date)
-        Calendar now = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));
+        java.time.LocalDate todayIst = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        lastRecalculatedDayKey = todayIst.toString();
 
-        int currYear = now.get(Calendar.YEAR);
-        int currMonth = now.get(Calendar.MONTH) + 1;
-        int currDay = now.get(Calendar.DAY_OF_MONTH);
+        int currYear = todayIst.getYear();
+        int currMonth = todayIst.getMonthValue();
+        int currDay = todayIst.getDayOfMonth();
 
         // Cycle rule: starts on 6th of month and ends on 5th of next month
         int cMonth, cYear;
@@ -144,26 +172,9 @@ public class CalculationEngine {
         String cycleStartStr = String.format(Locale.US, "06/%02d/%04d", cMonth, cYear);
         String cycleEndStr = String.format(Locale.US, "05/%02d/%04d", nextMonth, nextYear);
 
-        // Calculate days left in cycle dynamically based on date
-        Calendar endCal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));
-        endCal.set(Calendar.YEAR, nextYear);
-        endCal.set(Calendar.MONTH, nextMonth - 1);
-        endCal.set(Calendar.DAY_OF_MONTH, 5);
-        endCal.set(Calendar.HOUR_OF_DAY, 23);
-        endCal.set(Calendar.MINUTE, 59);
-        endCal.set(Calendar.SECOND, 59);
-        endCal.set(Calendar.MILLISECOND, 999);
-
-        Calendar anchorCal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));
-        anchorCal.set(Calendar.YEAR, currYear);
-        anchorCal.set(Calendar.MONTH, currMonth - 1);
-        anchorCal.set(Calendar.DAY_OF_MONTH, currDay);
-        anchorCal.set(Calendar.HOUR_OF_DAY, 0);
-        anchorCal.set(Calendar.MINUTE, 0);
-        anchorCal.set(Calendar.SECOND, 0);
-
-        long diffMillis = endCal.getTimeInMillis() - anchorCal.getTimeInMillis();
-        int daysLeft = (int) Math.max(1, Math.ceil(diffMillis / (1000.0 * 60 * 60 * 24)));
+        // Exact inclusive calendar-day count in IST (e.g. Dec 1 .. Dec 5 = 5 days, Dec 5 .. Dec 5 = 1 day)
+        java.time.LocalDate cycleEndLocal = java.time.LocalDate.of(nextYear, nextMonth, 5);
+        int daysLeft = (int) Math.max(1L, java.time.temporal.ChronoUnit.DAYS.between(todayIst, cycleEndLocal) + 1L);
 
         db.currentCycle.cycleYear = cYear;
         db.currentCycle.cycleMonthNumber = cMonth;
@@ -220,7 +231,10 @@ public class CalculationEngine {
             }
         }
 
-        if (totalSpend > 0) {
+        boolean hasTxList = db.transactions != null && !db.transactions.isEmpty();
+        if (hasTxList) {
+            db.currentCycle.totalSpend = Math.round(totalSpend * 100.0) / 100.0;
+        } else if (totalSpend > 0) {
             db.currentCycle.totalSpend = Math.round(totalSpend * 100.0) / 100.0;
         } else if (db.currentCycle.totalSpend <= 0) {
             db.currentCycle.totalSpend = 24340.28;
@@ -228,6 +242,7 @@ public class CalculationEngine {
 
         db.currentCycle.remainder = Math.round((db.currentCycle.budget - db.currentCycle.totalSpend) * 100.0) / 100.0;
         db.currentCycle.canSpendPerDay = daysLeft > 0 ? Math.round((db.currentCycle.remainder / daysLeft) * 100.0) / 100.0 : 0.0;
+        db.currentCycle.totalReceivables = db.getTotalReceivables();
 
         // Interest occurred in accounts (dynamic calculation from active cycle account interest transactions)
         if (interestOccurredAccounts > 0 || db.currentCycle.interestThisCycle == 0) {
@@ -254,12 +269,20 @@ public class CalculationEngine {
             db.expenseTracker = createDefaultExpenseTrackerItems();
         }
 
+        Map<String, Double> subCatSpendLower = new HashMap<>();
+        for (Map.Entry<String, Double> e : subCatSpend.entrySet()) {
+            subCatSpendLower.put(e.getKey().trim().toLowerCase(Locale.ROOT), e.getValue());
+        }
+
         Set<String> trackedSubCats = new HashSet<>();
         for (ExpenseTrackerItem item : db.expenseTracker) {
             if (item.subCategory != null) {
-                trackedSubCats.add(item.subCategory.trim().toLowerCase(Locale.ROOT));
-                if (subCatSpend.containsKey(item.subCategory)) {
-                    item.currentMonthCost = subCatSpend.get(item.subCategory);
+                String lowerKey = item.subCategory.trim().toLowerCase(Locale.ROOT);
+                trackedSubCats.add(lowerKey);
+                if (subCatSpendLower.containsKey(lowerKey)) {
+                    item.currentMonthCost = subCatSpendLower.get(lowerKey);
+                } else if (hasTxList) {
+                    item.currentMonthCost = 0.0;
                 }
                 if (pastSubCatSpend.containsKey(item.subCategory) && item.previousMonthCost == 0) {
                     item.previousMonthCost = pastSubCatSpend.get(item.subCategory);
@@ -290,15 +313,16 @@ public class CalculationEngine {
             db.goals = createDefaultGoals();
         } else {
             for (GoalItem g : db.goals) {
-                if (g != null && g.contributionJson != null && !g.contributionJson.trim().isEmpty() && !g.contributionJson.trim().equals("{}")) {
-                    double calcBal = calculateGoalBalance(g, db);
-                    if (calcBal > 0) {
-                        g.currentAmount = calcBal;
-                    }
-                    if (g.targetAmount > 0) {
-                        g.achievedPercent = Math.round((g.currentAmount / g.targetAmount) * 1000.0) / 10.0;
-                    }
+                if (g == null) continue;
+                boolean hasLinkedRules = g.contributionJson != null
+                        && !g.contributionJson.trim().isEmpty()
+                        && !g.contributionJson.trim().equals("{}");
+                if (hasLinkedRules) {
+                    g.currentAmount = calculateGoalBalance(g, db);
                 }
+                g.achievedPercent = g.targetAmount > 0
+                        ? Math.round((g.currentAmount / g.targetAmount) * 1000.0) / 10.0
+                        : 0.0;
             }
         }
         if (db.insurance == null || db.insurance.isEmpty()) {

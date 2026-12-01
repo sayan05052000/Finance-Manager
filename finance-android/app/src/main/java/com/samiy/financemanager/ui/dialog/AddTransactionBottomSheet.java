@@ -215,8 +215,9 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
         Runnable updateOffsetCheckboxState = () -> {
             if (cbOffsetUnbilled == null || tvOffsetUnbilledDescription == null) return;
 
-            String selectedCard = (spCreditCardSelector != null && spCreditCardSelector.getSelectedItem() != null)
-                    ? spCreditCardSelector.getSelectedItem().toString().trim() : "";
+            String selectedCard = (spCreditCardSelector != null)
+                    ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spCreditCardSelector.getSelectedItem())
+                    : "";
             boolean hasCardTagged = !selectedCard.isEmpty() && !selectedCard.startsWith("None") && !"No cards available".equalsIgnoreCase(selectedCard);
 
             if (layoutOffsetUnbilledContainer != null) {
@@ -274,8 +275,10 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
         if (cbOffsetUnbilled != null) {
             cbOffsetUnbilled.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 if (!buttonView.isEnabled()) return;
-                String cardName = (spCreditCardSelector != null && spCreditCardSelector.getSelectedItem() != null)
-                        ? spCreditCardSelector.getSelectedItem().toString().trim() : "the card";
+                String cardKey = (spCreditCardSelector != null)
+                        ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spCreditCardSelector.getSelectedItem())
+                        : "";
+                String cardName = !cardKey.isEmpty() ? cardKey : "the card";
                 if (isChecked) {
                     if (tvOffsetUnbilledDescription != null) {
                         tvOffsetUnbilledDescription.setText("Checked: Credit will offset " + cardName + "'s unbilled balance.");
@@ -559,17 +562,23 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
             accountList.add(new SourceItem("Slice", 0, false));
         }
 
-        // Populate Credit Card Options (Optional Tagging)
-        List<String> creditCardNames = new ArrayList<>();
-        creditCardNames.add("None (Optional)");
+        // Populate Credit Card Options (Optional Tagging) with contextual Billed & Unbilled balances
+        List<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> creditCardOptions = new ArrayList<>();
+        creditCardOptions.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem("", "None (Optional)"));
         if (db != null && db.creditCards != null) {
             for (com.samiy.financemanager.data.model.CreditCard cc : db.creditCards) {
                 if (cc != null && cc.cardName != null && !cc.cardName.trim().isEmpty()) {
-                    creditCardNames.add(cc.cardName.trim());
+                    String cname = cc.cardName.trim();
+                    creditCardOptions.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem(
+                            cname,
+                            com.samiy.financemanager.util.SearchablePickerHelper.formatCreditCardLabel(
+                                    cname, cc.billedAmount, cc.unbilledAmount)
+                    ));
                 }
             }
         }
-        ArrayAdapter<String> ccAdapter = new ArrayAdapter<>(requireContext(), R.layout.item_spinner_selected, creditCardNames);
+        ArrayAdapter<com.samiy.financemanager.util.SearchablePickerHelper.OptionItem> ccAdapter =
+                new ArrayAdapter<>(requireContext(), R.layout.item_spinner_selected, creditCardOptions);
         ccAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown);
         if (spCreditCardSelector != null) {
             spCreditCardSelector.setAdapter(ccAdapter);
@@ -584,11 +593,22 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
                 addCardSheet.setOnCreditCardAddedListener(newCard -> {
                     if (newCard != null && newCard.cardName != null) {
                         String newName = newCard.cardName.trim();
-                        if (!creditCardNames.contains(newName)) {
-                            creditCardNames.add(newName);
-                            ccAdapter.notifyDataSetChanged();
+                        int pos = -1;
+                        for (int i = 0; i < creditCardOptions.size(); i++) {
+                            if (creditCardOptions.get(i).key.equalsIgnoreCase(newName)) {
+                                pos = i;
+                                break;
+                            }
                         }
-                        int pos = creditCardNames.indexOf(newName);
+                        if (pos < 0) {
+                            creditCardOptions.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem(
+                                    newName,
+                                    com.samiy.financemanager.util.SearchablePickerHelper.formatCreditCardLabel(
+                                            newName, newCard.billedAmount, newCard.unbilledAmount)
+                            ));
+                            ccAdapter.notifyDataSetChanged();
+                            pos = creditCardOptions.size() - 1;
+                        }
                         if (pos >= 0 && spCreditCardSelector != null) {
                             spCreditCardSelector.setSelection(pos);
                         }
@@ -677,8 +697,8 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
             }
             updateCreditCardVisibility.run();
             if (editingTx.taggedCreditCard != null && !editingTx.taggedCreditCard.trim().isEmpty() && spCreditCardSelector != null) {
-                for (int i = 0; i < creditCardNames.size(); i++) {
-                    if (creditCardNames.get(i).equalsIgnoreCase(editingTx.taggedCreditCard.trim())) {
+                for (int i = 0; i < creditCardOptions.size(); i++) {
+                    if (creditCardOptions.get(i).key.equalsIgnoreCase(editingTx.taggedCreditCard.trim())) {
                         spCreditCardSelector.setSelection(i);
                         break;
                     }
@@ -756,16 +776,16 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
                 }
                 if (spCreditCardSelector != null) {
                     int foundPos = -1;
-                    for (int i = 0; i < creditCardNames.size(); i++) {
-                        if (creditCardNames.get(i).equalsIgnoreCase(targetName)) {
+                    for (int i = 0; i < creditCardOptions.size(); i++) {
+                        if (creditCardOptions.get(i).key.equalsIgnoreCase(targetName)) {
                             foundPos = i;
                             break;
                         }
                     }
                     if (foundPos < 0) {
-                        creditCardNames.add(targetName);
+                        creditCardOptions.add(new com.samiy.financemanager.util.SearchablePickerHelper.OptionItem(targetName, targetName));
                         ccAdapter.notifyDataSetChanged();
-                        foundPos = creditCardNames.size() - 1;
+                        foundPos = creditCardOptions.size() - 1;
                     }
                     spCreditCardSelector.setSelection(foundPos);
                     spCreditCardSelector.setEnabled(false);
@@ -780,6 +800,13 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
                     tvSourceLockHint.setText("🔒 Auto-selected Loan: CREDIT CARD • Card: " + targetName + " (Cannot be changed)");
                 }
             }
+        }
+
+        if (spSourceSelector.isEnabled()) {
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spSourceSelector, "Select Account / Loan");
+        }
+        if (spCreditCardSelector != null && spCreditCardSelector.isEnabled()) {
+            com.samiy.financemanager.util.SearchablePickerHelper.attachSpinner(spCreditCardSelector, "Select Credit Card");
         }
 
         spSourceSelector.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -926,8 +953,9 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
             boolean isLoan = rbTagLoan.isChecked();
             String taggedCard = "";
             if (isLoan && "CREDIT CARD".equalsIgnoreCase(selectedSource.trim())) {
-                String card = (spCreditCardSelector != null && spCreditCardSelector.getSelectedItem() != null)
-                        ? spCreditCardSelector.getSelectedItem().toString().trim() : "";
+                String card = (spCreditCardSelector != null)
+                        ? com.samiy.financemanager.util.SearchablePickerHelper.extractKey(spCreditCardSelector.getSelectedItem())
+                        : "";
                 if (!card.isEmpty() && !card.startsWith("None") && !"No cards available".equalsIgnoreCase(card)) {
                     taggedCard = card;
                 }
@@ -989,14 +1017,14 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
             }
 
             btnSubmit.setEnabled(false);
-            btnSubmit.setText(editingTx != null ? "Updating Google Sheet..." : "Syncing to Google Sheet...");
+            btnSubmit.setText("Saving locally...");
 
             FinanceRepository.DataCallback submitCallback = new FinanceRepository.DataCallback() {
                 @Override
                 public void onLoaded(FinanceDatabase updatedDb) {
                     if (isAdded()) {
                         FinMngrToast.show(getContext(),
-                                editingTx != null ? "Transaction updated in Google Sheet!" : "Transaction added to Google Sheet!",
+                                editingTx != null ? "Transaction updated locally — Tap Sync to push" : "Transaction saved locally — Tap Sync to push",
                                 Toast.LENGTH_LONG);
                         if (listener != null) listener.onTransactionAdded();
                         dismiss();
@@ -1006,9 +1034,9 @@ public class AddTransactionBottomSheet extends BaseBottomSheetDialogFragment {
                 @Override
                 public void onError(String error) {
                     if (isAdded()) {
+                        btnSubmit.setEnabled(true);
+                        btnSubmit.setText(editingTx != null ? "Update Transaction" : "Add Transaction");
                         FinMngrToast.show(getContext(), error, Toast.LENGTH_LONG);
-                        if (listener != null) listener.onTransactionAdded();
-                        dismiss();
                     }
                 }
             };

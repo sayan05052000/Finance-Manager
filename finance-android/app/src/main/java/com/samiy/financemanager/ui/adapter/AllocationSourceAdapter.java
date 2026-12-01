@@ -20,11 +20,19 @@ public class AllocationSourceAdapter extends ArrayAdapter<AllocationSourceAdapte
 
     public static class SourceItem {
         public final String name;
+        public final double balance;
+        public final boolean hasBalance;
         public final double availablePercent;
         public final double consumedPercent;
 
         public SourceItem(String name, double availablePercent, double consumedPercent) {
+            this(name, 0.0, false, availablePercent, consumedPercent);
+        }
+
+        public SourceItem(String name, double balance, boolean hasBalance, double availablePercent, double consumedPercent) {
             this.name = name;
+            this.balance = balance;
+            this.hasBalance = hasBalance;
             this.availablePercent = Math.max(0.0, availablePercent);
             this.consumedPercent = consumedPercent;
         }
@@ -33,13 +41,19 @@ public class AllocationSourceAdapter extends ArrayAdapter<AllocationSourceAdapte
             return availablePercent > 0.0001;
         }
 
+        private String nameWithBalance() {
+            return hasBalance
+                    ? name + " • " + com.samiy.financemanager.util.SearchablePickerHelper.formatInrCompact(balance)
+                    : name;
+        }
+
         @NonNull
         @Override
         public String toString() {
             if (!isSelectable()) {
-                return name + " • 0% available (Fully Allocated 🔒)";
+                return nameWithBalance() + " • 0% available (Fully Allocated 🔒)";
             } else {
-                return name + " • " + String.format(Locale.US, "%.0f%% available", availablePercent);
+                return nameWithBalance() + " • " + String.format(Locale.US, "%.0f%% available", availablePercent);
             }
         }
     }
@@ -73,10 +87,10 @@ public class AllocationSourceAdapter extends ArrayAdapter<AllocationSourceAdapte
         SourceItem item = getItem(position);
         if (item != null && tv != null) {
             if (item.isSelectable()) {
-                tv.setText(item.name + " (" + String.format(Locale.US, "%.0f%% available", item.availablePercent) + ")");
+                tv.setText(item.nameWithBalance() + " (" + String.format(Locale.US, "%.0f%% available", item.availablePercent) + ")");
                 tv.setTextColor(ContextCompat.getColor(getContext(), R.color.text_primary));
             } else {
-                tv.setText(item.name + " (0% available - Fully Allocated 🔒)");
+                tv.setText(item.nameWithBalance() + " (0% available - Fully Allocated 🔒)");
                 tv.setTextColor(ContextCompat.getColor(getContext(), R.color.red_rose));
             }
         }
@@ -93,7 +107,7 @@ public class AllocationSourceAdapter extends ArrayAdapter<AllocationSourceAdapte
         SourceItem item = getItem(position);
         if (item != null && tv != null) {
             if (item.isSelectable()) {
-                tv.setText(item.name + " • " + String.format(Locale.US, "%.0f%% available", item.availablePercent));
+                tv.setText(item.toString());
                 tv.setTextColor(ContextCompat.getColor(getContext(), R.color.text_primary));
                 v.setEnabled(true);
                 v.setAlpha(1.0f);
