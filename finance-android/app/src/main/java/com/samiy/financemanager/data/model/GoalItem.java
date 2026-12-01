@@ -5,11 +5,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
+import com.samiy.financemanager.core.CoreGoalLike;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class GoalItem implements Serializable {
+public class GoalItem implements Serializable, CoreGoalLike {
     @SerializedName("name")
     public String name = "";
 
@@ -105,5 +106,30 @@ public class GoalItem implements Serializable {
         } catch (Exception e) {
             return "Custom Linked";
         }
+    }
+
+    @Override
+    public String getGoalName() {
+        return name != null ? name : "";
+    }
+
+    @Override
+    public double getGoalTargetAmount() {
+        return targetAmount;
+    }
+
+    @Override
+    public double getGoalCurrentAmount() {
+        return currentAmount;
+    }
+
+    @Override
+    public double getGoalSavingAllocationPercent() {
+        return savingAllocationPercent;
+    }
+
+    @Override
+    public String getGoalContributionJson() {
+        return contributionJson != null ? contributionJson : "{}";
     }
 }

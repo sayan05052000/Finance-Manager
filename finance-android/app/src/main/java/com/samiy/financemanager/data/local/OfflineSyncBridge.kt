@@ -265,6 +265,18 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
+    fun loadTransactionsFromRoom(context: Context): List<Transaction> {
+        return try {
+            FinMngrRoomDatabase.getInstance(context).transactionDao()
+                .getAllSync()
+                .map { it.toModel() }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed reading fallback transactions from Room: ${e.message}")
+            emptyList()
+        }
+    }
+
+    @JvmStatic
     fun queueOfflineMutation(context: Context, action: String, payloadJson: String) {
         try {
             val dao = FinMngrRoomDatabase.getInstance(context).pendingMutationDao()

@@ -1,0 +1,77 @@
+package com.samiy.financemanager.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FinanceCoreRollupTest {
+
+    private data class Acc(override val accountName: String, override val accountBalance: Double) : CoreAccountLike
+    private data class Ln(override val loanName: String, override val loanOutstanding: Double, override val loanIsDebt: Boolean) : CoreLoanLike
+    private data class Hold(
+        override val holdingSchemeName: String,
+        override val holdingSavingsType: String,
+        override val holdingSavingsCategory: String,
+        override val holdingUnits: Double,
+        override val holdingInvestedValue: Double,
+        override val holdingCurrentValue: Double,
+        override val holdingOneDayChange: Double,
+        override val holdingNavEpochDay: Long,
+        override val holdingFormattedNavDate: String
+    ) : CoreHoldingLike
+
+    private data class Goal(
+        override val goalName: String,
+        override val goalTargetAmount: Double,
+        override val goalCurrentAmount: Double,
+        override val goalSavingAllocationPercent: Double,
+        override val goalContributionJson: String
+    ) : CoreGoalLike
+
+    @Test
+    fun `balances, loans, portfolio summary, and goal validation aggregate identically`() {
+        val accounts = listOf(Acc("HDFC", 50000.0), Acc("SBI", 25000.0))
+        val loans = listOf(
+            Ln("CREDIT CARD", 12000.0, true),
+            Ln("PAYMENT", 2500.0, false),
+            Ln("Friend", 4000.0, false),
+            Ln("Split", -1500.0, false)
+        )
+        val holdings = listOf(
+            Hold("Nifty 50", "Mutual Fund", "Equity", 100.0, 10000.0, 12500.0, 250.0, 20261201L, "01/12/2026"),
+            Hold("Liquid", "Emergency Mutual Fund", "Emergency", 50.0, 5000.0, 5200.0, 10.0, 20261130L, "30/11/2026")
+        )
+
+        assertEquals(75000.0, FinanceCoreRollup.totalBankBalance(accounts), 0.01)
+        assertEquals(12000.0, FinanceCoreRollup.totalLoanDebt(loans), 0.01)
+        assertEquals(6500.0, FinanceCoreRollup.totalReceivables(loans), 0.01)
+        assertEquals(1500.0, FinanceCoreRollup.totalLedgers(loans), 0.01)
+        assertEquals(9500.0, FinanceCoreRollup.creditCardDueAmount(loans), 0.01)
+        assertEquals(80700.0, FinanceCoreRollup.estimatedNetWorth(75000.0, 17700.0, 12000.0), 0.01)
+
+        val rollup = FinanceCoreRollup.summarizePortfolio(holdings)
+        assertEquals(15000.0, rollup.totalInvested, 0.01)
+        assertEquals(17700.0, rollup.currentValuation, 0.01)
+        assertEquals(2700.0, rollup.totalReturns, 0.01)
+        assertEquals("01/12/2026", rollup.latestNavDate)
+        assertEquals(2, rollup.savingsTypeBreakdown.size)
+
+        val goal = Goal(
+            "Emergency",
+            200000.0,
+            0.0,
+            0.0,
+            """{"accounts":{"HDFC":0.6},"mutual_funds":[{"value":"Emergency Mutual Fund","percentage":1.0}]}"""
+        )
+        assertEquals(35200.0, FinanceCoreRollup.calculateGoalBalance(goal, accounts, holdings), 0.01)
+
+        val overAllocated = Goal("Bike", 100000.0, 0.0, 0.0, """{"accounts":{"HDFC":0.5}}""")
+        assertNotNull(FinanceCoreRollup.validateGoalAllocations(overAllocated, listOf(goal)))
+
+        val validGoal = Goal("Bike", 100000.0, 0.0, 0.0, """{"accounts":{"HDFC":0.4}}""")
+        assertNull(FinanceCoreRollup.validateGoalAllocations(validGoal, listOf(goal)))
+        assertTrue(FinanceCoreRollup.formatGoalContributionSummary(goal.goalContributionJson, 0.0).contains("HDFC: 60%"))
+    }
+}

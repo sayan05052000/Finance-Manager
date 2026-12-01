@@ -173,6 +173,13 @@ public class FinanceRepository {
                 database = new FinanceDatabase();
             }
 
+            if (database.transactions == null || database.transactions.isEmpty()) {
+                java.util.List<Transaction> roomFallback = OfflineSyncBridge.loadTransactionsFromRoom(context);
+                if (roomFallback != null && !roomFallback.isEmpty()) {
+                    database.transactions = new java.util.ArrayList<>(roomFallback);
+                }
+            }
+
             if (database.transactions != null) {
                 java.util.Collections.sort(database.transactions, Transaction.DATE_DESC_COMPARATOR);
             }

@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [TransactionEntity::class, PendingMutationEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class FinMngrRoomDatabase : RoomDatabase() {

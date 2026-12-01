@@ -1,8 +1,12 @@
 package com.samiy.financemanager.desktop
 
-import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
+import com.samiy.financemanager.core.CoreAccountLike
+import com.samiy.financemanager.core.CoreGoalLike
+import com.samiy.financemanager.core.CoreHoldingLike
+import com.samiy.financemanager.core.CoreLoanLike
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.core.FinanceCoreRollup
 import com.samiy.financemanager.core.SyncProtocol
 import java.util.Locale
 import kotlin.math.abs
@@ -33,20 +37,16 @@ data class DesktopDatabase(
     @SerializedName("insurance") val insurance: List<DesktopInsurance> = emptyList(),
     @SerializedName("categories") val categories: List<DesktopCategory> = emptyList()
 ) {
-    fun totalBankBalance(): Double = accounts.sumOf { it.currentBalance }
+    fun totalBankBalance(): Double = FinanceCoreRollup.totalBankBalance(accounts)
 
-    fun creditCardPaymentBalance(): Double =
-        loans.firstOrNull { it.name.equals("PAYMENT", ignoreCase = true) }?.let { abs(it.outstanding) } ?: 0.0
+    fun creditCardPaymentBalance(): Double = FinanceCoreRollup.creditCardPaymentBalance(loans)
 
-    fun creditCardDueAmount(): Double {
-        val cc = loans.firstOrNull { it.name.equals("CREDIT CARD", ignoreCase = true) } ?: return 0.0
-        return FinanceCoreMath.creditCardDueAmount(cc.outstanding, creditCardPaymentBalance())
-    }
+    fun creditCardDueAmount(): Double = FinanceCoreRollup.creditCardDueAmount(loans)
 
-    fun totalLoanDebt(): Double = loans.filter { it.isDebt }.sumOf { abs(it.outstanding) }
+    fun totalLoanDebt(): Double = FinanceCoreRollup.totalLoanDebt(loans)
 
-    fun totalReceivables(): Double = loans.filter { !it.isDebt && it.outstanding > 0 }.sumOf { it.outstanding }
-    fun totalLedgers(): Double = loans.filter { !it.isDebt && it.outstanding < 0 }.sumOf { abs(it.outstanding) }
+    fun totalReceivables(): Double = FinanceCoreRollup.totalReceivables(loans)
+    fun totalLedgers(): Double = FinanceCoreRollup.totalLedgers(loans)
     fun totalHoldingsValue(): Double = holdings.sumOf { it.currentValue }
     fun totalHoldingsInvested(): Double = holdings.sumOf { it.investedValue }
     fun totalOneDayChange(): Double = holdings.sumOf { it.oneDayChange }
@@ -54,56 +54,31 @@ data class DesktopDatabase(
     fun totalAnnualInsurancePremiums(): Double = insurance.sumOf { it.premiumAmount }
     fun healthAndLifeInsuranceGoal(): DesktopGoal? =
         goals.firstOrNull { it.name.contains("health and life insurance", ignoreCase = true) }
-    fun estimatedNetWorth(): Double = (totalBankBalance() + totalHoldingsValue()) - totalLoanDebt()
+    fun estimatedNetWorth(): Double =
+        FinanceCoreRollup.estimatedNetWorth(totalBankBalance(), totalHoldingsValue(), totalLoanDebt())
 
-    fun calculateGoalBalance(g: DesktopGoal): Double {
-        val raw = g.contributionJson.trim()
-        if (raw.isBlank() || raw == "{}") return g.currentAmount
-        return try {
-            val obj = JsonParser.parseString(raw).asJsonObject
-            var total = 0.0
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject) {
-                val accs = obj.getAsJsonObject("accounts")
-                val balMap = accounts.associate { it.name.trim().uppercase() to it.currentBalance }
-                for (accName in accs.keySet()) {
-                    val pct = try { accs.get(accName).asDouble } catch (_: Exception) { 1.0 }
-                    val bal = balMap[accName.trim().uppercase()]
-                    if (bal != null) total += bal * pct
-                }
-            }
-            val mfKey = if (obj.has("mutual_funds")) "mutual_funds" else "mutualFunds"
-            if (obj.has(mfKey) && obj.get(mfKey).isJsonArray) {
-                for (el in obj.getAsJsonArray(mfKey)) {
-                    if (!el.isJsonObject) continue
-                    val rule = el.asJsonObject
-                    val valStr = rule.get("value")?.asString?.trim()?.lowercase() ?: ""
-                    val pct = try { rule.get("percentage")?.asDouble ?: 1.0 } catch (_: Exception) { 1.0 }
-                    for (h in holdings) {
-                        val match = h.savingsCategory.trim().equals(valStr, true) ||
-                            h.savingsType.trim().equals(valStr, true) ||
-                            h.schemeName.trim().equals(valStr, true)
-                        if (match) total += h.currentValue * pct
-                    }
-                }
-            }
-            kotlin.math.round(total * 100.0) / 100.0
-        } catch (_: Exception) {
-            g.currentAmount
-        }
-    }
+    fun calculateGoalBalance(g: DesktopGoal): Double =
+        FinanceCoreRollup.calculateGoalBalance(g, accounts, holdings)
 }
 
 data class DesktopAccount(
     @SerializedName("name") val name: String = "",
     @SerializedName("currentBalance") val currentBalance: Double = 0.0
-)
+) : CoreAccountLike {
+    override val accountName: String get() = name
+    override val accountBalance: Double get() = currentBalance
+}
 
 data class DesktopLoan(
     @SerializedName("name") val name: String = "",
     @SerializedName("outstanding") val outstanding: Double = 0.0,
     @SerializedName("interestRate") val interestRate: Double = 0.0,
     @SerializedName("isDebt") val isDebt: Boolean = false
-)
+) : CoreLoanLike {
+    override val loanName: String get() = name
+    override val loanOutstanding: Double get() = outstanding
+    override val loanIsDebt: Boolean get() = isDebt
+}
 
 data class DesktopHolding(
     @SerializedName("schemeName") val schemeName: String = "",
@@ -121,8 +96,17 @@ data class DesktopHolding(
     @SerializedName("absReturn") val absReturn: Double = 0.0,
     @SerializedName("oneDayChange") val oneDayChange: Double = 0.0,
     @SerializedName("oneDayChangePercent") val oneDayChangePercent: Double = 0.0
-) {
+) : CoreHoldingLike {
     fun formattedNavDate(): String = DesktopDateHelper.formatDisplayDate(navDate)
+    override val holdingSchemeName: String get() = schemeName
+    override val holdingSavingsType: String get() = savingsType
+    override val holdingSavingsCategory: String get() = savingsCategory
+    override val holdingUnits: Double get() = units
+    override val holdingInvestedValue: Double get() = investedValue
+    override val holdingCurrentValue: Double get() = currentValue
+    override val holdingOneDayChange: Double get() = oneDayChange
+    override val holdingFormattedNavDate: String get() = formattedNavDate()
+    override val holdingNavEpochDay: Long get() = DesktopDateHelper.epochDay(formattedNavDate())
 }
 
 data class DesktopSip(
@@ -174,34 +158,15 @@ data class DesktopGoal(
     @SerializedName("contributionJson") val contributionJson: String = "{}",
     @SerializedName("syncId") val syncId: String = "",
     @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
-) {
-    fun contributionSummary(): String {
-        val raw = contributionJson.trim()
-        if (raw.isBlank() || raw == "{}") {
-            return if (savingAllocationPercent > 0) String.format(Locale.US, "Allocation: %.0f%%", savingAllocationPercent) else "Manual Tracking"
-        }
-        return try {
-            val obj = JsonParser.parseString(raw).asJsonObject
-            val parts = mutableListOf<String>()
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject) {
-                obj.getAsJsonObject("accounts").entrySet().forEach { (k, v) ->
-                    parts.add("$k: ${String.format(Locale.US, "%.0f%%", v.asDouble * 100)}")
-                }
-            }
-            val mfKey = if (obj.has("mutual_funds")) "mutual_funds" else "mutualFunds"
-            if (obj.has(mfKey) && obj.get(mfKey).isJsonArray) {
-                obj.getAsJsonArray(mfKey).forEach { el ->
-                    val r = el.asJsonObject
-                    val v = r.get("value")?.asString ?: ""
-                    val p = (r.get("percentage")?.asDouble ?: 0.0) * 100
-                    parts.add("$v: ${String.format(Locale.US, "%.0f%%", p)}")
-                }
-            }
-            if (parts.isEmpty()) "Manual Tracking" else parts.joinToString(", ")
-        } catch (_: Exception) {
-            "Manual Tracking"
-        }
-    }
+) : CoreGoalLike {
+    override val goalName: String get() = name
+    override val goalTargetAmount: Double get() = targetAmount
+    override val goalCurrentAmount: Double get() = currentAmount
+    override val goalSavingAllocationPercent: Double get() = savingAllocationPercent
+    override val goalContributionJson: String get() = contributionJson
+
+    fun contributionSummary(): String =
+        FinanceCoreRollup.formatGoalContributionSummary(contributionJson, savingAllocationPercent)
 }
 
 data class DesktopInsurance(

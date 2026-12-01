@@ -1,9 +1,10 @@
 package com.samiy.financemanager.data.model;
 
 import com.google.gson.annotations.SerializedName;
+import com.samiy.financemanager.core.CoreHoldingLike;
 import java.io.Serializable;
 
-public class Holding implements Serializable {
+public class Holding implements Serializable, CoreHoldingLike {
     @SerializedName("schemeName")
     public String schemeName = "";
 
@@ -91,5 +92,51 @@ public class Holding implements Serializable {
         if (nav <= 0) return "";
         java.text.DecimalFormat df = new java.text.DecimalFormat("₹#,##0.00##");
         return df.format(nav);
+    }
+
+    @Override
+    public String getHoldingSchemeName() {
+        return schemeName != null ? schemeName : "";
+    }
+
+    @Override
+    public String getHoldingSavingsType() {
+        return savingsType != null ? savingsType : "";
+    }
+
+    @Override
+    public String getHoldingSavingsCategory() {
+        return savingsCategory != null ? savingsCategory : "";
+    }
+
+    @Override
+    public double getHoldingUnits() {
+        return units;
+    }
+
+    @Override
+    public double getHoldingInvestedValue() {
+        return investedValue;
+    }
+
+    @Override
+    public double getHoldingCurrentValue() {
+        return currentValue;
+    }
+
+    @Override
+    public double getHoldingOneDayChange() {
+        return oneDayChange;
+    }
+
+    @Override
+    public long getHoldingNavEpochDay() {
+        return getNavEpochDay();
+    }
+
+    @Override
+    public String getHoldingFormattedNavDate() {
+        String formatted = getFormattedNavDate();
+        return formatted != null ? formatted : "";
     }
 }

@@ -1,10 +1,21 @@
 package com.samiy.financemanager.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.data.model.Transaction
 
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index(value = ["epochDay"]),
+        Index(value = ["year", "month"]),
+        Index(value = ["category"]),
+        Index(value = ["type"]),
+        Index(value = ["account"])
+    ]
+)
 data class TransactionEntity(
     @PrimaryKey val id: Long,
     val date: String,
@@ -22,7 +33,12 @@ data class TransactionEntity(
     val debitWithoutSign: Double,
     val description: String,
     val taggedCreditCard: String,
-    val epochDay: Long
+    val epochDay: Long,
+    val isEffectingUnbilled: Boolean = true,
+    val ccOffsetTarget: String = "",
+    val syncId: String = "",
+    val syncUpdatedAt: String = "",
+    val syncState: String = SyncProtocol.SYNC_STATE_CLEAN
 ) {
     fun toModel(): Transaction = Transaction().apply {
         id = this@TransactionEntity.id
@@ -41,6 +57,11 @@ data class TransactionEntity(
         debitWithoutSign = this@TransactionEntity.debitWithoutSign
         description = this@TransactionEntity.description
         taggedCreditCard = this@TransactionEntity.taggedCreditCard
+        isEffectingUnbilled = this@TransactionEntity.isEffectingUnbilled
+        ccOffsetTarget = this@TransactionEntity.ccOffsetTarget
+        syncId = this@TransactionEntity.syncId
+        syncUpdatedAt = this@TransactionEntity.syncUpdatedAt
+        syncState = this@TransactionEntity.syncState
     }
 
     companion object {
@@ -61,7 +82,12 @@ data class TransactionEntity(
             debitWithoutSign = tx.debitWithoutSign,
             description = tx.description ?: "",
             taggedCreditCard = tx.taggedCreditCard ?: "",
-            epochDay = tx.epochDay
+            epochDay = tx.epochDay,
+            isEffectingUnbilled = tx.isEffectingUnbilled,
+            ccOffsetTarget = tx.ccOffsetTarget ?: "",
+            syncId = tx.syncId ?: "",
+            syncUpdatedAt = tx.syncUpdatedAt ?: "",
+            syncState = tx.syncState ?: SyncProtocol.SYNC_STATE_CLEAN
         )
     }
 }

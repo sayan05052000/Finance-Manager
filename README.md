@@ -4,12 +4,12 @@ A cross-platform, offline-capable wealth management suite comprising a native **
 
 **Version:** `3.6` (`versionCode 25`)  
 **Platforms:**
-- **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` | `minSdk 26` (Android 8.0+) | Kotlin `1.9.22` + Java 17 + **KSP** (`1.9.22-1.0.17`) + Hilt `2.51.1` + Room `2.6.1`
+- **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` (Edge-to-Edge WindowInsets ready for SDK 35) | `minSdk 26` (Android 8.0+) | Kotlin `1.9.22` + Java 17 + **KSP** (`1.9.22-1.0.17`) + Hilt `2.51.1` + ViewBinding + Room `2.6.1` + Robolectric `4.13`
 - **Windows Desktop (`finance-windows`):** JVM `17` | Kotlin `1.9.22` + Swing + FlatLaf `3.4` + `kotlinx-coroutines-swing` + AES-256-GCM Offline Cache/Queue + `jpackage` Native `.exe`
-- **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, Gson) domain math & `SyncProtocol` shared across Android & Windows
+- **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, Gson) domain math, `FinanceCoreRollup` & `SyncProtocol` shared across Android & Windows
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.5 MB`, debug signed)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.53 MB`, debug signed)
 - **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`
 
 > [!TIP]

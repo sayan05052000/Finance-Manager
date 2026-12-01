@@ -4,6 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.samiy.financemanager.core.CorePortfolioRollup;
+import com.samiy.financemanager.core.CoreSavingsTypeRollup;
+import com.samiy.financemanager.core.FinanceCoreRollup;
 import com.samiy.financemanager.data.model.Account;
 import com.samiy.financemanager.data.model.BudgetItem;
 import com.samiy.financemanager.data.model.CurrentCycle;
@@ -31,92 +34,33 @@ public class CalculationEngine {
     public static void recalculate(FinanceDatabase db) {
         if (db == null) return;
 
-        // 1. Recalculate Portfolio Summary from raw holdings
-        if (db.holdings != null && !db.holdings.isEmpty()) {
-            double totalInvested = 0.0;
-            double currentValuation = 0.0;
-            double oneDayGain = 0.0;
-            double totalUnits = 0.0;
-
-            Map<String, List<Holding>> bySavingsType = new HashMap<>();
-
-            for (Holding h : db.holdings) {
-                totalInvested += h.investedValue;
-                currentValuation += h.currentValue;
-                oneDayGain += h.oneDayChange;
-                totalUnits += h.units;
-
-                String type = h.savingsType != null && !h.savingsType.trim().isEmpty() ? h.savingsType.trim() : "Other";
-                if (!bySavingsType.containsKey(type)) {
-                    bySavingsType.put(type, new ArrayList<>());
-                }
-                bySavingsType.get(type).add(h);
-            }
-
-            if (db.portfolioSummary == null) {
-                db.portfolioSummary = new PortfolioSummary();
-            }
-
-            db.portfolioSummary.totalInvested = totalInvested;
-            db.portfolioSummary.currentValuation = currentValuation;
-            db.portfolioSummary.oneDayGain = oneDayGain;
-            db.portfolioSummary.oneDayGainPercent = currentValuation > 0 ? (oneDayGain / (currentValuation - oneDayGain)) * 100.0 : 0.0;
-            db.portfolioSummary.totalReturns = currentValuation - totalInvested;
-            db.portfolioSummary.totalReturnsRoi = totalInvested > 0 ? ((currentValuation - totalInvested) / totalInvested) * 100.0 : 0.0;
-            db.portfolioSummary.afterTaxApprox = Math.max(0, (currentValuation - totalInvested) * 0.875); // ~12.5% LTCG estimate
-            db.portfolioSummary.totalAssetsCount = db.holdings.size();
-            db.portfolioSummary.totalUnits = totalUnits;
-
-            String latestNavDate = "";
-            long maxNavEpoch = 0L;
-            for (Holding h : db.holdings) {
-                if (h != null) {
-                    long epoch = h.getNavEpochDay();
-                    if (epoch > maxNavEpoch) {
-                        maxNavEpoch = epoch;
-                        latestNavDate = h.getFormattedNavDate();
-                    }
-                }
-            }
-            db.portfolioSummary.latestNavDate = latestNavDate;
-
-            // Build SavingsType breakdown
-            List<SavingsTypeSummary> breakdown = new ArrayList<>();
-            for (Map.Entry<String, List<Holding>> entry : bySavingsType.entrySet()) {
-                SavingsTypeSummary sts = new SavingsTypeSummary();
-                sts.name = entry.getKey();
-                sts.holdingsCount = entry.getValue().size();
-                double sCurrent = 0.0;
-                double sInvested = 0.0;
-                double s1D = 0.0;
-                for (Holding sh : entry.getValue()) {
-                    sCurrent += sh.currentValue;
-                    sInvested += sh.investedValue;
-                    s1D += sh.oneDayChange;
-                }
-                sts.currentValuation = sCurrent;
-                sts.investedValue = sInvested;
-                sts.oneDayChange = s1D;
-                sts.oneDayChangePercent = sCurrent > 0 ? (s1D / Math.max(1, sCurrent - s1D)) * 100.0 : 0.0;
-                breakdown.add(sts);
-            }
-            db.portfolioSummary.savingsTypeBreakdown = breakdown;
-        } else {
-            if (db.portfolioSummary == null) {
-                db.portfolioSummary = new PortfolioSummary();
-            }
-            db.portfolioSummary.totalInvested = 0.0;
-            db.portfolioSummary.currentValuation = 0.0;
-            db.portfolioSummary.oneDayGain = 0.0;
-            db.portfolioSummary.oneDayGainPercent = 0.0;
-            db.portfolioSummary.totalReturns = 0.0;
-            db.portfolioSummary.totalReturnsRoi = 0.0;
-            db.portfolioSummary.afterTaxApprox = 0.0;
-            db.portfolioSummary.totalAssetsCount = 0;
-            db.portfolioSummary.totalUnits = 0.0;
-            db.portfolioSummary.latestNavDate = "";
-            db.portfolioSummary.savingsTypeBreakdown = new ArrayList<>();
+        // 1. Recalculate Portfolio Summary from raw holdings via shared :finance-core engine
+        CorePortfolioRollup rollup = FinanceCoreRollup.summarizePortfolio(db.holdings);
+        if (db.portfolioSummary == null) {
+            db.portfolioSummary = new PortfolioSummary();
         }
+        db.portfolioSummary.totalInvested = rollup.getTotalInvested();
+        db.portfolioSummary.currentValuation = rollup.getCurrentValuation();
+        db.portfolioSummary.oneDayGain = rollup.getOneDayGain();
+        db.portfolioSummary.oneDayGainPercent = rollup.getOneDayGainPercent();
+        db.portfolioSummary.totalReturns = rollup.getTotalReturns();
+        db.portfolioSummary.totalReturnsRoi = rollup.getTotalReturnsRoi();
+        db.portfolioSummary.afterTaxApprox = rollup.getAfterTaxApprox();
+        db.portfolioSummary.totalAssetsCount = rollup.getTotalAssetsCount();
+        db.portfolioSummary.totalUnits = rollup.getTotalUnits();
+        db.portfolioSummary.latestNavDate = rollup.getLatestNavDate();
+        List<SavingsTypeSummary> breakdown = new ArrayList<>();
+        for (CoreSavingsTypeRollup r : rollup.getSavingsTypeBreakdown()) {
+            SavingsTypeSummary sts = new SavingsTypeSummary();
+            sts.name = r.getName();
+            sts.holdingsCount = r.getHoldingsCount();
+            sts.currentValuation = r.getCurrentValuation();
+            sts.investedValue = r.getInvestedValue();
+            sts.oneDayChange = r.getOneDayChange();
+            sts.oneDayChangePercent = r.getOneDayChangePercent();
+            breakdown.add(sts);
+        }
+        db.portfolioSummary.savingsTypeBreakdown = breakdown;
 
         // 2. Recalculate Current Cycle Budget, Spend, Days Left & Interest dynamically along with date
         updateCurrentCycle(db);
@@ -350,67 +294,7 @@ public class CalculationEngine {
 
     public static double calculateGoalBalance(GoalItem g, FinanceDatabase db) {
         if (db == null || g == null) return 0.0;
-        if (g.contributionJson == null || g.contributionJson.trim().isEmpty() || g.contributionJson.trim().equals("{}")) {
-            return g.currentAmount;
-        }
-        try {
-            JsonObject obj = JsonParser.parseString(g.contributionJson).getAsJsonObject();
-            double total = 0.0;
-
-            // 1. Accounts
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject() && db.accounts != null) {
-                JsonObject accs = obj.getAsJsonObject("accounts");
-                Map<String, Double> accBalances = new HashMap<>();
-                for (Account a : db.accounts) {
-                    if (a != null && a.name != null) {
-                        accBalances.put(a.name.trim().toUpperCase(Locale.US), a.currentBalance);
-                    }
-                }
-                for (String accName : accs.keySet()) {
-                    double pct = 1.0;
-                    try {
-                        pct = accs.get(accName).getAsDouble();
-                    } catch (Exception ignored) {}
-                    Double bal = accBalances.get(accName.trim().toUpperCase(Locale.US));
-                    if (bal != null) {
-                        total += bal * pct;
-                    }
-                }
-            }
-
-            // 2. Mutual Funds
-            if (obj.has("mutual_funds") && obj.get("mutual_funds").isJsonArray() && db.holdings != null) {
-                JsonArray mfs = obj.getAsJsonArray("mutual_funds");
-                for (JsonElement elem : mfs) {
-                    if (!elem.isJsonObject()) continue;
-                    JsonObject rule = elem.getAsJsonObject();
-                    String col = rule.has("column") ? rule.get("column").getAsString().trim().toLowerCase(Locale.US) : "";
-                    String val = rule.has("value") ? rule.get("value").getAsString().trim().toLowerCase(Locale.US) : "";
-                    double pct = 1.0;
-                    if (rule.has("percentage")) {
-                        try {
-                            pct = rule.get("percentage").getAsDouble();
-                        } catch (Exception ignored) {}
-                    }
-
-                    for (Holding h : db.holdings) {
-                        if (h == null) continue;
-                        boolean match = false;
-                        if (h.savingsCategory != null && h.savingsCategory.trim().equalsIgnoreCase(val)) match = true;
-                        if (!match && h.savingsType != null && h.savingsType.trim().equalsIgnoreCase(val)) match = true;
-                        if (!match && h.schemeName != null && h.schemeName.trim().equalsIgnoreCase(val)) match = true;
-
-                        if (match) {
-                            total += h.currentValue * pct;
-                        }
-                    }
-                }
-            }
-
-            return Math.round(total * 100.0) / 100.0;
-        } catch (Exception e) {
-            return g.currentAmount;
-        }
+        return FinanceCoreRollup.calculateGoalBalance(g, db.accounts, db.holdings);
     }
 
     public static class HoldingContributionDetail {
@@ -536,131 +420,16 @@ public class CalculationEngine {
         return items;
     }
 
-    /**
-     * Calculates the total percentage (0 to 100) allocated to a specific bank account across all existing goals.
-     */
     public static double getAccountAllocatedPercentage(String accountName, List<GoalItem> goals, String excludeGoalName) {
-        if (accountName == null || goals == null) return 0.0;
-        String cleanName = accountName.trim().toUpperCase(Locale.US);
-        double totalPct = 0.0;
-        for (GoalItem g : goals) {
-            if (g == null || g.contributionJson == null || g.contributionJson.trim().isEmpty()) continue;
-            if (excludeGoalName != null && g.name != null && g.name.trim().equalsIgnoreCase(excludeGoalName.trim())) {
-                continue;
-            }
-            try {
-                JsonObject obj = JsonParser.parseString(g.contributionJson).getAsJsonObject();
-                if (obj.has("accounts") && obj.get("accounts").isJsonObject()) {
-                    JsonObject accs = obj.getAsJsonObject("accounts");
-                    for (String key : accs.keySet()) {
-                        if (key.trim().toUpperCase(Locale.US).equals(cleanName)) {
-                            double pct = accs.get(key).getAsDouble();
-                            if (pct <= 1.0) {
-                                totalPct += pct * 100.0;
-                            } else {
-                                totalPct += pct;
-                            }
-                        }
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
-        return Math.round(totalPct * 10.0) / 10.0;
+        return FinanceCoreRollup.getAccountAllocatedPercentage(accountName, goals, excludeGoalName);
     }
 
-    /**
-     * Calculates the total percentage (0 to 100) allocated to a specific mutual fund category/type across all existing goals.
-     */
     public static double getMutualFundAllocatedPercentage(String mfType, List<GoalItem> goals, String excludeGoalName) {
-        if (mfType == null || goals == null) return 0.0;
-        String cleanType = mfType.trim().toLowerCase(Locale.US);
-        double totalPct = 0.0;
-        for (GoalItem g : goals) {
-            if (g == null || g.contributionJson == null || g.contributionJson.trim().isEmpty()) continue;
-            if (excludeGoalName != null && g.name != null && g.name.trim().equalsIgnoreCase(excludeGoalName.trim())) {
-                continue;
-            }
-            try {
-                JsonObject obj = JsonParser.parseString(g.contributionJson).getAsJsonObject();
-                if (obj.has("mutual_funds") && obj.get("mutual_funds").isJsonArray()) {
-                    JsonArray mfs = obj.getAsJsonArray("mutual_funds");
-                    for (JsonElement el : mfs) {
-                        if (!el.isJsonObject()) continue;
-                        JsonObject rule = el.getAsJsonObject();
-                        String val = rule.has("value") ? rule.get("value").getAsString().trim().toLowerCase(Locale.US) : "";
-                        if (val.equals(cleanType)) {
-                            double pct = 1.0;
-                            if (rule.has("percentage")) {
-                                try {
-                                    pct = rule.get("percentage").getAsDouble();
-                                } catch (Exception ignored) {}
-                            }
-                            if (pct <= 1.0) {
-                                totalPct += pct * 100.0;
-                            } else {
-                                totalPct += pct;
-                            }
-                        }
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
-        return Math.round(totalPct * 10.0) / 10.0;
+        return FinanceCoreRollup.getMutualFundAllocatedPercentage(mfType, goals, excludeGoalName);
     }
 
-    /**
-     * Validates that no single source (bank account or mutual fund) will exceed 100% total allocation
-     * when newGoal is added to existingGoals.
-     * @return null if valid, or an error message detailing which source exceeds 100%.
-     */
     public static String validateGoalAllocations(GoalItem newGoal, List<GoalItem> existingGoals) {
-        if (newGoal == null || newGoal.contributionJson == null || newGoal.contributionJson.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            JsonObject obj = JsonParser.parseString(newGoal.contributionJson).getAsJsonObject();
-
-            // Validate Accounts
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject()) {
-                JsonObject accs = obj.getAsJsonObject("accounts");
-                for (String key : accs.keySet()) {
-                    double incomingPct = accs.get(key).getAsDouble();
-                    if (incomingPct <= 1.0) incomingPct *= 100.0;
-                    double existingPct = getAccountAllocatedPercentage(key, existingGoals, newGoal.name);
-                    if (existingPct + incomingPct > 100.0001) {
-                        return "Total allocation for bank account '" + key + "' would be " +
-                                String.format(Locale.US, "%.1f", (existingPct + incomingPct)) + "% (already " +
-                                String.format(Locale.US, "%.1f", existingPct) + "% allocated across goals). Allocation must be <= 100%!";
-                    }
-                }
-            }
-
-            // Validate Mutual Funds
-            if (obj.has("mutual_funds") && obj.get("mutual_funds").isJsonArray()) {
-                JsonArray mfs = obj.getAsJsonArray("mutual_funds");
-                for (JsonElement el : mfs) {
-                    if (!el.isJsonObject()) continue;
-                    JsonObject rule = el.getAsJsonObject();
-                    String val = rule.has("value") ? rule.get("value").getAsString().trim() : "";
-                    double incomingPct = 100.0;
-                    if (rule.has("percentage")) {
-                        try {
-                            incomingPct = rule.get("percentage").getAsDouble();
-                            if (incomingPct <= 1.0) incomingPct *= 100.0;
-                        } catch (Exception ignored) {}
-                    }
-                    double existingPct = getMutualFundAllocatedPercentage(val, existingGoals, newGoal.name);
-                    if (existingPct + incomingPct > 100.0001) {
-                        return "Total allocation for mutual fund '" + val + "' would be " +
-                                String.format(Locale.US, "%.1f", (existingPct + incomingPct)) + "% (already " +
-                                String.format(Locale.US, "%.1f", existingPct) + "% allocated across goals). Allocation must be <= 100%!";
-                    }
-                }
-            }
-        } catch (Exception e) {
-            return null;
-        }
-        return null;
+        return FinanceCoreRollup.validateGoalAllocations(newGoal, existingGoals);
     }
 
     private static List<GoalItem> createDefaultGoals() {

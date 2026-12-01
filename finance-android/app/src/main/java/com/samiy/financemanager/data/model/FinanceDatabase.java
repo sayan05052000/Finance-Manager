@@ -1,6 +1,7 @@
 package com.samiy.financemanager.data.model;
 
 import com.google.gson.annotations.SerializedName;
+import com.samiy.financemanager.core.FinanceCoreRollup;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,13 +52,7 @@ public class FinanceDatabase implements Serializable {
     public FinanceDatabase() {}
 
     public double getTotalBankBalance() {
-        double sum = 0.0;
-        if (accounts != null) {
-            for (Account a : accounts) {
-                if (a != null) sum += a.currentBalance;
-            }
-        }
-        return sum;
+        return FinanceCoreRollup.totalBankBalance(accounts);
     }
 
     public double getTotalCreditCardBilledAmount() {
@@ -81,62 +76,26 @@ public class FinanceDatabase implements Serializable {
     }
 
     public double getTotalLoanDebt() {
-        double sum = 0.0;
-        if (loans != null) {
-            for (Loan l : loans) {
-                if (l != null && l.isDebt) {
-                    sum += Math.abs(l.outstanding);
-                }
-            }
-        }
-        return sum;
+        return FinanceCoreRollup.totalLoanDebt(loans);
     }
 
     public double getTotalReceivables() {
-        double sum = 0.0;
-        if (loans != null) {
-            for (Loan l : loans) {
-                if (l != null && !l.isDebt && l.outstanding > 0) {
-                    sum += l.outstanding;
-                }
-            }
-        }
-        return sum;
+        return FinanceCoreRollup.totalReceivables(loans);
     }
 
     public double getTotalLedgers() {
-        double sum = 0.0;
-        if (loans != null) {
-            for (Loan l : loans) {
-                if (l != null && !l.isDebt && l.outstanding < 0) {
-                    sum += Math.abs(l.outstanding);
-                }
-            }
-        }
-        return sum;
+        return FinanceCoreRollup.totalLedgers(loans);
     }
 
     public double getCreditCardDueAmount() {
-        if (loans != null) {
-            for (Loan l : loans) {
-                if (l != null && l.name != null && l.name.equalsIgnoreCase("CREDIT CARD")) {
-                    double ccAmount = Math.abs(l.outstanding);
-                    double pay = getCreditCardPaymentBalance();
-                    return Math.max(0.0, Math.round((ccAmount - pay) * 100.0) / 100.0);
-                }
-            }
-        }
-        return 0.0;
+        return FinanceCoreRollup.creditCardDueAmount(loans, getFallbackPaymentReceivable());
     }
 
     public double getCreditCardPaymentBalance() {
-        if (loans != null) {
-            for (Loan l : loans) {
-                if (l != null && l.name != null && l.name.equalsIgnoreCase("PAYMENT")) {
-                    return Math.abs(l.outstanding);
-                }
-            }
-        }
+        return FinanceCoreRollup.creditCardPaymentBalance(loans, getFallbackPaymentReceivable());
+    }
+
+    private double getFallbackPaymentReceivable() {
         if (currentCycle != null && currentCycle.receivables != null) {
             for (CurrentCycle.ReceivableItem r : currentCycle.receivables) {
                 if (r != null && r.source != null && r.source.equalsIgnoreCase("PAYMENT")) {
@@ -148,10 +107,8 @@ public class FinanceDatabase implements Serializable {
     }
 
     public double getEstimatedNetWorth() {
-        double bank = getTotalBankBalance();
         double holdingsVal = portfolioSummary != null ? portfolioSummary.currentValuation : 0.0;
-        double debt = getTotalLoanDebt();
-        return (bank + holdingsVal) - debt;
+        return FinanceCoreRollup.estimatedNetWorth(getTotalBankBalance(), holdingsVal, getTotalLoanDebt());
     }
 
     public List<String> getCategoryNames() {

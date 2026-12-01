@@ -1,0 +1,183 @@
+package com.samiy.financemanager
+
+import android.app.Application
+import android.content.Context
+import android.view.ContextThemeWrapper
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.ListView
+import android.widget.Spinner
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.samiy.financemanager.data.local.FinMngrRoomDatabase
+import com.samiy.financemanager.data.local.OfflineSyncBridge
+import com.samiy.financemanager.data.local.TransactionEntity
+import com.samiy.financemanager.ui.dialog.FinMngrDialog
+import com.samiy.financemanager.util.SearchablePickerHelper
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class FinMngrUiRobolectricTest {
+
+    private lateinit var themedContext: Context
+    private lateinit var roomDb: FinMngrRoomDatabase
+
+    @Before
+    fun setUp() {
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        themedContext = ContextThemeWrapper(baseContext, R.style.AppTheme)
+        roomDb = Room.inMemoryDatabaseBuilder(baseContext, FinMngrRoomDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+    }
+
+    @After
+    fun tearDown() {
+        roomDb.close()
+    }
+
+    @Test
+    fun `searchable single choice modal filters options and delivers selected key`() {
+        val options = listOf(
+            SearchablePickerHelper.OptionItem("HDFC", "HDFC • ₹50k"),
+            SearchablePickerHelper.OptionItem("SBI", "SBI • ₹12k"),
+            SearchablePickerHelper.OptionItem("PNB", "PNB • ₹4k")
+        )
+        var pickedKey: String? = null
+        val dialog = FinMngrDialog.showSingleChoiceOptions(
+            themedContext,
+            "Select Account",
+            options,
+            "HDFC"
+        ) { selected -> pickedKey = selected }
+
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        assertTrue(dialog.isShowing)
+
+        val etSearch = dialog.findViewById<EditText>(R.id.etChoiceSearch)
+        val lvList = dialog.findViewById<ListView>(R.id.lvChoiceList)
+        assertNotNull(etSearch)
+        assertNotNull(lvList)
+        assertEquals(3, lvList.adapter.count)
+
+        etSearch.setText("sbi")
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        assertEquals(1, lvList.adapter.count)
+
+        val itemView = lvList.adapter.getView(0, null, lvList)
+        itemView.performClick()
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+
+        assertEquals("SBI", pickedKey)
+        assertTrue(!dialog.isShowing)
+    }
+
+    @Test
+    fun `queue inspector displays staged local mutations and discards cleanly`() {
+        OfflineSyncBridge.clearAllQueued(themedContext)
+        OfflineSyncBridge.stageAddTransaction(
+            themedContext,
+            """{"op":"add","syncId":"sync_1","subCategory":"Coffee","description":"Latte","net":-250}""",
+            "sync_1"
+        )
+        assertEquals(1, OfflineSyncBridge.getPendingCount(themedContext))
+
+        var updatedCallbacks = 0
+        val dialog = FinMngrDialog.showQueueInspector(
+            themedContext,
+            {},
+            { updatedCallbacks++ }
+        )
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        assertTrue(dialog.isShowing)
+
+        val entries = OfflineSyncBridge.getQueuedItems(themedContext)
+        assertEquals(1, entries.size)
+        assertTrue(entries[0].summary.contains("Coffee") || entries[0].detail.contains("Coffee"))
+
+        OfflineSyncBridge.discardQueuedItem(themedContext, entries[0].category, entries[0].index)
+        assertEquals(0, OfflineSyncBridge.getPendingCount(themedContext))
+        dialog.dismiss()
+    }
+
+    @Test
+    fun `searchable picker attaches cleanly to spinner with OptionItem extraction`() {
+        val spinner = Spinner(themedContext)
+        val options = listOf(
+            SearchablePickerHelper.OptionItem("All Accounts", "All Accounts"),
+            SearchablePickerHelper.OptionItem("HDFC", "HDFC • ₹25k")
+        )
+        val adapter = ArrayAdapter(themedContext, R.layout.item_spinner_selected, options)
+        spinner.adapter = adapter
+        SearchablePickerHelper.attachSpinner(spinner, "Filter by Account")
+        spinner.setSelection(1)
+
+        assertEquals("HDFC", SearchablePickerHelper.extractKey(spinner.selectedItem))
+    }
+
+    @Test
+    fun `room transactionDao queryFilteredSync searches indexed fields accurately`() {
+        val dao = roomDb.transactionDao()
+        dao.replaceAll(
+            listOf(
+                TransactionEntity(
+                    id = 101L,
+                    date = "10/11/2026",
+                    credit = 0.0,
+                    debit = -450.0,
+                    net = -450.0,
+                    remainder = 0.0,
+                    subCategory = "Food",
+                    type = "Expense",
+                    loans = "",
+                    account = "HDFC",
+                    category = "Lifestyle",
+                    year = 2026,
+                    month = 11,
+                    debitWithoutSign = 450.0,
+                    description = "Espresso bar",
+                    taggedCreditCard = "",
+                    epochDay = 20261110L
+                ),
+                TransactionEntity(
+                    id = 102L,
+                    date = "01/01/2025",
+                    credit = 50000.0,
+                    debit = 0.0,
+                    net = 50000.0,
+                    remainder = 0.0,
+                    subCategory = "Salary",
+                    type = "Income",
+                    loans = "",
+                    account = "SBI",
+                    category = "Income",
+                    year = 2025,
+                    month = 1,
+                    debitWithoutSign = 0.0,
+                    description = "Monthly payroll",
+                    taggedCreditCard = "",
+                    epochDay = 20250101L
+                )
+            )
+        )
+
+        assertEquals(2, dao.countSync())
+        val filtered2026Food = dao.queryFilteredSync(year = 2026, month = 0, typeFilter = "Expense", query = "espresso")
+        assertEquals(1, filtered2026Food.size)
+        assertEquals(101L, filtered2026Food[0].id)
+
+        val allIncome = dao.queryFilteredSync(year = 0, month = 0, typeFilter = "Income", query = "")
+        assertEquals(1, allIncome.size)
+        assertEquals(102L, allIncome[0].id)
+    }
+}

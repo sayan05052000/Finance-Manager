@@ -96,8 +96,10 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         com.samiy.financemanager.util.ThemeManager.applyTheme(this);
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        applyEdgeToEdgeInsets();
 
         repository = FinanceRepository.getInstance(this);
         authManager = GoogleAuthManager.getInstance(this);
@@ -197,6 +199,43 @@ public class MainActivity extends AppCompatActivity implements GoogleAuthManager
         if (getIntent() != null) {
             authManager.handleDeepLink(getIntent());
         }
+    }
+
+    private void applyEdgeToEdgeInsets() {
+        final View header = findViewById(R.id.headerLayout);
+        final View nav = findViewById(R.id.bottomNavigation);
+        final View unauthorized = findViewById(R.id.layoutUnauthorized);
+        if (header == null && nav == null) return;
+
+        final int headerTop = header != null ? header.getPaddingTop() : 0;
+        final int headerStart = header != null ? header.getPaddingStart() : 0;
+        final int headerEnd = header != null ? header.getPaddingEnd() : 0;
+        final int headerBottom = header != null ? header.getPaddingBottom() : 0;
+
+        final int navStart = nav != null ? nav.getPaddingStart() : 0;
+        final int navTop = nav != null ? nav.getPaddingTop() : 0;
+        final int navEnd = nav != null ? nav.getPaddingEnd() : 0;
+        final int navBottom = nav != null ? nav.getPaddingBottom() : 0;
+
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(
+                findViewById(android.R.id.content),
+                (v, windowInsets) -> {
+                    androidx.core.graphics.Insets bars = windowInsets.getInsets(
+                            androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                    );
+                    if (header != null) {
+                        header.setPaddingRelative(headerStart + bars.left, headerTop + bars.top, headerEnd + bars.right, headerBottom);
+                    }
+                    if (nav != null) {
+                        nav.setPaddingRelative(navStart + bars.left, navTop, navEnd + bars.right, navBottom + bars.bottom);
+                    }
+                    if (unauthorized != null) {
+                        unauthorized.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                    }
+                    return windowInsets;
+                }
+        );
     }
 
     @Override
