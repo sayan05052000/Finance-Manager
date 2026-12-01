@@ -203,12 +203,14 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
+    @JvmOverloads
     @Throws(Exception::class)
     fun flushBatchSync(
         context: Context,
         ifRevision: String?,
         force: Boolean,
-        executor: PostResponseExecutor
+        executor: PostResponseExecutor,
+        sinceYear: Int = 0
     ): String? {
         val state = loadPendingState(context)
         if (state.isEmpty()) return null
@@ -218,7 +220,8 @@ object OfflineSyncBridge {
             tombstones = state.tombstones,
             rawActionsJsonList = state.rawActions,
             ifRevision = ifRevision,
-            force = force
+            force = force,
+            sinceYear = sinceYear
         )
         val resp = executor.execute(batchPayload)
         if (resp.contains("Unsupported POST action", ignoreCase = true)) {

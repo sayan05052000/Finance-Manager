@@ -2,12 +2,14 @@ package com.samiy.financemanager.desktop
 
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.desktop.DesktopUiHelpers.autoFitColumns
-import com.samiy.financemanager.desktop.DesktopUiHelpers.makeKpiCard
 import com.samiy.financemanager.desktop.DesktopUiHelpers.readOnlyModel
 import com.samiy.financemanager.desktop.DesktopUiHelpers.styledTable
-import com.samiy.financemanager.desktop.DesktopUiHelpers.wrapComponent
-import com.samiy.financemanager.desktop.DesktopUiHelpers.wrapPageScroll
-import com.samiy.financemanager.desktop.DesktopUiHelpers.wrapTable
+import com.samiy.financemanager.desktop.panels.AccountsPanel
+import com.samiy.financemanager.desktop.panels.CycleBudgetPanel
+import com.samiy.financemanager.desktop.panels.GoalsInsurancePanel
+import com.samiy.financemanager.desktop.panels.HoldingsPanel
+import com.samiy.financemanager.desktop.panels.LedgerPanel
+import com.samiy.financemanager.desktop.panels.OverviewPanel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,8 +27,6 @@ import java.util.*
 import javax.imageio.ImageIO
 import javax.swing.*
 import javax.swing.border.EmptyBorder
-import javax.swing.event.DocumentEvent
-import javax.swing.event.DocumentListener
 import javax.swing.table.DefaultTableCellRenderer
 
 fun main() {
@@ -199,12 +199,72 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         mainArea.add(buildHeader(), BorderLayout.NORTH)
 
         contentPanel.background = ThemeColors.BG_CANVAS
-        contentPanel.add(buildOverviewPanel(), "Overview")
-        contentPanel.add(buildLedgerPanel(), "Ledger")
-        contentPanel.add(buildBudgetPanel(), "Cycle & Budget")
-        contentPanel.add(buildAccountsPanel(), "Accounts & Cards")
-        contentPanel.add(buildHoldingsPanel(), "Holdings & SIPs")
-        contentPanel.add(buildGoalsInsurancePanel(), "Goals & Insurance")
+        contentPanel.add(
+            OverviewPanel.build(
+                kpiNetWorth, kpiBank, kpiHoldings, kpiHoldingsGain,
+                kpiDebt, kpiReceivables, kpiCycleSpent, kpiMonthlySip,
+                cycleProgressBar, remindersModel
+            ),
+            "Overview"
+        )
+        contentPanel.add(
+            LedgerPanel.build(
+                txtSearch, cmbCycleFilter, cmbTypeFilter, cmbSourceFilter,
+                ledgerTable, ledgerModel,
+                onFilterChanged = ::populateLedger,
+                onResetFilters = ::resetLedgerFilters,
+                onSortSheet = ::sortSheetByDate,
+                onExportCsv = ::exportLedgerCsv,
+                onEditTx = ::editSelectedTransaction,
+                onDeleteTx = ::deleteSelectedTransaction,
+                onAddTx = ::showAddTransactionDialog,
+                onDoubleClickTxId = { id -> db.transactions.firstOrNull { it.id == id }?.let { showTransactionDetails(it) } }
+            ),
+            "Ledger"
+        )
+        contentPanel.add(
+            CycleBudgetPanel.build(cycleBarChart, dailyTrajectoryChart, budgetTable, cycleSubCatModel),
+            "Cycle & Budget"
+        )
+        contentPanel.add(
+            AccountsPanel.build(
+                cardsTable, accountsModel, loansModel,
+                onAddCard = ::showAddCreditCardDialog,
+                onEditCard = ::showEditCreditCardDialog,
+                onMarkBillGenerated = ::markSelectedCardBillGenerated,
+                onMarkPaid = ::markSelectedCardPaid
+            ),
+            "Accounts & Cards"
+        )
+        contentPanel.add(
+            HoldingsPanel.build(
+                txtHoldingsSearch, cmbHoldingsCatFilter, cmbHoldingsSubCatFilter,
+                holdingsGrowthChart, holdingsSummaryTable, holdingsTable, holdingsModel, sipsTable,
+                onHoldingsChanged = ::populateHoldingsTable,
+                onViewMfTx = ::showMfTransactionsDialog,
+                onAddMfTx = ::showAddMfTransactionDialog,
+                onToggleSipStatus = ::toggleSelectedSipStatus,
+                onEditSip = ::showEditSipDialog,
+                onDeleteSip = ::deleteSelectedSip,
+                onAddSip = ::showAddSipDialog,
+                onHoldingRowClick = ::showHoldingTransactionsDialog
+            ),
+            "Holdings & SIPs"
+        )
+        contentPanel.add(
+            GoalsInsurancePanel.build(
+                goalsTable, insuranceTable,
+                lblInsAnnualPremium, lblInsGoalFunded, lblInsGoalTarget,
+                lblInsPctBadge, lblInsRemainingNote, insProgressBar,
+                onEditGoal = ::showEditGoalDialog,
+                onDeleteGoal = ::deleteSelectedGoal,
+                onAddGoal = ::showAddGoalDialog,
+                onMarkPolicyPaid = { showEditPolicyDialog(autoMarkPaid = true) },
+                onEditPolicy = { showEditPolicyDialog(autoMarkPaid = false) },
+                onAddPolicy = ::showAddPolicyDialog
+            ),
+            "Goals & Insurance"
+        )
         mainArea.add(contentPanel, BorderLayout.CENTER)
         mainArea.add(buildFooter(), BorderLayout.SOUTH)
 
@@ -357,284 +417,6 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.6") {
         panel.add(left, BorderLayout.WEST)
         panel.add(rightActions, BorderLayout.EAST)
         return panel
-    }
-
-    private fun buildOverviewPanel(): JComponent {
-        val outer = JPanel(BorderLayout(14, 14))
-        outer.background = ThemeColors.BG_CANVAS
-        outer.border = EmptyBorder(18, 20, 18, 20)
-
-        val topSection = JPanel(BorderLayout(12, 12)).apply { background = ThemeColors.BG_CANVAS }
-        val grid = JPanel(GridLayout(2, 4, 14, 14)).apply { background = ThemeColors.BG_CANVAS }
-        grid.add(makeKpiCard("Estimated Net Worth", kpiNetWorth, ThemeColors.VIOLET))
-        grid.add(makeKpiCard("Bank Balance", kpiBank, ThemeColors.MINT))
-        grid.add(makeKpiCard("Holdings Market Value", kpiHoldings, ThemeColors.CYAN))
-        grid.add(makeKpiCard("Holdings Total Returns", kpiHoldingsGain, ThemeColors.MINT))
-        grid.add(makeKpiCard("Total Loan Debt", kpiDebt, ThemeColors.ROSE))
-        grid.add(makeKpiCard("Receivables", kpiReceivables, ThemeColors.SKY))
-        grid.add(makeKpiCard("Active Cycle Spent (6th-5th)", kpiCycleSpent, ThemeColors.AMBER))
-        grid.add(makeKpiCard("Monthly SIP Commitment", kpiMonthlySip, ThemeColors.PINK))
-
-        val card = FluidCardPanel(BorderLayout(8, 8), accentColor = ThemeColors.SKY).apply {
-            add(JLabel("Active Cycle Budget Utilization").apply {
-                font = Font("Segoe UI", Font.BOLD, 13)
-                foreground = ThemeColors.TEXT_PRIMARY
-            }, BorderLayout.NORTH)
-            cycleProgressBar.foreground = ThemeColors.MINT
-            add(cycleProgressBar, BorderLayout.CENTER)
-        }
-        topSection.add(grid, BorderLayout.CENTER)
-        topSection.add(card, BorderLayout.SOUTH)
-
-        outer.add(topSection, BorderLayout.NORTH)
-        outer.add(wrapTable("Upcoming Due Reminders (Cards & Insurance)", styledTable(remindersModel), minHeight = 240, accentColor = ThemeColors.AMBER), BorderLayout.CENTER)
-        return wrapPageScroll(outer)
-    }
-
-    private fun buildLedgerPanel(): JPanel {
-        val panel = JPanel(BorderLayout(10, 10))
-        panel.background = ThemeColors.BG_CANVAS
-        panel.border = EmptyBorder(14, 18, 14, 18)
-
-        val toolbar = JPanel(WrapLayout(FlowLayout.LEFT, 8, 6)).apply { background = ThemeColors.BG_CANVAS }
-
-        txtSearch.columns = 18
-        txtSearch.putClientProperty("JTextField.placeholderText", "Search notes, sub-category, amount...")
-        val ledgerSearchTimer = javax.swing.Timer(120) { populateLedger() }.apply { isRepeats = false }
-        txtSearch.document.addDocumentListener(object : DocumentListener {
-            private fun schedule() = ledgerSearchTimer.restart()
-            override fun insertUpdate(e: DocumentEvent?) = schedule()
-            override fun removeUpdate(e: DocumentEvent?) = schedule()
-            override fun changedUpdate(e: DocumentEvent?) = schedule()
-        })
-        cmbTypeFilter.addActionListener { populateLedger() }
-        cmbCycleFilter.addActionListener { populateLedger() }
-        cmbSourceFilter.addActionListener { populateLedger() }
-
-        val btnResetFilters = FluidPillButton("Reset", PillTone.AMBER_ORANGE, VectorIcon(IconKind.REFRESH, 13) { Color.WHITE }).apply {
-            addActionListener { resetLedgerFilters() }
-        }
-        val btnSort = FluidPillButton("Sort Sheet", PillTone.AMBER_ORANGE, VectorIcon(IconKind.SORT, 14) { Color.WHITE }).apply {
-            addActionListener { sortSheetByDate() }
-        }
-        val btnExport = FluidPillButton("Export CSV", PillTone.SKY_BLUE, VectorIcon(IconKind.DOWNLOAD, 14) { Color.WHITE }).apply {
-            addActionListener { exportLedgerCsv() }
-        }
-        val btnEdit = FluidPillButton("Edit", PillTone.SKY_BLUE, VectorIcon(IconKind.EDIT, 14) { Color.WHITE }).apply {
-            addActionListener { editSelectedTransaction() }
-        }
-        val btnDelete = FluidPillButton("Delete", PillTone.ROSE_PINK, VectorIcon(IconKind.TRASH, 14) { Color.WHITE }).apply {
-            addActionListener { deleteSelectedTransaction() }
-        }
-        val btnAdd = FluidPillButton("Add Tx", PillTone.EMERALD_TEAL, VectorIcon(IconKind.PLUS, 14) { Color.WHITE }).apply {
-            addActionListener { showAddTransactionDialog() }
-        }
-
-        toolbar.add(JLabel("Search:"))
-        toolbar.add(txtSearch)
-        toolbar.add(cmbCycleFilter)
-        toolbar.add(cmbTypeFilter)
-        toolbar.add(cmbSourceFilter)
-        toolbar.add(btnResetFilters)
-        toolbar.add(btnSort)
-        toolbar.add(btnExport)
-        toolbar.add(btnEdit)
-        toolbar.add(btnDelete)
-        toolbar.add(btnAdd)
-
-        ledgerTable.addMouseListener(object : MouseAdapter() {
-            override fun mouseClicked(e: MouseEvent) {
-                if (e.clickCount == 2 && ledgerTable.selectedRow >= 0) {
-                    val modelRow = ledgerTable.convertRowIndexToModel(ledgerTable.selectedRow)
-                    val id = (ledgerModel.getValueAt(modelRow, 0) as? Number)?.toLong() ?: return
-                    db.transactions.firstOrNull { it.id == id }?.let { showTransactionDetails(it) }
-                }
-            }
-        })
-
-        panel.add(toolbar, BorderLayout.NORTH)
-        panel.add(JScrollPane(ledgerTable), BorderLayout.CENTER)
-        return panel
-    }
-
-    private fun buildBudgetPanel(): JComponent {
-        val stack = JPanel().apply {
-            layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            background = ThemeColors.BG_CANVAS
-            border = EmptyBorder(14, 18, 14, 18)
-        }
-        val chartsRow = JPanel(GridLayout(1, 2, 12, 12)).apply {
-            background = ThemeColors.BG_CANVAS
-            maximumSize = Dimension(Int.MAX_VALUE, 280)
-        }
-        chartsRow.add(wrapComponent("Cycle Analytics (Budget vs Spent vs Invested)", cycleBarChart, ThemeColors.SKY))
-        chartsRow.add(wrapComponent("Active Cycle Cumulative Spend Trajectory", dailyTrajectoryChart, ThemeColors.MINT))
-
-        stack.add(chartsRow)
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Monthly Budget Cycles (6th to 5th)", budgetTable, minHeight = 260, accentColor = ThemeColors.AMBER))
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Active Cycle Spending by Sub-Category", styledTable(cycleSubCatModel), minHeight = 240, accentColor = ThemeColors.VIOLET))
-        return wrapPageScroll(stack)
-    }
-
-    private fun buildAccountsPanel(): JComponent {
-        val stack = JPanel().apply {
-            layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            background = ThemeColors.BG_CANVAS
-            border = EmptyBorder(14, 18, 14, 18)
-        }
-        val cardToolbar = JPanel(WrapLayout(FlowLayout.LEFT, 6, 4)).apply { isOpaque = false }
-        cardToolbar.add(FluidPillButton("Add Card", PillTone.EMERALD_TEAL, VectorIcon(IconKind.PLUS, 13) { Color.WHITE }).apply { addActionListener { showAddCreditCardDialog() } })
-        cardToolbar.add(FluidPillButton("Edit Card", PillTone.AMBER_ORANGE, VectorIcon(IconKind.EDIT, 13) { Color.WHITE }).apply { addActionListener { showEditCreditCardDialog() } })
-        cardToolbar.add(FluidPillButton("Bill Gen", PillTone.SKY_BLUE).apply { addActionListener { markSelectedCardBillGenerated() } })
-        cardToolbar.add(FluidPillButton("Mark Paid", PillTone.PRIMARY_VIOLET, VectorIcon(IconKind.CHECK, 13) { Color.WHITE }).apply { addActionListener { markSelectedCardPaid() } })
-
-        stack.add(wrapTable("Credit Cards", cardsTable, cardToolbar, minHeight = 220, accentColor = ThemeColors.VIOLET))
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Bank Accounts", styledTable(accountsModel, signedAmountCol = 1), minHeight = 250, accentColor = ThemeColors.MINT))
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Loans / Receivables / Ledgers", styledTable(loansModel, signedAmountCol = 2), minHeight = 280, accentColor = ThemeColors.ROSE))
-        return wrapPageScroll(stack)
-    }
-
-    private fun buildHoldingsPanel(): JComponent {
-        val stack = JPanel().apply {
-            layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            background = ThemeColors.BG_CANVAS
-            border = EmptyBorder(14, 18, 14, 18)
-        }
-
-        val holdingsToolbar = JPanel(WrapLayout(FlowLayout.LEFT, 6, 4)).apply { isOpaque = false }
-        txtHoldingsSearch.columns = 16
-        txtHoldingsSearch.putClientProperty("JTextField.placeholderText", "Search scheme, savings type...")
-        val holdingsSearchTimer = javax.swing.Timer(120) { populateHoldingsTable() }.apply { isRepeats = false }
-        txtHoldingsSearch.document.addDocumentListener(object : DocumentListener {
-            private fun schedule() = holdingsSearchTimer.restart()
-            override fun insertUpdate(e: DocumentEvent?) = schedule()
-            override fun removeUpdate(e: DocumentEvent?) = schedule()
-            override fun changedUpdate(e: DocumentEvent?) = schedule()
-        })
-        cmbHoldingsCatFilter.addActionListener { populateHoldingsTable() }
-        cmbHoldingsSubCatFilter.addActionListener { populateHoldingsTable() }
-        holdingsToolbar.add(txtHoldingsSearch)
-        holdingsToolbar.add(cmbHoldingsCatFilter)
-        holdingsToolbar.add(cmbHoldingsSubCatFilter)
-        holdingsToolbar.add(FluidPillButton("Reset", PillTone.AMBER_ORANGE, VectorIcon(IconKind.REFRESH, 13) { Color.WHITE }).apply {
-            addActionListener {
-                txtHoldingsSearch.text = ""
-                DesktopUiHelpers.selectOptionByKey(cmbHoldingsCatFilter, "All Categories")
-                DesktopUiHelpers.selectOptionByKey(cmbHoldingsSubCatFilter, "All Sub-Categories")
-                populateHoldingsTable()
-            }
-        })
-        holdingsToolbar.add(FluidPillButton("View MF Tx", PillTone.SKY_BLUE).apply { addActionListener { showMfTransactionsDialog() } })
-        holdingsToolbar.add(FluidPillButton("Add MF Tx", PillTone.EMERALD_TEAL, VectorIcon(IconKind.PLUS, 13) { Color.WHITE }).apply {
-            addActionListener { showAddMfTransactionDialog() }
-        })
-
-        val sipToolbar = JPanel(WrapLayout(FlowLayout.LEFT, 6, 4)).apply { isOpaque = false }
-        sipToolbar.add(FluidPillButton("Toggle Current", PillTone.EMERALD_TEAL, VectorIcon(IconKind.CHECK, 13) { Color.WHITE }).apply { addActionListener { toggleSelectedSipStatus("current") } })
-        sipToolbar.add(FluidPillButton("Toggle Next", PillTone.SKY_BLUE, VectorIcon(IconKind.CHECK, 13) { Color.WHITE }).apply { addActionListener { toggleSelectedSipStatus("next") } })
-        sipToolbar.add(FluidPillButton("Edit SIP", PillTone.AMBER_ORANGE, VectorIcon(IconKind.EDIT, 13) { Color.WHITE }).apply { addActionListener { showEditSipDialog() } })
-        sipToolbar.add(FluidPillButton("Delete SIP", PillTone.ROSE_PINK, VectorIcon(IconKind.TRASH, 13) { Color.WHITE }).apply { addActionListener { deleteSelectedSip() } })
-        sipToolbar.add(FluidPillButton("Add SIP", PillTone.PRIMARY_VIOLET, VectorIcon(IconKind.PLUS, 13) { Color.WHITE }).apply {
-            addActionListener { showAddSipDialog() }
-        })
-
-        holdingsTable.addMouseListener(object : MouseAdapter() {
-            override fun mouseClicked(e: MouseEvent) {
-                if (holdingsTable.selectedRow >= 0 && e.clickCount == 1) {
-                    val modelRow = holdingsTable.convertRowIndexToModel(holdingsTable.selectedRow)
-                    val scheme = holdingsModel.getValueAt(modelRow, 0)?.toString() ?: return
-                    val subCat = holdingsModel.getValueAt(modelRow, 2)?.toString() ?: ""
-                    showHoldingTransactionsDialog(scheme, subCat)
-                }
-            }
-        })
-
-        stack.add(wrapComponent("Portfolio Growth Over Time", holdingsGrowthChart, ThemeColors.MINT).apply {
-            preferredSize = Dimension(0, 300)
-            maximumSize = Dimension(Int.MAX_VALUE, 310)
-        })
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Category & Sub-Category Summary", holdingsSummaryTable, minHeight = 250, accentColor = ThemeColors.CYAN))
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Mutual Fund Holdings (Click row for transactions)", holdingsTable, holdingsToolbar, minHeight = 300, accentColor = ThemeColors.SKY))
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Systematic Investment Plans (SIPs)", sipsTable, sipToolbar, minHeight = 250, accentColor = ThemeColors.VIOLET))
-
-        return wrapPageScroll(stack)
-    }
-
-    private fun buildGoalsInsurancePanel(): JComponent {
-        val stack = JPanel().apply {
-            layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            background = ThemeColors.BG_CANVAS
-            border = EmptyBorder(14, 18, 14, 18)
-        }
-
-        val goalToolbar = JPanel(WrapLayout(FlowLayout.LEFT, 6, 4)).apply { isOpaque = false }
-        goalToolbar.add(FluidPillButton("Edit Goal", PillTone.AMBER_ORANGE, VectorIcon(IconKind.EDIT, 13) { Color.WHITE }).apply { addActionListener { showEditGoalDialog() } })
-        goalToolbar.add(FluidPillButton("Delete Goal", PillTone.ROSE_PINK, VectorIcon(IconKind.TRASH, 13) { Color.WHITE }).apply { addActionListener { deleteSelectedGoal() } })
-        goalToolbar.add(FluidPillButton("Add Goal", PillTone.EMERALD_TEAL, VectorIcon(IconKind.PLUS, 13) { Color.WHITE }).apply {
-            addActionListener { showAddGoalDialog() }
-        })
-
-        val insToolbar = JPanel(WrapLayout(FlowLayout.LEFT, 6, 4)).apply { isOpaque = false }
-        insToolbar.add(FluidPillButton("Mark Paid", PillTone.EMERALD_TEAL, VectorIcon(IconKind.CHECK, 13) { Color.WHITE }).apply { addActionListener { showEditPolicyDialog(autoMarkPaid = true) } })
-        insToolbar.add(FluidPillButton("Edit Policy", PillTone.AMBER_ORANGE, VectorIcon(IconKind.EDIT, 13) { Color.WHITE }).apply { addActionListener { showEditPolicyDialog(autoMarkPaid = false) } })
-        insToolbar.add(FluidPillButton("Add Policy", PillTone.PRIMARY_VIOLET, VectorIcon(IconKind.PLUS, 13) { Color.WHITE }).apply {
-            addActionListener { showAddPolicyDialog() }
-        })
-
-        // Insurance Financing Summary Card (matches Android AccountsFragment Health & Life Goal Financing)
-        val insFinCard = FluidCardPanel(BorderLayout(10, 10), accentColor = ThemeColors.MINT).apply {
-            maximumSize = Dimension(Int.MAX_VALUE, 155)
-            val topBar = JPanel(BorderLayout()).apply { isOpaque = false }
-            val titleLbl = JLabel("Health & Life Insurance Goal Financing").apply {
-                font = Font("Segoe UI", Font.BOLD, 14)
-                foreground = ThemeColors.TEXT_PRIMARY
-            }
-            lblInsPctBadge.font = Font("Segoe UI", Font.BOLD, 12)
-            lblInsPctBadge.foreground = ThemeColors.AMBER
-            topBar.add(titleLbl, BorderLayout.WEST)
-            topBar.add(lblInsPctBadge, BorderLayout.EAST)
-
-            val metricsRow = JPanel(GridLayout(1, 3, 14, 0)).apply { isOpaque = false }
-            fun metricBox(label: String, valueLbl: JLabel, color: Color): JPanel {
-                val p = JPanel(BorderLayout(2, 2)).apply { isOpaque = false }
-                p.add(JLabel(label).apply {
-                    font = Font("Segoe UI", Font.PLAIN, 11)
-                    foreground = ThemeColors.TEXT_SECONDARY
-                }, BorderLayout.NORTH)
-                valueLbl.font = Font("Segoe UI", Font.BOLD, 16)
-                valueLbl.foreground = color
-                p.add(valueLbl, BorderLayout.CENTER)
-                return p
-            }
-            metricsRow.add(metricBox("Total Annual Premiums", lblInsAnnualPremium, ThemeColors.AMBER))
-            metricsRow.add(metricBox("Goal Funded (Health & Life)", lblInsGoalFunded, ThemeColors.MINT))
-            metricsRow.add(metricBox("Goal Target", lblInsGoalTarget, ThemeColors.CYAN))
-
-            val bottomBox = JPanel(BorderLayout(4, 6)).apply { isOpaque = false }
-            insProgressBar.foreground = ThemeColors.MINT
-            lblInsRemainingNote.font = Font("Segoe UI", Font.PLAIN, 11)
-            lblInsRemainingNote.foreground = ThemeColors.TEXT_SECONDARY
-            bottomBox.add(insProgressBar, BorderLayout.NORTH)
-            bottomBox.add(lblInsRemainingNote, BorderLayout.SOUTH)
-
-            add(topBar, BorderLayout.NORTH)
-            add(metricsRow, BorderLayout.CENTER)
-            add(bottomBox, BorderLayout.SOUTH)
-        }
-
-        stack.add(insFinCard)
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Financial Goals", goalsTable, goalToolbar, minHeight = 240, accentColor = ThemeColors.PINK))
-        stack.add(Box.createVerticalStrut(12))
-        stack.add(wrapTable("Insurance Policies (LIC / Tata AIA) — Double-click row to update", insuranceTable, insToolbar, minHeight = 270, accentColor = ThemeColors.CYAN))
-        return wrapPageScroll(stack)
     }
 
     private fun buildFooter(): JPanel {

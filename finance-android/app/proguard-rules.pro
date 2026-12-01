@@ -1,27 +1,22 @@
 # Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
-
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
 # Preserve line numbers for stack traces
--keepattributes SourceFile,LineNumberTable
+-keepattributes SourceFile,LineNumberTable,Signature,*Annotation*,InnerClasses,EnclosingMethod
 -renamesourcefileattribute SourceFile
 
 # Gson rules
--keepattributes Signature
--keepattributes *Annotation*
 -dontwarn sun.misc.**
 -keep class com.google.gson.** { *; }
 -keep class com.google.gson.stream.** { *; }
 
-# Keep all Finance Manager data models for Gson serialization/deserialization
+# Keep all Finance Manager domain models, core protocol DTOs, and reflection targets
 -keep class com.samiy.financemanager.data.model.** { *; }
+-keep class com.samiy.financemanager.core.** { *; }
+-keep class com.samiy.financemanager.data.local.**Entity { *; }
+
+# Hilt / Room / Coroutines / OkHttp / Biometric / Play Services Auth safety
+-keep class dagger.hilt.** { *; }
+-keep class * extends androidx.room.RoomDatabase
+-dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
+-dontwarn javax.annotation.**
+-dontwarn okhttp3.**
+-dontwarn okio.**

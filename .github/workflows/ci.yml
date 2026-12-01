@@ -16,9 +16,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v3
-      - name: Run Android Unit Tests & Lint
+      - name: Run Android Unit Tests, Lint & R8 Release Check
         working-directory: finance-android
-        run: ./gradlew testDebugUnitTest lintDebug --no-daemon
+        run: ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
 
   windows:
     runs-on: windows-latest

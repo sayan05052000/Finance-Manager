@@ -1434,24 +1434,12 @@ function doGet(e) {
         SpreadsheetApp.flush();
       }
       let db = getCachedOrFreshDatabase(ss, !force);
-      let partialTransactions = false;
-      if (sinceYear > 1900 && db && Array.isArray(db.transactions)) {
-        partialTransactions = true;
-        db = Object.assign({}, db, {
-          transactions: db.transactions.filter(function(tx) {
-            const y = parseInt(tx && (tx.resolvedYear || tx.year), 10) || 0;
-            return y === 0 || y >= sinceYear;
-          })
-        });
-      }
+      const sliced = sliceDatabaseSinceYear_(db, sinceYear);
       return jsonResponse({
         status: 'success',
         revision: getDbRevision(),
-        meta: {
-          sinceYear: partialTransactions ? sinceYear : 0,
-          partialTransactions: partialTransactions
-        },
-        data: db
+        meta: sliced.meta,
+        data: sliced.data
       });
     }
 
@@ -1510,6 +1498,7 @@ function doPost(e) {
       const tombstones = Array.isArray(data.tombstones) ? data.tombstones : [];
       const rawActions = Array.isArray(data.rawActions) ? data.rawActions : [];
       const force = data.force === true || data.force === '1';
+      const sinceYear = parseInt((data.sinceYear || (e.parameter && e.parameter.sinceYear) || '0'), 10) || 0;
 
       if (dirtyTransactions.length === 0 && tombstones.length === 0 && rawActions.length === 0) {
         const currentRev = getDbRevision();
@@ -1517,11 +1506,13 @@ function doPost(e) {
           return jsonResponse({ status: 'not_modified', revision: currentRev });
         }
         ensureSheetSyncIds(ss);
+        const slicedEmpty = sliceDatabaseSinceYear_(getCachedOrFreshDatabase(ss, !force), sinceYear);
         return jsonResponse({
           status: 'success',
           revision: getDbRevision(),
+          meta: slicedEmpty.meta,
           pushStats: { upserted: 0, deleted: 0, actions: 0 },
-          data: getCachedOrFreshDatabase(ss, !force)
+          data: slicedEmpty.data
         });
       }
 
@@ -1594,12 +1585,14 @@ function doPost(e) {
 
       ensureSheetSyncIds(ss);
       runCalculationScriptsAndFlush();
+      const slicedAfterPush = sliceDatabaseSinceYear_(getFullDatabase(ss), sinceYear);
       return jsonResponse({
         status: 'success',
         message: 'Batch push & pull complete',
         revision: getDbRevision(),
+        meta: slicedAfterPush.meta,
         pushStats: { upserted: upsertedCount, deleted: deletedCount, actions: actionsCount },
-        data: getFullDatabase(ss)
+        data: slicedAfterPush.data
       });
     }
 
@@ -1614,6 +1607,27 @@ function doPost(e) {
       } catch (ignored) {}
     }
   }
+}
+
+function sliceDatabaseSinceYear_(db, sinceYear) {
+  let partialTransactions = false;
+  let result = db;
+  if (sinceYear > 1900 && db && Array.isArray(db.transactions)) {
+    partialTransactions = true;
+    result = Object.assign({}, db, {
+      transactions: db.transactions.filter(function(tx) {
+        const y = parseInt(tx && (tx.resolvedYear || tx.year), 10) || 0;
+        return y === 0 || y >= sinceYear;
+      })
+    });
+  }
+  return {
+    data: result,
+    meta: {
+      sinceYear: partialTransactions ? sinceYear : 0,
+      partialTransactions: partialTransactions
+    }
+  };
 }
 
 function resolveTransactionOffsetTarget(tx, forceUnbilledForDebit) {

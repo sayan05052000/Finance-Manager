@@ -118,6 +118,20 @@ object FinanceCoreMath {
     fun isExpenseType(type: String?): Boolean = type != null && type.trim().equals("Expense", ignoreCase = true)
 
     @JvmStatic
+    fun resolveEffectiveTransactionAmount(
+        net: Double,
+        credit: Double,
+        debit: Double,
+        debitWithoutSign: Double
+    ): Double = when {
+        net != 0.0 -> net
+        credit > 0 -> credit
+        debit != 0.0 -> debit
+        debitWithoutSign > 0 -> -debitWithoutSign
+        else -> 0.0
+    }
+
+    @JvmStatic
     fun creditCardDueAmount(creditCardLoanOutstanding: Double, creditCardPaymentBalance: Double): Double {
         return maxOf(0.0, abs(creditCardLoanOutstanding) - creditCardPaymentBalance)
     }

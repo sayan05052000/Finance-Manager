@@ -23,20 +23,37 @@ val gasUrl: String = localProps.getProperty(
 )
 val gasApiSecret: String = localProps.getProperty("GAS_API_SECRET", "")
 val authorizedEmail: String = localProps.getProperty("AUTHORIZED_EMAIL", "samiyasti@gmail.com")
+val configuredSdk: Int = (findProperty("FINMNGR_TARGET_SDK") as? String)?.toIntOrNull() ?: 34
+
+val releaseStoreFile: String? = localProps.getProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE")
+val releaseStorePassword: String? = localProps.getProperty("RELEASE_STORE_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD")
+val releaseKeyAlias: String? = localProps.getProperty("RELEASE_KEY_ALIAS") ?: System.getenv("RELEASE_KEY_ALIAS")
+val releaseKeyPassword: String? = localProps.getProperty("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_KEY_PASSWORD")
 
 android {
     namespace = "com.samiy.financemanager"
-    compileSdk = 34
+    compileSdk = configuredSdk
 
     buildFeatures {
         buildConfig = true
         viewBinding = true
     }
 
+    signingConfigs {
+        if (!releaseStoreFile.isNullOrBlank() && file(releaseStoreFile).exists()) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword ?: ""
+                keyAlias = releaseKeyAlias ?: ""
+                keyPassword = releaseKeyPassword ?: ""
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.samiy.financemanager"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = configuredSdk
         versionCode = 25
         versionName = "3.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -49,6 +66,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

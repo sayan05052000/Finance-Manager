@@ -590,12 +590,14 @@ class DesktopRepository(
         val cached = loadCache()
 
         if (!state.isEmpty()) {
+            val batchSinceYear = computeIncrementalSinceYearFor(force = force, cached = cached)
             val batchPayload = SyncProtocol.buildBatchPushAndPullPayload(
                 dirtyTxJsonList = state.dirtyTransactions,
                 tombstones = state.tombstones,
                 rawActionsJsonList = state.rawActions,
                 ifRevision = DesktopSecurity.readDbRevision(),
-                force = force
+                force = force,
+                sinceYear = batchSinceYear
             )
             return try {
                 val respBody = executePostRaw(batchPayload)
@@ -603,7 +605,15 @@ class DesktopRepository(
                 val root = JsonParser.parseString(respBody).asJsonObject
                 root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
                 val dataObj = root.getAsJsonObject("data") ?: return fetchGetSync(force = true, cached = cached)
-                val fresh = gson.fromJson(dataObj, DesktopDatabase::class.java)
+                var fresh = gson.fromJson(dataObj, DesktopDatabase::class.java)
+                val isPartial = batchSinceYear > 1900 &&
+                    root.getAsJsonObject("meta")?.get("partialTransactions")?.asBoolean == true
+                if (isPartial && cached.transactions.isNotEmpty()) {
+                    val mergedTx = SyncProtocol.mergeSinceYearTransactions(cached.transactions, fresh.transactions, batchSinceYear) { tx ->
+                        if (tx.year > 0) tx.year else (FinanceCoreMath.parseFlexibleDate(tx.formattedDate())?.year ?: 0)
+                    }
+                    fresh = fresh.copy(transactions = mergedTx)
+                }
                 saveCache(fresh)
                 fresh
             } catch (ex: IllegalStateException) {
@@ -619,6 +629,19 @@ class DesktopRepository(
         }
 
         return fetchGetSync(force = force, cached = cached)
+    }
+
+    private fun computeIncrementalSinceYearFor(
+        force: Boolean,
+        cached: DesktopDatabase,
+        curYear: Int = FinanceCoreMath.currentIstDate().year
+    ): Int {
+        if (force || cached.accounts.isEmpty()) return 0
+        val hasOlderArchive = cached.transactions.any {
+            val y = if (it.year > 0) it.year else (FinanceCoreMath.parseFlexibleDate(it.formattedDate())?.year ?: 0)
+            y in 1901..(curYear - 2)
+        }
+        return SyncProtocol.computeIncrementalSinceYear(false, hasOlderArchive, curYear)
     }
 
     private fun replayLegacyIndividually(state: PendingSyncState) {
@@ -659,13 +682,7 @@ class DesktopRepository(
         val effectiveForce = force || needsMfActualRefresh
         val knownRev = if (!effectiveForce && cached.accounts.isNotEmpty()) DesktopSecurity.readDbRevision() else null
         val curYear = FinanceCoreMath.currentIstDate().year
-        val hasOlderArchive = !effectiveForce && cached.transactions.any {
-            val y = if (it.year > 0) it.year else (FinanceCoreMath.parseFlexibleDate(it.formattedDate())?.year ?: 0)
-            y in 1901..(curYear - 2)
-        }
-        val sinceYear = if (!effectiveForce && cached.accounts.isNotEmpty()) {
-            SyncProtocol.computeIncrementalSinceYear(false, hasOlderArchive, curYear)
-        } else 0
+        val sinceYear = computeIncrementalSinceYearFor(force = effectiveForce, cached = cached, curYear = curYear)
         if (!knownRev.isNullOrBlank()) {
             sb.append("&ifRevision=").append(URLEncoder.encode(knownRev, StandardCharsets.UTF_8.name()))
         }

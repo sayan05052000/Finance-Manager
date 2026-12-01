@@ -73,5 +73,16 @@ class FinanceCoreRollupTest {
         val validGoal = Goal("Bike", 100000.0, 0.0, 0.0, """{"accounts":{"HDFC":0.4}}""")
         assertNull(FinanceCoreRollup.validateGoalAllocations(validGoal, listOf(goal)))
         assertTrue(FinanceCoreRollup.formatGoalContributionSummary(goal.goalContributionJson, 0.0).contains("HDFC: 60%"))
+
+        val payload = SyncProtocol.buildBatchPushAndPullPayload(
+            dirtyTxJsonList = emptyList(),
+            tombstones = emptyList(),
+            rawActionsJsonList = emptyList(),
+            ifRevision = "rev_1",
+            force = false,
+            sinceYear = 2025
+        )
+        assertTrue(payload.contains("\"sinceYear\":2025"))
+        assertEquals(-450.0, FinanceCoreMath.resolveEffectiveTransactionAmount(0.0, 0.0, 0.0, 450.0), 0.01)
     }
 }

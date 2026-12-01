@@ -63,16 +63,21 @@ object SyncProtocol {
     }
 
     @JvmStatic
+    @JvmOverloads
     fun buildBatchPushAndPullPayload(
         dirtyTxJsonList: List<String>,
         tombstones: List<SyncTombstone>,
         rawActionsJsonList: List<String>,
         ifRevision: String?,
-        force: Boolean
+        force: Boolean,
+        sinceYear: Int = 0
     ): String {
         val root = JsonObject()
         root.addProperty("action", "batchPushAndPull")
         root.addProperty("force", force)
+        if (sinceYear > 1900) {
+            root.addProperty("sinceYear", sinceYear)
+        }
         if (!ifRevision.isNullOrBlank()) {
             root.addProperty("ifRevision", ifRevision.trim())
         }

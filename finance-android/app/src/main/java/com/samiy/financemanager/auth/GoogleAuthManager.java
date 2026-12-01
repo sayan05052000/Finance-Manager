@@ -79,18 +79,30 @@ public class GoogleAuthManager {
         return email != null && AUTHORIZED_EMAIL.equalsIgnoreCase(email.trim());
     }
 
-    public void signIn(Activity activity) {
-        Intent signInIntent = googleSignInClient.getSignInIntent();
-        activity.startActivityForResult(signInIntent, RC_SIGN_IN);
+    public Intent getSignInIntent() {
+        return googleSignInClient.getSignInIntent();
     }
 
-    public void switchAccount(Activity activity) {
+    public void signIn(Activity activity) {
+        activity.startActivityForResult(getSignInIntent(), RC_SIGN_IN);
+    }
+
+    public void signOutAndPrepareSignIn(java.util.function.Consumer<Intent> onIntentReady) {
         googleSignInClient.signOut().addOnCompleteListener(task -> {
             currentAccount = null;
             notifyListeners();
-            Intent signInIntent = googleSignInClient.getSignInIntent();
-            activity.startActivityForResult(signInIntent, RC_SIGN_IN);
+            if (onIntentReady != null) {
+                onIntentReady.accept(googleSignInClient.getSignInIntent());
+            }
         });
+    }
+
+    public void switchAccount(Activity activity) {
+        signOutAndPrepareSignIn(signInIntent -> activity.startActivityForResult(signInIntent, RC_SIGN_IN));
+    }
+
+    public boolean handleSignInIntentResult(Intent data) {
+        return handleActivityResult(RC_SIGN_IN, Activity.RESULT_OK, data);
     }
 
     public void signOut(Runnable onComplete) {

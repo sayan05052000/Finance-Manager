@@ -290,13 +290,8 @@ data class DesktopTransaction(
         else -> "General"
     }
 
-    fun effectiveAmount(): Double = when {
-        net != 0.0 -> net
-        credit > 0 -> credit
-        debit != 0.0 -> debit
-        debitWithoutSign > 0 -> -debitWithoutSign
-        else -> 0.0
-    }
+    fun effectiveAmount(): Double =
+        FinanceCoreMath.resolveEffectiveTransactionAmount(net, credit, debit, debitWithoutSign)
 
     fun isInCycle(cycleYear: Int, cycleMonth: Int): Boolean =
         FinanceCoreMath.isTransactionInCycle(year, month, formattedDate(), cycleYear, cycleMonth)

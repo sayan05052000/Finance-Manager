@@ -350,15 +350,31 @@ public class FinanceRepository {
         return performSyncInternal(false);
     }
 
+    private int computeIncrementalSinceYear(boolean force) {
+        if (force || this.database == null) return 0;
+        int curYear = com.samiy.financemanager.core.FinanceCoreMath.currentIstDate().getYear();
+        boolean hasOlderArchive = false;
+        if (this.database.transactions != null) {
+            for (Transaction t : this.database.transactions) {
+                if (t != null && t.getResolvedYear() > 1900 && t.getResolvedYear() <= curYear - 2) {
+                    hasOlderArchive = true;
+                    break;
+                }
+            }
+        }
+        return SyncProtocol.computeIncrementalSinceYear(false, hasOlderArchive, curYear);
+    }
+
     public FinanceDatabase performSyncInternal(boolean force) throws Exception {
         String knownRevision = (this.database != null && !force) ? EncryptedCacheHelper.readDbRevision(context) : null;
+        int batchSinceYear = computeIncrementalSinceYear(force);
         if (OfflineSyncBridge.hasBatchPending(context)) {
             String batchResp = OfflineSyncBridge.flushBatchSync(context, knownRevision, force, payloadJson -> {
                 String resp = executeHttpPost(GAS_URL, payloadJson);
                 checkJsonResponseForError(resp);
                 return resp;
-            });
-            FinanceDatabase fromBatch = extractDatabaseFromResponse(batchResp);
+            }, batchSinceYear);
+            FinanceDatabase fromBatch = extractDatabaseFromResponse(batchResp, batchSinceYear);
             if (fromBatch != null) {
                 return fromBatch;
             }
@@ -386,19 +402,7 @@ public class FinanceRepository {
         }
         boolean effectiveForce = force || needsMfActualRefresh;
         knownRevision = (this.database != null && !effectiveForce) ? EncryptedCacheHelper.readDbRevision(context) : null;
-        int curYear = com.samiy.financemanager.core.FinanceCoreMath.currentIstDate().getYear();
-        boolean hasOlderArchive = false;
-        if (!effectiveForce && this.database != null && this.database.transactions != null) {
-            for (Transaction t : this.database.transactions) {
-                if (t != null && t.getResolvedYear() > 1900 && t.getResolvedYear() <= curYear - 2) {
-                    hasOlderArchive = true;
-                    break;
-                }
-            }
-        }
-        int sinceYear = (!effectiveForce && this.database != null)
-                ? SyncProtocol.computeIncrementalSinceYear(false, hasOlderArchive, curYear)
-                : 0;
+        int sinceYear = computeIncrementalSinceYear(effectiveForce);
         if (knownRevision != null && !knownRevision.isEmpty()) {
             url += "&ifRevision=" + java.net.URLEncoder.encode(knownRevision, "UTF-8");
         } else if (effectiveForce) {
@@ -957,12 +961,12 @@ public class FinanceRepository {
         });
     }
 
-    private interface LocalRawActionBuilder {
+    public interface LocalRawActionBuilder {
         String validate(FinanceDatabase currentDb);
         String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) throws Exception;
     }
 
-    private void stageLocalRawMutation(DataCallback callback, LocalRawActionBuilder builder) {
+    public void stageLocalRawMutation(DataCallback callback, LocalRawActionBuilder builder) {
         if (!GoogleAuthManager.getInstance(context).isAuthorized()) {
             mainHandler.post(() -> {
                 if (callback != null) callback.onError("You are not authorized. Log in with " + GoogleAuthManager.AUTHORIZED_EMAIL);
@@ -1000,208 +1004,19 @@ public class FinanceRepository {
     }
 
     public void updateSipStatus(String fundName, String targetMonth, String status, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (fundName == null || fundName.trim().isEmpty()) {
-                    return "Fund name cannot be empty";
-                }
-                if (currentDb == null || currentDb.sips == null) {
-                    return "No SIPs found in database";
-                }
-                SipItem found = null;
-                for (SipItem s : currentDb.sips) {
-                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(fundName.trim())) {
-                        found = s;
-                        break;
-                    }
-                }
-                if (found == null) {
-                    return "SIP for fund '" + fundName + "' not found in current database";
-                }
-                boolean isNext = "next".equalsIgnoreCase(targetMonth);
-                String currentStatus = isNext ? found.nextStatus : found.currentStatus;
-                if (status != null && status.equalsIgnoreCase(currentStatus)) {
-                    return "SIP for " + fundName + " (" + (isNext ? "next" : "current") + " month) is already " + status;
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                boolean isNext = "next".equalsIgnoreCase(targetMonth);
-                for (SipItem s : currentDb.sips) {
-                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(fundName.trim())) {
-                        if (isNext) s.nextStatus = status;
-                        else s.currentStatus = status;
-                        s.syncUpdatedAt = SyncProtocol.nowIsoUtc();
-                        break;
-                    }
-                }
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "updateSipStatus");
-                postBody.addProperty("fundName", fundName);
-                postBody.addProperty("targetMonth", targetMonth);
-                postBody.addProperty("status", status);
-                return postBody.toString();
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.updateSipStatus(fundName, targetMonth, status));
     }
 
     public void updateSip(SipItem updatedSip, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (updatedSip == null || updatedSip.fundName == null || updatedSip.fundName.trim().isEmpty()) {
-                    return "SIP fund name is required";
-                }
-                if (currentDb == null || currentDb.sips == null) {
-                    return "No SIPs found in database";
-                }
-                boolean found = false;
-                for (SipItem s : currentDb.sips) {
-                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(updatedSip.fundName.trim())) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    return "SIP for '" + updatedSip.fundName + "' does not exist";
-                }
-                if (updatedSip.currentSip < 0 || updatedSip.nextSip < 0) {
-                    return "SIP amount cannot be negative";
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                String nowIso = SyncProtocol.nowIsoUtc();
-                for (SipItem s : currentDb.sips) {
-                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(updatedSip.fundName.trim())) {
-                        s.currentSip = updatedSip.currentSip;
-                        s.currentMonth = updatedSip.currentMonth;
-                        s.currentStatus = updatedSip.currentStatus;
-                        s.nextSip = updatedSip.nextSip;
-                        s.nextMonth = updatedSip.nextMonth;
-                        s.nextStatus = updatedSip.nextStatus;
-                        s.bankAccount = updatedSip.bankAccount;
-                        s.platform = updatedSip.platform;
-                        s.syncUpdatedAt = nowIso;
-                        break;
-                    }
-                }
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "updateSip");
-
-                JsonObject sipObj = new JsonObject();
-                sipObj.addProperty("fundName", updatedSip.fundName);
-                sipObj.addProperty("currentSip", updatedSip.currentSip);
-                sipObj.addProperty("currentMonth", updatedSip.currentMonth);
-                sipObj.addProperty("currentStatus", updatedSip.currentStatus);
-                sipObj.addProperty("nextSip", updatedSip.nextSip);
-                sipObj.addProperty("nextMonth", updatedSip.nextMonth);
-                sipObj.addProperty("nextStatus", updatedSip.nextStatus);
-                sipObj.addProperty("bankAccount", updatedSip.bankAccount);
-                sipObj.addProperty("platform", updatedSip.platform);
-                postBody.add("sip", sipObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.updateSip(updatedSip));
     }
 
     public void addSip(SipItem newSip, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (newSip == null || newSip.fundName == null || newSip.fundName.trim().isEmpty()) {
-                    return "SIP fund name is required";
-                }
-                if (currentDb != null && currentDb.sips != null) {
-                    for (SipItem s : currentDb.sips) {
-                        if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(newSip.fundName.trim())) {
-                            return "A SIP for fund '" + newSip.fundName + "' already exists";
-                        }
-                    }
-                }
-                if (newSip.currentSip < 0) {
-                    return "SIP amount cannot be negative";
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                if (newSip.syncId == null || newSip.syncId.trim().isEmpty()) {
-                    newSip.syncId = SyncProtocol.newSyncId();
-                }
-                newSip.syncUpdatedAt = SyncProtocol.nowIsoUtc();
-                if (currentDb.sips == null) {
-                    currentDb.sips = new java.util.ArrayList<>();
-                }
-                currentDb.sips.add(newSip);
-
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "addSip");
-
-                JsonObject sipObj = new JsonObject();
-                sipObj.addProperty("fundName", newSip.fundName);
-                sipObj.addProperty("role", newSip.role);
-                sipObj.addProperty("currentSip", newSip.currentSip);
-                sipObj.addProperty("currentMonth", newSip.currentMonth);
-                sipObj.addProperty("currentStatus", newSip.currentStatus);
-                sipObj.addProperty("nextSip", newSip.nextSip);
-                sipObj.addProperty("nextMonth", newSip.nextMonth);
-                sipObj.addProperty("nextStatus", newSip.nextStatus);
-                sipObj.addProperty("bankAccount", newSip.bankAccount);
-                sipObj.addProperty("platform", newSip.platform);
-                sipObj.addProperty("syncId", newSip.syncId);
-                sipObj.addProperty("syncUpdatedAt", newSip.syncUpdatedAt);
-                postBody.add("sip", sipObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.addSip(newSip));
     }
 
     public void deleteSip(String fundName, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (fundName == null || fundName.trim().isEmpty()) {
-                    return "SIP fund name is required";
-                }
-                if (currentDb == null || currentDb.sips == null) {
-                    return "No SIPs found in database";
-                }
-                boolean found = false;
-                for (SipItem s : currentDb.sips) {
-                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(fundName.trim())) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    return "SIP for '" + fundName + "' does not exist or was already deleted";
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                java.util.Iterator<SipItem> it = currentDb.sips.iterator();
-                while (it.hasNext()) {
-                    SipItem s = it.next();
-                    if (s != null && s.fundName != null && s.fundName.trim().equalsIgnoreCase(fundName.trim())) {
-                        it.remove();
-                        break;
-                    }
-                }
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "deleteSip");
-                postBody.addProperty("fundName", fundName);
-                return postBody.toString();
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.deleteSip(fundName));
     }
 
     private void applyMfTxEffectToHoldings(FinanceDatabase currentDb, MutualFundTransaction mfTx, boolean reverse) {
@@ -1360,478 +1175,39 @@ public class FinanceRepository {
     }
 
     public void updatePolicy(InsurancePolicy updatedPolicy, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (updatedPolicy == null || updatedPolicy.policyNumber == null || updatedPolicy.policyNumber.trim().isEmpty()) {
-                    return "Policy number is required";
-                }
-                if (currentDb == null || currentDb.insurance == null) {
-                    return "No policies found in database";
-                }
-                boolean found = false;
-                for (InsurancePolicy p : currentDb.insurance) {
-                    if (p != null && p.policyNumber != null && p.policyNumber.equalsIgnoreCase(updatedPolicy.policyNumber.trim())) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    return "Policy '" + updatedPolicy.policyNumber + "' does not exist in database";
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                String nowIso = SyncProtocol.nowIsoUtc();
-                for (InsurancePolicy p : currentDb.insurance) {
-                    if (p != null && p.policyNumber != null && p.policyNumber.equalsIgnoreCase(updatedPolicy.policyNumber.trim())) {
-                        p.lastPaid = updatedPolicy.lastPaid;
-                        p.dueDate = updatedPolicy.dueDate;
-                        if (updatedPolicy.installmentsRemaining != null
-                                && "0".equals(updatedPolicy.installmentsRemaining.trim())) {
-                            p.installmentsRemaining = "0";
-                        } else if (p.installmentsRemaining != null && !p.installmentsRemaining.trim().isEmpty()) {
-                            try {
-                                int cur = Integer.parseInt(p.installmentsRemaining.trim());
-                                if (cur > 0) p.installmentsRemaining = String.valueOf(cur - 1);
-                            } catch (Exception ignored) {}
-                        }
-                        p.syncUpdatedAt = nowIso;
-                        break;
-                    }
-                }
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "updatePolicy");
-
-                JsonObject policyObj = new JsonObject();
-                policyObj.addProperty("policyNumber", updatedPolicy.policyNumber);
-                policyObj.addProperty("lastPaid", updatedPolicy.lastPaid);
-                policyObj.addProperty("dueDate", updatedPolicy.dueDate);
-                if (updatedPolicy.installmentsRemaining != null
-                        && "0".equals(updatedPolicy.installmentsRemaining.trim())) {
-                    policyObj.addProperty("installmentsRemaining", "0");
-                }
-
-                postBody.add("policy", policyObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.updatePolicy(updatedPolicy));
     }
 
     public void addPolicy(InsurancePolicy newPolicy, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (newPolicy == null || newPolicy.policyNumber == null || newPolicy.policyNumber.trim().isEmpty()) {
-                    return "Policy number is required";
-                }
-                if (currentDb != null && currentDb.insurance != null) {
-                    for (InsurancePolicy p : currentDb.insurance) {
-                        if (p != null && p.policyNumber != null && p.policyNumber.equalsIgnoreCase(newPolicy.policyNumber.trim())) {
-                            return "A policy with number '" + newPolicy.policyNumber + "' already exists";
-                        }
-                    }
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                if (newPolicy.syncId == null || newPolicy.syncId.trim().isEmpty()) {
-                    newPolicy.syncId = SyncProtocol.newSyncId();
-                }
-                newPolicy.syncUpdatedAt = SyncProtocol.nowIsoUtc();
-                if (currentDb.insurance == null) {
-                    currentDb.insurance = new java.util.ArrayList<>();
-                }
-                currentDb.insurance.add(newPolicy);
-
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "addPolicy");
-
-                JsonObject policyObj = new JsonObject();
-                policyObj.addProperty("policyNumber", newPolicy.policyNumber);
-                policyObj.addProperty("birthDate", newPolicy.birthDate != null ? newPolicy.birthDate : "05/05/2000");
-                policyObj.addProperty("premiumAmount", newPolicy.premiumAmount);
-                policyObj.addProperty("lastPaid", newPolicy.lastPaid);
-                policyObj.addProperty("dueDate", newPolicy.dueDate);
-                policyObj.addProperty("lastDate", newPolicy.lastDate != null ? newPolicy.lastDate : "");
-                policyObj.addProperty("installmentsRemaining", newPolicy.installmentsRemaining != null ? newPolicy.installmentsRemaining : "");
-                policyObj.addProperty("subCategory", newPolicy.subCategory != null ? newPolicy.subCategory : "LIC Policies");
-                policyObj.addProperty("category", newPolicy.category != null ? newPolicy.category : "Savings");
-                policyObj.addProperty("id", newPolicy.id != null ? newPolicy.id : "");
-                policyObj.addProperty("password", newPolicy.password != null ? newPolicy.password : "");
-                policyObj.addProperty("sumAssured", newPolicy.sumAssured);
-                policyObj.addProperty("notes", newPolicy.notes != null ? newPolicy.notes : "");
-                policyObj.addProperty("syncId", newPolicy.syncId);
-                policyObj.addProperty("syncUpdatedAt", newPolicy.syncUpdatedAt);
-
-                postBody.add("policy", policyObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.addPolicy(newPolicy));
     }
 
     public void addCreditCard(CreditCard newCard, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (newCard == null || newCard.cardName == null || newCard.cardName.trim().isEmpty()) {
-                    return "Credit card name is required";
-                }
-                if (currentDb != null && currentDb.creditCards != null) {
-                    for (CreditCard c : currentDb.creditCards) {
-                        if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(newCard.cardName.trim())) {
-                            return "A credit card named '" + newCard.cardName + "' already exists";
-                        }
-                    }
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                if (newCard.syncId == null || newCard.syncId.trim().isEmpty()) {
-                    newCard.syncId = SyncProtocol.newSyncId();
-                }
-                newCard.syncUpdatedAt = SyncProtocol.nowIsoUtc();
-                newCard.status = newCard.billedAmount > 0.01 ? "Unpaid" : "Paid";
-                if (currentDb.creditCards == null) {
-                    currentDb.creditCards = new java.util.ArrayList<>();
-                }
-                currentDb.creditCards.add(newCard);
-
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "addCreditCard");
-
-                JsonObject cardObj = new JsonObject();
-                cardObj.addProperty("cardName", newCard.cardName);
-                cardObj.addProperty("dueDate", newCard.dueDate);
-                cardObj.addProperty("billedAmount", newCard.billedAmount);
-                cardObj.addProperty("syncId", newCard.syncId);
-                cardObj.addProperty("syncUpdatedAt", newCard.syncUpdatedAt);
-
-                postBody.add("card", cardObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.addCreditCard(newCard));
     }
 
     public void updateCreditCard(CreditCard updatedCard, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (updatedCard == null || updatedCard.cardName == null || updatedCard.cardName.trim().isEmpty()) {
-                    return "Credit card name is required";
-                }
-                if (currentDb == null || currentDb.creditCards == null) {
-                    return "No credit cards found in database";
-                }
-                boolean found = false;
-                for (CreditCard c : currentDb.creditCards) {
-                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(updatedCard.cardName.trim())) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    return "Credit card '" + updatedCard.cardName + "' does not exist in database";
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                String nowIso = SyncProtocol.nowIsoUtc();
-                for (CreditCard c : currentDb.creditCards) {
-                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(updatedCard.cardName.trim())) {
-                        c.dueDate = updatedCard.dueDate;
-                        c.billedAmount = updatedCard.billedAmount;
-                        c.status = updatedCard.billedAmount > 0.01 ? "Unpaid" : "Paid";
-                        c.syncUpdatedAt = nowIso;
-                        break;
-                    }
-                }
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "updateCreditCard");
-
-                JsonObject cardObj = new JsonObject();
-                cardObj.addProperty("cardName", updatedCard.cardName);
-                cardObj.addProperty("dueDate", updatedCard.dueDate);
-                cardObj.addProperty("billedAmount", updatedCard.billedAmount);
-
-                postBody.add("card", cardObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.updateCreditCard(updatedCard));
     }
 
     public void markCreditCardBillGenerated(CreditCard card, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            private double unbilledToBill = 0.0;
-
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (card == null || card.cardName == null || card.cardName.trim().isEmpty()) {
-                    return "Credit card name is required";
-                }
-                if (currentDb == null || currentDb.creditCards == null) {
-                    return "No credit cards found in database";
-                }
-                CreditCard found = null;
-                for (CreditCard c : currentDb.creditCards) {
-                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(card.cardName.trim())) {
-                        found = c;
-                        break;
-                    }
-                }
-                if (found == null) {
-                    return "Credit card '" + card.cardName + "' does not exist in database";
-                }
-                if (found.unbilledAmount <= 0) {
-                    return "Credit card '" + card.cardName + "' has no unbilled amount (current unbilled: 0)";
-                }
-                unbilledToBill = found.unbilledAmount;
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                String nowIso = SyncProtocol.nowIsoUtc();
-                for (CreditCard c : currentDb.creditCards) {
-                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(card.cardName.trim())) {
-                        c.billedAmount += unbilledToBill;
-                        c.unbilledAmount = 0.0;
-                        c.status = c.billedAmount > 0.01 ? "Unpaid" : "Paid";
-                        c.syncUpdatedAt = nowIso;
-                        break;
-                    }
-                }
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "markCreditCardBillGenerated");
-
-                JsonObject cardObj = new JsonObject();
-                cardObj.addProperty("cardName", card.cardName);
-                cardObj.addProperty("unbilledAmount", unbilledToBill);
-                postBody.add("card", cardObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.markCreditCardBillGenerated(card));
     }
 
     public void markCreditCardPaid(CreditCard cardToPay, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (cardToPay == null || cardToPay.cardName == null || cardToPay.cardName.trim().isEmpty()) {
-                    return "Credit card name is required";
-                }
-                if (currentDb == null || currentDb.creditCards == null) {
-                    return "No credit cards found in database";
-                }
-                CreditCard found = null;
-                for (CreditCard c : currentDb.creditCards) {
-                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(cardToPay.cardName.trim())) {
-                        found = c;
-                        break;
-                    }
-                }
-                if (found == null) {
-                    return "Credit card '" + cardToPay.cardName + "' does not exist in database";
-                }
-                if (found.billedAmount <= 0) {
-                    return "Credit card '" + cardToPay.cardName + "' is already paid (billed amount is 0)";
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                String todayStr = new SimpleDateFormat("dd/MM/yyyy", Locale.US).format(new Date());
-                String nowIso = SyncProtocol.nowIsoUtc();
-                for (CreditCard c : currentDb.creditCards) {
-                    if (c != null && c.cardName != null && c.cardName.trim().equalsIgnoreCase(cardToPay.cardName.trim())) {
-                        c.billedAmount = 0.0;
-                        c.status = "Paid";
-                        c.lastPaid = todayStr;
-                        if (c.dueDate != null && !c.dueDate.trim().isEmpty()) {
-                            java.time.LocalDate parsedDue = com.samiy.financemanager.core.FinanceCoreMath.parseFlexibleDate(c.dueDate);
-                            if (parsedDue != null) {
-                                c.dueDate = parsedDue.plusMonths(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US));
-                            }
-                        }
-                        c.syncUpdatedAt = nowIso;
-                        break;
-                    }
-                }
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "markCreditCardPaid");
-
-                JsonObject cardObj = new JsonObject();
-                cardObj.addProperty("cardName", cardToPay.cardName);
-                postBody.add("card", cardObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.markCreditCardPaid(cardToPay));
     }
 
     public void addGoal(GoalItem newGoal, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (newGoal == null || newGoal.name == null || newGoal.name.trim().isEmpty()) {
-                    return "Goal name is required";
-                }
-                if (currentDb != null && currentDb.goals != null) {
-                    for (GoalItem existing : currentDb.goals) {
-                        if (existing != null && existing.name != null && existing.name.trim().equalsIgnoreCase(newGoal.name.trim())) {
-                            return "A goal named '" + newGoal.name + "' already exists";
-                        }
-                    }
-                    String allocError = CalculationEngine.validateGoalAllocations(newGoal, currentDb.goals);
-                    if (allocError != null) {
-                        return allocError;
-                    }
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                if (newGoal.syncId == null || newGoal.syncId.trim().isEmpty()) {
-                    newGoal.syncId = SyncProtocol.newSyncId();
-                }
-                newGoal.syncUpdatedAt = SyncProtocol.nowIsoUtc();
-                if (currentDb.goals == null) {
-                    currentDb.goals = new java.util.ArrayList<>();
-                }
-                currentDb.goals.add(newGoal);
-
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "addGoal");
-
-                JsonObject goalObj = new JsonObject();
-                goalObj.addProperty("name", newGoal.name);
-                goalObj.addProperty("targetAmount", newGoal.targetAmount);
-                goalObj.addProperty("currentAmount", newGoal.currentAmount);
-                goalObj.addProperty("contributionJson", newGoal.contributionJson != null ? newGoal.contributionJson : "{}");
-                goalObj.addProperty("syncId", newGoal.syncId);
-                goalObj.addProperty("syncUpdatedAt", newGoal.syncUpdatedAt);
-
-                postBody.add("goal", goalObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.addGoal(newGoal));
     }
 
     public void updateGoal(String oldGoalName, GoalItem updatedGoal, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (updatedGoal == null || updatedGoal.name == null || updatedGoal.name.trim().isEmpty()) {
-                    return "Goal name is required";
-                }
-                if (oldGoalName == null || oldGoalName.trim().isEmpty()) {
-                    return "Original goal name is required";
-                }
-                if (currentDb == null || currentDb.goals == null) {
-                    return "No goals found in database";
-                }
-                boolean foundOld = false;
-                java.util.List<GoalItem> otherGoals = new java.util.ArrayList<>();
-                for (GoalItem existing : currentDb.goals) {
-                    if (existing != null && existing.name != null) {
-                        if (existing.name.trim().equalsIgnoreCase(oldGoalName.trim())) {
-                            foundOld = true;
-                        } else {
-                            otherGoals.add(existing);
-                            if (existing.name.trim().equalsIgnoreCase(updatedGoal.name.trim())) {
-                                return "A goal named '" + updatedGoal.name + "' already exists";
-                            }
-                        }
-                    }
-                }
-                if (!foundOld) {
-                    return "Goal '" + oldGoalName + "' does not exist in database";
-                }
-                String allocError = CalculationEngine.validateGoalAllocations(updatedGoal, otherGoals);
-                if (allocError != null) {
-                    return allocError;
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                String nowIso = SyncProtocol.nowIsoUtc();
-                for (GoalItem existing : currentDb.goals) {
-                    if (existing != null && existing.name != null && existing.name.trim().equalsIgnoreCase(oldGoalName.trim())) {
-                        existing.name = updatedGoal.name;
-                        existing.targetAmount = updatedGoal.targetAmount;
-                        existing.currentAmount = updatedGoal.currentAmount;
-                        existing.contributionJson = updatedGoal.contributionJson != null ? updatedGoal.contributionJson : "{}";
-                        existing.syncUpdatedAt = nowIso;
-                        break;
-                    }
-                }
-
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "updateGoal");
-                postBody.addProperty("oldName", oldGoalName);
-
-                JsonObject goalObj = new JsonObject();
-                goalObj.addProperty("name", updatedGoal.name);
-                goalObj.addProperty("targetAmount", updatedGoal.targetAmount);
-                goalObj.addProperty("currentAmount", updatedGoal.currentAmount);
-                goalObj.addProperty("contributionJson", updatedGoal.contributionJson != null ? updatedGoal.contributionJson : "{}");
-
-                postBody.add("goal", goalObj);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.updateGoal(oldGoalName, updatedGoal));
     }
 
     public void deleteGoal(String goalName, DataCallback callback) {
-        stageLocalRawMutation(callback, new LocalRawActionBuilder() {
-            @Override
-            public String validate(FinanceDatabase currentDb) {
-                if (goalName == null || goalName.trim().isEmpty()) {
-                    return "Goal name is required";
-                }
-                if (currentDb == null || currentDb.goals == null) {
-                    return "No goals found in database";
-                }
-                boolean found = false;
-                for (GoalItem g : currentDb.goals) {
-                    if (g != null && g.name != null && g.name.trim().equalsIgnoreCase(goalName.trim())) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    return "Goal '" + goalName + "' does not exist or was already deleted";
-                }
-                return null;
-            }
-
-            @Override
-            public String buildActionJsonAndApplyOptimistic(FinanceDatabase currentDb) {
-                java.util.Iterator<GoalItem> it = currentDb.goals.iterator();
-                while (it.hasNext()) {
-                    GoalItem g = it.next();
-                    if (g != null && g.name != null && g.name.trim().equalsIgnoreCase(goalName.trim())) {
-                        it.remove();
-                        break;
-                    }
-                }
-                JsonObject postBody = new JsonObject();
-                postBody.addProperty("action", "deleteGoal");
-                postBody.addProperty("name", goalName);
-                return gson.toJson(postBody);
-            }
-        });
+        stageLocalRawMutation(callback, PlanningRepositoryDelegate.deleteGoal(goalName));
     }
 
     private void checkJsonResponseForError(String jsonStr) throws Exception {

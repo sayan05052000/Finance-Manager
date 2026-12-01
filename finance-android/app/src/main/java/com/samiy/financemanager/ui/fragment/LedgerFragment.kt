@@ -15,6 +15,7 @@ import android.widget.Spinner
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -29,9 +30,13 @@ import com.samiy.financemanager.ui.adapter.TransactionsAdapter
 import com.samiy.financemanager.ui.dialog.AddTransactionBottomSheet
 import com.samiy.financemanager.ui.dialog.FinMngrDialog
 import com.samiy.financemanager.ui.dialog.TransactionDetailsBottomSheet
+import com.samiy.financemanager.ui.viewmodel.LedgerFilterState
+import com.samiy.financemanager.ui.viewmodel.LedgerUiState
+import com.samiy.financemanager.ui.viewmodel.LedgerViewModel
 import com.samiy.financemanager.util.FinMngrToast
 import com.samiy.financemanager.util.KeyboardHelper
 import com.samiy.financemanager.util.SearchablePickerHelper
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.io.BufferedWriter
 import java.io.File
@@ -42,11 +47,13 @@ import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
 
+@AndroidEntryPoint
 class LedgerFragment : Fragment() {
 
     private var _binding: FragmentLedgerBinding? = null
     private val binding get() = _binding!!
 
+    private lateinit var viewModel: LedgerViewModel
     private lateinit var adapter: TransactionsAdapter
     private var searchQuery = ""
     private val searchDebounceHandler = Handler(Looper.getMainLooper())
@@ -102,6 +109,7 @@ class LedgerFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        viewModel = ViewModelProvider(this)[LedgerViewModel::class.java]
 
         binding.rvLedger.layoutManager = LinearLayoutManager(context)
         adapter = TransactionsAdapter().apply {
@@ -179,9 +187,18 @@ class LedgerFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                FinanceRepository.getInstance(requireContext()).databaseFlow.collect {
-                    if (isAdded && _binding != null) {
-                        populateUI()
+                launch {
+                    viewModel.databaseFlow.collect {
+                        if (isAdded && _binding != null) {
+                            populateUI()
+                        }
+                    }
+                }
+                launch {
+                    viewModel.ledgerUiState.collect { uiState ->
+                        if (isAdded && _binding != null) {
+                            renderLedgerState(uiState)
+                        }
                     }
                 }
             }
@@ -472,74 +489,49 @@ class LedgerFragment : Fragment() {
         applyFilters()
     }
 
-    private fun applyFilters() {
-        val b = _binding ?: return
-        val ctx = context ?: return
+    private fun pushFiltersToViewModel() {
+        if (!::viewModel.isInitialized) return
+        val b = _binding
+        val selectedCycle = b?.spCycleFilter?.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedCycle
+        val selectedType = b?.spTypeFilter?.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedType
+        val selectedAccount = b?.spAccountFilter?.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedAccount
+        val selectedLoan = b?.spLoanFilter?.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedLoan
+        val selectedCategory = b?.spCategoryFilter?.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedCategory
+        val selectedYear = b?.spYearFilter?.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedYear
 
-        val selectedCycle = b.spCycleFilter.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedCycle
-        val selectedType = b.spTypeFilter.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedType
-        val selectedAccount = b.spAccountFilter.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedAccount
-        val selectedLoan = b.spLoanFilter.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedLoan
-        val selectedCategory = b.spCategoryFilter.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedCategory
-        val selectedYear = b.spYearFilter.selectedItem?.let { SearchablePickerHelper.extractKey(it) } ?: savedSelectedYear
-
-        val scrollState = b.rvLedger.layoutManager?.onSaveInstanceState()
-        val currentDb = FinanceRepository.getInstance(ctx).database
-        val cYear = currentDb?.currentCycle?.cycleYear ?: 2026
-        val cMonth = currentDb?.currentCycle?.cycleMonthNumber ?: 11
-
-        val filtered = ArrayList<Transaction>()
-        var totalDebit = 0.0
-        var totalCredit = 0.0
-
-        for (t in allTransactions) {
-            if ("All Cycles" != selectedCycle) {
-                if (selectedCycle.contains("Active")) {
-                    if (!t.isInCycle(cYear, cMonth)) continue
-                } else {
-                    if (!selectedCycle.equals(t.cycleLabel, ignoreCase = true)) continue
-                }
-            }
-            if ("All Types" != selectedType && !selectedType.equals(t.type, ignoreCase = true)) continue
-            if ("All Accounts" != selectedAccount && !selectedAccount.equals(t.account, ignoreCase = true)) continue
-            if ("All Loan Accounts" != selectedLoan && !selectedLoan.equals(t.loans, ignoreCase = true)) continue
-            if ("All Categories" != selectedCategory && !selectedCategory.equals(t.category, ignoreCase = true)) continue
-            if ("All Years" != selectedYear && selectedYear != t.resolvedYear.toString()) continue
-            if (searchQuery.isNotEmpty() && !matchesSearchQuery(t, searchQuery)) continue
-
-            filtered.add(t)
-            val debitAmount = when {
-                t.debit != 0.0 -> t.debit
-                t.debitWithoutSign != 0.0 -> -t.debitWithoutSign
-                else -> 0.0
-            }
-            if (debitAmount < 0) {
-                totalDebit += abs(debitAmount)
-            } else if (debitAmount > 0 && t.isExpense) {
-                totalDebit -= debitAmount
-            }
-            totalCredit += t.credit
+        viewModel.updateFilterState {
+            LedgerFilterState(
+                cycle = selectedCycle,
+                type = selectedType,
+                account = selectedAccount,
+                loan = selectedLoan,
+                category = selectedCategory,
+                year = selectedYear,
+                searchQuery = searchQuery
+            )
         }
+    }
 
-        b.tvMatchingEntries.text = filtered.size.toString()
-        b.tvTotalDebit.text = "-${formatCurrency(totalDebit)}"
-        b.tvTotalCredit.text = "+${formatCurrency(totalCredit)}"
+    private fun renderLedgerState(uiState: LedgerUiState) {
+        val b = _binding ?: return
+        val scrollState = b.rvLedger.layoutManager?.onSaveInstanceState()
+        b.tvMatchingEntries.text = uiState.filteredTransactions.size.toString()
+        b.tvTotalDebit.text = "-${formatCurrency(uiState.totalDebit)}"
+        b.tvTotalCredit.text = "+${formatCurrency(uiState.totalCredit)}"
+        val netSign = if (uiState.netInflow >= 0) "+" else ""
+        b.tvNetInflow.text = "$netSign${formatCurrency(uiState.netInflow)}"
+        b.tvCycleBudgetRemainder.text = formatCurrency(uiState.cycleRemainder)
+        b.tvAccountLoanRemainder.text = formatCurrency(uiState.cycleRemainder)
 
-        val netInflow = totalCredit - totalDebit
-        val netSign = if (netInflow >= 0) "+" else ""
-        b.tvNetInflow.text = "$netSign${formatCurrency(netInflow)}"
-
-        val cycleRemainder = currentDb?.currentCycle?.remainder ?: 30209.72
-        b.tvCycleBudgetRemainder.text = formatCurrency(cycleRemainder)
-        b.tvAccountLoanRemainder.text = formatCurrency(cycleRemainder)
-
-        filtered.sortWith(Transaction.DATE_DESC_COMPARATOR)
-        lastFilteredTransactions = ArrayList(filtered)
-        adapter.setItems(filtered)
-
+        lastFilteredTransactions = ArrayList(uiState.filteredTransactions)
+        adapter.setItems(uiState.filteredTransactions)
         if (scrollState != null) {
             b.rvLedger.layoutManager?.onRestoreInstanceState(scrollState)
         }
+    }
+
+    private fun applyFilters() {
+        pushFiltersToViewModel()
     }
 
     private fun refreshData() {
@@ -635,24 +627,6 @@ class LedgerFragment : Fragment() {
             )
         }
     }
-
-    private fun matchesSearchQuery(t: Transaction?, query: String): Boolean {
-        if (t == null) return false
-        return containsIgnoreCase(t.subCategory, query) ||
-            containsIgnoreCase(t.description, query) ||
-            containsIgnoreCase(t.account, query) ||
-            containsIgnoreCase(t.loans, query) ||
-            containsIgnoreCase(t.taggedCreditCard, query) ||
-            containsIgnoreCase(t.category, query) ||
-            containsIgnoreCase(t.type, query) ||
-            containsIgnoreCase(t.formattedDate, query) ||
-            t.credit.toString().contains(query) ||
-            t.debit.toString().contains(query) ||
-            t.debitWithoutSign.toString().contains(query)
-    }
-
-    private fun containsIgnoreCase(value: String?, lowerQuery: String): Boolean =
-        value != null && value.lowercase(Locale.ROOT).contains(lowerQuery)
 
     private fun exportFilteredToCsv() {
         val ctx = context ?: return
