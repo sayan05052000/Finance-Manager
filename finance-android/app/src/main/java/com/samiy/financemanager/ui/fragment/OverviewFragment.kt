@@ -102,10 +102,19 @@ class OverviewFragment : Fragment() {
         _binding = null
     }
 
+    fun scrollToTop() {
+        _binding?.scrollOverview?.smoothScrollTo(0, 0)
+    }
+
     fun populateUI() {
         val b = _binding ?: return
         val ctx = context ?: return
-        val db = FinanceRepository.getInstance(ctx).database ?: return
+        val db = FinanceRepository.getInstance(ctx).database
+        if (db == null) {
+            b.layoutOverviewSkeleton.visibility = View.VISIBLE
+            return
+        }
+        b.layoutOverviewSkeleton.visibility = View.GONE
 
         val netWorth = db.estimatedNetWorth
         val bankBalances = db.totalBankBalance

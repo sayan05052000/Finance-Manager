@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_tx"
+        android:enabled="true"
+        android:icon="@drawable/ic_nav_overview"
+        android:shortcutShortLabel="@string/shortcut_add_tx_short"
+        android:shortcutLongLabel="@string/shortcut_add_tx_long">
+        <intent
+            android:action="com.samiy.financemanager.ACTION_ADD_TX"
+            android:targetPackage="com.samiy.financemanager"
+            android:targetClass="com.samiy.financemanager.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="add_mf"
+        android:enabled="true"
+        android:icon="@drawable/ic_nav_holdings"
+        android:shortcutShortLabel="@string/shortcut_add_mf_short"
+        android:shortcutLongLabel="@string/shortcut_add_mf_long">
+        <intent
+            android:action="com.samiy.financemanager.ACTION_ADD_MF"
+            android:targetPackage="com.samiy.financemanager"
+            android:targetClass="com.samiy.financemanager.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_ledger"
+        android:enabled="true"
+        android:icon="@drawable/ic_nav_ledger"
+        android:shortcutShortLabel="@string/shortcut_ledger_short"
+        android:shortcutLongLabel="@string/shortcut_ledger_long">
+        <intent
+            android:action="com.samiy.financemanager.ACTION_OPEN_LEDGER"
+            android:targetPackage="com.samiy.financemanager"
+            android:targetClass="com.samiy.financemanager.MainActivity" />
+    </shortcut>
+</shortcuts>

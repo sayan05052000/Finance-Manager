@@ -162,4 +162,25 @@ class DesktopModelsTest {
         DesktopUiHelpers.selectOptionByKey(combo, "HDFC SAVINGS")
         assertEquals("HDFC SAVINGS", DesktopUiHelpers.optionKey(combo))
     }
+
+    @Test
+    fun `table sorter orders currency percentages and dates naturally instead of alphabetically`() {
+        assertTrue(DesktopUiHelpers.compareTableCells("₹9,000", "₹10,000") < 0)
+        assertTrue(DesktopUiHelpers.compareTableCells("-₹500", "+₹200") < 0)
+        assertTrue(DesktopUiHelpers.compareTableCells("9.2%", "12.5%") < 0)
+        assertTrue(DesktopUiHelpers.compareTableCells("06/11/2026", "01/12/2026") < 0)
+
+        val model = DesktopUiHelpers.readOnlyModel("Item", "Amount", "Date")
+        model.addRow(arrayOf("Small", "₹9,000", "01/12/2026"))
+        model.addRow(arrayOf("Large", "₹10,000", "06/11/2026"))
+        val table = DesktopUiHelpers.styledTable(model)
+        val sorter = table.rowSorter as javax.swing.table.TableRowSorter<*>
+        sorter.toggleSortOrder(1)
+        assertEquals("₹9,000", table.getValueAt(0, 1))
+        sorter.toggleSortOrder(1)
+        assertEquals("₹10,000", table.getValueAt(0, 1))
+
+        sorter.toggleSortOrder(2)
+        assertEquals("06/11/2026", table.getValueAt(0, 2))
+    }
 }

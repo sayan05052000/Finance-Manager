@@ -47,7 +47,7 @@ fun main() {
     }
 }
 
-class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
+class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val repo = DesktopRepository()
     private var db: DesktopDatabase = repo.loadCache()
@@ -335,6 +335,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
         val initialTab = DesktopSecurity.readLastTab().takeIf { navButtons.containsKey(it) } ?: "Overview"
         switchPage(initialTab)
         registerKeyboardShortcuts()
+        installContextMenus()
         refreshUi()
         triggerSync()
     }
@@ -364,6 +365,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
         }
 
         val ctrl = Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_K, ctrl), "commandPalette") { showCommandPalette() }
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_N, ctrl), "addTransaction") { showAddTransactionDialog() }
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F, ctrl), "focusLedgerSearch") {
             switchPage("Ledger")
@@ -376,6 +378,151 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0), "showShortcuts") { showShortcutsDialog() }
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "syncNowF5") { triggerSync(force = true) }
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_R, ctrl), "syncNowCtrlR") { triggerSync(force = true) }
+    }
+
+    private fun installContextMenus() {
+        fun copyItem(table: JTable, row: Int, col: Int): JMenuItem = JMenuItem("Copy Cell Value").apply {
+            addActionListener {
+                val copied = DesktopUiHelpers.copyTableCellToClipboard(table, row, col)
+                if (copied != null) lblStatus.text = "Copied: $copied"
+            }
+        }
+
+        DesktopUiHelpers.attachPopupMenu(ledgerTable) { row, col ->
+            val id = (ledgerModel.getValueAt(ledgerTable.convertRowIndexToModel(row), 0) as? Number)?.toLong() ?: return@attachPopupMenu null
+            val tx = db.transactions.firstOrNull { it.id == id } ?: return@attachPopupMenu null
+            JPopupMenu().apply {
+                add(JMenuItem("Inspect Transaction").apply { addActionListener { showTransactionDetails(tx) } })
+                add(JMenuItem("Edit Transaction").apply { addActionListener { showEditTransactionDialog(tx) } })
+                add(JMenuItem("Delete Transaction").apply { addActionListener { deleteSelectedTransaction() } })
+                addSeparator()
+                add(copyItem(ledgerTable, row, col))
+                add(JMenuItem("Export Filtered CSV (Ctrl+E)").apply { addActionListener { exportLedgerCsv() } })
+            }
+        }
+
+        DesktopUiHelpers.attachPopupMenu(cardsTable) { row, col ->
+            JPopupMenu().apply {
+                add(JMenuItem("Edit Credit Card").apply { addActionListener { showEditCreditCardDialog() } })
+                add(JMenuItem("Mark Bill Generated").apply { addActionListener { markSelectedCardBillGenerated() } })
+                add(JMenuItem("Mark Bill Paid").apply { addActionListener { markSelectedCardPaid() } })
+                addSeparator()
+                add(copyItem(cardsTable, row, col))
+            }
+        }
+
+        DesktopUiHelpers.attachPopupMenu(holdingsTable) { row, col ->
+            val mRow = holdingsTable.convertRowIndexToModel(row)
+            val scheme = holdingsModel.getValueAt(mRow, 0).toString()
+            val subCat = holdingsModel.getValueAt(mRow, 3).toString().ifBlank {
+                holdingsModel.getValueAt(mRow, 2).toString()
+            }
+            JPopupMenu().apply {
+                add(JMenuItem("Inspect Holding Transactions").apply { addActionListener { showHoldingTransactionsDialog(scheme, subCat) } })
+                add(JMenuItem("+ Add MF Transaction").apply { addActionListener { showAddMfTransactionDialog() } })
+                addSeparator()
+                add(copyItem(holdingsTable, row, col))
+            }
+        }
+
+        DesktopUiHelpers.attachPopupMenu(sipsTable) { row, col ->
+            JPopupMenu().apply {
+                add(JMenuItem("Edit SIP").apply { addActionListener { showEditSipDialog() } })
+                add(JMenuItem("Toggle Current Month Status").apply { addActionListener { toggleSelectedSipStatus("current") } })
+                add(JMenuItem("Toggle Next Month Status").apply { addActionListener { toggleSelectedSipStatus("next") } })
+                add(JMenuItem("Delete SIP").apply { addActionListener { deleteSelectedSip() } })
+                addSeparator()
+                add(copyItem(sipsTable, row, col))
+            }
+        }
+
+        DesktopUiHelpers.attachPopupMenu(goalsTable) { row, col ->
+            JPopupMenu().apply {
+                add(JMenuItem("Edit Goal").apply { addActionListener { showEditGoalDialog() } })
+                add(JMenuItem("Delete Goal").apply { addActionListener { deleteSelectedGoal() } })
+                addSeparator()
+                add(copyItem(goalsTable, row, col))
+            }
+        }
+
+        DesktopUiHelpers.attachPopupMenu(insuranceTable) { row, col ->
+            JPopupMenu().apply {
+                add(JMenuItem("Edit Policy").apply { addActionListener { showEditPolicyDialog(autoMarkPaid = false) } })
+                add(JMenuItem("Mark Premium Paid (+1 Yr)").apply { addActionListener { showEditPolicyDialog(autoMarkPaid = true) } })
+                addSeparator()
+                add(copyItem(insuranceTable, row, col))
+            }
+        }
+    }
+
+    private fun showCommandPalette() {
+        val commands = mutableListOf(
+            PaletteCommand("Go to Overview", "Switch to net worth & reminders summary tab", "TAB") { switchPage("Overview") },
+            PaletteCommand("Go to Ledger", "Switch to searchable transaction ledger", "TAB") { switchPage("Ledger") },
+            PaletteCommand("Go to Cycle & Budget", "Switch to 6th-to-5th cycle charts & tracker", "TAB") { switchPage("Cycle & Budget") },
+            PaletteCommand("Go to Accounts & Cards", "Switch to bank balances, loans & credit cards", "TAB") { switchPage("Accounts & Cards") },
+            PaletteCommand("Go to Holdings & SIPs", "Switch to Mutual Fund holdings & SIP tracker", "TAB") { switchPage("Holdings & SIPs") },
+            PaletteCommand("Go to Goals & Insurance", "Switch to financial goals & insurance policies", "TAB") { switchPage("Goals & Insurance") },
+            PaletteCommand("Add New Transaction", "Log a new bank, loan, or credit card transaction", "Ctrl + N") { showAddTransactionDialog() },
+            PaletteCommand("Add Mutual Fund Transaction", "Record a Mutual Fund buy or redeem entry", "MF") { showAddMfTransactionDialog() },
+            PaletteCommand("Add Credit Card", "Add a new credit card statement tracker", "CARD") { showAddCreditCardDialog() },
+            PaletteCommand("Add SIP Entry", "Create a new Mutual Fund SIP tracker item", "SIP") { showAddSipDialog() },
+            PaletteCommand("Add Financial Goal", "Create a goal linked to accounts or holdings", "GOAL") { showAddGoalDialog() },
+            PaletteCommand("Add Insurance Policy", "Add an LIC / health policy reminder", "POLICY") { showAddPolicyDialog() },
+            PaletteCommand("Search Ledger", "Jump to Ledger and focus search bar", "Ctrl + F") {
+                switchPage("Ledger")
+                txtSearch.requestFocusInWindow()
+                txtSearch.selectAll()
+            },
+            PaletteCommand("Export Filtered Ledger CSV", "Save current ledger view as CSV file", "Ctrl + E") { exportLedgerCsv() },
+            PaletteCommand("Sync Push & Pull Now", "Synchronize encrypted cache with Google Sheets", "F5") { triggerSync(force = true) },
+            PaletteCommand("Inspect Offline Queue", "View or discard pending offline mutations", "QUEUE") { showQueueInspectorDialog() },
+            PaletteCommand("Toggle Privacy Mode", "Hide or reveal monetary amounts across UI & charts", "Ctrl + H") { btnPrivacy.doClick() },
+            PaletteCommand("Toggle Dark / Light Theme", "Switch between Dark Slate and Light Pastel theme", "Ctrl + T") { btnThemeToggle.doClick() },
+            PaletteCommand("Keyboard & Mouse Shortcuts", "Open full shortcut reference table", "F1") { showShortcutsDialog() }
+        )
+
+        db.creditCards.forEach { card ->
+            if (card.cardName.isNotBlank()) {
+                commands.add(PaletteCommand("Card: ${card.cardName}", "Open Accounts & Cards • Due ${card.dueDate}", "CARD") {
+                    switchPage("Accounts & Cards")
+                    for (r in 0 until cardsModel.rowCount) {
+                        if (cardsModel.getValueAt(r, 0).toString().equals(card.cardName, ignoreCase = true)) {
+                            val vRow = cardsTable.convertRowIndexToView(r)
+                            if (vRow >= 0) cardsTable.setRowSelectionInterval(vRow, vRow)
+                            break
+                        }
+                    }
+                })
+            }
+        }
+
+        db.holdings.forEach { h ->
+            if (h.schemeName.isNotBlank()) {
+                commands.add(PaletteCommand("Fund: ${h.schemeName}", "${h.category} • ${h.subCategory.ifBlank { h.savingsType }}", "HOLDING") {
+                    switchPage("Holdings & SIPs")
+                    txtHoldingsSearch.text = h.schemeName
+                    populateHoldingsTable()
+                })
+            }
+        }
+
+        db.goals.forEach { g ->
+            if (g.name.isNotBlank()) {
+                commands.add(PaletteCommand("Goal: ${g.name}", "Open Goals & Insurance", "GOAL") {
+                    switchPage("Goals & Insurance")
+                    for (r in 0 until goalsModel.rowCount) {
+                        if (goalsModel.getValueAt(r, 0).toString().equals(g.name, ignoreCase = true)) {
+                            val vRow = goalsTable.convertRowIndexToView(r)
+                            if (vRow >= 0) goalsTable.setRowSelectionInterval(vRow, vRow)
+                            break
+                        }
+                    }
+                })
+            }
+        }
+
+        DesktopCommandPalette.show(this, commands)
     }
 
     private fun loadAppIcon(): Image? = try {
@@ -399,7 +546,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
             font = Font("Segoe UI", Font.BOLD, 18)
             foreground = ThemeColors.TEAL
         }
-        val ver = JLabel("v3.8").apply {
+        val ver = JLabel("v3.9").apply {
             font = Font("Segoe UI", Font.PLAIN, 11)
             foreground = ThemeColors.TEXT_SECONDARY
         }
@@ -516,6 +663,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
 
     private fun showShortcutsDialog() {
         val shortcuts = arrayOf(
+            arrayOf("Ctrl + K", "Open Quick Command Palette (jump tabs, cards, holdings, actions)"),
             arrayOf("Ctrl + N", "Add new Transaction"),
             arrayOf("Ctrl + F", "Jump to Ledger & focus Search"),
             arrayOf("Ctrl + E", "Export filtered Ledger CSV"),
@@ -523,7 +671,8 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
             arrayOf("Ctrl + T", "Toggle Dark / Light Pastel Theme"),
             arrayOf("F5 / Ctrl + R", "Sync Push & Pull with Google Sheets"),
             arrayOf("F1", "Open this Keyboard Shortcuts reference"),
-            arrayOf("Double-Click Row", "Inspect/Edit Transaction, Card, SIP, Goal, Holding, or Policy")
+            arrayOf("Double-Click Row", "Inspect/Edit Transaction, Card, SIP, Goal, Holding, or Policy"),
+            arrayOf("Right-Click Row", "Open Context Menu (Edit, Mark Paid, Copy Cell, Delete)")
         )
         val table = JTable(shortcuts, arrayOf("Shortcut", "Action")).apply {
             isEnabled = false
@@ -563,7 +712,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
             EmptyBorder(6, 20, 8, 20)
         )
         lblStatus.foreground = ThemeColors.TEXT_SECONDARY
-        val cacheLbl = JLabel("Encrypted Cache: ~/.financemanager/cache.enc  •  Ctrl+N Add | Ctrl+F Search | Ctrl+H Privacy | F1 Shortcuts | F5 Sync").apply {
+        val cacheLbl = JLabel("Encrypted Cache: ~/.financemanager/cache.enc  •  Ctrl+K Palette | Ctrl+N Add | Ctrl+F Search | Ctrl+H Privacy | F1 Shortcuts | F5 Sync").apply {
             foreground = ThemeColors.TEXT_SECONDARY
         }
         panel.add(lblStatus, BorderLayout.WEST)

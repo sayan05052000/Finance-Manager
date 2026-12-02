@@ -4,10 +4,13 @@ import com.formdev.flatlaf.FlatDarkLaf
 import com.formdev.flatlaf.FlatLightLaf
 import com.samiy.financemanager.core.FinanceCoreMath
 import java.awt.*
+import java.awt.datatransfer.StringSelection
 import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
 import java.awt.event.KeyAdapter
 import java.awt.event.KeyEvent
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.*
@@ -18,6 +21,7 @@ import javax.swing.event.PopupMenuEvent
 import javax.swing.event.PopupMenuListener
 import javax.swing.table.DefaultTableCellRenderer
 import javax.swing.table.DefaultTableModel
+import javax.swing.table.TableRowSorter
 
 /** Represents a selectable item preserving a clean storage key while displaying rich contextual text. */
 data class SelectOption(val key: String, val label: String) {
@@ -187,8 +191,8 @@ object DesktopUiHelpers {
         t.rowHeight = 28
         t.showHorizontalLines = true
         t.showVerticalLines = false
-        t.autoCreateRowSorter = true
         t.autoResizeMode = JTable.AUTO_RESIZE_OFF
+        t.rowSorter = createSmartSorter(model)
         t.font = Font("Segoe UI", Font.PLAIN, 12)
         t.tableHeader.font = Font("Segoe UI", Font.BOLD, 12)
 
@@ -232,6 +236,63 @@ object DesktopUiHelpers {
             t.columnModel.getColumn(c).cellRenderer = alignedRenderer
         }
         return t
+    }
+
+    /**
+     * Builds a TableRowSorter that compares dd/MM/yyyy dates chronologically and ₹/% numbers numerically
+     * instead of falling back to lexicographic string ordering.
+     */
+    fun createSmartSorter(model: DefaultTableModel): TableRowSorter<DefaultTableModel> {
+        val sorter = TableRowSorter(model)
+        val smartComparator = Comparator<Any?> { a, b -> compareTableCells(a, b) }
+        for (c in 0 until model.columnCount) {
+            sorter.setComparator(c, smartComparator)
+        }
+        return sorter
+    }
+
+    fun compareTableCells(a: Any?, b: Any?): Int {
+        val sa = a?.toString()?.trim().orEmpty()
+        val sb = b?.toString()?.trim().orEmpty()
+        val da = FinanceCoreMath.parseSortableDateEpoch(sa)
+        val dbVal = FinanceCoreMath.parseSortableDateEpoch(sb)
+        if (da != null && dbVal != null) return da.compareTo(dbVal)
+        val na = FinanceCoreMath.parseSortableNumber(sa)
+        val nb = FinanceCoreMath.parseSortableNumber(sb)
+        if (na != null && nb != null) return na.compareTo(nb)
+        return sa.compareTo(sb, ignoreCase = true)
+    }
+
+    fun attachPopupMenu(
+        table: JTable,
+        menuBuilder: (viewRow: Int, viewCol: Int) -> JPopupMenu?
+    ) {
+        table.addMouseListener(object : MouseAdapter() {
+            private fun handlePopup(e: MouseEvent) {
+                if (!e.isPopupTrigger) return
+                val row = table.rowAtPoint(e.point)
+                val col = table.columnAtPoint(e.point)
+                if (row >= 0 && row < table.rowCount && !table.isRowSelected(row)) {
+                    table.setRowSelectionInterval(row, row)
+                }
+                if (row < 0) return
+                val menu = menuBuilder(row, col) ?: return
+                menu.show(e.component, e.x, e.y)
+            }
+
+            override fun mousePressed(e: MouseEvent) = handlePopup(e)
+            override fun mouseReleased(e: MouseEvent) = handlePopup(e)
+        })
+    }
+
+    fun copyTableCellToClipboard(table: JTable, viewRow: Int, viewCol: Int): String? {
+        if (viewRow < 0 || viewCol < 0 || viewRow >= table.rowCount || viewCol >= table.columnCount) return null
+        val value = table.getValueAt(viewRow, viewCol)?.toString()?.trim().orEmpty()
+        if (value.isEmpty()) return null
+        runCatching {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(value), null)
+        }
+        return value
     }
 
     fun autoFitColumns(table: JTable) {

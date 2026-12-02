@@ -199,4 +199,46 @@ class FinMngrUiRobolectricTest {
 
         ThemeManager.setPrivacyMode(themedContext, false)
     }
+
+    @Test
+    fun `budgetWidgetProvider respects privacy mode and masks rupee amounts`() {
+        val db = com.samiy.financemanager.data.model.FinanceDatabase().apply {
+            currentCycle.cycleName = "Nov 2026"
+            currentCycle.daysLeft = 10
+            currentCycle.remainder = 15000.0
+            currentCycle.canSpendPerDay = 1500.0
+        }
+
+        ThemeManager.setPrivacyMode(themedContext, false)
+        val unmaskedRoot = com.samiy.financemanager.widget.BudgetWidgetProvider.buildRemoteViews(themedContext, db)
+            .apply(themedContext, android.widget.FrameLayout(themedContext))
+        val tvUnmaskedRem = unmaskedRoot.findViewById<android.widget.TextView>(R.id.tvWidgetRemaining)
+        val tvUnmaskedDay = unmaskedRoot.findViewById<android.widget.TextView>(R.id.tvWidgetPerDay)
+        assertTrue(tvUnmaskedRem.text.toString().contains("15,000"))
+        assertTrue(tvUnmaskedDay.text.toString().contains("1,500"))
+
+        ThemeManager.setPrivacyMode(themedContext, true)
+        val maskedRoot = com.samiy.financemanager.widget.BudgetWidgetProvider.buildRemoteViews(themedContext, db)
+            .apply(themedContext, android.widget.FrameLayout(themedContext))
+        val tvMaskedRem = maskedRoot.findViewById<android.widget.TextView>(R.id.tvWidgetRemaining)
+        val tvMaskedDay = maskedRoot.findViewById<android.widget.TextView>(R.id.tvWidgetPerDay)
+        assertEquals(com.samiy.financemanager.core.FinanceCoreMath.MASKED_CURRENCY, tvMaskedRem.text.toString())
+        assertTrue(tvMaskedDay.text.toString().contains(com.samiy.financemanager.core.FinanceCoreMath.MASKED_CURRENCY))
+
+        ThemeManager.setPrivacyMode(themedContext, false)
+    }
+
+    @Test
+    fun `app shortcuts xml and dialog layouts inflate cleanly under AppTheme`() {
+        assertTrue(themedContext.resources.getXml(R.xml.shortcuts).next() >= 0)
+        assertEquals("com.samiy.financemanager.ACTION_ADD_TX", MainActivity.ACTION_ADD_TX)
+        assertEquals("com.samiy.financemanager.ACTION_ADD_MF", MainActivity.ACTION_ADD_MF)
+        assertEquals("com.samiy.financemanager.ACTION_OPEN_LEDGER", MainActivity.ACTION_OPEN_LEDGER)
+
+        val inflater = android.view.LayoutInflater.from(themedContext)
+        val goalBinding = com.samiy.financemanager.databinding.DialogAddGoalBinding.inflate(inflater)
+        assertNotNull(goalBinding.btnSubmitGoal)
+        val txBinding = com.samiy.financemanager.databinding.DialogAddTransactionBinding.inflate(inflater)
+        assertNotNull(txBinding.btnSubmitTransaction)
+    }
 }

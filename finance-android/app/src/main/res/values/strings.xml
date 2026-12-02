@@ -4,4 +4,10 @@
     <string name="title_activity_main">FinMngr</string>
     <string name="package_name">com.samiy.financemanager</string>
     <string name="custom_url_scheme">com.samiy.financemanager</string>
+    <string name="shortcut_add_tx_short">Add Tx</string>
+    <string name="shortcut_add_tx_long">Add Transaction</string>
+    <string name="shortcut_add_mf_short">Add MF</string>
+    <string name="shortcut_add_mf_long">Add MF Investment</string>
+    <string name="shortcut_ledger_short">Ledger</string>
+    <string name="shortcut_ledger_long">Open Ledger</string>
 </resources>

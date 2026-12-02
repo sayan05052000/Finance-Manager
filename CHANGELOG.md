@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v3.9] - 2026-12-02
+
+### Full Kotlin UI Migration, App Shortcuts, Undo Snackbar, Complete Tablet Layouts & Desktop Power UX (`v3.9` / `versionCode 28`)
+- **100% Kotlin UI & Widget Layer (`0` Java files in `ui/` and `widget/`)**:
+  - **Privacy-Aware Charts & Home Widget**: Converted `BudgetWidgetProvider`, `CycleChartView`, `CycleDailyExpenseChartView`, and `HoldingsGrowthChartView` to Kotlin; masked Y-axis currency ticks (`"₹ •••"`), scrubbers, and widget values via `ThemeManager.isPrivacyMode(context)` / `ThemeManager.formatInr(...)`, plus live widget refresh (`BudgetWidgetProvider.requestWidgetUpdate`) when toggling Privacy Mode.
+  - **Remaining 13 Dialogs Converted to Kotlin + ViewBinding**: Migrated `GoalContributionBottomSheet`, `SipTracerBottomSheet`, `AccountTransactionsBottomSheet`, `EditPolicyBottomSheet`, `ViewMfTransactionsBottomSheet`, `AddSipBottomSheet`, `EditSipBottomSheet`, `FinMngrDialog`, `CustomCalendarDialog`, `AddGoalBottomSheet`, `EditGoalBottomSheet`, `AddMutualFundTransactionBottomSheet`, and `AddTransactionBottomSheet` to Kotlin + ViewBinding; extracted shared `GoalAllocationFormController` to deduplicate linked account/MF allocation forms and added inline `EditText.error` validation + `HapticHelper` feedback.
+- **Android Navigation, First-Launch Skeletons & Undo UX (`finance-android`)**:
+  - **Static App Shortcuts (`res/xml/shortcuts.xml`)**: Added long-press launcher shortcuts (`+ Log Transaction`, `+ Add MF Trade`, `Open Ledger`) wired via `MainActivity.ACTION_ADD_TX` / `ACTION_ADD_MF` / `ACTION_OPEN_LEDGER` across cold launch, `onNewIntent`, and biometric unlock.
+  - **Smooth Cross-Fade Tabs, Re-Tap `scrollToTop()` & Overview Skeleton**: Added `FragmentTransaction.TRANSIT_FRAGMENT_FADE` transitions, `setOnItemReselectedListener` scrolling all 5 fragments back to top, and a `layoutOverviewSkeleton` loading card in `OverviewFragment` while initial data loads.
+  - **Swipe-Left Undo Snackbar (`LedgerFragment.kt`)**: Swipe-left delete stages an undo window with a 4-second `Snackbar` (`"UNDO"`) before committing the deletion.
+  - **Complete `res/layout-w600dp/` Tablet Support**: Added 2-column responsive tablet layouts for `fragment_cycle.xml`, `item_holdings_header.xml`, and `fragment_accounts.xml` alongside `fragment_overview.xml` and `fragment_ledger.xml`.
+- **Windows Desktop Power Features (`finance-windows` & `:finance-core`)**:
+  - **Smart Numeric & Chronological Table Sorting (`FinanceCoreMath`, `DesktopUiHelpers`)**: Added `parseSortableNumber` / `parseSortableDateEpoch` and custom `TableRowSorter` comparators so `₹`, `%`, signed numbers, and `dd/MM/yyyy` dates sort naturally instead of lexicographically.
+  - **Right-Click Context Menus (`Main.kt`, `DesktopUiHelpers`)**: Added `JPopupMenu` row actions (`Inspect`, `Edit`, `Delete`, `Mark Bill Generated`, `Mark Paid`, `Toggle SIP Status`, `Copy Cell Value`, `Export CSV`) across Ledger, Credit Cards, Holdings, SIPs, Goals, and Insurance tables.
+  - **`Ctrl + K` Quick Command Palette (`DesktopCommandPalette.kt`, `Main.kt`)**: Added an instant fuzzy-searchable palette for switching tabs, triggering dialogs/sync/theme/privacy toggles, and jumping straight to matching cards, mutual funds, or goals.
+- **Verification**: All `7` `:finance-core` tests, `8` Windows tests, and `23` Android unit/Robolectric tests (`38/38`), `lintDebug`, `assembleDebug` (`9,057,008` bytes), `assembleRelease` (R8 `3,681,468` bytes), `androidscript.gs` syntax check, and `package-windows.ps1` (`v3.9`) verified passing.
+
+---
+
 ## [v3.8] - 2026-12-02
 
 ### Cross-Platform UI/UX Modernization & Full Kotlin UI Migration (`v3.8` / `versionCode 27`)

@@ -183,6 +183,10 @@ class HoldingsFragment : Fragment() {
         _binding = null
     }
 
+    fun scrollToTop() {
+        _binding?.rvHoldings?.smoothScrollToPosition(0)
+    }
+
     fun populateUI() {
         val b = _headerBinding ?: return
         val ctx = context ?: return
@@ -295,6 +299,7 @@ class HoldingsFragment : Fragment() {
 
         populateGrowthSavingsTypeChips(db)
         populateGrowthChart()
+        b.holdingsGrowthChartView.invalidate()
     }
 
     private fun applySortingAndSubmit() {

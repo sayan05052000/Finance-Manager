@@ -87,5 +87,19 @@ class FinanceCoreRollupTest {
 
         assertEquals("₹5,000", FinanceCoreMath.maskCurrency("₹5,000", false))
         assertEquals(FinanceCoreMath.MASKED_CURRENCY, FinanceCoreMath.maskCurrency("₹5,000", true))
+
+        assertEquals(123456.78, FinanceCoreMath.parseSortableNumber("+₹1,23,456.78")!!, 0.001)
+        assertEquals(-38503.72, FinanceCoreMath.parseSortableNumber("-₹38,503.72")!!, 0.001)
+        assertEquals(28.3, FinanceCoreMath.parseSortableNumber("28.3%")!!, 0.001)
+        assertNull(FinanceCoreMath.parseSortableNumber("₹ •••"))
+        assertNull(FinanceCoreMath.parseSortableNumber("06/11/2026"))
+
+        val novEpoch = FinanceCoreMath.parseSortableDateEpoch("06/11/2026")
+        val decEpoch = FinanceCoreMath.parseSortableDateEpoch("01/12/2026")
+        assertNotNull(novEpoch)
+        assertNotNull(decEpoch)
+        assertTrue(novEpoch!! < decEpoch!!)
+        assertEquals(novEpoch, FinanceCoreMath.parseSortableDateEpoch("2026-11-06"))
+        assertNull(FinanceCoreMath.parseSortableDateEpoch("not-a-date"))
     }
 }

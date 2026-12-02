@@ -213,6 +213,10 @@ class AccountsFragment : Fragment() {
         }
     }
 
+    fun scrollToTop() {
+        _binding?.scrollAccounts?.smoothScrollTo(0, 0)
+    }
+
     fun populateUI() {
         val ctx = context ?: return
         val db = FinanceRepository.getInstance(ctx).database ?: return

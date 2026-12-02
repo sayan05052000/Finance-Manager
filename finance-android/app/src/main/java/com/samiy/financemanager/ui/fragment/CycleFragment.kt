@@ -177,6 +177,10 @@ class CycleFragment : Fragment() {
         }
     }
 
+    fun scrollToTop() {
+        _binding?.scrollCycle?.smoothScrollTo(0, 0)
+    }
+
     fun populateUI() {
         val b = _binding ?: return
         val ctx = context ?: return
@@ -194,6 +198,8 @@ class CycleFragment : Fragment() {
         populateDailyExpenseChart(db)
         populateChart()
         populateExpenseTracker()
+        b.cycleChartView.invalidate()
+        b.cycleDailyExpenseChartView.invalidate()
 
         b.layoutCycleSubCats.removeAllViews()
         c.subCategories?.forEach { sc ->

@@ -401,4 +401,47 @@ object FinanceCoreMath {
         val between = java.time.temporal.ChronoUnit.DAYS.between(today, cycleEnd) + 1L
         return between.coerceIn(0L, 35L).toInt()
     }
+
+    /**
+     * Parses localized INR/signed/percentage cell text (e.g. "+₹1,23,456.78", "-42.5%") into a Double
+     * for numeric column sorting. Returns null for dates, plain text, dashes, or privacy-masked cells ("₹ •••").
+     */
+    @JvmStatic
+    fun parseSortableNumber(raw: String?): Double? {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty() || text == "-" || text == "—" || text.contains('•')) return null
+        val cleaned = text
+            .replace("₹", "")
+            .replace("INR", "", ignoreCase = true)
+            .replace(",", "")
+            .replace(" ", "")
+            .removeSuffix("%")
+        if (!Regex("^[+-]?\\d+(\\.\\d+)?$").matches(cleaned)) return null
+        return cleaned.toDoubleOrNull()
+    }
+
+    /**
+     * Parses standard ledger/policy date cells (dd/MM/yyyy, dd-MM-yyyy, yyyy-MM-dd) into epoch days
+     * for chronological sorting. Returns null when the cell does not represent a calendar date.
+     */
+    @JvmStatic
+    fun parseSortableDateEpoch(raw: String?): Long? {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty() || text == "-" || text == "—") return null
+        val dmy = Regex("^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})").find(text)
+        if (dmy != null) {
+            val d = dmy.groupValues[1].toIntOrNull() ?: return null
+            val m = dmy.groupValues[2].toIntOrNull() ?: return null
+            val y = dmy.groupValues[3].toIntOrNull() ?: return null
+            return runCatching { LocalDate.of(y, m, d).toEpochDay() }.getOrNull()
+        }
+        val ymd = Regex("^(\\d{4})-(\\d{1,2})-(\\d{1,2})").find(text)
+        if (ymd != null) {
+            val y = ymd.groupValues[1].toIntOrNull() ?: return null
+            val m = ymd.groupValues[2].toIntOrNull() ?: return null
+            val d = ymd.groupValues[3].toIntOrNull() ?: return null
+            return runCatching { LocalDate.of(y, m, d).toEpochDay() }.getOrNull()
+        }
+        return null
+    }
 }

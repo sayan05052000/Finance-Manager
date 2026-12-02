@@ -23,6 +23,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -34,7 +35,10 @@ import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.model.CurrentCycle
 import com.samiy.financemanager.data.model.FinanceDatabase
 import com.samiy.financemanager.databinding.ActivityMainBinding
+import com.samiy.financemanager.ui.dialog.AddMutualFundTransactionBottomSheet
+import com.samiy.financemanager.ui.dialog.AddTransactionBottomSheet
 import com.samiy.financemanager.ui.dialog.FinMngrDialog
+import com.samiy.financemanager.widget.BudgetWidgetProvider
 import com.samiy.financemanager.ui.fragment.AccountsFragment
 import com.samiy.financemanager.ui.fragment.CycleFragment
 import com.samiy.financemanager.ui.fragment.HoldingsFragment
@@ -65,6 +69,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
     private var currentFragment: Fragment? = null
     private var currentTabId = R.id.nav_overview
+    private var pendingShortcutAction: String? = null
     private val overviewFragment = OverviewFragment()
     private val cycleFragment = CycleFragment()
     private val holdingsFragment = HoldingsFragment()
@@ -119,6 +124,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 {
                     biometricUnlockedThisSession = true
                     binding.fragmentContainer.visibility = View.VISIBLE
+                    dispatchPendingShortcut()
                 },
                 ::finish
             )
@@ -161,7 +167,11 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         }
 
         applyAuthorizationState()
-        intent?.let { authManager.handleDeepLink(it) }
+        intent?.let {
+            authManager.handleDeepLink(it)
+            pendingShortcutAction = it.action
+            dispatchPendingShortcut()
+        }
     }
 
     private fun applyEdgeToEdgeInsets() {
@@ -271,6 +281,8 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         super.onNewIntent(intent)
         setIntent(intent)
         authManager.handleDeepLink(intent)
+        pendingShortcutAction = intent.action
+        dispatchPendingShortcut()
     }
 
     private fun setupHeader() {
@@ -284,6 +296,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             updatePrivacyToggleIcon()
             updateHeaderInfo()
             notifyActiveFragment()
+            BudgetWidgetProvider.requestWidgetUpdate(this)
             FinMngrToast.showInfo(
                 this,
                 if (hidden) "Privacy Mode ON — Balances hidden" else "Privacy Mode OFF — Balances visible"
@@ -377,6 +390,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 Toast.makeText(this, "You are not authorized", Toast.LENGTH_SHORT).show()
                 return@setOnItemSelectedListener false
             }
+            HapticHelper.tick(binding.bottomNavigation)
             val id = item.itemId
             currentTabId = id
             when (id) {
@@ -388,13 +402,56 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 else -> false
             }
         }
+        binding.bottomNavigation.setOnItemReselectedListener { item ->
+            if (!authManager.isAuthorized) return@setOnItemReselectedListener
+            when (item.itemId) {
+                R.id.nav_overview -> overviewFragment.scrollToTop()
+                R.id.nav_cycle -> cycleFragment.scrollToTop()
+                R.id.nav_holdings -> holdingsFragment.scrollToTop()
+                R.id.nav_ledger -> ledgerFragment.scrollToTop()
+                R.id.nav_accounts -> accountsFragment.scrollToTop()
+            }
+        }
     }
 
     private fun switchTab(fragment: Fragment) {
+        if (currentFragment === fragment) return
         currentFragment = fragment
         supportFragmentManager.beginTransaction()
+            .setTransition(FragmentTransaction.TRANSIT_FRAGMENT_FADE)
             .replace(R.id.fragmentContainer, fragment)
             .commitAllowingStateLoss()
+    }
+
+    private fun dispatchPendingShortcut() {
+        val action = pendingShortcutAction ?: return
+        if (!authManager.isAuthorized || isFinishing || isDestroyed) return
+        when (action) {
+            ACTION_ADD_TX -> {
+                pendingShortcutAction = null
+                selectTabById(R.id.nav_overview)
+                AddTransactionBottomSheet().apply {
+                    setListener {
+                        updateHeaderInfo()
+                        notifyActiveFragment()
+                    }
+                }.show(supportFragmentManager, "ShortcutAddTx")
+            }
+            ACTION_ADD_MF -> {
+                pendingShortcutAction = null
+                selectTabById(R.id.nav_holdings)
+                AddMutualFundTransactionBottomSheet().apply {
+                    setListener {
+                        updateHeaderInfo()
+                        notifyActiveFragment()
+                    }
+                }.show(supportFragmentManager, "ShortcutAddMf")
+            }
+            ACTION_OPEN_LEDGER -> {
+                pendingShortcutAction = null
+                selectTabById(R.id.nav_ledger)
+            }
+        }
     }
 
     fun openLedgerWithFilter(accountName: String?, loanName: String?) {
@@ -635,6 +692,9 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
     companion object {
         private const val AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000L
+        const val ACTION_ADD_TX = "com.samiy.financemanager.ACTION_ADD_TX"
+        const val ACTION_ADD_MF = "com.samiy.financemanager.ACTION_ADD_MF"
+        const val ACTION_OPEN_LEDGER = "com.samiy.financemanager.ACTION_OPEN_LEDGER"
 
         @Volatile
         private var instance: MainActivity? = null

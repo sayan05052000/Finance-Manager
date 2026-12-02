@@ -27,6 +27,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.snackbar.Snackbar
 import com.samiy.financemanager.MainActivity
 import com.samiy.financemanager.R
 import com.samiy.financemanager.auth.GoogleAuthManager
@@ -107,6 +108,7 @@ class LedgerFragment : Fragment() {
 
     private var isFilterPanelExpanded = false
     private var selectedInspectorTx: Transaction? = null
+    private val pendingUndoDeleteIds = HashSet<Long>()
     private var allTransactions: MutableList<Transaction> = ArrayList()
     private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
 
@@ -455,6 +457,10 @@ class LedgerFragment : Fragment() {
         }
     }
 
+    fun scrollToTop() {
+        _binding?.rvLedger?.smoothScrollToPosition(0)
+    }
+
     fun populateUI() {
         val b = _binding ?: return
         val ctx = context ?: return
@@ -570,13 +576,14 @@ class LedgerFragment : Fragment() {
         b.tvCycleBudgetRemainder.text = formatCurrency(uiState.cycleRemainder)
         b.tvAccountLoanRemainder.text = formatCurrency(uiState.cycleRemainder)
 
-        lastFilteredTransactions = ArrayList(uiState.filteredTransactions)
-        adapter.setItems(uiState.filteredTransactions)
+        val visibleList = uiState.filteredTransactions.filter { !pendingUndoDeleteIds.contains(it.id.toLong()) }
+        lastFilteredTransactions = ArrayList(visibleList)
+        adapter.setItems(visibleList)
         if (scrollState != null) {
             b.rvLedger.layoutManager?.onRestoreInstanceState(scrollState)
         }
 
-        val empty = uiState.filteredTransactions.isEmpty()
+        val empty = visibleList.isEmpty()
         b.rvLedger.visibility = if (empty) View.GONE else View.VISIBLE
         b.layoutLedgerEmptyState?.visibility = if (empty) View.VISIBLE else View.GONE
 
@@ -796,7 +803,7 @@ class LedgerFragment : Fragment() {
                 if (direction == ItemTouchHelper.RIGHT) {
                     openEditTransactionSheet(tx)
                 } else if (direction == ItemTouchHelper.LEFT) {
-                    confirmDeleteTransaction(tx)
+                    deleteTransactionWithUndo(tx)
                 }
             }
 
@@ -919,31 +926,70 @@ class LedgerFragment : Fragment() {
             message,
             "Delete"
         ) {
-            adapter.markDeleting(tx.id)
-            _binding?.swipeRefreshLedger?.isRefreshing = true
+            executeDeleteTransaction(tx)
+        }
+    }
 
-            FinanceRepository.getInstance(requireContext()).deleteTransaction(
-                tx.id,
-                object : FinanceRepository.DataCallback {
-                    override fun onLoaded(updatedDb: FinanceDatabase?) {
-                        adapter.unmarkDeleting(tx.id)
-                        stopRefreshing()
-                        if (isAdded) {
-                            (activity as? MainActivity)?.updateHeaderInfo()
-                            populateUI()
-                        }
-                    }
+    private fun deleteTransactionWithUndo(tx: Transaction) {
+        if (!GoogleAuthManager.getInstance(requireContext()).isAuthorized) {
+            FinMngrToast.showError(context, "You are not authorized")
+            return
+        }
+        val b = _binding ?: return
+        val idLong = tx.id.toLong()
+        pendingUndoDeleteIds.add(idLong)
+        val updated = lastFilteredTransactions.filter { it.id.toLong() != idLong }
+        lastFilteredTransactions = ArrayList(updated)
+        adapter.setItems(updated)
+        val empty = updated.isEmpty()
+        b.rvLedger.visibility = if (empty) View.GONE else View.VISIBLE
+        b.layoutLedgerEmptyState.visibility = if (empty) View.VISIBLE else View.GONE
 
-                    override fun onError(error: String?) {
-                        adapter.unmarkDeleting(tx.id)
-                        stopRefreshing()
-                        if (isAdded) {
-                            FinMngrToast.showError(context, "Delete failed: $error")
-                        }
+        val label = tx.subCategory?.takeIf { it.isNotBlank() } ?: tx.displaySource
+        Snackbar.make(b.root, "Deleted $label", Snackbar.LENGTH_LONG)
+            .setAction("UNDO") {
+                pendingUndoDeleteIds.remove(idLong)
+                if (isAdded && _binding != null) applyFilters()
+            }
+            .addCallback(object : Snackbar.Callback() {
+                override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+                    if (event != DISMISS_EVENT_ACTION) {
+                        pendingUndoDeleteIds.remove(idLong)
+                        if (isAdded) executeDeleteTransaction(tx)
                     }
                 }
-            )
-        }
+            })
+            .show()
+    }
+
+    private fun executeDeleteTransaction(tx: Transaction) {
+        val ctx = context ?: return
+        adapter.markDeleting(tx.id.toLong())
+        _binding?.swipeRefreshLedger?.isRefreshing = true
+
+        FinanceRepository.getInstance(ctx).deleteTransaction(
+            tx.id,
+            object : FinanceRepository.DataCallback {
+                override fun onLoaded(updatedDb: FinanceDatabase?) {
+                    adapter.unmarkDeleting(tx.id.toLong())
+                    stopRefreshing()
+                    if (isAdded) {
+                        HapticHelper.confirm(_binding?.rvLedger)
+                        (activity as? MainActivity)?.updateHeaderInfo()
+                        populateUI()
+                    }
+                }
+
+                override fun onError(error: String?) {
+                    adapter.unmarkDeleting(tx.id.toLong())
+                    stopRefreshing()
+                    if (isAdded) {
+                        FinMngrToast.showError(context, "Delete failed: $error")
+                        applyFilters()
+                    }
+                }
+            }
+        )
     }
 
     private fun exportFilteredToCsv() {
