@@ -9,7 +9,7 @@ A cross-platform, offline-capable wealth management suite comprising a native **
 - **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, Gson) domain math, privacy masking, `FinanceCoreRollup` & `SyncProtocol` shared across Android & Windows
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.64 MB` debug signed / `3.51 MB` R8-minified release build verified)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.77 MB` debug signed / `3.51 MB` R8-minified release build verified)
 - **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`
 
 > [!TIP]

@@ -76,6 +76,7 @@ class HoldingsFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentHoldingsBinding.inflate(inflater, container, false)
+        rootBinding.rvHoldings.layoutManager = LinearLayoutManager(inflater.context)
         _headerBinding = ItemHoldingsHeaderBinding.inflate(inflater, rootBinding.rvHoldings, false)
         _footerBinding = ItemHoldingsFooterBinding.inflate(inflater, rootBinding.rvHoldings, false)
         return rootBinding.root
@@ -102,7 +103,6 @@ class HoldingsFragment : Fragment() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        rootBinding.rvHoldings.layoutManager = LinearLayoutManager(context)
         adapter = HoldingsAdapter()
         rootBinding.rvHoldings.adapter = ConcatAdapter(
             SingleViewAdapter(_headerBinding!!.root),
@@ -178,6 +178,7 @@ class HoldingsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        _binding?.rvHoldings?.adapter = null
         _headerBinding = null
         _footerBinding = null
         _binding = null
