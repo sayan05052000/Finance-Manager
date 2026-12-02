@@ -24,6 +24,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.math.round
 
 class OfflineQueuedException(message: String) : RuntimeException(message)
 
@@ -174,16 +175,21 @@ class DesktopRepository(
         val debitVal = (txInput["debit"] as? Number)?.toDouble() ?: -dwsVal
         val netVal = (txInput["net"] as? Number)?.toDouble() ?: (creditVal - dwsVal)
 
+        val accVal = txInput["account"]?.toString() ?: ""
+        val loanVal = txInput["loans"]?.toString() ?: ""
+        val optimisticRem = computeOptimisticRemainder(currentDb, accVal, loanVal, netVal)
+
         val localTx = DesktopTransaction(
             id = -System.currentTimeMillis(),
             date = dateStr,
             credit = creditVal,
             debit = debitVal,
             net = netVal,
+            remainder = optimisticRem,
             subCategory = txInput["subCategory"]?.toString() ?: "",
             type = txInput["type"]?.toString() ?: "Expense",
-            loans = txInput["loans"]?.toString() ?: "",
-            account = txInput["account"]?.toString() ?: "",
+            loans = loanVal,
+            account = accVal,
             year = cycY,
             month = cycM,
             debitWithoutSign = dwsVal,
@@ -228,15 +234,27 @@ class DesktopRepository(
         val debitVal = (txInput["debit"] as? Number)?.toDouble() ?: -dwsVal
         val netVal = (txInput["net"] as? Number)?.toDouble() ?: (creditVal - dwsVal)
 
+        val newAcc = txInput["account"]?.toString() ?: ""
+        val newLoan = txInput["loans"]?.toString() ?: ""
+        val afterReverse = applyBalanceDelta(currentDb, existing, sign = -1)
+        val oldEntity = existing.account.trim().ifBlank { existing.loans.trim() }
+        val newEntity = newAcc.trim().ifBlank { newLoan.trim() }
+        val editedRem = if (oldEntity.isNotBlank() && oldEntity.equals(newEntity, ignoreCase = true)) {
+            round((existing.remainder + (netVal - existing.effectiveAmount())) * 100.0) / 100.0
+        } else {
+            computeOptimisticRemainder(afterReverse, newAcc, newLoan, netVal)
+        }
+
         val editedTx = existing.copy(
             date = txInput["date"]?.toString() ?: existing.date,
             credit = creditVal,
             debit = debitVal,
             net = netVal,
+            remainder = editedRem,
             subCategory = txInput["subCategory"]?.toString() ?: existing.subCategory,
             type = txInput["type"]?.toString() ?: existing.type,
-            loans = txInput["loans"]?.toString() ?: "",
-            account = txInput["account"]?.toString() ?: "",
+            loans = newLoan,
+            account = newAcc,
             debitWithoutSign = dwsVal,
             description = txInput["description"]?.toString() ?: "",
             taggedCreditCard = txInput["taggedCreditCard"]?.toString() ?: "",
@@ -247,7 +265,6 @@ class DesktopRepository(
             syncState = SyncProtocol.SYNC_STATE_DIRTY
         )
 
-        val afterReverse = applyBalanceDelta(currentDb, existing, sign = -1)
         val afterApply = applyBalanceDelta(afterReverse, editedTx, sign = +1)
         val updated = afterApply.copy(
             transactions = afterApply.transactions.map {
@@ -518,6 +535,25 @@ class DesktopRepository(
             }
         }
         return copy
+    }
+
+    private fun computeOptimisticRemainder(
+        db: DesktopDatabase,
+        account: String,
+        loans: String,
+        netDelta: Double
+    ): Double {
+        val entity = account.trim().ifBlank { loans.trim() }
+        if (entity.isBlank()) return 0.0
+        val prevTx = db.transactions.firstOrNull {
+            it.account.trim().ifBlank { it.loans.trim() }.equals(entity, ignoreCase = true)
+        }
+        val prevBal = when {
+            prevTx != null -> prevTx.remainder
+            account.isNotBlank() -> db.accounts.firstOrNull { it.name.trim().equals(entity, ignoreCase = true) }?.currentBalance ?: 0.0
+            else -> db.loans.firstOrNull { it.name.trim().equals(entity, ignoreCase = true) }?.outstanding ?: 0.0
+        }
+        return round((prevBal + netDelta) * 100.0) / 100.0
     }
 
     private fun applyBalanceDelta(db: DesktopDatabase, tx: DesktopTransaction, sign: Int): DesktopDatabase {

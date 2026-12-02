@@ -121,7 +121,7 @@ fun main() {
 
         val snapshot = remember(db, dbVersion) {
             val queued = repo.getQueuedItems()
-            DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.1")
+            DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.2")
         }
 
         LaunchedEffect(snapshot.transactions, undoDesktopTx) {
@@ -136,7 +136,7 @@ fun main() {
                     credit = pending.credit,
                     debit = pending.debit,
                     net = pending.net,
-                    remainder = 0.0,
+                    remainder = pending.remainder,
                     debitWithoutSign = pending.debitWithoutSign,
                     category = pending.category,
                     subCategory = pending.subCategory,
@@ -183,7 +183,7 @@ fun main() {
 
         Window(
             state = windowState,
-            title = "Finance Manager — Desktop v5.1",
+            title = "Finance Manager — Desktop v5.2",
             icon = appIcon,
             onCloseRequest = {
                 val awtPos = windowState.position

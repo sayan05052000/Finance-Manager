@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -116,9 +118,27 @@ fun AccountsPlanningScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("summary_kpis") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricKpiCard("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0), tone = CardTone.EMERALD, valueColor = p.mint, modifier = Modifier.weight(1f))
-                    MetricKpiCard("CC Billed / Unbilled", FinMngrFormat.formatCompactInr(snapshot.totalCardBilled, privacyMasked), "Unbilled: ${FinMngrFormat.formatCompactInr(snapshot.totalCardUnbilled, privacyMasked)}", p.amber, CardTone.AMBER, Modifier.weight(1f))
+                val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MetricKpiCard(
+                        "Bank Balance",
+                        FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0),
+                        "${snapshot.accounts.size} accounts",
+                        tone = CardTone.EMERALD,
+                        valueColor = p.mint,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                    MetricKpiCard(
+                        "Credit Card Due",
+                        FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0),
+                        "Unb+Bill: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Pay: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}",
+                        p.amber,
+                        CardTone.AMBER,
+                        Modifier.weight(1f).fillMaxHeight()
+                    )
                 }
             }
 
@@ -164,6 +184,7 @@ fun AccountsPlanningScreen(
                 itemsIndexed(snapshot.loans, key = { idx, it -> "loan_${idx}_${it.name}" }) { _, ln ->
                     val badge = when {
                         ln.name.equals("CREDIT CARD", true) -> "CC Due: ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
+                        ln.name.equals("PAYMENT", true) -> "Covers CC Due (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
                         ln.isDebt -> "Debt"
                         ln.outstanding > 0 -> "Receivable"
                         else -> "Ledger"
@@ -182,9 +203,15 @@ fun AccountsPlanningScreen(
 
             if (section == PlanningSection.ALL || section == PlanningSection.CARDS) {
                 item("cards_hdr") {
-                    SectionHeaderRow("Credit Cards (${snapshot.creditCards.size})", actionLabel = "+ Add Card", onAction = onAddCard)
+                    SectionHeaderRow(
+                        "Credit Cards (${snapshot.creditCards.size})",
+                        "Due: ${FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0)}",
+                        actionLabel = "+ Add Card",
+                        onAction = onAddCard
+                    )
                 }
                 itemsIndexed(snapshot.creditCards, key = { idx, it -> "cc_${idx}_${it.cardName}_${it.id}" }) { _, card ->
+                    val cardTotal = card.billedAmount + card.unbilledAmount
                     GlassCard(tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onEditCard(card) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(Icons.Rounded.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
@@ -196,10 +223,16 @@ fun AccountsPlanningScreen(
                                     color = p.textSecondary,
                                     fontSize = 11.sp
                                 )
+                                Text(
+                                    "Billed: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)} • ${card.status}",
+                                    color = if (card.isPaid) p.mint else p.amber,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                TnumText(FinMngrFormat.formatInr(card.billedAmount, privacyMasked), if (card.isPaid) p.mint else p.rose, 14.sp)
-                                Text(card.status, color = if (card.isPaid) p.mint else p.amber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                TnumText(FinMngrFormat.formatInr(cardTotal, privacyMasked), if (cardTotal <= 0.01) p.mint else p.rose, 14.sp)
+                                Text("Billed + Unbilled", color = p.textMuted, fontSize = 10.sp)
                             }
                         }
                         Spacer(Modifier.height(10.dp))

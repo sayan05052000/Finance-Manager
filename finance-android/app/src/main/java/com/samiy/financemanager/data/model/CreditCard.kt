@@ -1,6 +1,7 @@
 package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
+import com.samiy.financemanager.core.CoreCreditCardLike
 import com.samiy.financemanager.core.SafeDouble
 import com.samiy.financemanager.core.SafeInt
 import com.samiy.financemanager.core.SafeString
@@ -10,7 +11,7 @@ import kotlinx.serialization.Serializable
 import java.io.Serializable as JavaSerializable
 
 @Serializable
-class CreditCard() : JavaSerializable {
+class CreditCard() : JavaSerializable, CoreCreditCardLike {
     @JvmField
     @SerialName("id")
     @SerializedName("id")
@@ -91,4 +92,7 @@ class CreditCard() : JavaSerializable {
 
     val isPaid: Boolean
         get() = billedAmount <= 0 || "Paid".equals(status, ignoreCase = true)
+
+    override val cardBilledAmount: Double get() = billedAmount
+    override val cardUnbilledAmount: Double get() = unbilledAmount
 }

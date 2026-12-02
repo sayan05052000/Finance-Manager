@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -162,28 +164,43 @@ fun OverviewScreen(
             }
 
             item("kpis") {
+                val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
+                val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
+                    "Unb+Bill: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Pay: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
+                } else {
+                    "Daily: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/d"
+                }
                 val cards = listOf(
                     KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.EMERALD) { onNavigateTab(FinMngrTab.ACCOUNTS) },
                     KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "1D: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.SKY) { onNavigateTab(FinMngrTab.HOLDINGS) },
                     KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Rem: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", p.rose, CardTone.ROSE) { onNavigateTab(FinMngrTab.CYCLE) },
-                    KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), "Daily: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/d", p.amber, CardTone.AMBER) { onOpenCards() }
+                    KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, CardTone.AMBER) { onOpenCards() }
                 )
                 if (isWide) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         cards.forEach { spec ->
-                            MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f), spec.onClick)
+                            MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f).fillMaxHeight(), spec.onClick)
                         }
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             cards.take(2).forEach { spec ->
-                                MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f), spec.onClick)
+                                MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f).fillMaxHeight(), spec.onClick)
                             }
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             cards.drop(2).forEach { spec ->
-                                MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f), spec.onClick)
+                                MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f).fillMaxHeight(), spec.onClick)
                             }
                         }
                     }

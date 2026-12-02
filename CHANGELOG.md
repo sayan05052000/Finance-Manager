@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.2] - 2026-12-02
+
+### Equal-Height Card Rows, Unbilled + Billed CC Due Math & Desktop Running Balances (`v5.2` / `versionCode 33`)
+- **Fixed Side-by-Side Card Alignment (`IntrinsicSize.Max` + `.fillMaxHeight()`)**:
+  - Updated `MetricKpiCard` in `FinMngrComponents.kt` to always reserve a consistent subtitle baseline, and added `Modifier.height(IntrinsicSize.Max)` + `.fillMaxHeight()` on side-by-side KPI/chart/holding rows across `OverviewScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt` (including 2-column holdings pairs), and `AccountsPlanningScreen.kt` so cards on the same row match heights cleanly.
+- **Fixed Credit Card Due Formula (`(Unbilled + Billed) - PAYMENT Balance`)**:
+  - Added `CoreCreditCardLike` and updated `FinanceCoreRollup.creditCardDueAmount(creditCards, loans, fallback)` in `FinanceCoreRollup.kt`, `CreditCard.kt`, `FinanceDatabase.kt`, and `DesktopModels.kt` so Credit Card Due equals `(totalCardUnbilled + totalCardBilled) - creditCardPaymentBalance` (clamped at `>= 0`), falling back to the legacy `CREDIT CARD` loan row when tracked card records are absent.
+  - Updated `OverviewScreen.kt` and `AccountsPlanningScreen.kt` to display `Credit Card Due`, `Unb+Bill` gross obligation vs `Pay` (`PAYMENT` balance), per-card `Billed + Unbilled` totals, and `Covers CC Due` badge on the `PAYMENT` ledger entry.
+- **Fixed ₹0.00 Running Balances on Windows Desktop (`DesktopModels.kt`, `DesktopUiAdapter.kt`, `DesktopRepository.kt`, `Main.kt`)**:
+  - Added `@SerialName("remainder") val remainder: SafeDouble = 0.0` to `DesktopTransaction`, replaced hardcoded `0.0` mappings in `DesktopUiAdapter.kt` and `Main.kt` with the actual `remainder`, and computed optimistic running balances in `DesktopRepository.kt` (`computeOptimisticRemainder`) for locally added and edited transactions before sync.
+- **Verification (`v5.2` / `versionCode 33`)**:
+  - Added regression assertions in `FinanceCoreRollupTest.kt`, `FinanceDatabaseTest.kt`, and `DesktopModelsTest.kt`.
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `28` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `17` unit tests passed (`8` core + `2` UI + `7` desktop; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,935,865` bytes), Release R8 APK `app-release-unsigned.apk` (`4,810,107` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.1] - 2026-12-02
 
 ### Obsidian Glass UI Polish, Live State Bug Fixes & Cross-Platform Hardening (`v5.1` / `versionCode 32`)

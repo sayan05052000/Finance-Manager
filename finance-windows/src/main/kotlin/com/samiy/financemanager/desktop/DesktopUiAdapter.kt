@@ -49,7 +49,7 @@ object DesktopUiMapper {
         db: DesktopDatabase,
         queuedItems: List<QueuedMutationItem>,
         version: Long,
-        appVersion: String = "5.1"
+        appVersion: String = "5.2"
     ): UiDatabaseSnapshot {
         val today = FinanceCoreMath.currentIstDate()
         val (cycYear, cycMonth) = FinanceCoreMath.cycleForDate(today)
@@ -300,7 +300,7 @@ object DesktopUiMapper {
                     credit = tx.credit,
                     debit = tx.debit,
                     net = tx.net,
-                    remainder = 0.0,
+                    remainder = tx.remainder,
                     debitWithoutSign = tx.debitWithoutSign,
                     category = tx.category,
                     subCategory = tx.subCategory,

@@ -1,6 +1,7 @@
 package com.samiy.financemanager.desktop
 
 import com.samiy.financemanager.core.CoreAccountLike
+import com.samiy.financemanager.core.CoreCreditCardLike
 import com.samiy.financemanager.core.CoreGoalLike
 import com.samiy.financemanager.core.CoreHoldingLike
 import com.samiy.financemanager.core.CoreLoanLike
@@ -62,7 +63,7 @@ data class DesktopDatabase(
 ) {
     fun totalBankBalance(): Double = FinanceCoreRollup.totalBankBalance(accounts)
     fun creditCardPaymentBalance(): Double = FinanceCoreRollup.creditCardPaymentBalance(loans)
-    fun creditCardDueAmount(): Double = FinanceCoreRollup.creditCardDueAmount(loans)
+    fun creditCardDueAmount(): Double = FinanceCoreRollup.creditCardDueAmount(creditCards, loans)
     fun totalLoanDebt(): Double = FinanceCoreRollup.totalLoanDebt(loans)
     fun totalReceivables(): Double = FinanceCoreRollup.totalReceivables(loans)
     fun totalLedgers(): Double = FinanceCoreRollup.totalLedgers(loans)
@@ -157,7 +158,9 @@ data class DesktopCreditCard(
     @SerialName("status") val status: SafeString = "Unpaid",
     @SerialName("syncId") val syncId: SafeString = "",
     @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = ""
-) {
+) : CoreCreditCardLike {
+    override val cardBilledAmount: Double get() = billedAmount
+    override val cardUnbilledAmount: Double get() = unbilledAmount
     fun formattedDueDate(): String = DesktopDateHelper.formatDisplayDate(dueDate)
 }
 
@@ -319,6 +322,7 @@ data class DesktopTransaction(
     @SerialName("credit") val credit: SafeDouble = 0.0,
     @SerialName("debit") val debit: SafeDouble = 0.0,
     @SerialName("net") val net: SafeDouble = 0.0,
+    @SerialName("remainder") val remainder: SafeDouble = 0.0,
     @SerialName("subCategory") val subCategory: SafeString = "",
     @SerialName("type") val type: SafeString = "Expense",
     @SerialName("loans") val loans: SafeString = "",

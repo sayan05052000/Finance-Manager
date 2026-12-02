@@ -1,6 +1,7 @@
 package com.samiy.financemanager
 
 import com.samiy.financemanager.data.model.Account
+import com.samiy.financemanager.data.model.CreditCard
 import com.samiy.financemanager.data.model.FinanceDatabase
 import com.samiy.financemanager.data.model.Loan
 import org.junit.Assert.assertEquals
@@ -25,6 +26,10 @@ class FinanceDatabaseTest {
 
         assertEquals(4200.0, db.creditCardPaymentBalance, 0.001)
         assertEquals(10800.0, db.creditCardDueAmount, 0.001)
+
+        // When tracked cards exist, creditCardDueAmount = (unbilled + billed) - PAYMENT
+        db.creditCards.add(CreditCard(1, "SBI CREDIT", 6000.0, 4200.0, "15/12/2026", "", "Unpaid"))
+        assertEquals(6000.0, db.creditCardDueAmount, 0.001)
     }
 
     @Test

@@ -119,14 +119,19 @@ class DesktopModelsTest {
             accounts = listOf(DesktopAccount("HDFC", 50000.0)),
             holdings = listOf(DesktopHolding(schemeName = "Nifty 50", savingsType = "Mutual Fund", units = 10.0, investedValue = 1000.0, currentValue = 1250.0, oneDayChange = 25.0)),
             creditCards = listOf(DesktopCreditCard(cardName = "Millennia", billedAmount = 2000.0, unbilledAmount = 500.0, dueDate = FinanceCoreMath.todayIstString())),
+            loans = listOf(DesktopLoan(name = "PAYMENT", outstanding = 600.0, isDebt = false)),
+            transactions = listOf(DesktopTransaction(id = 2679L, date = FinanceCoreMath.todayIstString(), credit = 0.0, debit = -1000.0, net = -1000.0, remainder = 14250.5, debitWithoutSign = 1000.0, subCategory = "Account Transfer", type = "Do not Consider", account = "SBI CREDIT")),
             sips = listOf(DesktopSip(fundName = "Nifty 50", currentSip = 5000.0, currentMonth = "Nov 2026")),
             goals = listOf(DesktopGoal(name = "Emergency", targetAmount = 100000.0, currentAmount = 25000.0))
         )
-        val snap = DesktopUiMapper.toSnapshot(db, emptyList(), version = 42L, appVersion = "5.0")
+        val snap = DesktopUiMapper.toSnapshot(db, emptyList(), version = 42L, appVersion = "5.2")
         assertEquals(51250.0, snap.estimatedNetWorth, 0.01)
         assertEquals(50000.0, snap.totalBankBalance, 0.01)
         assertEquals(1250.0, snap.totalHoldingsCurrent, 0.01)
         assertEquals(5000.0, snap.totalSipMonthly, 0.01)
+        assertEquals(1900.0, snap.creditCardDueAmount, 0.01)
+        assertEquals(600.0, snap.creditCardPaymentBalance, 0.01)
+        assertEquals(14250.5, snap.transactions[0].remainder, 0.01)
         assertEquals("Feb 2026", DesktopUiMapper.nextMonthLabel("Jan 2026"))
         assertEquals(1, snap.reminders.size)
     }

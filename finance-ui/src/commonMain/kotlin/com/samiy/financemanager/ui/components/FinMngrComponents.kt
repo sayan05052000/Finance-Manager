@@ -236,16 +236,14 @@ fun MetricKpiCard(
             fontSize = 17.sp,
             fontWeight = FontWeight.ExtraBold
         )
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = subtitle,
-                color = p.textMuted,
-                fontSize = 10.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = subtitle?.takeIf { it.isNotBlank() } ?: " ",
+            color = p.textMuted,
+            fontSize = 10.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,9 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -114,14 +116,22 @@ fun HoldingsScreen(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricKpiCard("Invested", FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), modifier = Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MetricKpiCard(
+                            "Invested",
+                            FinMngrFormat.formatInr(displayedInv, privacyMasked, 0),
+                            "${filteredHoldings.size} schemes",
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
                         MetricKpiCard(
                             "Returns",
                             FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
                             "1D: ${FinMngrFormat.formatInr(displayed1D, privacyMasked, 0)}",
                             valueColor = if (displayedRet >= 0) p.mint else p.rose,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
                     Spacer(Modifier.height(12.dp))
@@ -211,10 +221,13 @@ fun HoldingsScreen(
             } else if (isTwoCol) {
                 val pairs = filteredHoldings.chunked(2)
                 itemsIndexed(pairs, key = { idx, pair -> "hp_${idx}_${pair.first().schemeName}" }) { _, pair ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HoldingItemCard(pair[0], privacyMasked, Modifier.weight(1f)) { onOpenMfHistory(pair[0].schemeName) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HoldingItemCard(pair[0], privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[0].schemeName) }
                         if (pair.size > 1) {
-                            HoldingItemCard(pair[1], privacyMasked, Modifier.weight(1f)) { onOpenMfHistory(pair[1].schemeName) }
+                            HoldingItemCard(pair[1], privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[1].schemeName) }
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
@@ -247,7 +260,7 @@ private fun HoldingItemCard(h: UiHolding, privacyMasked: Boolean, modifier: Modi
     GlassCard(modifier = modifier, contentPadding = 14.dp, onClick = onClick) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             EntityBadgeIcon(
-                icon = Icons.Rounded.TrendingUp,
+                icon = Icons.AutoMirrored.Rounded.TrendingUp,
                 tint = retColor,
                 containerColor = if (h.returns >= 0) p.greenBg else p.redBg,
                 size = 34.dp

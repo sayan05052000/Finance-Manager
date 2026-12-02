@@ -21,6 +21,11 @@ interface CoreLoanLike {
     val loanIsDebt: Boolean
 }
 
+interface CoreCreditCardLike {
+    val cardBilledAmount: Double
+    val cardUnbilledAmount: Double
+}
+
 interface CoreHoldingLike {
     val holdingSchemeName: String
     val holdingSavingsType: String
@@ -137,6 +142,30 @@ object FinanceCoreRollup {
             }
         }
         return 0.0
+    }
+
+    /**
+     * Credit card due equals total unbilled + billed obligations across tracked cards,
+     * offset/covered by any advance balance in PAYMENT; falls back to the CREDIT CARD loan row
+     * when card metadata is absent.
+     */
+    @JvmStatic
+    fun creditCardDueAmount(
+        creditCards: List<CoreCreditCardLike?>?,
+        loans: List<CoreLoanLike?>?,
+        fallbackReceivablePayment: Double = 0.0
+    ): Double {
+        if (!creditCards.isNullOrEmpty()) {
+            val paymentBal = creditCardPaymentBalance(loans, fallbackReceivablePayment)
+            var grossDue = 0.0
+            for (c in creditCards) {
+                if (c != null) {
+                    grossDue += max(0.0, c.cardBilledAmount) + max(0.0, c.cardUnbilledAmount)
+                }
+            }
+            return max(0.0, grossDue - paymentBal)
+        }
+        return creditCardDueAmount(loans, fallbackReceivablePayment)
     }
 
     @JvmStatic

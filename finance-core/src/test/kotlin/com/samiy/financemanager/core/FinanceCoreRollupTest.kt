@@ -10,6 +10,7 @@ class FinanceCoreRollupTest {
 
     private data class Acc(override val accountName: String, override val accountBalance: Double) : CoreAccountLike
     private data class Ln(override val loanName: String, override val loanOutstanding: Double, override val loanIsDebt: Boolean) : CoreLoanLike
+    private data class Card(override val cardBilledAmount: Double, override val cardUnbilledAmount: Double) : CoreCreditCardLike
     private data class Hold(
         override val holdingSchemeName: String,
         override val holdingSavingsType: String,
@@ -49,6 +50,12 @@ class FinanceCoreRollupTest {
         assertEquals(6500.0, FinanceCoreRollup.totalReceivables(loans), 0.01)
         assertEquals(1500.0, FinanceCoreRollup.totalLedgers(loans), 0.01)
         assertEquals(9500.0, FinanceCoreRollup.creditCardDueAmount(loans), 0.01)
+        val cards = listOf(Card(5000.0, 3500.0), Card(2000.0, 1500.0))
+        // Gross = 12000, Payment Balance = 2500 -> Net CC Due = 9500
+        assertEquals(9500.0, FinanceCoreRollup.creditCardDueAmount(cards, loans), 0.01)
+        // Fully covered by payment balance -> 0 due
+        val coveredCards = listOf(Card(1000.0, 1000.0))
+        assertEquals(0.0, FinanceCoreRollup.creditCardDueAmount(coveredCards, loans), 0.01)
         assertEquals(80700.0, FinanceCoreRollup.estimatedNetWorth(75000.0, 17700.0, 12000.0), 0.01)
 
         val rollup = FinanceCoreRollup.summarizePortfolio(holdings)
