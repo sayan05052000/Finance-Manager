@@ -2,69 +2,69 @@
 <resources>
     <!-- Brand / Primary (Aurora Electric Cyan & Violet) -->
     <color name="colorPrimary">#22D3EE</color>
-    <color name="colorPrimaryDark">#0A0E1A</color>
+    <color name="colorPrimaryDark">#020306</color>
     <color name="colorAccent">#A855F7</color>
     <color name="colorOnPrimary">#FFFFFF</color>
     <color name="text_on_primary">#FFFFFF</color>
 
-    <!-- Theme & Backgrounds (Soft Deep Slate-Indigo & Low-Glare Glass) -->
-    <color name="bg_dark">#111625</color>
-    <color name="bg_card">#1A2236</color>
-    <color name="bg_card_secondary">#212B42</color>
-    <color name="border_dark">#2E3A59</color>
-    <color name="nav_bottom_bg">#151B2D</color>
+    <!-- Theme & Backgrounds (Deep OLED Obsidian & Ultra-Low-Glare Surfaces) -->
+    <color name="bg_dark">#05070B</color>
+    <color name="bg_card">#0B0F17</color>
+    <color name="bg_card_secondary">#111724</color>
+    <color name="border_dark">#1E273B</color>
+    <color name="nav_bottom_bg">#070A10</color>
 
-    <!-- Text Colors (Reduced glare vs background) -->
-    <color name="text_primary">#E5EAF3</color>
-    <color name="text_secondary">#9CA8C7</color>
-    <color name="text_muted">#6E7B99</color>
+    <!-- Text Colors -->
+    <color name="text_primary">#ECF0F8</color>
+    <color name="text_secondary">#99A6C4</color>
+    <color name="text_muted">#6B7896</color>
 
     <!-- Soft Luminous Emerald / Mint -->
     <color name="green_emerald">#22B58A</color>
     <color name="green_mint">#4CC9A4</color>
-    <color name="green_bg">#16332D</color>
-    <color name="green_chip">#1D423A</color>
+    <color name="green_bg">#0B1F1B</color>
+    <color name="green_chip">#112D27</color>
 
     <!-- Soft Sunset Coral / Rose -->
     <color name="red_rose">#E57A8C</color>
-    <color name="red_bg">#381E2B</color>
+    <color name="red_bg">#241019</color>
 
     <!-- Soft Warm Gold / Amber -->
     <color name="amber_gold">#E0AC48</color>
-    <color name="amber_bg">#362919</color>
-    <color name="amber_badge">#473621</color>
+    <color name="amber_bg">#21180D</color>
+    <color name="amber_badge">#2F2313</color>
 
     <!-- Soft Sky / Steel Blue -->
     <color name="blue_sky">#5AB4E8</color>
     <color name="blue_royal">#6FA3EC</color>
-    <color name="blue_bg">#182B47</color>
+    <color name="blue_bg">#0D1B2E</color>
 
     <!-- Soft Orchid / Violet -->
     <color name="purple_royal">#AE8AEF</color>
-    <color name="purple_bg">#291E45</color>
+    <color name="purple_bg">#18102D</color>
 
-    <!-- Glassmorphic & Fluent Fluid Palette (Dark Mode) -->
-    <color name="glass_surface_start">#202944</color>
-    <color name="glass_surface_end">#171E33</color>
-    <color name="glass_pill_bg">#222B47</color>
-    <color name="glass_border_luminous">#3B4B75</color>
+    <!-- Glassmorphic & Fluent Fluid Palette (Deep Obsidian Dark Mode) -->
+    <color name="glass_surface_start">#0E131E</color>
+    <color name="glass_surface_end">#080B12</color>
+    <color name="glass_pill_bg">#121826</color>
+    <color name="glass_border_luminous">#26314A</color>
 
-    <!-- Balanced Colorful Card Gradients & Soft Borders (Dark Mode) -->
-    <color name="header_aurora_start">#171E33</color>
-    <color name="header_aurora_end">#201D38</color>
-    <color name="card_violet_start">#251F42</color>
-    <color name="card_violet_end">#1A2136</color>
-    <color name="card_violet_border">#4B3E7A</color>
-    <color name="card_emerald_start">#18312E</color>
-    <color name="card_emerald_end">#172132</color>
-    <color name="card_emerald_border">#2B5E54</color>
-    <color name="card_sky_start">#192D42</color>
-    <color name="card_sky_end">#172133</color>
-    <color name="card_sky_border">#2E557A</color>
-    <color name="card_rose_start">#331F2C</color>
-    <color name="card_rose_end">#1E1D2E</color>
-    <color name="card_rose_border">#6B3B4F</color>
-    <color name="card_amber_start">#30271B</color>
-    <color name="card_amber_end">#1D202F</color>
-    <color name="card_amber_border">#665031</color>
+    <!-- Deep Obsidian Card Gradients & Borders (Dark Mode) -->
+    <color name="header_aurora_start">#060910</color>
+    <color name="header_aurora_end">#0C0F1A</color>
+    <color name="card_violet_start">#141024</color>
+    <color name="card_violet_end">#0B0E16</color>
+    <color name="card_violet_border">#33285C</color>
+    <color name="card_emerald_start">#0B1A17</color>
+    <color name="card_emerald_end">#0A0E15</color>
+    <color name="card_emerald_border">#1C453E</color>
+    <color name="card_sky_start">#0C1726</color>
+    <color name="card_sky_end">#0A0E16</color>
+    <color name="card_sky_border">#203E5B</color>
+    <color name="card_rose_start">#1E0F18</color>
+    <color name="card_rose_end">#0C0B13</color>
+    <color name="card_rose_border">#4B2436</color>
+    <color name="card_amber_start">#1B150D</color>
+    <color name="card_amber_end">#0B0D14</color>
+    <color name="card_amber_border">#4A381E</color>
 </resources>

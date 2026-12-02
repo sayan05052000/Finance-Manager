@@ -350,8 +350,12 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
             val cycle = db.currentCycle ?: CurrentCycle()
             val pendingCount = OfflineSyncBridge.getPendingCount(this)
-            val pendingSuffix = if (pendingCount > 0) " • ⬆$pendingCount queued" else ""
-            binding.tvHeaderCycle.text = "⏳ ${cycle.cycleMonth} • ${cycle.daysLeft}d$pendingSuffix"
+            val pendingSuffix = if (pendingCount > 0) " • ⬆$pendingCount" else ""
+            val compactMonth = cycle.cycleMonth.orEmpty().trim().let { full ->
+                val spaceIdx = full.indexOf(' ')
+                if (spaceIdx > 3) "${full.substring(0, 3)}${full.substring(spaceIdx)}" else full
+            }
+            binding.tvHeaderCycle.text = "⏳ $compactMonth • ${cycle.daysLeft}d$pendingSuffix"
             binding.tvHeaderCycle.setOnClickListener {
                 if (OfflineSyncBridge.getPendingCount(this) > 0) {
                     FinMngrDialog.showQueueInspector(

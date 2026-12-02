@@ -253,7 +253,7 @@
                             android:layout_width="8dp"
                             android:layout_height="8dp"
                             android:background="@drawable/bg_pill_emerald"
-                            app:backgroundTint="@color/blue_sky" />
+                            android:backgroundTint="@color/blue_sky" />
 
                         <TextView
                             android:id="@+id/tvChipBudget"
@@ -286,7 +286,7 @@
                             android:layout_width="8dp"
                             android:layout_height="8dp"
                             android:background="@drawable/bg_pill_emerald"
-                            app:backgroundTint="@color/red_rose" />
+                            android:backgroundTint="@color/red_rose" />
 
                         <TextView
                             android:id="@+id/tvChipExpense"
@@ -319,7 +319,7 @@
                             android:layout_width="8dp"
                             android:layout_height="8dp"
                             android:background="@drawable/bg_pill_emerald"
-                            app:backgroundTint="@color/amber_gold" />
+                            android:backgroundTint="@color/amber_gold" />
 
                         <TextView
                             android:id="@+id/tvChipInvestment"

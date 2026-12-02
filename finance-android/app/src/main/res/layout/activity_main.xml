@@ -19,10 +19,10 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="12dp"
-            android:paddingBottom="12dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
             android:background="@drawable/bg_header_aurora">
 
             <!-- App Logo Pill (FinMngr) -->
@@ -33,13 +33,13 @@
                 android:gravity="center_vertical"
                 android:background="@drawable/bg_pill_dark"
                 android:paddingStart="6dp"
-                android:paddingEnd="12dp"
+                android:paddingEnd="8dp"
                 android:paddingTop="4dp"
                 android:paddingBottom="4dp">
 
                 <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:src="@drawable/ic_finmngr_piggy"
                     android:contentDescription="FinMngr Logo" />
 
@@ -47,7 +47,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:layout_marginStart="8dp">
+                    android:layout_marginStart="6dp">
 
                     <LinearLayout
                         android:layout_width="wrap_content"
@@ -59,7 +59,7 @@
                             android:layout_height="wrap_content"
                             android:text="F"
                             android:textColor="@color/text_primary"
-                            android:textSize="12sp"
+                            android:textSize="11.5sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -67,7 +67,7 @@
                             android:layout_height="wrap_content"
                             android:text="in"
                             android:textColor="#1BB5A6"
-                            android:textSize="12sp"
+                            android:textSize="11.5sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -75,17 +75,17 @@
                             android:layout_height="wrap_content"
                             android:text="Mngr"
                             android:textColor="#F59E0B"
-                            android:textSize="12sp"
+                            android:textSize="11.5sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/tvHeaderAppVersion"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
-                            android:text="v3.6"
+                            android:layout_marginStart="3dp"
+                            android:text="v4.1"
                             android:textColor="@color/text_muted"
-                            android:textSize="9.5sp"
+                            android:textSize="9sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -94,95 +94,104 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFeatureSettings="tnum"
+                        android:maxLines="1"
                         android:text="₹3,83,439"
                         android:textColor="@color/green_mint"
-                        android:textSize="11sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Active Cycle Badge -->
-            <TextView
-                android:id="@+id/tvHeaderCycle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/bg_pill_dark"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp"
-                android:text="⏳ Nov 2026 • 30d"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
-
-            <View
+            <!-- Flexible Active Cycle Badge (shrinks gracefully before pushing right-side actions off-screen) -->
+            <FrameLayout
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="4dp">
+
+                <TextView
+                    android:id="@+id/tvHeaderCycle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="start|center_vertical"
+                    android:background="@drawable/bg_pill_dark"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp"
+                    android:text="⏳ Nov 2026 • 30d"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="10.5sp" />
+            </FrameLayout>
 
             <!-- Sync / Refresh Button -->
             <ImageButton
                 android:id="@+id/btnRefresh"
-                android:layout_width="48dp"
+                android:layout_width="36dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_refresh"
                 android:contentDescription="Refresh Google Sheet"
-                android:padding="12dp" />
+                android:padding="8dp" />
 
             <!-- Privacy Mode Toggle ("Hide Balances") -->
             <ImageButton
                 android:id="@+id/btnPrivacyToggle"
-                android:layout_width="48dp"
+                android:layout_width="36dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_privacy_eye"
                 android:contentDescription="Toggle Privacy Mode"
-                android:padding="12dp" />
+                android:padding="8dp" />
 
             <!-- Theme Toggle Button (Pastel Dark / Light) -->
             <ImageButton
                 android:id="@+id/btnThemeToggle"
-                android:layout_width="48dp"
+                android:layout_width="36dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_theme_toggle"
                 android:contentDescription="Toggle Pastel Theme"
-                android:padding="12dp" />
+                android:padding="8dp" />
 
             <!-- Google OAuth Sign In / Profile Chip -->
             <LinearLayout
                 android:id="@+id/btnGoogleAuth"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:layout_marginStart="4dp"
+                android:minHeight="40dp"
+                android:layout_marginStart="2dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:background="@drawable/bg_chip_green"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
                 android:clickable="true"
                 android:focusable="true"
                 android:contentDescription="Google Account Sign In">
 
                 <ImageView
                     android:id="@+id/ivGoogleIcon"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
                     android:src="@drawable/ic_google" />
 
                 <TextView
                     android:id="@+id/tvGoogleAuthText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="5dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:maxWidth="64dp"
                     android:text="Sign In"
                     android:textColor="@color/green_mint"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>

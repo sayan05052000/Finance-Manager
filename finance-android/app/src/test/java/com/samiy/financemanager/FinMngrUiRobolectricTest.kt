@@ -271,4 +271,26 @@ class FinMngrUiRobolectricTest {
         assertEquals("01/01/2027", com.samiy.financemanager.util.DateTimeHelper.advanceDateByOneMonth("01/12/2026"))
         assertEquals("01/11/2026", com.samiy.financemanager.util.DateTimeHelper.rollbackDateByOneMonth("01/12/2026"))
     }
+
+    @Test
+    fun `activityMain header fits within narrow 360dp phone width without right-edge clipping`() {
+        val density = themedContext.resources.displayMetrics.density
+        val width360 = (360f * density).toInt()
+        val height800 = (800f * density).toInt()
+        val mainBinding = com.samiy.financemanager.databinding.ActivityMainBinding.inflate(
+            android.view.LayoutInflater.from(themedContext)
+        )
+        mainBinding.tvHeaderNetWorth.text = "₹7,12,325.80"
+        mainBinding.tvHeaderCycle.text = "⏳ Nov 2026 • 4d"
+        mainBinding.tvGoogleAuthText.text = "Sayan"
+        mainBinding.root.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(width360, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(height800, android.view.View.MeasureSpec.EXACTLY)
+        )
+        mainBinding.root.layout(0, 0, width360, height800)
+
+        assertTrue(mainBinding.btnGoogleAuth.right <= width360)
+        assertTrue(mainBinding.btnGoogleAuth.measuredWidth > 0)
+        assertTrue(mainBinding.btnThemeToggle.right <= mainBinding.btnGoogleAuth.left)
+    }
 }
