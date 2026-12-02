@@ -84,5 +84,8 @@ class FinanceCoreRollupTest {
         )
         assertTrue(payload.contains("\"sinceYear\":2025"))
         assertEquals(-450.0, FinanceCoreMath.resolveEffectiveTransactionAmount(0.0, 0.0, 0.0, 450.0), 0.01)
+
+        assertEquals("₹5,000", FinanceCoreMath.maskCurrency("₹5,000", false))
+        assertEquals(FinanceCoreMath.MASKED_CURRENCY, FinanceCoreMath.maskCurrency("₹5,000", true))
     }
 }

@@ -37,7 +37,9 @@ import com.samiy.financemanager.ui.dialog.EditPolicyBottomSheet
 import com.samiy.financemanager.ui.dialog.FinMngrDialog
 import com.samiy.financemanager.ui.dialog.GoalContributionBottomSheet
 import com.samiy.financemanager.util.FinMngrToast
+import com.samiy.financemanager.util.HapticHelper
 import com.samiy.financemanager.util.SwipeRefreshHelper
+import com.samiy.financemanager.util.ThemeManager
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -69,7 +71,8 @@ class AccountsFragment : Fragment() {
             .getBoolean("accounts_non_zero_only", false)
         updateToggleUI()
 
-        binding.btnToggleNonZero.setOnClickListener {
+        binding.btnToggleNonZero.setOnClickListener { v ->
+            HapticHelper.tick(v)
             isNonZeroOnly = !isNonZeroOnly
             requireContext().getSharedPreferences("prefs", Context.MODE_PRIVATE)
                 .edit().putBoolean("accounts_non_zero_only", isNonZeroOnly).apply()
@@ -722,7 +725,8 @@ class AccountsFragment : Fragment() {
         }
 
         row.btnMarkCreditCardPaidQuick.visibility = View.VISIBLE
-        row.btnMarkCreditCardPaidQuick.setOnClickListener {
+        row.btnMarkCreditCardPaidQuick.setOnClickListener { v ->
+            HapticHelper.tick(v)
             if (!GoogleAuthManager.getInstance(ctx).isAuthorized) {
                 FinMngrToast.showError(ctx, "You are not authorized")
                 return@setOnClickListener
@@ -734,6 +738,7 @@ class AccountsFragment : Fragment() {
                 "This will set the billed amount (${formatCurrency(billedPaid)}) to ₹0, automatically advance the due date by 1 month, and record today as the paid date in Google Sheets.",
                 "Yes, Mark Paid"
             ) {
+                HapticHelper.confirm(v)
                 FinanceRepository.getInstance(ctx).markCreditCardPaid(
                     card,
                     object : FinanceRepository.DataCallback {
@@ -854,14 +859,6 @@ class AccountsFragment : Fragment() {
         )
     }
 
-    private fun formatCurrency(amount: Double): String {
-        var formatted = currencyFormat.format(amount).replace("INR", "₹").replace(".00", "").trim()
-        while (formatted.startsWith("₹₹")) {
-            formatted = formatted.substring(1)
-        }
-        if (!formatted.startsWith("₹") && !formatted.startsWith("-₹") && !formatted.startsWith("+₹")) {
-            formatted = "₹$formatted"
-        }
-        return formatted
-    }
+    private fun formatCurrency(amount: Double): String =
+        ThemeManager.formatInr(context, amount, currencyFormat)
 }

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v3.8] - 2026-12-02
+
+### Cross-Platform UI/UX Modernization & Full Kotlin UI Migration (`v3.8` / `versionCode 27`)
+- **Cross-Platform One-Tap Privacy Mode ("Hide Balances")**:
+  - Added `FinanceCoreMath.MASKED_CURRENCY` / `maskCurrency` (`:finance-core`), Android header toggle (`btnPrivacyToggle` -> `ThemeManager.togglePrivacyMode` / `formatInr`), and Windows Desktop header toggle (`btnPrivacy` / `Ctrl+H` -> `DesktopSecurity.setPrivacyMode`) that instantly masks all displayed rupee figures (`₹ ••••••`) across tabs, adapters, and desktop charts with zero network reload.
+- **Android UI/UX Upgrades (`finance-android`)**:
+  - **100% Kotlin Utilities & `ListAdapter` Migration (`43` Java / `35` Kotlin files)**: Replaced `ThemeManager.java`, `SwipeRefreshHelper.java`, `FinMngrToast.java`, `SearchablePickerHelper.java`, `AllocationSourceAdapter.java`, `TransactionsAdapter.java`, `HoldingsAdapter.java`, `MfTransactionsAdapter.java`, and `SipAdapter.java` with Kotlin implementations, creating `HapticHelper.kt` (`tick`, `confirm`, `reject`, `expandTouchTarget` for `>= 48dp` accessibility hit targets). Switched RecyclerView adapters to background-thread `ListAdapter` / `AsyncListDiffer`.
+  - **Material 3 (`Theme.Material3`), Tabular Numerals (`tnum`) & Accessibility**: Migrated Light and Night themes (`values/styles.xml`, `values-night/styles.xml`) to `Theme.Material3.DayNight.NoActionBar` + Material 3 dialog/bottom-sheet styles, applied `android:fontFeatureSettings="tnum"` across monetary readouts, and padded/expanded interactive buttons (`btnRefresh`, `btnPrivacyToggle`, `btnThemeToggle`, `btnGoogleAuth`, `>= 48dp` targets).
+  - **Collapsible Ledger Filters, Active Filter Pills, Swipe Actions & Empty States (`fragment_ledger.xml`, `LedgerFragment.kt`)**: Collapsed the 6-Spinner filter grid inside `layoutLedgerFilterPanel` toggled by `btnToggleFiltersLedger` (`Filters (N) ▾`), added horizontally scrollable dismissible filter pills (`layoutActiveFilterChips`), added an empty-state card (`Reset Filters` + `+ Add Transaction`), and attached `ItemTouchHelper` swipe-right-to-edit / swipe-left-to-delete gestures with haptic feedback.
+  - **Holdings Scroll Flattening (`ConcatAdapter`)**: Flattened `fragment_holdings.xml` into a single top-level `RecyclerView` (`rvHoldings`) composed in `HoldingsFragment.kt` via `ConcatAdapter(header, holdingsAdapter, footer)` (`item_holdings_header.xml`, `item_holdings_footer.xml`).
+  - **Responsive Tablet / Wide-Screen Layouts (`res/layout-w600dp/`)**: Added 4-column KPI strip + 2-column content layout in `layout-w600dp/fragment_overview.xml` and side-by-side Ledger + live Transaction Inspector pane in `layout-w600dp/fragment_ledger.xml`.
+- **Windows Desktop Upgrades (`finance-windows`, Kotlin)**:
+  - **Interactive Chart Crosshairs & Tooltips (`DesktopCharts.kt`)**: Added live vertical dashed crosshairs, glowing focal markers, and formatted/privacy-aware tooltips on hover to `DailyExpenseTrajectoryPanel` and `HoldingsGrowthChartPanel` (plus `mouseExited` cleanup across all 3 charts).
+  - **Uniform Double-Click Actions, Shortcuts Help & Workspace Persistence (`Main.kt`, `DesktopSecurity.kt`, `VectorIcons.kt`)**: Added double-click-to-edit on **Credit Cards**, **SIPs**, and **Goals** tables (matching **Insurance**), persistent window bounds (`x, y, width, height, maximized`) + last active tab restoration, and an in-app **`? Shortcuts` (`F1`)** reference modal.
+- **Verification**: All `7` `:finance-core` tests, `7` Windows tests, and `21` Android Robolectric/unit tests (`35/35`), `lintDebug`, `assembleDebug` (`9,009,150` bytes), `assembleRelease` (R8 `3,656,035` bytes), and `package-windows.ps1` (`v3.8`) verified passing.
+
+---
+
 ## [v3.7] - 2026-12-01
 
 ### Release Highlights

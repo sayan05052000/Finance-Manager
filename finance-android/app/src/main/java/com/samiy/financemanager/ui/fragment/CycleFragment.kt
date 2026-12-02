@@ -22,7 +22,9 @@ import com.samiy.financemanager.databinding.FragmentCycleBinding
 import com.samiy.financemanager.ui.view.CycleChartView
 import com.samiy.financemanager.ui.view.CycleDailyExpenseChartView
 import com.samiy.financemanager.util.FinMngrToast
+import com.samiy.financemanager.util.HapticHelper
 import com.samiy.financemanager.util.SwipeRefreshHelper
+import com.samiy.financemanager.util.ThemeManager
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -564,14 +566,6 @@ class CycleFragment : Fragment() {
         )
     }
 
-    private fun formatCurrency(amount: Double): String {
-        var formatted = currencyFormat.format(amount).replace("INR", "₹").replace(".00", "").trim()
-        while (formatted.startsWith("₹₹")) {
-            formatted = formatted.substring(1)
-        }
-        if (!formatted.startsWith("₹") && !formatted.startsWith("-₹") && !formatted.startsWith("+₹")) {
-            formatted = "₹$formatted"
-        }
-        return formatted
-    }
+    private fun formatCurrency(amount: Double): String =
+        ThemeManager.formatInr(context, amount, currencyFormat)
 }

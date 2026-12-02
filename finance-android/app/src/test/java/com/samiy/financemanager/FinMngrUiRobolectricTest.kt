@@ -14,6 +14,9 @@ import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.local.TransactionEntity
 import com.samiy.financemanager.ui.dialog.FinMngrDialog
 import com.samiy.financemanager.util.SearchablePickerHelper
+import com.samiy.financemanager.util.ThemeManager
+import java.text.NumberFormat
+import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -179,5 +182,21 @@ class FinMngrUiRobolectricTest {
         val allIncome = dao.queryFilteredSync(year = 0, month = 0, typeFilter = "Income", query = "")
         assertEquals(1, allIncome.size)
         assertEquals(102L, allIncome[0].id)
+    }
+
+    @Test
+    fun `themeManager privacy mode toggles persistently and masks formatted rupees`() {
+        ThemeManager.setPrivacyMode(themedContext, false)
+        assertTrue(!ThemeManager.isPrivacyMode(themedContext))
+
+        val nf = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+        val visible = ThemeManager.formatInr(themedContext, 12500.0, nf)
+        assertTrue(visible.contains("12,500"))
+
+        val next = ThemeManager.togglePrivacyMode(themedContext)
+        assertTrue(next)
+        assertEquals(com.samiy.financemanager.core.FinanceCoreMath.MASKED_CURRENCY, ThemeManager.formatInr(themedContext, 12500.0, nf))
+
+        ThemeManager.setPrivacyMode(themedContext, false)
     }
 }

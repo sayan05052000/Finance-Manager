@@ -290,6 +290,12 @@ object FinanceCoreMath {
         return if (neg) "-$raw" else raw
     }
 
+    const val MASKED_CURRENCY = "₹ ••••••"
+
+    @JvmStatic
+    fun maskCurrency(formattedText: String, privacyEnabled: Boolean): String =
+        if (privacyEnabled) MASKED_CURRENCY else formattedText
+
     @JvmStatic
     fun formatUnitsCompact(units: Double): String {
         if (abs(units) < 0.0001) return ""

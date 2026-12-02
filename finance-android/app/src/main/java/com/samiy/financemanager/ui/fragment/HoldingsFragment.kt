@@ -15,7 +15,9 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.samiy.financemanager.R
 import com.samiy.financemanager.data.FinanceRepository
 import com.samiy.financemanager.data.model.FinanceDatabase
@@ -23,6 +25,8 @@ import com.samiy.financemanager.data.model.Holding
 import com.samiy.financemanager.data.model.MutualFundTransaction
 import com.samiy.financemanager.data.model.PortfolioSummary
 import com.samiy.financemanager.databinding.FragmentHoldingsBinding
+import com.samiy.financemanager.databinding.ItemHoldingsFooterBinding
+import com.samiy.financemanager.databinding.ItemHoldingsHeaderBinding
 import com.samiy.financemanager.databinding.ItemSavingsTypeBinding
 import com.samiy.financemanager.ui.adapter.HoldingsAdapter
 import com.samiy.financemanager.ui.dialog.AddMutualFundTransactionBottomSheet
@@ -31,8 +35,10 @@ import com.samiy.financemanager.ui.dialog.ViewMfTransactionsBottomSheet
 import com.samiy.financemanager.ui.view.HoldingsGrowthChartView
 import com.samiy.financemanager.util.DateTimeHelper
 import com.samiy.financemanager.util.FinMngrToast
+import com.samiy.financemanager.util.HapticHelper
 import com.samiy.financemanager.util.KeyboardHelper
 import com.samiy.financemanager.util.SwipeRefreshHelper
+import com.samiy.financemanager.util.ThemeManager
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -44,7 +50,18 @@ import kotlin.math.roundToLong
 class HoldingsFragment : Fragment() {
 
     private var _binding: FragmentHoldingsBinding? = null
-    private val binding get() = _binding!!
+    private val rootBinding get() = _binding!!
+    private var _headerBinding: ItemHoldingsHeaderBinding? = null
+    private val binding get() = _headerBinding!!
+    private var _footerBinding: ItemHoldingsFooterBinding? = null
+
+    private class SingleViewAdapter(private val view: View) :
+        RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+            object : RecyclerView.ViewHolder(view) {}
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
+        override fun getItemCount(): Int = 1
+    }
 
     private lateinit var adapter: HoldingsAdapter
     private var currentSortIndex = 0 // 0: Current Value, 1: Invested Amount, 2: Day Change, 3: Name, 4: NAV Date
@@ -59,7 +76,9 @@ class HoldingsFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentHoldingsBinding.inflate(inflater, container, false)
-        return binding.root
+        _headerBinding = ItemHoldingsHeaderBinding.inflate(inflater, rootBinding.rvHoldings, false)
+        _footerBinding = ItemHoldingsFooterBinding.inflate(inflater, rootBinding.rvHoldings, false)
+        return rootBinding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -83,21 +102,28 @@ class HoldingsFragment : Fragment() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        binding.rvHoldings.layoutManager = LinearLayoutManager(context)
+        rootBinding.rvHoldings.layoutManager = LinearLayoutManager(context)
         adapter = HoldingsAdapter()
-        binding.rvHoldings.adapter = adapter
+        rootBinding.rvHoldings.adapter = ConcatAdapter(
+            SingleViewAdapter(_headerBinding!!.root),
+            adapter,
+            SingleViewAdapter(_footerBinding!!.root)
+        )
 
-        binding.btnSipTracer.setOnClickListener {
+        binding.btnSipTracer.setOnClickListener { v ->
+            HapticHelper.tick(v)
             SipTracerBottomSheet().show(parentFragmentManager, "SipTracerDialog")
         }
 
-        binding.btnAddMfTx.setOnClickListener {
+        binding.btnAddMfTx.setOnClickListener { v ->
+            HapticHelper.tick(v)
             AddMutualFundTransactionBottomSheet().apply {
                 setListener(::populateUI)
             }.show(parentFragmentManager, "AddMfTxDialog")
         }
 
-        binding.btnViewMfTransactions.setOnClickListener {
+        binding.btnViewMfTransactions.setOnClickListener { v ->
+            HapticHelper.tick(v)
             ViewMfTransactionsBottomSheet.newInstance(null, null).apply {
                 setOnTransactionsChangedListener(::populateUI)
             }.show(parentFragmentManager, "ViewMfTxDialog")
@@ -120,8 +146,11 @@ class HoldingsFragment : Fragment() {
             }
         })
 
-        binding.btnRefreshHoldings.setOnClickListener { refreshData() }
-        binding.swipeRefreshHoldings.setOnRefreshListener { refreshData() }
+        binding.btnRefreshHoldings.setOnClickListener { v ->
+            HapticHelper.tick(v)
+            refreshData()
+        }
+        rootBinding.swipeRefreshHoldings.setOnRefreshListener { refreshData() }
 
         setupGrowthChartControls()
 
@@ -149,13 +178,16 @@ class HoldingsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        _headerBinding = null
+        _footerBinding = null
         _binding = null
     }
 
     fun populateUI() {
-        val b = _binding ?: return
+        val b = _headerBinding ?: return
         val ctx = context ?: return
         val db = FinanceRepository.getInstance(ctx).database ?: return
+        adapter.setPrivacyMasked(ThemeManager.isPrivacyMode(ctx))
         val ps = db.portfolioSummary ?: PortfolioSummary()
 
         b.tvTotalInvested.text = formatCurrency(ps.totalInvested)
@@ -287,6 +319,8 @@ class HoldingsFragment : Fragment() {
             cmp
         }
         adapter.setItems(sortedList)
+        _footerBinding?.layoutHoldingsEmptyState?.visibility =
+            if (sortedList.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun refreshData() {
@@ -311,16 +345,8 @@ class HoldingsFragment : Fragment() {
         )
     }
 
-    private fun formatCurrency(amount: Double): String {
-        var formatted = currencyFormat.format(amount).replace("INR", "₹").replace(".00", "").trim()
-        while (formatted.startsWith("₹₹")) {
-            formatted = formatted.substring(1)
-        }
-        if (!formatted.startsWith("₹") && !formatted.startsWith("-₹") && !formatted.startsWith("+₹")) {
-            formatted = "₹$formatted"
-        }
-        return formatted
-    }
+    private fun formatCurrency(amount: Double): String =
+        ThemeManager.formatInr(context, amount, currencyFormat)
 
     private fun setupGrowthChartControls() {
         updateGrowthRangeButtons()
@@ -346,7 +372,7 @@ class HoldingsFragment : Fragment() {
         }
 
         binding.holdingsGrowthChartView.setOnGrowthPointSelectedListener { point ->
-            val b = _binding ?: return@setOnGrowthPointSelectedListener
+            val b = _headerBinding ?: return@setOnGrowthPointSelectedListener
             val ctx = context ?: return@setOnGrowthPointSelectedListener
             if (point == null || !isAdded) return@setOnGrowthPointSelectedListener
             b.tvGrowthScrubDate.text = point.fullDate?.takeIf { it.isNotEmpty() } ?: point.dateLabel
@@ -364,7 +390,7 @@ class HoldingsFragment : Fragment() {
     }
 
     private fun updateGrowthRangeButtons() {
-        val b = _binding ?: return
+        val b = _headerBinding ?: return
         val ctx = context ?: return
         if (!isAdded) return
         val activeColor = ContextCompat.getColor(ctx, R.color.text_on_primary)
@@ -383,7 +409,7 @@ class HoldingsFragment : Fragment() {
     }
 
     private fun populateGrowthSavingsTypeChips(db: FinanceDatabase) {
-        val b = _binding ?: return
+        val b = _headerBinding ?: return
         val ctx = context ?: return
         if (!isAdded) return
         b.layoutGrowthSavingsTypeChips.removeAllViews()
@@ -431,7 +457,7 @@ class HoldingsFragment : Fragment() {
     }
 
     private fun populateGrowthChart() {
-        val b = _binding ?: return
+        val b = _headerBinding ?: return
         val ctx = context ?: return
         if (!isAdded) return
         val db = FinanceRepository.getInstance(ctx).database ?: return

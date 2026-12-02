@@ -24,8 +24,10 @@ import com.samiy.financemanager.ui.dialog.AddTransactionBottomSheet
 import com.samiy.financemanager.ui.dialog.EditCreditCardBottomSheet
 import com.samiy.financemanager.ui.dialog.EditPolicyBottomSheet
 import com.samiy.financemanager.util.FinMngrToast
+import com.samiy.financemanager.util.HapticHelper
 import com.samiy.financemanager.util.ReminderNotificationManager
 import com.samiy.financemanager.util.SwipeRefreshHelper
+import com.samiy.financemanager.util.ThemeManager
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -49,7 +51,8 @@ class OverviewFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.btnOverviewAddTx.setOnClickListener {
+        binding.btnOverviewAddTx.setOnClickListener { v ->
+            HapticHelper.tick(v)
             if (!GoogleAuthManager.getInstance(requireContext()).isAuthorized()) {
                 FinMngrToast.showError(context, "You are not authorized")
                 return@setOnClickListener
@@ -59,7 +62,8 @@ class OverviewFragment : Fragment() {
             }.show(childFragmentManager, "AddTxDialog")
         }
 
-        binding.btnOverviewAddMfTx.setOnClickListener {
+        binding.btnOverviewAddMfTx.setOnClickListener { v ->
+            HapticHelper.tick(v)
             if (!GoogleAuthManager.getInstance(requireContext()).isAuthorized()) {
                 FinMngrToast.showError(context, "You are not authorized")
                 return@setOnClickListener
@@ -207,16 +211,8 @@ class OverviewFragment : Fragment() {
         )
     }
 
-    private fun formatCurrency(amount: Double): String {
-        var formatted = currencyFormat.format(amount).replace("INR", "₹").replace(".00", "").trim()
-        while (formatted.startsWith("₹₹")) {
-            formatted = formatted.substring(1)
-        }
-        if (!formatted.startsWith("₹") && !formatted.startsWith("-₹") && !formatted.startsWith("+₹")) {
-            formatted = "₹$formatted"
-        }
-        return formatted
-    }
+    private fun formatCurrency(amount: Double): String =
+        ThemeManager.formatInr(context, amount, currencyFormat)
 
     private fun populateDueReminders(b: FragmentOverviewBinding, db: FinanceDatabase) {
         val ctx = context ?: return

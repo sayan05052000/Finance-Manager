@@ -93,6 +93,7 @@
                         android:id="@+id/tvHeaderNetWorth"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
                         android:text="₹3,83,439"
                         android:textColor="@color/green_mint"
                         android:textSize="11sp"
@@ -123,37 +124,50 @@
             <!-- Sync / Refresh Button -->
             <ImageButton
                 android:id="@+id/btnRefresh"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_refresh"
                 android:contentDescription="Refresh Google Sheet"
-                android:padding="6dp" />
+                android:padding="12dp" />
+
+            <!-- Privacy Mode Toggle ("Hide Balances") -->
+            <ImageButton
+                android:id="@+id/btnPrivacyToggle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_privacy_eye"
+                android:contentDescription="Toggle Privacy Mode"
+                android:padding="12dp" />
 
             <!-- Theme Toggle Button (Pastel Dark / Light) -->
             <ImageButton
                 android:id="@+id/btnThemeToggle"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="4dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_theme_toggle"
                 android:contentDescription="Toggle Pastel Theme"
-                android:padding="6dp" />
+                android:padding="12dp" />
 
             <!-- Google OAuth Sign In / Profile Chip -->
             <LinearLayout
                 android:id="@+id/btnGoogleAuth"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginStart="8dp"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:layout_marginStart="4dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:background="@drawable/bg_chip_green"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
                 android:clickable="true"
-                android:focusable="true">
+                android:focusable="true"
+                android:contentDescription="Google Account Sign In">
 
                 <ImageView
                     android:id="@+id/ivGoogleIcon"

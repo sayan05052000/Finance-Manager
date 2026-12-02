@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Base application theme (Pastel Light Mode). -->
-    <style name="AppTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <!-- Base Pastel Light Theme (Material 3) -->
+    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>
+        <item name="colorOnPrimary">@color/colorOnPrimary</item>
+        <item name="colorSurface">@color/bg_card</item>
+        <item name="colorSurfaceVariant">@color/bg_card_secondary</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorSecondaryContainer">@color/green_bg</item>
+        <item name="colorOnSecondaryContainer">@color/green_mint</item>
+        <item name="colorOutline">@color/border_dark</item>
         <item name="android:windowBackground">@color/bg_dark</item>
         <item name="android:statusBarColor">@color/bg_dark</item>
         <item name="android:navigationBarColor">@color/nav_bottom_bg</item>
@@ -24,11 +32,12 @@
     <style name="AppTheme.NoActionBarLaunch" parent="AppTheme">
     </style>
 
-    <style name="FinMngrBottomSheetDialogTheme" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+    <style name="FinMngrBottomSheetDialogTheme" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/FinMngrBottomSheetModal</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorBackground">@android:color/transparent</item>
         <item name="colorSurface">@color/bg_card</item>
+        <item name="colorOnSurface">@color/text_primary</item>
         <item name="autoCompleteTextViewStyle">@style/FinMngrAutoCompleteTextView</item>
         <item name="android:autoCompleteTextViewStyle">@style/FinMngrAutoCompleteTextView</item>
         <item name="android:windowIsFloating">false</item>
@@ -42,7 +51,7 @@
         <item name="android:dropDownHeight">wrap_content</item>
     </style>
 
-    <style name="FinMngrBottomSheetModal" parent="Widget.MaterialComponents.BottomSheet.Modal">
+    <style name="FinMngrBottomSheetModal" parent="Widget.Material3.BottomSheet.Modal">
         <item name="android:background">@android:color/transparent</item>
         <item name="android:backgroundTint">@android:color/transparent</item>
         <item name="backgroundTint">@android:color/transparent</item>
@@ -50,7 +59,7 @@
         <item name="shapeAppearanceOverlay">@null</item>
     </style>
 
-    <style name="CustomDarkDialog" parent="Theme.MaterialComponents.Light.Dialog.Alert">
+    <style name="CustomDarkDialog" parent="Theme.Material3.Light.Dialog.Alert">
         <item name="android:background">@color/bg_card</item>
         <item name="colorSurface">@color/bg_card</item>
         <item name="android:textColor">@color/text_primary</item>
@@ -60,5 +69,9 @@
         <item name="textColorAlertDialogListItem">@color/text_primary</item>
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorAccent">@color/colorPrimary</item>
+    </style>
+
+    <style name="FinMngrTabularNumber">
+        <item name="android:fontFeatureSettings">tnum</item>
     </style>
 </resources>

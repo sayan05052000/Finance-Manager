@@ -120,6 +120,46 @@ object DesktopSecurity {
         saveProps(props)
     }
 
+    fun isPrivacyMode(): Boolean = loadProps().getProperty("privacyMode", "false").toBoolean()
+
+    fun setPrivacyMode(enabled: Boolean) {
+        val props = loadProps()
+        props.setProperty("privacyMode", enabled.toString())
+        saveProps(props)
+    }
+
+    fun readLastTab(): String = loadProps().getProperty("lastTab", "Overview")
+
+    fun saveLastTab(tabName: String) {
+        val props = loadProps()
+        props.setProperty("lastTab", tabName)
+        saveProps(props)
+    }
+
+    data class WindowBoundsState(val x: Int, val y: Int, val width: Int, val height: Int, val maximized: Boolean)
+
+    fun readWindowBounds(): WindowBoundsState? {
+        val p = loadProps()
+        val w = p.getProperty("winW")?.toIntOrNull() ?: return null
+        val h = p.getProperty("winH")?.toIntOrNull() ?: return null
+        val x = p.getProperty("winX")?.toIntOrNull() ?: 80
+        val y = p.getProperty("winY")?.toIntOrNull() ?: 40
+        val max = p.getProperty("winMax", "false").toBoolean()
+        return if (w >= 800 && h >= 500) WindowBoundsState(x, y, w, h, max) else null
+    }
+
+    fun saveWindowBounds(x: Int, y: Int, width: Int, height: Int, maximized: Boolean) {
+        val props = loadProps()
+        if (!maximized && width >= 800 && height >= 500) {
+            props.setProperty("winX", x.toString())
+            props.setProperty("winY", y.toString())
+            props.setProperty("winW", width.toString())
+            props.setProperty("winH", height.toString())
+        }
+        props.setProperty("winMax", maximized.toString())
+        saveProps(props)
+    }
+
     fun readDbRevision(): String? = loadProps().getProperty("dbRevision")?.takeIf { it.isNotBlank() }
 
     fun writeDbRevision(revision: String?) {

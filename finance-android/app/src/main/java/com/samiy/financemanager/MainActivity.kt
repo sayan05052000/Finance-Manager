@@ -42,6 +42,7 @@ import com.samiy.financemanager.ui.fragment.LedgerFragment
 import com.samiy.financemanager.ui.fragment.OverviewFragment
 import com.samiy.financemanager.util.BackgroundSyncManager
 import com.samiy.financemanager.util.FinMngrToast
+import com.samiy.financemanager.util.HapticHelper
 import com.samiy.financemanager.util.KeyboardHelper
 import com.samiy.financemanager.util.ReminderNotificationManager
 import com.samiy.financemanager.util.ThemeManager
@@ -274,15 +275,30 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
     private fun setupHeader() {
         binding.tvHeaderAppVersion.text = "v${BuildConfig.VERSION_NAME}"
+        updatePrivacyToggleIcon()
         updateHeaderInfo()
 
-        binding.btnThemeToggle.setOnClickListener {
+        binding.btnPrivacyToggle.setOnClickListener { view ->
+            HapticHelper.tick(view)
+            val hidden = ThemeManager.togglePrivacyMode(this)
+            updatePrivacyToggleIcon()
+            updateHeaderInfo()
+            notifyActiveFragment()
+            FinMngrToast.showInfo(
+                this,
+                if (hidden) "Privacy Mode ON — Balances hidden" else "Privacy Mode OFF — Balances visible"
+            )
+        }
+
+        binding.btnThemeToggle.setOnClickListener { view ->
+            HapticHelper.tick(view)
             binding.btnThemeToggle.animate().rotationBy(360f).setDuration(300).start()
             ThemeManager.toggleTheme(this)
             recreate()
         }
 
-        binding.btnRefresh.setOnClickListener {
+        binding.btnRefresh.setOnClickListener { view ->
+            HapticHelper.tick(view)
             if (!authManager.isAuthorized) {
                 FinMngrToast.showError(this, "You are not authorized")
                 return@setOnClickListener
@@ -297,6 +313,15 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 override fun onError(error: String?) {}
             })
         }
+    }
+
+    private fun updatePrivacyToggleIcon() {
+        val hidden = ThemeManager.isPrivacyMode(this)
+        binding.btnPrivacyToggle.setImageResource(
+            if (hidden) R.drawable.ic_privacy_eye_off else R.drawable.ic_privacy_eye
+        )
+        binding.btnPrivacyToggle.contentDescription =
+            if (hidden) "Show Balances" else "Hide Balances"
     }
 
     fun updateHeaderInfo() {
@@ -591,7 +616,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
     }
 
     private fun formatCurrency(amount: Double): String =
-        currencyFormat.format(amount).replace("INR", "₹").replace(".00", "")
+        ThemeManager.formatInr(this, amount, currencyFormat)
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.action == MotionEvent.ACTION_DOWN) {

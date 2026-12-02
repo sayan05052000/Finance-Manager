@@ -18,9 +18,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.*
 import java.awt.event.ActionEvent
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.KeyEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import java.io.File
 import java.text.NumberFormat
 import java.util.*
@@ -43,11 +47,13 @@ fun main() {
     }
 }
 
-class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
+class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.8") {
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val repo = DesktopRepository()
     private var db: DesktopDatabase = repo.loadCache()
     private val inrFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+    private var privacyMasked: Boolean = DesktopSecurity.isPrivacyMode()
+    private var lastNormalBounds: Rectangle? = null
 
     private val cardLayout = CardLayout()
     private val contentPanel = JPanel(cardLayout)
@@ -56,6 +62,14 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
     private val lblStatus = JLabel("Cached data loaded")
     private val lblNetWorth = JLabel("Net Worth: ₹0")
     private val lblActiveCycle = JLabel("Active Cycle")
+    private val btnPrivacy = FluidPillButton(
+        text = if (privacyMasked) "Show Balances" else "Hide Balances",
+        icon = VectorIcon(if (privacyMasked) IconKind.EYE_OFF else IconKind.EYE, 14) { ThemeColors.TEXT_PRIMARY }
+    )
+    private val btnShortcuts = FluidPillButton(
+        text = "? Shortcuts",
+        icon = VectorIcon(IconKind.HELP, 14) { ThemeColors.TEXT_PRIMARY }
+    )
     private val btnThemeToggle = FluidPillButton(
         text = if (ThemeColors.isDark) "Light Mode" else "Dark Mode",
         icon = VectorIcon(if (ThemeColors.isDark) IconKind.SUN else IconKind.MOON, 14) { ThemeColors.TEXT_PRIMARY }
@@ -129,7 +143,15 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
     private val accountsModel = readOnlyModel("Bank Account", "Balance")
     private val loansModel = readOnlyModel("Loan / Ledger", "Kind", "Balance")
     private val cardsModel = readOnlyModel("Credit Card", "Billed", "Unbilled", "Due Date", "Status")
-    private val cardsTable = styledTable(cardsModel)
+    private val cardsTable = styledTable(cardsModel).apply {
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2 && selectedRow >= 0) {
+                    showEditCreditCardDialog()
+                }
+            }
+        })
+    }
 
     // Holdings & SIPs
     private val txtHoldingsSearch = JTextField()
@@ -144,12 +166,28 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
         DesktopUiHelpers.makeSearchable(it, listOf(SelectOption("All Sub-Categories", "All Sub-Categories")))
     }
     private val sipsModel = readOnlyModel("Fund Name", "Role", "Current SIP", "Month", "Status", "Next SIP", "Bank", "Platform")
-    private val sipsTable = styledTable(sipsModel)
+    private val sipsTable = styledTable(sipsModel).apply {
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2 && selectedRow >= 0) {
+                    showEditSipDialog()
+                }
+            }
+        })
+    }
     private val holdingsGrowthChart = HoldingsGrowthChartPanel()
 
     // Goals & Insurance
     private val goalsModel = readOnlyModel("Goal", "Target", "Current", "Achieved %", "Contributions")
-    private val goalsTable = styledTable(goalsModel)
+    private val goalsTable = styledTable(goalsModel).apply {
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2 && selectedRow >= 0) {
+                    showEditGoalDialog()
+                }
+            }
+        })
+    }
     private val lblInsAnnualPremium = JLabel("₹0")
     private val lblInsGoalFunded = JLabel("₹0")
     private val lblInsGoalTarget = JLabel("₹0")
@@ -172,9 +210,33 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
 
     init {
         defaultCloseOperation = EXIT_ON_CLOSE
-        setSize(1320, 820)
         minimumSize = Dimension(1060, 680)
-        setLocationRelativeTo(null)
+        val savedBounds = DesktopSecurity.readWindowBounds()
+        if (savedBounds != null) {
+            lastNormalBounds = Rectangle(savedBounds.x, savedBounds.y, savedBounds.width, savedBounds.height)
+            setBounds(savedBounds.x, savedBounds.y, savedBounds.width, savedBounds.height)
+            if (savedBounds.maximized) {
+                extendedState = extendedState or Frame.MAXIMIZED_BOTH
+            }
+        } else {
+            setSize(1320, 820)
+            setLocationRelativeTo(null)
+            lastNormalBounds = bounds
+        }
+        addComponentListener(object : ComponentAdapter() {
+            override fun componentMoved(e: ComponentEvent?) {
+                if ((extendedState and Frame.MAXIMIZED_BOTH) == 0) lastNormalBounds = bounds
+            }
+
+            override fun componentResized(e: ComponentEvent?) {
+                if ((extendedState and Frame.MAXIMIZED_BOTH) == 0) lastNormalBounds = bounds
+            }
+        })
+        addWindowListener(object : WindowAdapter() {
+            override fun windowClosing(e: WindowEvent?) {
+                persistWindowState()
+            }
+        })
         contentPane.background = ThemeColors.BG_CANVAS
         layout = BorderLayout()
 
@@ -270,13 +332,21 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
 
         add(mainArea, BorderLayout.CENTER)
 
-        switchPage("Overview")
+        val initialTab = DesktopSecurity.readLastTab().takeIf { navButtons.containsKey(it) } ?: "Overview"
+        switchPage(initialTab)
         registerKeyboardShortcuts()
         refreshUi()
         triggerSync()
     }
 
+    private fun persistWindowState() {
+        val maximized = (extendedState and Frame.MAXIMIZED_BOTH) != 0
+        val b = lastNormalBounds ?: bounds
+        DesktopSecurity.saveWindowBounds(b.x, b.y, b.width, b.height, maximized)
+    }
+
     override fun dispose() {
+        persistWindowState()
         uiScope.cancel()
         super.dispose()
     }
@@ -302,6 +372,8 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
         }
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_E, ctrl), "exportCsv") { exportLedgerCsv() }
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_T, ctrl), "toggleTheme") { btnThemeToggle.doClick() }
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_H, ctrl), "togglePrivacy") { btnPrivacy.doClick() }
+        bind(KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0), "showShortcuts") { showShortcutsDialog() }
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "syncNowF5") { triggerSync(force = true) }
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_R, ctrl), "syncNowCtrlR") { triggerSync(force = true) }
     }
@@ -327,7 +399,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
             font = Font("Segoe UI", Font.BOLD, 18)
             foreground = ThemeColors.TEAL
         }
-        val ver = JLabel("v3.7").apply {
+        val ver = JLabel("v3.8").apply {
             font = Font("Segoe UI", Font.PLAIN, 11)
             foreground = ThemeColors.TEXT_SECONDARY
         }
@@ -370,6 +442,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
     }
 
     private fun switchPage(page: String) {
+        DesktopSecurity.saveLastTab(page)
         cardLayout.show(contentPanel, page)
         navButtons.forEach { (name, btn) ->
             val active = name == page
@@ -404,19 +477,82 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
         left.add(lblActiveCycle)
 
         val rightActions = JPanel(FlowLayout(FlowLayout.RIGHT, 8, 0)).apply { isOpaque = false }
+        btnPrivacy.addActionListener {
+            privacyMasked = !privacyMasked
+            DesktopSecurity.setPrivacyMode(privacyMasked)
+            btnPrivacy.text = if (privacyMasked) "Show Balances" else "Hide Balances"
+            btnPrivacy.icon = VectorIcon(
+                if (privacyMasked) IconKind.EYE_OFF else IconKind.EYE,
+                14
+            ) { ThemeColors.TEXT_PRIMARY }
+            refreshUi()
+            cycleBarChart.repaint()
+            dailyTrajectoryChart.repaint()
+            holdingsGrowthChart.repaint()
+            lblStatus.text = if (privacyMasked) {
+                "Privacy Mode ON — monetary balances masked"
+            } else {
+                "Privacy Mode OFF — balances visible"
+            }
+        }
+        btnShortcuts.addActionListener { showShortcutsDialog() }
         btnThemeToggle.addActionListener {
+            persistWindowState()
             ThemeColors.applyTheme(!ThemeColors.isDark)
             dispose()
             FinanceDesktopFrame().isVisible = true
         }
         btnQueue.addActionListener { showQueueInspectorDialog() }
         btnSync.addActionListener { triggerSync(force = true) }
+        rightActions.add(btnPrivacy)
+        rightActions.add(btnShortcuts)
         rightActions.add(btnThemeToggle)
         rightActions.add(btnQueue)
         rightActions.add(btnSync)
         panel.add(left, BorderLayout.WEST)
         panel.add(rightActions, BorderLayout.EAST)
         return panel
+    }
+
+    private fun showShortcutsDialog() {
+        val shortcuts = arrayOf(
+            arrayOf("Ctrl + N", "Add new Transaction"),
+            arrayOf("Ctrl + F", "Jump to Ledger & focus Search"),
+            arrayOf("Ctrl + E", "Export filtered Ledger CSV"),
+            arrayOf("Ctrl + H", "Toggle Privacy Mode (Hide/Show Balances)"),
+            arrayOf("Ctrl + T", "Toggle Dark / Light Pastel Theme"),
+            arrayOf("F5 / Ctrl + R", "Sync Push & Pull with Google Sheets"),
+            arrayOf("F1", "Open this Keyboard Shortcuts reference"),
+            arrayOf("Double-Click Row", "Inspect/Edit Transaction, Card, SIP, Goal, Holding, or Policy")
+        )
+        val table = JTable(shortcuts, arrayOf("Shortcut", "Action")).apply {
+            isEnabled = false
+            rowHeight = 30
+            font = Font("Segoe UI", Font.PLAIN, 13)
+            tableHeader.font = Font("Segoe UI", Font.BOLD, 12)
+        }
+        table.columnModel.getColumn(0).preferredWidth = 150
+        table.columnModel.getColumn(1).preferredWidth = 370
+        val dlg = JDialog(this, "Keyboard & Mouse Shortcuts", true)
+        dlg.setSize(580, 360)
+        dlg.setLocationRelativeTo(this)
+        dlg.contentPane = JPanel(BorderLayout(0, 10)).apply {
+            background = ThemeColors.BG_CANVAS
+            border = EmptyBorder(14, 16, 14, 16)
+            add(JLabel("FinMngr Desktop Shortcuts").apply {
+                font = Font("Segoe UI", Font.BOLD, 15)
+                foreground = ThemeColors.TEXT_PRIMARY
+            }, BorderLayout.NORTH)
+            add(JScrollPane(table), BorderLayout.CENTER)
+            val closeBtn = FluidPillButton("Close", PillTone.PRIMARY_VIOLET).apply {
+                addActionListener { dlg.dispose() }
+            }
+            add(JPanel(FlowLayout(FlowLayout.RIGHT)).apply {
+                isOpaque = false
+                add(closeBtn)
+            }, BorderLayout.SOUTH)
+        }
+        dlg.isVisible = true
     }
 
     private fun buildFooter(): JPanel {
@@ -427,7 +563,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
             EmptyBorder(6, 20, 8, 20)
         )
         lblStatus.foreground = ThemeColors.TEXT_SECONDARY
-        val cacheLbl = JLabel("Encrypted Cache: ~/.financemanager/cache.enc  •  Shortcuts: Ctrl+N Add | Ctrl+F Search | F5 Sync | Ctrl+T Theme").apply {
+        val cacheLbl = JLabel("Encrypted Cache: ~/.financemanager/cache.enc  •  Ctrl+N Add | Ctrl+F Search | Ctrl+H Privacy | F1 Shortcuts | F5 Sync").apply {
             foreground = ThemeColors.TEXT_SECONDARY
         }
         panel.add(lblStatus, BorderLayout.WEST)
@@ -1254,5 +1390,8 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.7") {
         lblStatus.text = "Exported CSV to ${out.name}"
     }
 
-    private fun fmt(v: Double): String = inrFormat.format(v).replace("INR", "₹").replace(".00", "").trim()
+    private fun fmt(v: Double): String {
+        val raw = inrFormat.format(v).replace("INR", "₹").replace(".00", "").trim()
+        return FinanceCoreMath.maskCurrency(raw, privacyMasked)
+    }
 }

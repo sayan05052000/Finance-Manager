@@ -8,7 +8,7 @@ import java.awt.geom.Line2D
 import javax.swing.Icon
 
 enum class IconKind {
-    SUN, MOON, REFRESH, SORT, DOWNLOAD, PLUS, EDIT, TRASH, CHECK,
+    SUN, MOON, EYE, EYE_OFF, HELP, REFRESH, SORT, DOWNLOAD, PLUS, EDIT, TRASH, CHECK,
     NAV_OVERVIEW, NAV_LEDGER, NAV_CYCLE, NAV_ACCOUNTS, NAV_HOLDINGS, NAV_GOALS
 }
 
@@ -50,6 +50,30 @@ class VectorIcon(
             IconKind.MOON -> {
                 g2.draw(Arc2D.Float(s * 0.18f, s * 0.16f, s * 0.66f, s * 0.66f, 55f, 240f, Arc2D.OPEN))
                 g2.draw(Arc2D.Float(s * 0.36f, s * 0.12f, s * 0.52f, s * 0.52f, 95f, 165f, Arc2D.OPEN))
+            }
+            IconKind.EYE -> {
+                val p = GeneralPath().apply {
+                    moveTo(s * 0.12f, m)
+                    quadTo(m, s * 0.16f, s * 0.88f, m)
+                    quadTo(m, s * 0.84f, s * 0.12f, m)
+                }
+                g2.draw(p)
+                g2.draw(Ellipse2D.Float(m - s * 0.13f, m - s * 0.13f, s * 0.26f, s * 0.26f))
+            }
+            IconKind.EYE_OFF -> {
+                val p = GeneralPath().apply {
+                    moveTo(s * 0.12f, m)
+                    quadTo(m, s * 0.18f, s * 0.88f, m)
+                    quadTo(m, s * 0.82f, s * 0.12f, m)
+                }
+                g2.draw(p)
+                g2.draw(Line2D.Float(s * 0.18f, s * 0.18f, s * 0.82f, s * 0.82f))
+            }
+            IconKind.HELP -> {
+                g2.draw(Ellipse2D.Float(s * 0.14f, s * 0.14f, s * 0.72f, s * 0.72f))
+                g2.draw(Arc2D.Float(s * 0.34f, s * 0.26f, s * 0.32f, s * 0.28f, 180f, -225f, Arc2D.OPEN))
+                g2.draw(Line2D.Float(m, s * 0.54f, m, s * 0.60f))
+                g2.fillOval((m - 1.2f).toInt(), (s * 0.70f).toInt(), 3, 3)
             }
             IconKind.REFRESH -> {
                 g2.draw(Arc2D.Float(s * 0.18f, s * 0.18f, s * 0.64f, s * 0.64f, 35f, 285f, Arc2D.OPEN))

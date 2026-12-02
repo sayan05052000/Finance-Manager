@@ -1,6 +1,8 @@
 package com.samiy.financemanager.desktop
 
+import com.samiy.financemanager.core.FinanceCoreMath
 import java.awt.*
+import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.event.MouseMotionAdapter
 import java.awt.geom.GeneralPath
@@ -13,6 +15,7 @@ import javax.swing.border.EmptyBorder
 private val CHART_INR: NumberFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
 
 private fun fmtCompact(v: Double): String {
+    if (DesktopSecurity.isPrivacyMode()) return "₹ •••"
     val abs = kotlin.math.abs(v)
     val sign = if (v < 0) "-" else ""
     return when {
@@ -22,7 +25,10 @@ private fun fmtCompact(v: Double): String {
     }
 }
 
-private fun fmtFull(v: Double): String = CHART_INR.format(v).replace("INR", "₹").replace(".00", "").trim()
+private fun fmtFull(v: Double): String {
+    val raw = CHART_INR.format(v).replace("INR", "₹").replace(".00", "").trim()
+    return FinanceCoreMath.maskCurrency(raw, DesktopSecurity.isPrivacyMode())
+}
 
 /**
  * 1. Grouped Bar Chart: Budget vs Spent vs Investment across billing cycles.
@@ -46,6 +52,14 @@ class CycleBarChartPanel : JPanel() {
                 val idx = ((e.x - padL) / step).toInt()
                 hoverIdx = if (idx in items.indices && e.x >= padL) idx else -1
                 repaint()
+            }
+        })
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseExited(e: MouseEvent) {
+                if (hoverIdx != -1) {
+                    hoverIdx = -1
+                    repaint()
+                }
             }
         })
     }
@@ -154,8 +168,16 @@ class DailyExpenseTrajectoryPanel : JPanel() {
                 val padL = 62; val padR = 20
                 val plotW = (width - padL - padR).coerceAtLeast(1)
                 val ratio = ((e.x - padL).toDouble() / plotW).coerceIn(0.0, 1.0)
-                hoverDay = (ratio * (cumPoints.size - 1)).toInt()
+                hoverDay = kotlin.math.round(ratio * (cumPoints.size - 1)).toInt()
                 repaint()
+            }
+        })
+        addMouseListener(object : MouseAdapter() {
+            override fun mouseExited(e: MouseEvent) {
+                if (hoverDay != -1) {
+                    hoverDay = -1
+                    repaint()
+                }
             }
         })
     }
@@ -254,12 +276,34 @@ class DailyExpenseTrajectoryPanel : JPanel() {
 
         if (hoverDay in cumPoints.indices) {
             val v = cumPoints[hoverDay]
+            val hx = padL + (plotW.toDouble() * hoverDay / (n - 1).coerceAtLeast(1)).toFloat()
+            val hy = padT + plotH - ((v / maxVal) * plotH).toFloat()
+
+            // Vertical crosshair scrubber
+            val prevStroke = g2.stroke
+            g2.stroke = BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0f, floatArrayOf(4f, 4f), 0f)
+            g2.color = Color(0x94, 0xA3, 0xB8, 170)
+            g2.drawLine(hx.toInt(), padT, hx.toInt(), padT + plotH)
+            g2.stroke = prevStroke
+
+            if (budget > 0) {
+                val paceY = padT + plotH - (((budget * (hoverDay + 1) / totalDays) / maxVal) * plotH).toFloat()
+                g2.color = ThemeColors.SKY
+                g2.fillOval((hx - 4f).toInt(), (paceY - 4f).toInt(), 8, 8)
+            }
+            g2.color = Color(0x2D, 0xD4, 0xBF, 85)
+            g2.fillOval((hx - 8f).toInt(), (hy - 8f).toInt(), 16, 16)
+            g2.color = ThemeColors.TEAL
+            g2.fillOval((hx - 4.5f).toInt(), (hy - 4.5f).toInt(), 9, 9)
+
             val pace = if (budget > 0) budget * (hoverDay + 1) / totalDays else 0.0
-            val tip = "Day ${hoverDay + 1} • Spent: ${fmtFull(v)}" + if (budget > 0) " | Pace: ${fmtFull(pace)}" else ""
+            val diff = pace - v
+            val paceInfo = if (budget > 0) " | Pace: ${fmtFull(pace)} (${if (diff >= 0) "+" else ""}${fmtFull(diff)})" else ""
+            val tip = "Day ${hoverDay + 1}/$totalDays • Spent: ${fmtFull(v)}$paceInfo"
             g2.font = Font("Segoe UI", Font.BOLD, 11)
             val tw = g2.fontMetrics.stringWidth(tip) + 16
-            val tx = (width - tw - 16).coerceAtLeast(padL)
-            g2.color = Color(0x0F, 0x17, 0x2A, 230)
+            val tx = (hx.toInt() - tw / 2).coerceIn(padL, (width - tw - 12).coerceAtLeast(padL))
+            g2.color = Color(0x0F, 0x17, 0x2A, 235)
             g2.fillRoundRect(tx, 4, tw, 22, 10, 10)
             g2.color = ThemeColors.TEAL
             g2.drawRoundRect(tx, 4, tw, 22, 10, 10)
@@ -325,8 +369,16 @@ class HoldingsGrowthChartPanel : JPanel() {
                         val padL = 64; val padR = 20
                         val plotW = (width - padL - padR).coerceAtLeast(1)
                         val ratio = ((e.x - padL).toDouble() / plotW).coerceIn(0.0, 1.0)
-                        hoverIdx = (ratio * (visiblePoints.size - 1)).toInt()
+                        hoverIdx = kotlin.math.round(ratio * (visiblePoints.size - 1)).toInt()
                         repaint()
+                    }
+                })
+                addMouseListener(object : MouseAdapter() {
+                    override fun mouseExited(e: MouseEvent) {
+                        if (hoverIdx != -1) {
+                            hoverIdx = -1
+                            repaint()
+                        }
                     }
                 })
             }
@@ -518,7 +570,27 @@ class HoldingsGrowthChartPanel : JPanel() {
         g2.color = ThemeColors.SKY
         g2.drawString("--- Invested Capital", padL + 110, 16)
 
-        val p = visiblePoints[if (hoverIdx in visiblePoints.indices) hoverIdx else visiblePoints.lastIndex]
+        val activeIdx = if (hoverIdx in visiblePoints.indices) hoverIdx else visiblePoints.lastIndex
+        val p = visiblePoints[activeIdx]
+        if (hoverIdx in visiblePoints.indices) {
+            val hx = padL + (plotW.toDouble() * activeIdx / (n - 1).coerceAtLeast(1)).toFloat()
+            val hyVal = padT + plotH - ((p.valuation / maxVal) * plotH).toFloat()
+            val hyInv = padT + plotH - ((p.invested / maxVal) * plotH).toFloat()
+
+            val dashStroke = BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0f, floatArrayOf(4f, 4f), 0f)
+            g2.stroke = dashStroke
+            g2.color = Color(0x94, 0xA3, 0xB8, 170)
+            g2.drawLine(hx.toInt(), padT, hx.toInt(), padT + plotH)
+            g2.stroke = oldStroke
+
+            g2.color = ThemeColors.SKY
+            g2.fillOval((hx - 4f).toInt(), (hyInv - 4f).toInt(), 8, 8)
+            g2.color = Color(0x34, 0xD3, 0x99, 85)
+            g2.fillOval((hx - 8f).toInt(), (hyVal - 8f).toInt(), 16, 16)
+            g2.color = ThemeColors.MINT
+            g2.fillOval((hx - 4.5f).toInt(), (hyVal - 4.5f).toInt(), 9, 9)
+        }
+
         val pnl = p.valuation - p.invested
         val roi = if (p.invested > 0) (pnl / p.invested) * 100.0 else 0.0
         val sign = if (pnl >= 0) "+" else ""
@@ -526,7 +598,7 @@ class HoldingsGrowthChartPanel : JPanel() {
         g2.font = Font("Segoe UI", Font.BOLD, 11)
         val tw = g2.fontMetrics.stringWidth(tip) + 16
         val tx = (w - tw - 16).coerceAtLeast(padL)
-        g2.color = Color(0x0F, 0x17, 0x2A, 230)
+        g2.color = Color(0x0F, 0x17, 0x2A, 235)
         g2.fillRoundRect(tx, 2, tw, 22, 10, 10)
         g2.color = ThemeColors.MINT
         g2.drawRoundRect(tx, 2, tw, 22, 10, 10)
