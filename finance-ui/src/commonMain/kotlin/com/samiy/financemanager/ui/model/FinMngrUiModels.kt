@@ -458,3 +458,45 @@ object FinMngrFormat {
         return sb.append(",").append(last3).toString()
     }
 }
+
+object FinMngrLookups {
+    fun foliosForFund(snapshot: UiDatabaseSnapshot, schemeName: String): List<String> {
+        val target = schemeName.trim()
+        if (target.isEmpty()) return emptyList()
+        val holding = snapshot.holdings.firstOrNull { it.schemeName.trim().equals(target, ignoreCase = true) }
+        val targetId = holding?.schemeId?.trim().orEmpty()
+        val targetCode = holding?.schemeCode?.trim().orEmpty()
+        val seen = HashSet<String>()
+        val result = ArrayList<String>()
+        for (tx in snapshot.mutualFundTransactions) {
+            val folio = tx.folioNumber.trim()
+            if (folio.isEmpty()) continue
+            val sameName = tx.schemeName.trim().equals(target, ignoreCase = true)
+            val sameId = targetId.isNotEmpty() && tx.schemeId.trim().equals(targetId, ignoreCase = true)
+            val sameCode = targetCode.isNotEmpty() && tx.schemeCode.trim().equals(targetCode, ignoreCase = true)
+            if (sameName || sameId || sameCode) {
+                if (seen.add(folio.lowercase())) {
+                    result.add(folio)
+                }
+            }
+        }
+        return result
+    }
+
+    fun transactionsForEntity(
+        transactions: List<UiTransaction>,
+        entityName: String,
+        isLoanEntity: Boolean
+    ): List<UiTransaction> {
+        val target = entityName.trim()
+        if (target.isEmpty()) return emptyList()
+        return transactions.filter { tx ->
+            if (isLoanEntity) {
+                tx.loans.trim().equals(target, ignoreCase = true) ||
+                    tx.account.trim().equals(target, ignoreCase = true)
+            } else {
+                tx.account.trim().equals(target, ignoreCase = true)
+            }
+        }
+    }
+}

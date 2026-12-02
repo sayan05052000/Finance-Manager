@@ -47,4 +47,34 @@ class FinMngrUiModelsTest {
         assertFalse(expense.isBalancingOut)
         assertEquals(-450.0, expense.effectiveAmount, 0.001)
     }
+
+    @Test
+    fun lookupsResolveFundFoliosAndEntityTransactionsAccurately() {
+        val snap = UiDatabaseSnapshot(
+            holdings = listOf(
+                UiHolding(schemeName = "Parag Parikh Flexi Cap", schemeId = "PPFC", schemeCode = "122639"),
+                UiHolding(schemeName = "HDFC Mid Cap", schemeId = "HMC", schemeCode = "118989")
+            ),
+            mutualFundTransactions = listOf(
+                UiMfTransaction(id = 1L, schemeName = "Parag Parikh Flexi Cap", schemeId = "PPFC", date = "01/12/2026", formattedDate = "01/12/2026", folioNumber = "901234/56"),
+                UiMfTransaction(id = 2L, schemeName = "Parag Parikh Flexi Cap Direct", schemeId = "PPFC", date = "01/11/2026", formattedDate = "01/11/2026", folioNumber = "778899/11"),
+                UiMfTransaction(id = 3L, schemeName = "Parag Parikh Flexi Cap", schemeId = "PPFC", date = "01/10/2026", formattedDate = "01/10/2026", folioNumber = "901234/56"),
+                UiMfTransaction(id = 4L, schemeName = "HDFC Mid Cap", schemeId = "HMC", date = "01/10/2026", formattedDate = "01/10/2026", folioNumber = "445566/00")
+            )
+        )
+        assertEquals(listOf("901234/56", "778899/11"), FinMngrLookups.foliosForFund(snap, "Parag Parikh Flexi Cap"))
+        assertEquals(listOf("445566/00"), FinMngrLookups.foliosForFund(snap, "hdfc mid cap"))
+
+        val accTx = UiTransaction(
+            id = 10L, date = "01/12/2026", formattedDate = "01/12/2026", epochDay = 1L,
+            credit = 0.0, debit = -500.0, net = -500.0, remainder = 1000.0, debitWithoutSign = 500.0,
+            category = "Food", subCategory = "Food", type = "Expense",
+            account = "HDFC", loans = "", year = 2026, month = 11, cycleYear = 2026, cycleMonth = 11,
+            cycleLabel = "November 2026", description = "", taggedCreditCard = "", isEffectingUnbilled = false,
+            ccOffsetTarget = "", syncState = "CLEAN"
+        )
+        val loanTx = accTx.copy(id = 11L, account = "", loans = "Friend Rahul")
+        assertEquals(listOf(accTx), FinMngrLookups.transactionsForEntity(listOf(accTx, loanTx), "HDFC", isLoanEntity = false))
+        assertEquals(listOf(loanTx), FinMngrLookups.transactionsForEntity(listOf(accTx, loanTx), "friend rahul", isLoanEntity = true))
+    }
 }

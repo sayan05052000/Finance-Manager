@@ -83,6 +83,7 @@ import com.samiy.financemanager.ui.dialogs.CardFormDialog
 import com.samiy.financemanager.ui.dialogs.CommandPaletteDialog
 import com.samiy.financemanager.ui.dialogs.GoalContributionsDialog
 import com.samiy.financemanager.ui.dialogs.GoalFormDialog
+import com.samiy.financemanager.ui.dialogs.LoanTransactionsDialog
 import com.samiy.financemanager.ui.dialogs.MfHistoryDialog
 import com.samiy.financemanager.ui.dialogs.PolicyFormDialog
 import com.samiy.financemanager.ui.dialogs.QueueInspectorDialog
@@ -98,6 +99,7 @@ import com.samiy.financemanager.ui.model.UiCreditCard
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiGoal
 import com.samiy.financemanager.ui.model.UiInsurance
+import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.model.UiSip
 import com.samiy.financemanager.ui.model.UiTransaction
@@ -149,6 +151,7 @@ fun FinMngrApp(
         var showTxDialog by remember { mutableStateOf(false) }
         var editingTx by remember { mutableStateOf<UiTransaction?>(null) }
         var txInitialAccount by remember { mutableStateOf("") }
+        var txInitialLoan by remember { mutableStateOf("") }
         var inspectingTx by remember { mutableStateOf<UiTransaction?>(null) }
         var confirmDeleteTx by remember { mutableStateOf<UiTransaction?>(null) }
 
@@ -175,12 +178,14 @@ fun FinMngrApp(
         var policyAutoMarkPaid by remember { mutableStateOf(false) }
 
         var inspectingAccount by remember { mutableStateOf<UiAccount?>(null) }
+        var inspectingLoan by remember { mutableStateOf<UiLoan?>(null) }
         var showQueueDialog by remember { mutableStateOf(false) }
 
         LaunchedEffect(externalOpenAddTxTrigger) {
             if (externalOpenAddTxTrigger > 0 && isAuthorized) {
                 editingTx = null
                 txInitialAccount = ""
+                txInitialLoan = ""
                 showTxDialog = true
             }
         }
@@ -275,6 +280,7 @@ fun FinMngrApp(
                                             } else {
                                                 editingTx = null
                                                 txInitialAccount = ""
+                                                txInitialLoan = ""
                                                 showTxDialog = true
                                             }
                                         },
@@ -299,6 +305,7 @@ fun FinMngrApp(
                                         onOpenAddTx = {
                                             editingTx = null
                                             txInitialAccount = ""
+                                            txInitialLoan = ""
                                             showTxDialog = true
                                         },
                                         onOpenAddMf = {
@@ -353,11 +360,13 @@ fun FinMngrApp(
                                         onOpenAddTx = {
                                             editingTx = null
                                             txInitialAccount = ""
+                                            txInitialLoan = ""
                                             showTxDialog = true
                                         },
                                         onOpenEditTx = { tx ->
                                             editingTx = tx
                                             txInitialAccount = ""
+                                            txInitialLoan = ""
                                             showTxDialog = true
                                         },
                                         onDeleteTxWithUndo = { tx ->
@@ -377,6 +386,19 @@ fun FinMngrApp(
                                         requestedSection = accountsSectionReq,
                                         requestedSectionTrigger = accountsSectionTrigger,
                                         onOpenAccountTx = { acc -> inspectingAccount = acc },
+                                        onOpenLoanTx = { ln -> inspectingLoan = ln },
+                                        onAddTxForAccount = { acc ->
+                                            editingTx = null
+                                            txInitialAccount = acc.name
+                                            txInitialLoan = ""
+                                            showTxDialog = true
+                                        },
+                                        onAddTxForLoan = { ln ->
+                                            editingTx = null
+                                            txInitialAccount = ""
+                                            txInitialLoan = ln.name
+                                            showTxDialog = true
+                                        },
                                         onAddCard = { editingCard = null; showCardDialog = true },
                                         onEditCard = { c -> editingCard = c; showCardDialog = true },
                                         onMarkCardBilled = actions::onMarkCardBilled,
@@ -470,6 +492,7 @@ fun FinMngrApp(
                             existing = editingTx,
                             privacyMasked = privacyMasked,
                             initialAccount = txInitialAccount,
+                            initialLoan = txInitialLoan,
                             onSubmit = { draft ->
                                 actions.onHapticConfirm()
                                 actions.onSaveTransaction(draft)
@@ -485,6 +508,7 @@ fun FinMngrApp(
                             onEdit = {
                                 editingTx = tx
                                 txInitialAccount = ""
+                                txInitialLoan = ""
                                 showTxDialog = true
                             },
                             onDelete = { confirmDeleteTx = tx },
@@ -644,9 +668,27 @@ fun FinMngrApp(
                             onLogTx = { accName ->
                                 editingTx = null
                                 txInitialAccount = accName
+                                txInitialLoan = ""
                                 showTxDialog = true
                             },
+                            onInspectTx = { tx -> inspectingTx = tx },
                             onDismiss = { inspectingAccount = null }
+                        )
+                    }
+
+                    inspectingLoan?.let { ln ->
+                        LoanTransactionsDialog(
+                            loan = ln,
+                            snapshot = snapshot,
+                            privacyMasked = privacyMasked,
+                            onLogTx = { loanName ->
+                                editingTx = null
+                                txInitialAccount = ""
+                                txInitialLoan = loanName
+                                showTxDialog = true
+                            },
+                            onInspectTx = { tx -> inspectingTx = tx },
+                            onDismiss = { inspectingLoan = null }
                         )
                     }
 
@@ -664,7 +706,7 @@ fun FinMngrApp(
                         CommandPaletteDialog(
                             snapshot = snapshot,
                             onNavigateTab = onSelectTab,
-                            onOpenAddTx = { editingTx = null; txInitialAccount = ""; showTxDialog = true },
+                            onOpenAddTx = { editingTx = null; txInitialAccount = ""; txInitialLoan = ""; showTxDialog = true },
                             onOpenAddMf = { mfPreselectScheme = null; showAddMfDialog = true },
                             onOpenAddSip = { editingSip = null; showSipDialog = true },
                             onOpenAddGoal = { editingGoal = null; showGoalDialog = true },

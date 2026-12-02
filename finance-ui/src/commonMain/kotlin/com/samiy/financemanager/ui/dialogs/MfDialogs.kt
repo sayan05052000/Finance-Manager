@@ -3,6 +3,8 @@ package com.samiy.financemanager.ui.dialogs
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,12 +50,14 @@ import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
 import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.FinMngrLookups
 import com.samiy.financemanager.ui.model.MfTxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlin.math.abs
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddMfTransactionDialog(
     snapshot: UiDatabaseSnapshot,
@@ -64,12 +68,9 @@ fun AddMfTransactionDialog(
     val p = FinMngrThemeTokens.palette
     var isRedeem by remember { mutableStateOf(false) }
     var scheme by remember { mutableStateOf(preselectedScheme ?: snapshot.holdings.firstOrNull()?.schemeName.orEmpty()) }
-    val matchingHolding = snapshot.holdings.firstOrNull { it.schemeName.equals(scheme, true) }
-    val existingFolios = remember(snapshot.mutualFundTransactions, scheme) {
-        snapshot.mutualFundTransactions
-            .filter { it.schemeName.equals(scheme, true) && it.folioNumber.isNotBlank() }
-            .map { it.folioNumber }
-            .distinct()
+    val matchingHolding = snapshot.holdings.firstOrNull { it.schemeName.trim().equals(scheme.trim(), true) }
+    val existingFolios = remember(snapshot.mutualFundTransactions, snapshot.holdings, scheme) {
+        FinMngrLookups.foliosForFund(snapshot, scheme)
     }
 
     var dateText by remember { mutableStateOf(FinanceCoreMath.todayIstString()) }
@@ -81,8 +82,17 @@ fun AddMfTransactionDialog(
     var subCat by remember { mutableStateOf(matchingHolding?.savingsType?.ifBlank { "Mutual Fund" } ?: "Mutual Fund") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    val schemeOpts = remember(snapshot.holdings) {
-        snapshot.holdings.map { PickerOption(it.schemeName, "${it.schemeName} (${FinMngrFormat.formatDecimal(it.units, 2)}u)") }.distinctBy { it.key }
+    val schemeOpts = remember(snapshot.holdings, snapshot.mutualFundTransactions) {
+        val holdingOpts = snapshot.holdings.map {
+            PickerOption(it.schemeName, "${it.schemeName} (${FinMngrFormat.formatDecimal(it.units, 2)}u)")
+        }
+        val historyOnlyOpts = snapshot.mutualFundTransactions
+            .map { it.schemeName.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .filter { name -> snapshot.holdings.none { it.schemeName.trim().equals(name, true) } }
+            .map { PickerOption(it, "$it (Past trade)") }
+        (holdingOpts + historyOnlyOpts).distinctBy { it.key.trim().lowercase() }
     }
     val subCatOpts = remember {
         listOf("Mutual Fund", "Emergency Mutual Fund", "Family Mutual Fund", "Credit Mutual Fund", "Kuvera Surplus(Family)")
@@ -118,10 +128,13 @@ fun AddMfTransactionDialog(
 
                     SearchablePickerField("Scheme Name", scheme, schemeOpts, allowCustom = true, onSelected = { picked ->
                         scheme = picked
-                        snapshot.holdings.firstOrNull { it.schemeName.equals(picked, true) }?.let { h ->
-                            if (h.nav > 0) navText = formatEditableNumber(h.nav)
-                            if (h.savingsType.isNotBlank()) subCat = h.savingsType
+                        val matched = snapshot.holdings.firstOrNull { it.schemeName.trim().equals(picked.trim(), true) }
+                        if (matched != null) {
+                            if (matched.nav > 0) navText = formatEditableNumber(matched.nav)
+                            if (matched.savingsType.isNotBlank()) subCat = matched.savingsType
                         }
+                        val nextFolios = FinMngrLookups.foliosForFund(snapshot, picked)
+                        folio = nextFolios.firstOrNull().orEmpty()
                     })
 
                     ObsidianTextField("Date (dd/MM/yyyy)", dateText, { dateText = it })
@@ -154,7 +167,43 @@ fun AddMfTransactionDialog(
                         }
                     }, keyboardType = KeyboardType.Decimal)
 
-                    ObsidianTextField("Folio Number", folio, { folio = it }, placeholder = existingFolios.firstOrNull() ?: "Optional")
+                    ObsidianTextField(
+                        label = "Folio Number",
+                        value = folio,
+                        onValueChange = { folio = it },
+                        placeholder = existingFolios.firstOrNull() ?: "Type new folio or select below"
+                    )
+                    if (existingFolios.isNotEmpty()) {
+                        Text("Used folios for this fund (tap to select):", color = p.textMuted, fontSize = 10.5.sp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            existingFolios.forEach { usedFolio ->
+                                val active = folio.trim().equals(usedFolio, ignoreCase = true)
+                                PillChip(
+                                    label = usedFolio,
+                                    textColor = if (active) p.mint else p.textSecondary,
+                                    containerColor = if (active) p.greenBg else p.bgPill,
+                                    borderColor = if (active) p.mint else p.border
+                                ) { folio = usedFolio }
+                            }
+                            if (folio.isNotBlank()) {
+                                PillChip(
+                                    label = "+ New Folio",
+                                    textColor = p.accentCyan,
+                                    containerColor = p.bgPill,
+                                    borderColor = p.border
+                                ) { folio = "" }
+                            }
+                        }
+                    } else {
+                        Text(
+                            "No previous folios recorded for this fund — type a new folio above (optional).",
+                            color = p.textMuted,
+                            fontSize = 10.5.sp
+                        )
+                    }
                     SearchablePickerField("Savings Bucket", subCat, subCatOpts, allowCustom = true, onSelected = { subCat = it })
                     SearchablePickerField("Platform", platform, platformOpts, allowCustom = true, onSelected = { platform = it })
 

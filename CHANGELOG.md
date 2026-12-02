@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.3] - 2026-12-02
+
+### Loan/Receivable/Ledger Transaction Inspector, Card `+ Add Tx` Actions & Fund-Specific MF Folio Suggestions (`v5.3` / `versionCode 34`)
+- **Clickable Loans, Receivables & Ledgers + `+ Add Tx` on Account/Loan Cards**:
+  - Refactored `AccountTransactionsDialog` into a shared `EntityTransactionsDialog` and added `LoanTransactionsDialog` in `PlanningDialogs.kt`, allowing tapping any Bank Account, Loan, Receivable, or Ledger card on `AccountsPlanningScreen.kt` to view all matching transactions (including running balance and empty-state prompt), inspect/edit/delete individual entries, or log a new prefilled transaction.
+  - Added `Transactions` and `+ Add Tx` pills directly inside every Bank Account and Loan/Receivable/Ledger card in `AccountsPlanningScreen.kt`.
+  - Added `initialLoan` support to `TransactionFormDialog` (`TransactionDialogs.kt`) and wired `onOpenLoanTx`, `onAddTxForAccount`, and `onAddTxForLoan` in `FinMngrApp.kt`.
+- **Fund-Specific MF Folio Suggestions + Free Custom Input (`MfDialogs.kt`, `FinMngrUiModels.kt`)**:
+  - Added `FinMngrLookups.foliosForFund(snapshot, schemeName)` to match fund folios by scheme name, `schemeId`, or `schemeCode`, deduplicated newest-first.
+  - Updated `AddMfTransactionDialog` so changing the selected Scheme Name refreshes the scheme's `folio`, includes past-traded schemes in `Scheme Name`, displays selectable `PillChip` suggestions for all previously used folios of that fund plus `+ New Folio`, and allows typing any custom folio number directly.
+- **Verification (`v5.3` / `versionCode 34`)**:
+  - Added `FinMngrLookups` unit tests in `FinMngrUiModelsTest.kt`.
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `28` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `18` unit tests passed (`8` `:finance-core` + `3` `:finance-ui` + `7` `finance-windows`; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,952,245` bytes), Release R8 APK `app-release-unsigned.apk` (`4,814,199` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.2] - 2026-12-02
 
 ### Equal-Height Card Rows, Unbilled + Billed CC Due Math & Desktop Running Balances (`v5.2` / `versionCode 33`)

@@ -61,6 +61,7 @@ import com.samiy.financemanager.ui.model.UiCreditCard
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiGoal
 import com.samiy.financemanager.ui.model.UiInsurance
+import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiSip
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
@@ -82,6 +83,9 @@ fun AccountsPlanningScreen(
     requestedSection: PlanningSection? = null,
     requestedSectionTrigger: Int = 0,
     onOpenAccountTx: (UiAccount) -> Unit,
+    onOpenLoanTx: (UiLoan) -> Unit = {},
+    onAddTxForAccount: (UiAccount) -> Unit = {},
+    onAddTxForLoan: (UiLoan) -> Unit = {},
     onAddCard: () -> Unit,
     onEditCard: (UiCreditCard) -> Unit,
     onMarkCardBilled: (UiCreditCard) -> Unit,
@@ -175,6 +179,11 @@ fun AccountsPlanningScreen(
                             }
                             TnumText(FinMngrFormat.formatInr(acc.currentBalance, privacyMasked), p.mint, 14.sp)
                         }
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PillChip("Transactions", p.sky, p.blueBg) { onOpenAccountTx(acc) }
+                            PillChip("+ Add Tx", p.accentCyan, p.greenBg) { onAddTxForAccount(acc) }
+                        }
                     }
                 }
 
@@ -189,13 +198,18 @@ fun AccountsPlanningScreen(
                         ln.outstanding > 0 -> "Receivable"
                         else -> "Ledger"
                     }
-                    GlassCard(contentPadding = 12.dp) {
+                    GlassCard(contentPadding = 12.dp, onClick = { onOpenLoanTx(ln) }) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(ln.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                                Text(badge, color = if (ln.isDebt) p.rose else p.sky, fontSize = 11.sp)
+                                Text("$badge • Tap to inspect", color = if (ln.isDebt) p.rose else p.sky, fontSize = 11.sp)
                             }
                             TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), if (ln.isDebt) p.rose else p.mint, 13.5.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PillChip("Transactions", p.sky, p.blueBg) { onOpenLoanTx(ln) }
+                            PillChip("+ Add Tx", p.accentCyan, p.greenBg) { onAddTxForLoan(ln) }
                         }
                     }
                 }

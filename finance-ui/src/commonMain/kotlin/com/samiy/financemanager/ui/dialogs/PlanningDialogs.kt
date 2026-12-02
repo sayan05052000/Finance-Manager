@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -56,6 +57,7 @@ import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
 import com.samiy.financemanager.ui.model.CardDraft
 import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.FinMngrLookups
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.GoalDraft
 import com.samiy.financemanager.ui.model.PolicyDraft
@@ -65,7 +67,9 @@ import com.samiy.financemanager.ui.model.UiCreditCard
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiGoal
 import com.samiy.financemanager.ui.model.UiInsurance
+import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiSip
+import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -558,12 +562,67 @@ fun AccountTransactionsDialog(
     snapshot: UiDatabaseSnapshot,
     privacyMasked: Boolean,
     onLogTx: (accountName: String) -> Unit,
+    onInspectTx: (UiTransaction) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val list = remember(snapshot.transactions, account) {
-        snapshot.transactions.filter { it.account.equals(account.name, true) }.take(60)
+        FinMngrLookups.transactionsForEntity(snapshot.transactions, account.name, isLoanEntity = false).take(80)
     }
+    EntityTransactionsDialog(
+        title = account.name,
+        balanceLabel = "Balance: ${FinMngrFormat.formatInr(account.currentBalance, privacyMasked)}",
+        accentColor = p.mint,
+        list = list,
+        privacyMasked = privacyMasked,
+        onLogTx = { onLogTx(account.name) },
+        onInspectTx = onInspectTx,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun LoanTransactionsDialog(
+    loan: UiLoan,
+    snapshot: UiDatabaseSnapshot,
+    privacyMasked: Boolean,
+    onLogTx: (loanName: String) -> Unit,
+    onInspectTx: (UiTransaction) -> Unit = {},
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val list = remember(snapshot.transactions, loan) {
+        FinMngrLookups.transactionsForEntity(snapshot.transactions, loan.name, isLoanEntity = true).take(80)
+    }
+    val kindLabel = when {
+        loan.isDebt -> "Debt"
+        loan.outstanding > 0 -> "Receivable"
+        else -> "Ledger"
+    }
+    EntityTransactionsDialog(
+        title = loan.name,
+        balanceLabel = "$kindLabel: ${FinMngrFormat.formatInr(loan.outstanding, privacyMasked)}",
+        accentColor = if (loan.isDebt) p.rose else p.sky,
+        list = list,
+        privacyMasked = privacyMasked,
+        onLogTx = { onLogTx(loan.name) },
+        onInspectTx = onInspectTx,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun EntityTransactionsDialog(
+    title: String,
+    balanceLabel: String,
+    accentColor: Color,
+    list: List<UiTransaction>,
+    privacyMasked: Boolean,
+    onLogTx: () -> Unit,
+    onInspectTx: (UiTransaction) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(22.dp),
@@ -572,27 +631,53 @@ fun AccountTransactionsDialog(
             modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(account.name, color = p.mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        TnumText("Balance: ${FinMngrFormat.formatInr(account.currentBalance, privacyMasked)}", p.textPrimary, 13.5.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(title, color = accentColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TnumText(balanceLabel, p.textPrimary, 13.5.sp)
                     }
-                    PillChip("+ Log", p.accentCyan, p.greenBg) {
+                    PillChip("+ Add Tx", p.accentCyan, p.greenBg) {
                         onDismiss()
-                        onLogTx(account.name)
+                        onLogTx()
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 350.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(list, key = { idx, it -> "acc_tx_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
-                        val amt = tx.effectiveAmount
-                        GlassCard(contentPadding = 10.dp) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                                    Text("${tx.formattedDate} • ${tx.description.ifBlank { tx.type }}", color = p.textMuted, fontSize = 10.5.sp)
+                if (list.isEmpty()) {
+                    GlassCard(contentPadding = 16.dp) {
+                        Text("No Transactions Recorded Yet", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Tap + Add Tx above to log the first entry for $title.", color = p.textMuted, fontSize = 11.5.sp)
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(list, key = { idx, it -> "ent_tx_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
+                            val amt = tx.effectiveAmount
+                            GlassCard(contentPadding = 10.dp, onClick = {
+                                onDismiss()
+                                onInspectTx(tx)
+                            }) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            listOf(tx.formattedDate, tx.description.ifBlank { tx.type }).filter { it.isNotBlank() }.joinToString(" • "),
+                                            color = p.textMuted,
+                                            fontSize = 10.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        TnumText((if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked), if (amt >= 0) p.mint else p.rose, 12.5.sp)
+                                        if (tx.remainder != 0.0) {
+                                            Text("Bal: ${FinMngrFormat.formatInr(tx.remainder, privacyMasked, 0)}", color = p.textMuted, fontSize = 10.sp)
+                                        }
+                                    }
                                 }
-                                TnumText((if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked), if (amt >= 0) p.mint else p.rose, 12.5.sp)
                             }
                         }
                     }
