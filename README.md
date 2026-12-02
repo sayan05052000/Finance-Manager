@@ -2,14 +2,14 @@
 
 A cross-platform, offline-capable wealth management suite comprising a native **Android App** (`finance-android`), a native **Windows Desktop App** (`finance-windows`), a shared pure-JVM **Domain Core Module** (`finance-core`), and a **Google Sheets REST API Backend** powered by Google Apps Script (`google-apps-script/androidscript.gs`).
 
-**Version:** `4.0` (`versionCode 29`)  
+**Version:** `4.1` (`versionCode 30`)  
 **Platforms:**
-- **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` (`-PFINMNGR_TARGET_SDK=35` + Edge-to-Edge WindowInsets ready for SDK 35) | `minSdk 26` (Android 8.0+) | Kotlin `1.9.22` + Java 17 + Material 3 (`Theme.Material3.DayNight`) + **KSP** (`1.9.22-1.0.17`) + Hilt `2.51.1` + ViewBinding + Room `2.6.1` + Robolectric `4.13` + R8 Minified Release Verified
+- **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` (`-PFINMNGR_TARGET_SDK=35` + Edge-to-Edge WindowInsets ready for SDK 35) | `minSdk 26` (Android 8.0+) | **100% Pure Kotlin (`0` Java files)** `1.9.22` + Material 3 (`Theme.Material3.DayNight`) + **KSP** (`1.9.22-1.0.17`) + Hilt `2.51.1` + ViewBinding + Room `2.6.1` + Robolectric `4.13` + R8 Minified Release Verified
 - **Windows Desktop (`finance-windows`):** JVM `17` | Kotlin `1.9.22` + Swing + FlatLaf `3.4` + `kotlinx-coroutines-swing` + AES-256-GCM Offline Cache/Queue + `jpackage` Native `.exe`
 - **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, Gson) domain math, privacy masking, `FinanceCoreRollup` & `SyncProtocol` shared across Android & Windows
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.65 MB` debug signed / `3.52 MB` R8-minified release build verified)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`8.66 MB` debug signed / `3.52 MB` R8-minified release build verified)
 - **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`
 
 > [!TIP]

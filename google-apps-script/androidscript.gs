@@ -1205,7 +1205,7 @@ function invalidateDbCacheAndBumpRevision() {
     props.setProperty('DB_REVISION', String(Date.now()));
     const cache = CacheService.getScriptCache();
     const metaRaw = cache.get(DB_CACHE_PREFIX + 'meta');
-    const keys = [DB_CACHE_PREFIX + 'meta'];
+    const keys = [DB_CACHE_PREFIX + 'rev', DB_CACHE_PREFIX + 'meta'];
     if (metaRaw) {
       const n = parseInt(metaRaw, 10) || 0;
       for (let i = 0; i < n; i++) keys.push(DB_CACHE_PREFIX + 'c_' + i);
@@ -1291,6 +1291,36 @@ function ensureSheetSyncIds(ss) {
   if (modifiedAny) SpreadsheetApp.flush();
 }
 
+function writeDatabaseCache_(rev, db) {
+  if (!rev || !db) return;
+  try {
+    let payloadStr = JSON.stringify(db);
+    try {
+      const gz = Utilities.gzip(Utilities.newBlob(payloadStr, 'application/json'));
+      const b64 = 'GZIP:' + Utilities.base64Encode(gz.getBytes());
+      if (b64.length < payloadStr.length) {
+        payloadStr = b64;
+      }
+    } catch (gzErr) {
+      console.warn('Gzip compression skipped: ' + gzErr);
+    }
+    const chunkSize = 85000; // safely below 100 KB per ScriptCache key
+    const totalChunks = Math.ceil(payloadStr.length / chunkSize);
+    if (totalChunks > 0 && totalChunks <= 20) {
+      const cache = CacheService.getScriptCache();
+      const entries = {};
+      for (let i = 0; i < totalChunks; i++) {
+        entries[DB_CACHE_PREFIX + 'c_' + i] = payloadStr.substring(i * chunkSize, (i + 1) * chunkSize);
+      }
+      entries[DB_CACHE_PREFIX + 'meta'] = String(totalChunks);
+      entries[DB_CACHE_PREFIX + 'rev'] = rev;
+      cache.putAll(entries, 300);
+    }
+  } catch (e) {
+    console.warn('Cache write skipped: ' + e);
+  }
+}
+
 function getCachedOrFreshDatabase(ss, allowCache) {
   const rev = getDbRevision();
   if (allowCache) {
@@ -1329,32 +1359,7 @@ function getCachedOrFreshDatabase(ss, allowCache) {
 
   ensureSheetSyncIds(ss);
   const db = getFullDatabase(ss);
-  try {
-    let payloadStr = JSON.stringify(db);
-    try {
-      const gz = Utilities.gzip(Utilities.newBlob(payloadStr, 'application/json'));
-      const b64 = 'GZIP:' + Utilities.base64Encode(gz.getBytes());
-      if (b64.length < payloadStr.length) {
-        payloadStr = b64;
-      }
-    } catch (gzErr) {
-      console.warn('Gzip compression skipped: ' + gzErr);
-    }
-    const chunkSize = 85000; // safely below 100 KB per ScriptCache key
-    const totalChunks = Math.ceil(payloadStr.length / chunkSize);
-    if (totalChunks > 0 && totalChunks <= 20) {
-      const cache = CacheService.getScriptCache();
-      const entries = {};
-      for (let i = 0; i < totalChunks; i++) {
-        entries[DB_CACHE_PREFIX + 'c_' + i] = payloadStr.substring(i * chunkSize, (i + 1) * chunkSize);
-      }
-      entries[DB_CACHE_PREFIX + 'meta'] = String(totalChunks);
-      entries[DB_CACHE_PREFIX + 'rev'] = rev;
-      cache.putAll(entries, 300);
-    }
-  } catch (e) {
-    console.warn('Cache write skipped: ' + e);
-  }
+  writeDatabaseCache_(rev, db);
   return db;
 }
 
@@ -1505,7 +1510,6 @@ function doPost(e) {
         if (!force && data.ifRevision && String(data.ifRevision) === String(currentRev)) {
           return jsonResponse({ status: 'not_modified', revision: currentRev });
         }
-        ensureSheetSyncIds(ss);
         const slicedEmpty = sliceDatabaseSinceYear_(getCachedOrFreshDatabase(ss, !force), sinceYear);
         return jsonResponse({
           status: 'success',
@@ -1585,11 +1589,14 @@ function doPost(e) {
 
       ensureSheetSyncIds(ss);
       runCalculationScriptsAndFlush();
-      const slicedAfterPush = sliceDatabaseSinceYear_(getFullDatabase(ss), sinceYear);
+      const freshAfterPush = getFullDatabase(ss);
+      const revAfterPush = getDbRevision();
+      writeDatabaseCache_(revAfterPush, freshAfterPush);
+      const slicedAfterPush = sliceDatabaseSinceYear_(freshAfterPush, sinceYear);
       return jsonResponse({
         status: 'success',
         message: 'Batch push & pull complete',
-        revision: getDbRevision(),
+        revision: revAfterPush,
         meta: slicedAfterPush.meta,
         pushStats: { upserted: upsertedCount, deleted: deletedCount, actions: actionsCount },
         data: slicedAfterPush.data

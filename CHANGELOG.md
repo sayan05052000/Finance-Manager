@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v4.1] - 2026-12-02
+
+### 100% Pure-Kotlin Codebase (`0` Java Files) & Warm Apps Script Batch Caching (`v4.1` / `versionCode 30`)
+- **Zero-Java Monorepo (`finance-core`, `finance-windows`, `finance-android`)**:
+  - Migrated `GoogleAuthManager`, `FinanceRepository`, all `16` domain models (`Account`, `BudgetItem`, `CategoryItem`, `CreditCard`, `CurrentCycle`, `ExpenseTrackerItem`, `FinanceDatabase`, `GoalItem`, `Holding`, `InsurancePolicy`, `Loan`, `MutualFundTransaction`, `PortfolioSummary`, `SavingsTypeSummary`, `SipItem`, `Transaction`), and all `5` remaining Java unit test suites (`CalculationEngineGoalTest`, `FinanceDatabaseTest`, `OptimisticDatabaseMutatorTest`, `SearchablePickerHelperTest`, `TransactionCycleTest`) to pure Kotlin, deleting all `.java` sources (`Total .java files: 0`).
+  - Replaced Kotlin property/Java getter bridging with direct `:finance-core` Kotlin `val` overrides (`CoreAccountLike`, `CoreLoanLike`, `CoreGoalLike`, `CoreHoldingLike`) and `@JvmName` interop properties.
+- **Google Apps Script Sync Protocol Optimization (`google-apps-script/androidscript.gs`)**:
+  - Extracted `writeDatabaseCache_(rev, db)` cleanly from `getCachedOrFreshDatabase` and wired `batchPushAndPull` to pre-warm `ScriptCache` (GZIP-compressed chunked cache) right after writes.
+  - Skipped redundant `ensureSheetSyncIds(ss)` sheet reads on warm `batchPushAndPull` cache-hit pulls and added `DB_CACHE_PREFIX + 'rev'` to `invalidateDbCacheAndBumpRevision()`.
+- **Verification (`v4.1` / `versionCode 30`)**:
+  - All `7` `:finance-core` tests, `9` `:finance-windows` tests, and `29` `:finance-android` tests (`45/45` passing), `lintDebug`, `assembleDebug` (`9,081,128` bytes, SHA256 `07C630EDAC26406D1DD44462726A5A10E5514C5D8D524FE7C97B161257E43F48`), `assembleRelease` (R8 `3,686,656` bytes, SHA256 `1F58BFC7D548EA17079E8D03F5D093548EC114D9058DF33B93C32A847AA5CACC`), `androidscript.gs` Node `vm.Script` syntax check (`GAS syntax OK`), and `package-windows.ps1` (`v4.1`, `Finance Manager.exe` `549,376` bytes) verified passing.
+
+---
+
 ## [v4.0] - 2026-12-02
 
 ### Startup Latency Elimination, Single-Pass Engine, Full Kotlin Core Utils & Desktop Table/Thread Optimization (`v4.0` / `versionCode 29`)

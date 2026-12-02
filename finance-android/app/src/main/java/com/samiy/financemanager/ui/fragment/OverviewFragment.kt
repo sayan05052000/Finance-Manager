@@ -55,7 +55,7 @@ class OverviewFragment : Fragment() {
 
         binding.btnOverviewAddTx.setOnClickListener { v ->
             HapticHelper.tick(v)
-            if (!GoogleAuthManager.getInstance(requireContext()).isAuthorized()) {
+            if (!GoogleAuthManager.getInstance(requireContext()).isAuthorized) {
                 FinMngrToast.showError(context, "You are not authorized")
                 return@setOnClickListener
             }
@@ -66,7 +66,7 @@ class OverviewFragment : Fragment() {
 
         binding.btnOverviewAddMfTx.setOnClickListener { v ->
             HapticHelper.tick(v)
-            if (!GoogleAuthManager.getInstance(requireContext()).isAuthorized()) {
+            if (!GoogleAuthManager.getInstance(requireContext()).isAuthorized) {
                 FinMngrToast.showError(context, "You are not authorized")
                 return@setOnClickListener
             }

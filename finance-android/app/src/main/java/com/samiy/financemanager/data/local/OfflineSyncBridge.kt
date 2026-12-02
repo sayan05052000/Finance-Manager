@@ -105,7 +105,7 @@ object OfflineSyncBridge {
                     debitWithoutSign = tx.debitWithoutSign,
                     debit = tx.debit,
                     net = tx.net,
-                    isEffectingUnbilled = tx.isOffsetUnbilled(),
+                    isEffectingUnbilled = tx.isOffsetUnbilled,
                     ccOffsetTarget = tx.ccOffsetTarget ?: ""
                 )
             )

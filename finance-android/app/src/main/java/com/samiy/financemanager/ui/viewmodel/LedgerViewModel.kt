@@ -56,7 +56,7 @@ class LedgerViewModel @Inject constructor(
     private val _pendingSyncCount = MutableStateFlow(0)
     val pendingSyncCount: StateFlow<Int> = _pendingSyncCount.asStateFlow()
 
-    val databaseFlow: StateFlow<FinanceDatabase?> = repository.getDatabaseFlow()
+    val databaseFlow: StateFlow<FinanceDatabase?> = repository.databaseFlow
 
     val cachedTransactions: StateFlow<List<Transaction>> = transactionDao.observeAll()
         .map { entities -> entities.map { it.toModel() } }

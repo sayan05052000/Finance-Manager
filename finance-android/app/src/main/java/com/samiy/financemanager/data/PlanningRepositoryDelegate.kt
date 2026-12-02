@@ -49,7 +49,8 @@ object PlanningRepositoryDelegate {
             override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
                 val isNext = "next".equals(targetMonth, ignoreCase = true)
                 currentDb.sips?.firstOrNull { it?.fundName?.trim().equals(fundName!!.trim(), ignoreCase = true) }?.apply {
-                    if (isNext) nextStatus = status else currentStatus = status
+                    val safeStatus = status ?: ""
+                    if (isNext) nextStatus = safeStatus else currentStatus = safeStatus
                     syncUpdatedAt = SyncProtocol.nowIsoUtc()
                 }
                 return actionPayload("updateSipStatus") {

@@ -104,7 +104,7 @@ object OptimisticDatabaseMutator {
         } else if ("edit" == op) {
             txObj.addProperty("taggedCreditCard", "")
         }
-        txObj.addProperty("isEffectingUnbilled", tx.isOffsetUnbilled())
+        txObj.addProperty("isEffectingUnbilled", tx.isOffsetUnbilled)
         val offset = tx.ccOffsetTarget?.trim().orEmpty()
         if (offset.isNotEmpty()) {
             txObj.addProperty("ccOffsetTarget", offset)
@@ -221,7 +221,7 @@ object OptimisticDatabaseMutator {
             it != null && it.cardName != null && it.cardName.trim().equals(target, ignoreCase = true)
         } ?: return
 
-        if (tx.isOffsetUnbilled()) {
+        if (tx.isOffsetUnbilled) {
             val delta = computeUnbilledDelta(tx)
             var newUnbilled = card.unbilledAmount + delta
             if (card.unbilledAmount >= 0 && newUnbilled < 0) newUnbilled = 0.0
@@ -253,7 +253,7 @@ object OptimisticDatabaseMutator {
             it != null && it.cardName != null && it.cardName.trim().equals(target, ignoreCase = true)
         } ?: return
 
-        if (tx.isOffsetUnbilled()) {
+        if (tx.isOffsetUnbilled) {
             val delta = computeUnbilledDelta(tx)
             card.unbilledAmount = round(max(0.0, card.unbilledAmount - delta) * 100.0) / 100.0
         } else {

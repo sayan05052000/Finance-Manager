@@ -260,8 +260,8 @@ class FinMngrUiRobolectricTest {
 
         assertTrue(repo.databaseVersion > beforeVersion)
         assertNotNull(repo.database)
-        assertEquals(1, repo.database.accounts.size)
-        assertEquals(12345.0, repo.awaitInitialCache(500L).accounts[0].currentBalance, 0.01)
+        assertEquals(1, repo.database!!.accounts.size)
+        assertEquals(12345.0, repo.awaitInitialCache(500L)!!.accounts[0].currentBalance, 0.01)
     }
 
     @Test

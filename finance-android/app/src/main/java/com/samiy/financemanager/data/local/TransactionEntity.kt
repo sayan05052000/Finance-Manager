@@ -83,7 +83,7 @@ data class TransactionEntity(
             description = tx.description ?: "",
             taggedCreditCard = tx.taggedCreditCard ?: "",
             epochDay = tx.epochDay,
-            isEffectingUnbilled = tx.isEffectingUnbilled,
+            isEffectingUnbilled = tx.isEffectingUnbilled ?: true,
             ccOffsetTarget = tx.ccOffsetTarget ?: "",
             syncId = tx.syncId ?: "",
             syncUpdatedAt = tx.syncUpdatedAt ?: "",
