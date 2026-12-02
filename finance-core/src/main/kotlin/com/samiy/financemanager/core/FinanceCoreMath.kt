@@ -444,4 +444,14 @@ object FinanceCoreMath {
         }
         return null
     }
+
+    /**
+     * Tagged Credit Card selection is only valid when the selected Loan is "CREDIT CARD"
+     * (case-insensitive); a CREDIT CARD loan transaction may still leave it blank.
+     */
+    @JvmStatic
+    fun resolveTaggedCreditCard(loan: String?, taggedCard: String?): String {
+        val isCreditCardLoan = loan?.trim().equals("CREDIT CARD", ignoreCase = true)
+        return if (isCreditCardLoan) taggedCard?.trim().orEmpty() else ""
+    }
 }

@@ -132,8 +132,21 @@ fun TransactionFormDialog(
     }
     var subCategory by remember { mutableStateOf(existing?.subCategory ?: snapshot.allSubCategories.firstOrNull().orEmpty()) }
     var account by remember { mutableStateOf(existing?.account ?: initialAccount) }
-    var loan by remember { mutableStateOf(existing?.loans ?: initialLoan) }
-    var taggedCard by remember { mutableStateOf(existing?.taggedCreditCard ?: initialTaggedCard) }
+    var loan by remember {
+        mutableStateOf(
+            existing?.loans ?: initialLoan.ifBlank {
+                if (initialTaggedCard.isNotBlank()) "CREDIT CARD" else ""
+            }
+        )
+    }
+    var taggedCard by remember {
+        mutableStateOf(
+            FinanceCoreMath.resolveTaggedCreditCard(
+                existing?.loans ?: loan,
+                existing?.taggedCreditCard ?: initialTaggedCard
+            )
+        )
+    }
     var offsetUnbilled by remember { mutableStateOf(existing?.isEffectingUnbilled ?: true) }
     var description by remember { mutableStateOf(existing?.description ?: "") }
     var yearText by remember { mutableStateOf((existing?.year?.takeIf { it > 0 } ?: defaultCycle.first).toString()) }
@@ -265,28 +278,36 @@ fun TransactionFormDialog(
 
                     SearchablePickerField("Sub-Category", subCategory, subCatOpts, allowCustom = true, onSelected = { subCategory = it })
                     SearchablePickerField("Bank Account", account, accOpts, onSelected = { account = it })
-                    SearchablePickerField("Loan / Credit Pool", loan, loanOpts, onSelected = { loan = it })
-                    SearchablePickerField("Tagged Credit Card", taggedCard, cardOpts, onSelected = {
-                        taggedCard = it
-                        if (it.isNotBlank()) {
-                            val d = debitText.toDoubleOrNull() ?: 0.0
-                            val c = creditText.toDoubleOrNull() ?: 0.0
-                            offsetUnbilled = if (c > 0 && d <= 0) false else true
+                    SearchablePickerField("Loan / Credit Pool", loan, loanOpts, onSelected = { picked ->
+                        loan = picked
+                        if (!picked.trim().equals("CREDIT CARD", ignoreCase = true)) {
+                            taggedCard = ""
                         }
                     })
+                    val isCreditCardLoan = loan.trim().equals("CREDIT CARD", ignoreCase = true)
+                    if (isCreditCardLoan) {
+                        SearchablePickerField("Tagged Credit Card (Optional)", taggedCard, cardOpts, onSelected = {
+                            taggedCard = it
+                            if (it.isNotBlank()) {
+                                val d = debitText.toDoubleOrNull() ?: 0.0
+                                val c = creditText.toDoubleOrNull() ?: 0.0
+                                offsetUnbilled = if (c > 0 && d <= 0) false else true
+                            }
+                        })
 
-                    if (taggedCard.isNotBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = offsetUnbilled,
-                                onCheckedChange = { offsetUnbilled = it },
-                                colors = CheckboxDefaults.colors(checkedColor = p.accentCyan)
-                            )
-                            Text(
-                                if (offsetUnbilled) "Impacts Card Unbilled Spend" else "Pays Down Billed Card Statement",
-                                color = p.textPrimary,
-                                fontSize = 12.sp
-                            )
+                        if (taggedCard.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = offsetUnbilled,
+                                    onCheckedChange = { offsetUnbilled = it },
+                                    colors = CheckboxDefaults.colors(checkedColor = p.accentCyan)
+                                )
+                                Text(
+                                    if (offsetUnbilled) "Impacts Card Unbilled Spend" else "Pays Down Billed Card Statement",
+                                    color = p.textPrimary,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     }
 
@@ -323,6 +344,7 @@ fun TransactionFormDialog(
                                 errorMsg = "Select at least a Bank Account or Loan source"
                                 return@Button
                             }
+                            val resolvedTaggedCard = FinanceCoreMath.resolveTaggedCreditCard(loan, taggedCard)
                             onSubmit(
                                 TxDraft(
                                     existingId = existing?.id ?: 0L,
@@ -339,7 +361,7 @@ fun TransactionFormDialog(
                                     description = description.trim(),
                                     year = yearText.toIntOrNull() ?: defaultCycle.first,
                                     month = (monthText.toIntOrNull() ?: defaultCycle.second).coerceIn(1, 12),
-                                    taggedCreditCard = taggedCard,
+                                    taggedCreditCard = resolvedTaggedCard,
                                     isEffectingUnbilled = offsetUnbilled,
                                     ccOffsetTarget = if (offsetUnbilled) "unbilled" else "billed"
                                 )

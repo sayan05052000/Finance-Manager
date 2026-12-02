@@ -131,5 +131,10 @@ class FinanceCoreMathTest {
         val fresh = listOf(2025 to "fresh25", 2026 to "fresh26")
         val merged = SyncProtocol.mergeSinceYearTransactions(older, fresh, 2025) { it.first }
         assertEquals(listOf("fresh25", "fresh26", "old23", "old24"), merged.map { it.second })
+
+        assertEquals("Slice Credit Card", FinanceCoreMath.resolveTaggedCreditCard("CREDIT CARD", "  Slice Credit Card "))
+        assertEquals("", FinanceCoreMath.resolveTaggedCreditCard("credit card", ""))
+        assertEquals("", FinanceCoreMath.resolveTaggedCreditCard("Friend", "Slice Credit Card"))
+        assertEquals("", FinanceCoreMath.resolveTaggedCreditCard("", "Slice Credit Card"))
     }
 }

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.5] - 2026-12-02
+
+### Tagged Credit Card Rule Gating (`Loan = CREDIT CARD` Only) (`v5.5` / `versionCode 36`)
+- **Enforced `Tagged Credit Card` Domain Constraint (`FinanceCoreMath.kt`, `TransactionDialogs.kt`, `FinMngrApp.kt`)**:
+  - Added `FinanceCoreMath.resolveTaggedCreditCard(loan, taggedCard)` so a `Tagged Credit Card` can only be selected and submitted when the selected Loan is `CREDIT CARD` (case-insensitive), while `CREDIT CARD` loan transactions may still be submitted without a tagged card (`(None)`).
+  - Updated `TransactionFormDialog` to hide/disable `Tagged Credit Card (Optional)` whenever `Loan / Credit Pool` is not `CREDIT CARD`, clear `taggedCard` automatically when switching away from `CREDIT CARD`, and default `Loan` to `CREDIT CARD` when logging directly from a Credit Card card (`+ Add Tx`).
+- **Verification (`v5.5` / `versionCode 36`)**:
+  - Added `resolveTaggedCreditCard` unit assertions in `FinanceCoreMathTest.kt`.
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `28` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `18` unit tests passed (`8` `:finance-core` + `3` `:finance-ui` + `7` `finance-windows`; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,960,441` bytes), Release R8 APK `app-release-unsigned.apk` (`4,818,299` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.4] - 2026-12-02
 
 ### Tagged Credit Card Transactions Inspector & Card `+ Add Tx` Actions (`v5.4` / `versionCode 35`)

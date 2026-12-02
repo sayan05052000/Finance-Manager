@@ -413,7 +413,7 @@ fun FinMngrApp(
                                         onAddTxForCard = { card ->
                                             editingTx = null
                                             txInitialAccount = ""
-                                            txInitialLoan = ""
+                                            txInitialLoan = snapshot.loans.firstOrNull { it.name.equals("CREDIT CARD", true) }?.name ?: "CREDIT CARD"
                                             txInitialTaggedCard = card.cardName
                                             showTxDialog = true
                                         },
@@ -722,7 +722,7 @@ fun FinMngrApp(
                             onLogTx = { cardName ->
                                 editingTx = null
                                 txInitialAccount = ""
-                                txInitialLoan = ""
+                                txInitialLoan = snapshot.loans.firstOrNull { it.name.equals("CREDIT CARD", true) }?.name ?: "CREDIT CARD"
                                 txInitialTaggedCard = cardName
                                 showTxDialog = true
                             },
