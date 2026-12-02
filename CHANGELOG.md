@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.4] - 2026-12-02
+
+### Tagged Credit Card Transactions Inspector & Card `+ Add Tx` Actions (`v5.4` / `versionCode 35`)
+- **Tagged Credit Card Transactions Modal (`CardTransactionsDialog`)**:
+  - Added `FinMngrLookups.transactionsForCreditCard(transactions, cardName)` in `FinMngrUiModels.kt` matching transactions tagged to that credit card (plus matching `account`/`loans` entries).
+  - Added `CardTransactionsDialog` in `PlanningDialogs.kt` showing card `Billed`, `Unbilled`, `Billed + Unbilled` total, and all tagged transactions (with running balance and tap-to-inspect details/edit/delete).
+  - Updated Credit Card cards in `AccountsPlanningScreen.kt` so tapping a card or its `Transactions` chip opens `CardTransactionsDialog`, and added `+ Add Tx` to log a transaction pre-tagged to that card via `initialTaggedCard` in `TransactionFormDialog` (`TransactionDialogs.kt`) and `FinMngrApp.kt`.
+- **Verification (`v5.4` / `versionCode 35`)**:
+  - Extended `FinMngrUiModelsTest.kt` to cover `FinMngrLookups.transactionsForCreditCard(...)`.
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `28` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `18` unit tests passed (`8` `:finance-core` + `3` `:finance-ui` + `7` `finance-windows`; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,956,345` bytes), Release R8 APK `app-release-unsigned.apk` (`4,818,299` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.3] - 2026-12-02
 
 ### Loan/Receivable/Ledger Transaction Inspector, Card `+ Add Tx` Actions & Fund-Specific MF Folio Suggestions (`v5.3` / `versionCode 34`)

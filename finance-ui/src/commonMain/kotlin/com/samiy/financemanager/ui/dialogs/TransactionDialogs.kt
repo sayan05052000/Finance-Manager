@@ -99,6 +99,7 @@ fun TransactionFormDialog(
     privacyMasked: Boolean,
     initialAccount: String = "",
     initialLoan: String = "",
+    initialTaggedCard: String = "",
     onSubmit: (TxDraft) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -132,7 +133,7 @@ fun TransactionFormDialog(
     var subCategory by remember { mutableStateOf(existing?.subCategory ?: snapshot.allSubCategories.firstOrNull().orEmpty()) }
     var account by remember { mutableStateOf(existing?.account ?: initialAccount) }
     var loan by remember { mutableStateOf(existing?.loans ?: initialLoan) }
-    var taggedCard by remember { mutableStateOf(existing?.taggedCreditCard ?: "") }
+    var taggedCard by remember { mutableStateOf(existing?.taggedCreditCard ?: initialTaggedCard) }
     var offsetUnbilled by remember { mutableStateOf(existing?.isEffectingUnbilled ?: true) }
     var description by remember { mutableStateOf(existing?.description ?: "") }
     var yearText by remember { mutableStateOf((existing?.year?.takeIf { it > 0 } ?: defaultCycle.first).toString()) }

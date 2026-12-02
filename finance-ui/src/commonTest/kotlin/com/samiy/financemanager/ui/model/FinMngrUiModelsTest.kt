@@ -74,7 +74,9 @@ class FinMngrUiModelsTest {
             ccOffsetTarget = "", syncState = "CLEAN"
         )
         val loanTx = accTx.copy(id = 11L, account = "", loans = "Friend Rahul")
-        assertEquals(listOf(accTx), FinMngrLookups.transactionsForEntity(listOf(accTx, loanTx), "HDFC", isLoanEntity = false))
-        assertEquals(listOf(loanTx), FinMngrLookups.transactionsForEntity(listOf(accTx, loanTx), "friend rahul", isLoanEntity = true))
+        val cardTx = accTx.copy(id = 12L, account = "HDFC", taggedCreditCard = "Slice Credit Card")
+        assertEquals(listOf(accTx, cardTx), FinMngrLookups.transactionsForEntity(listOf(accTx, loanTx, cardTx), "HDFC", isLoanEntity = false))
+        assertEquals(listOf(loanTx), FinMngrLookups.transactionsForEntity(listOf(accTx, loanTx, cardTx), "friend rahul", isLoanEntity = true))
+        assertEquals(listOf(cardTx), FinMngrLookups.transactionsForCreditCard(listOf(accTx, loanTx, cardTx), "Slice Credit Card"))
     }
 }

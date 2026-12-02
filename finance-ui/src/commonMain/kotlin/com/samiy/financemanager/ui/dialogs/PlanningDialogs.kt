@@ -612,6 +612,32 @@ fun LoanTransactionsDialog(
 }
 
 @Composable
+fun CardTransactionsDialog(
+    card: UiCreditCard,
+    snapshot: UiDatabaseSnapshot,
+    privacyMasked: Boolean,
+    onLogTx: (cardName: String) -> Unit,
+    onInspectTx: (UiTransaction) -> Unit = {},
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val list = remember(snapshot.transactions, card) {
+        FinMngrLookups.transactionsForCreditCard(snapshot.transactions, card.cardName).take(80)
+    }
+    val total = card.billedAmount + card.unbilledAmount
+    EntityTransactionsDialog(
+        title = card.cardName,
+        balanceLabel = "Total: ${FinMngrFormat.formatInr(total, privacyMasked)} (Bill: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)} • Unb: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)})",
+        accentColor = if (card.isDueSoon || card.isOverdue) p.rose else p.amber,
+        list = list,
+        privacyMasked = privacyMasked,
+        onLogTx = { onLogTx(card.cardName) },
+        onInspectTx = onInspectTx,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
 private fun EntityTransactionsDialog(
     title: String,
     balanceLabel: String,

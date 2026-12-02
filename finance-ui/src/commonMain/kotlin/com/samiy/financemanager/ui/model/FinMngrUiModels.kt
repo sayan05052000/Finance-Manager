@@ -499,4 +499,17 @@ object FinMngrLookups {
             }
         }
     }
+
+    fun transactionsForCreditCard(
+        transactions: List<UiTransaction>,
+        cardName: String
+    ): List<UiTransaction> {
+        val target = cardName.trim()
+        if (target.isEmpty()) return emptyList()
+        return transactions.filter { tx ->
+            tx.taggedCreditCard.trim().equals(target, ignoreCase = true) ||
+                tx.account.trim().equals(target, ignoreCase = true) ||
+                tx.loans.trim().equals(target, ignoreCase = true)
+        }
+    }
 }

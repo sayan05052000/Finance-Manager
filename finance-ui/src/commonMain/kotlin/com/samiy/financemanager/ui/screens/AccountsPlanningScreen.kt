@@ -84,8 +84,10 @@ fun AccountsPlanningScreen(
     requestedSectionTrigger: Int = 0,
     onOpenAccountTx: (UiAccount) -> Unit,
     onOpenLoanTx: (UiLoan) -> Unit = {},
+    onOpenCardTx: (UiCreditCard) -> Unit = {},
     onAddTxForAccount: (UiAccount) -> Unit = {},
     onAddTxForLoan: (UiLoan) -> Unit = {},
+    onAddTxForCard: (UiCreditCard) -> Unit = {},
     onAddCard: () -> Unit,
     onEditCard: (UiCreditCard) -> Unit,
     onMarkCardBilled: (UiCreditCard) -> Unit,
@@ -226,7 +228,7 @@ fun AccountsPlanningScreen(
                 }
                 itemsIndexed(snapshot.creditCards, key = { idx, it -> "cc_${idx}_${it.cardName}_${it.id}" }) { _, card ->
                     val cardTotal = card.billedAmount + card.unbilledAmount
-                    GlassCard(tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onEditCard(card) }) {
+                    GlassCard(tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onOpenCardTx(card) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(Icons.Rounded.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -244,6 +246,7 @@ fun AccountsPlanningScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
+                            Spacer(Modifier.width(8.dp))
                             Column(horizontalAlignment = Alignment.End) {
                                 TnumText(FinMngrFormat.formatInr(cardTotal, privacyMasked), if (cardTotal <= 0.01) p.mint else p.rose, 14.sp)
                                 Text("Billed + Unbilled", color = p.textMuted, fontSize = 10.sp)
@@ -251,7 +254,9 @@ fun AccountsPlanningScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PillChip("Edit", p.sky, p.blueBg) { onEditCard(card) }
+                            PillChip("Transactions", p.sky, p.blueBg) { onOpenCardTx(card) }
+                            PillChip("+ Add Tx", p.accentCyan, p.greenBg) { onAddTxForCard(card) }
+                            PillChip("Edit", p.textSecondary, p.bgPill, borderColor = p.border) { onEditCard(card) }
                             if (card.unbilledAmount > 0) {
                                 PillChip("Bill Generated", p.amber, p.amberBg) { onMarkCardBilled(card) }
                             }
