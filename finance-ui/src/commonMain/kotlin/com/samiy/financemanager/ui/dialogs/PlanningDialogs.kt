@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,9 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
@@ -49,6 +53,7 @@ import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.formatEditableNumber
 import com.samiy.financemanager.ui.model.CardDraft
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrTab
@@ -65,7 +70,6 @@ import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -78,28 +82,33 @@ import java.util.Locale
 fun SipFormDialog(
     snapshot: UiDatabaseSnapshot,
     existing: UiSip?,
-    onSubmit: (SipDraft, isEdit: Boolean) -> Unit,
+    onSubmit: (SipDraft, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
-    var fundName by remember { mutableStateOf(existing?.fundName ?: "") }
+    var fundName by remember { mutableStateOf(existing?.fundName ?: snapshot.holdings.firstOrNull()?.schemeName.orEmpty()) }
     var role by remember { mutableStateOf(existing?.role?.ifBlank { "Core" } ?: "Core") }
-    var currentSip by remember { mutableStateOf(existing?.currentSip?.toString() ?: "") }
-    var currentStatus by remember { mutableStateOf(existing?.currentStatus ?: "Not Paid") }
-    var nextSip by remember { mutableStateOf(existing?.nextSip?.toString() ?: "") }
-    var nextStatus by remember { mutableStateOf(existing?.nextStatus ?: "Not Paid") }
-    var bankAccount by remember { mutableStateOf(existing?.bankAccount ?: "") }
+    var currentSip by remember { mutableStateOf(existing?.currentSip?.let { formatEditableNumber(it) } ?: "") }
+    var currentStatus by remember { mutableStateOf(existing?.currentStatus?.ifBlank { "Not Paid" } ?: "Not Paid") }
+    var nextSip by remember { mutableStateOf(existing?.nextSip?.let { formatEditableNumber(it) } ?: "") }
+    var nextStatus by remember { mutableStateOf(existing?.nextStatus?.ifBlank { "Not Paid" } ?: "Not Paid") }
+    var bankAccount by remember { mutableStateOf(existing?.bankAccount ?: snapshot.accounts.firstOrNull()?.name.orEmpty()) }
     var platform by remember { mutableStateOf(existing?.platform?.ifBlank { "Groww" } ?: "Groww") }
 
     val fundOpts = remember(snapshot.holdings) { snapshot.holdings.map { PickerOption(it.schemeName, it.schemeName) }.distinctBy { it.key } }
-    val roleOpts = remember { listOf("Core", "Satellite", "Emergency Corpus Build", "Insurance Shield", "Aggressor", "Debt", "Other").map { PickerOption(it, it) } }
-    val statusOpts = remember { listOf("Not Paid", "Paid", "Skipped").map { PickerOption(it, it) } }
-    val accOpts = remember(snapshot.accounts) { listOf(PickerOption("", "(None)")) + snapshot.accounts.map { PickerOption(it.name, it.name) } }
+    val accOpts = remember(snapshot.accounts) { snapshot.accounts.map { PickerOption(it.name, it.name) } }
+    val roleOpts = remember { listOf("Core", "Satellite", "ELSS", "Emergency", "Family").map { PickerOption(it, it) } }
     val platOpts = remember { listOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other").map { PickerOption(it, it) } }
+    val statusOpts = remember { listOf("Paid", "Not Paid").map { PickerOption(it, it) } }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).imePadding()
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(if (isEdit) "Edit SIP" else "Add SIP", color = p.sky, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
@@ -110,10 +119,10 @@ fun SipFormDialog(
                         SearchablePickerField("Fund Name", fundName, fundOpts, allowCustom = true, onSelected = { fundName = it })
                     }
                     SearchablePickerField("Role", role, roleOpts, allowCustom = true, onSelected = { role = it })
-                    ObsidianTextField("Current SIP (₹)", currentSip, { currentSip = it })
+                    ObsidianTextField("Current SIP (₹)", currentSip, { currentSip = it }, keyboardType = KeyboardType.Decimal)
                     if (isEdit) {
                         SearchablePickerField("Current Status", currentStatus, statusOpts, onSelected = { currentStatus = it })
-                        ObsidianTextField("Next SIP (₹)", nextSip, { nextSip = it })
+                        ObsidianTextField("Next SIP (₹)", nextSip, { nextSip = it }, keyboardType = KeyboardType.Decimal)
                         SearchablePickerField("Next Status", nextStatus, statusOpts, onSelected = { nextStatus = it })
                     }
                     SearchablePickerField("Bank Account", bankAccount, accOpts, allowCustom = true, onSelected = { bankAccount = it })
@@ -130,12 +139,12 @@ fun SipFormDialog(
                             onSubmit(
                                 SipDraft(
                                     fundName = fundName.trim(),
-                                    role = role,
+                                    role = role.trim(),
                                     currentSip = curAmt,
-                                    currentMonth = existing?.currentMonth.orEmpty(),
+                                    currentMonth = existing?.currentMonth ?: "",
                                     currentStatus = currentStatus,
                                     nextSip = nxtAmt,
-                                    nextMonth = existing?.nextMonth.orEmpty(),
+                                    nextMonth = existing?.nextMonth ?: "",
                                     nextStatus = nextStatus,
                                     bankAccount = bankAccount,
                                     platform = platform
@@ -164,13 +173,18 @@ fun CardFormDialog(
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
     var cardName by remember { mutableStateOf(existing?.cardName ?: "") }
-    var billed by remember { mutableStateOf(existing?.billedAmount?.toString() ?: "0") }
-    var unbilled by remember { mutableStateOf(existing?.unbilledAmount?.toString() ?: "0") }
+    var billed by remember { mutableStateOf(existing?.billedAmount?.let { formatEditableNumber(it) } ?: "0") }
+    var unbilled by remember { mutableStateOf(existing?.unbilledAmount?.let { formatEditableNumber(it) } ?: "0") }
     var dueDate by remember { mutableStateOf(existing?.dueDate?.ifBlank { FinanceCoreMath.todayIstString() } ?: FinanceCoreMath.todayIstString()) }
     var status by remember { mutableStateOf(existing?.status ?: "Unpaid") }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).imePadding()
+        ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(if (isEdit) "Edit Credit Card" else "Add Credit Card", color = p.amber, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 if (isEdit) {
@@ -178,15 +192,15 @@ fun CardFormDialog(
                 } else {
                     ObsidianTextField("Card Name", cardName, { cardName = it })
                 }
-                ObsidianTextField("Billed Amount (₹)", billed, { billed = it })
+                ObsidianTextField("Billed Amount (₹)", billed, { billed = it }, keyboardType = KeyboardType.Decimal)
                 if (!isEdit) {
-                    ObsidianTextField("Unbilled Amount (₹)", unbilled, { unbilled = it })
+                    ObsidianTextField("Unbilled Amount (₹)", unbilled, { unbilled = it }, keyboardType = KeyboardType.Decimal)
                 }
                 ObsidianTextField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it })
                 if (!isEdit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Unpaid", "Paid").forEach { s ->
-                            PillChip(s, if (status == s) p.mint else p.textSecondary, if (status == s) p.greenBg else p.bgPill) { status = s }
+                            PillChip(s, if (status == s) p.mint else p.textSecondary, if (status == s) p.greenBg else p.bgPill, borderColor = if (status == s) p.mint else p.border) { status = s }
                         }
                     }
                 }
@@ -195,6 +209,7 @@ fun CardFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
+                            if (cardName.isBlank()) return@Button
                             onSubmit(
                                 CardDraft(
                                     cardName = cardName.trim(),
@@ -219,6 +234,33 @@ fun CardFormDialog(
 
 private data class AllocRowState(var key: String, var pct: String)
 
+private fun parseGoalAllocatedPct(goals: List<UiGoal>, excludeGoalName: String?): Pair<Map<String, Double>, Map<String, Double>> {
+    val accUsed = HashMap<String, Double>()
+    val mfUsed = HashMap<String, Double>()
+    goals.forEach { g ->
+        if (excludeGoalName != null && g.name.equals(excludeGoalName, true)) return@forEach
+        runCatching {
+            val obj = Json.parseToJsonElement(g.contributionJson) as? JsonObject ?: return@runCatching
+            (obj["accounts"] as? JsonObject)?.forEach { (k, v) ->
+                val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
+                val pct = if (raw <= 1.0) raw * 100.0 else raw
+                accUsed[k.uppercase(Locale.US)] = (accUsed[k.uppercase(Locale.US)] ?: 0.0) + pct
+            }
+            val mfArr = (obj["mutual_funds"] ?: obj["mutualFunds"]) as? JsonArray
+            mfArr?.forEach { el ->
+                val r = el as? JsonObject
+                val v = r?.get("value")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                val raw = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
+                val pct = if (raw <= 1.0) raw * 100.0 else raw
+                if (v.isNotBlank()) {
+                    mfUsed[v.lowercase(Locale.US)] = (mfUsed[v.lowercase(Locale.US)] ?: 0.0) + pct
+                }
+            }
+        }
+    }
+    return accUsed to mfUsed
+}
+
 @Composable
 fun GoalFormDialog(
     snapshot: UiDatabaseSnapshot,
@@ -229,19 +271,20 @@ fun GoalFormDialog(
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    var target by remember { mutableStateOf(existing?.targetAmount?.toString() ?: "") }
-    var manualCurrent by remember { mutableStateOf(existing?.currentAmount?.toString() ?: "0") }
+    var target by remember { mutableStateOf(existing?.targetAmount?.let { formatEditableNumber(it) } ?: "") }
+    var manualCurrent by remember { mutableStateOf(existing?.currentAmount?.let { formatEditableNumber(it) } ?: "0") }
     val initiallyDynamic = existing != null && existing.contributionJson.isNotBlank() && existing.contributionJson.trim() != "{}"
     var isDynamic by remember { mutableStateOf(initiallyDynamic) }
 
     val accAllocRows = remember {
         mutableStateListOf<AllocRowState>().apply {
-            if (initiallyDynamic && existing != null) {
+            if (existing != null && initiallyDynamic) {
                 runCatching {
                     val obj = Json.parseToJsonElement(existing.contributionJson) as? JsonObject
                     (obj?.get("accounts") as? JsonObject)?.forEach { (k, v) ->
-                        val pct = ((v.jsonPrimitive.doubleOrNull ?: 0.0) * 100.0).toInt().toString()
-                        add(AllocRowState(k, pct))
+                        val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
+                        val pct = if (raw <= 1.0) raw * 100.0 else raw
+                        add(AllocRowState(k, formatEditableNumber(pct)))
                     }
                 }
             }
@@ -249,64 +292,86 @@ fun GoalFormDialog(
     }
     val mfAllocRows = remember {
         mutableStateListOf<AllocRowState>().apply {
-            if (initiallyDynamic && existing != null) {
+            if (existing != null && initiallyDynamic) {
                 runCatching {
                     val obj = Json.parseToJsonElement(existing.contributionJson) as? JsonObject
                     val arr = (obj?.get("mutual_funds") ?: obj?.get("mutualFunds")) as? JsonArray
                     arr?.forEach { el ->
                         val r = el as? JsonObject
                         val v = r?.get("value")?.jsonPrimitive?.contentOrNull.orEmpty()
-                        val pct = ((r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0) * 100.0).toInt().toString()
-                        if (v.isNotBlank()) add(AllocRowState(v, pct))
+                        val raw = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
+                        val pct = if (raw <= 1.0) raw * 100.0 else raw
+                        if (v.isNotBlank()) add(AllocRowState(v, formatEditableNumber(pct)))
                     }
                 }
             }
         }
     }
 
-    val accOpts = remember(snapshot.accounts) { snapshot.accounts.map { PickerOption(it.name, it.name) } }
-    val mfBucketOpts = remember(snapshot.holdings) {
-        snapshot.holdings.mapNotNull { it.savingsType.ifBlank { null } }.distinct().map { PickerOption(it, it) }
+    val (accUsedMap, mfUsedMap) = remember(snapshot.goals, existing) {
+        parseGoalAllocatedPct(snapshot.goals, existing?.name)
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    val accOpts = remember(snapshot.accounts, accUsedMap) {
+        snapshot.accounts.map { a ->
+            val free = (100.0 - (accUsedMap[a.name.uppercase(Locale.US)] ?: 0.0)).coerceAtLeast(0.0)
+            val tag = if (free <= 0.1) "0% left (Full)" else "${FinMngrFormat.formatDecimal(free, 0)}% free"
+            PickerOption(a.name, "${a.name} • $tag", enabled = free > 0.1)
+        }
+    }
+    val mfBucketOpts = remember(snapshot.holdings, mfUsedMap) {
+        snapshot.holdings.mapNotNull { it.savingsType.ifBlank { null } }.distinct().map { b ->
+            val free = (100.0 - (mfUsedMap[b.lowercase(Locale.US)] ?: 0.0)).coerceAtLeast(0.0)
+            val tag = if (free <= 0.1) "0% left (Full)" else "${FinMngrFormat.formatDecimal(free, 0)}% free"
+            PickerOption(b, "$b • $tag", enabled = free > 0.1)
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).imePadding()
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(if (isEdit) "Edit Goal" else "Add Financial Goal", color = p.violet, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
-                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ObsidianTextField("Goal Name", name, { name = it })
-                    ObsidianTextField("Target Amount (₹)", target, { target = it })
+                    ObsidianTextField("Target Amount (₹)", target, { target = it }, keyboardType = KeyboardType.Decimal)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip("Manual", if (!isDynamic) p.accentCyan else p.textSecondary, if (!isDynamic) p.greenBg else p.bgPill) { isDynamic = false }
-                        PillChip("Dynamic Asset Links", if (isDynamic) p.violet else p.textSecondary, if (isDynamic) p.purpleBg else p.bgPill) { isDynamic = true }
+                        PillChip("Manual", if (!isDynamic) p.accentCyan else p.textSecondary, if (!isDynamic) p.greenBg else p.bgPill, borderColor = if (!isDynamic) p.accentCyan else p.border) { isDynamic = false }
+                        PillChip("Dynamic Asset Links", if (isDynamic) p.violet else p.textSecondary, if (isDynamic) p.purpleBg else p.bgPill, borderColor = if (isDynamic) p.violet else p.border) { isDynamic = true }
                     }
                     if (!isDynamic) {
-                        ObsidianTextField("Current Balance (₹)", manualCurrent, { manualCurrent = it })
+                        ObsidianTextField("Current Balance (₹)", manualCurrent, { manualCurrent = it }, keyboardType = KeyboardType.Decimal)
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Linked Bank Accounts", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             PillChip("+ Account %", p.mint, p.greenBg) {
-                                if (accOpts.isNotEmpty()) accAllocRows.add(AllocRowState(accOpts.first().key, "50"))
+                                val firstFree = accOpts.firstOrNull { it.enabled } ?: accOpts.firstOrNull()
+                                if (firstFree != null) accAllocRows.add(AllocRowState(firstFree.key, "50"))
                             }
                         }
                         accAllocRows.forEachIndexed { idx, row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 SearchablePickerField("Account", row.key, accOpts, onSelected = { accAllocRows[idx] = row.copy(key = it) }, modifier = Modifier.weight(1.4f))
-                                ObsidianTextField("%", row.pct, { accAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f))
+                                ObsidianTextField("%", row.pct, { accAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
                                 IconButton(onClick = { accAllocRows.removeAt(idx) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = p.rose) }
                             }
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Linked Mutual Fund Buckets", color = p.sky, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             PillChip("+ Bucket %", p.sky, p.blueBg) {
-                                if (mfBucketOpts.isNotEmpty()) mfAllocRows.add(AllocRowState(mfBucketOpts.first().key, "50"))
+                                val firstFree = mfBucketOpts.firstOrNull { it.enabled } ?: mfBucketOpts.firstOrNull()
+                                if (firstFree != null) mfAllocRows.add(AllocRowState(firstFree.key, "50"))
                             }
                         }
                         mfAllocRows.forEachIndexed { idx, row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 SearchablePickerField("MF Bucket", row.key, mfBucketOpts, onSelected = { mfAllocRows[idx] = row.copy(key = it) }, modifier = Modifier.weight(1.4f))
-                                ObsidianTextField("%", row.pct, { mfAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f))
+                                ObsidianTextField("%", row.pct, { mfAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
                                 IconButton(onClick = { mfAllocRows.removeAt(idx) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = p.rose) }
                             }
                         }
@@ -376,8 +441,8 @@ fun PolicyFormDialog(
     var policyNum by remember { mutableStateOf(existing?.policyNumber ?: "") }
     var subCat by remember { mutableStateOf(existing?.subCategory?.ifBlank { "LIC Policies" } ?: "LIC Policies") }
     var birthDate by remember { mutableStateOf(existing?.birthDate?.ifBlank { "05/05/2000" } ?: "05/05/2000") }
-    var premium by remember { mutableStateOf(existing?.premiumAmount?.toString() ?: "") }
-    var sumAssured by remember { mutableStateOf(existing?.sumAssured?.toString() ?: "0") }
+    var premium by remember { mutableStateOf(existing?.premiumAmount?.let { formatEditableNumber(it) } ?: "") }
+    var sumAssured by remember { mutableStateOf(existing?.sumAssured?.let { formatEditableNumber(it) } ?: "0") }
 
     val origDue = existing?.formattedDueDate.orEmpty()
     val origLastPaid = existing?.formattedLastPaid.orEmpty()
@@ -401,8 +466,13 @@ fun PolicyFormDialog(
             .map { PickerOption(it, it) }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).imePadding()
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(if (isEdit) "Update Policy #${policyNum}" else "Add Insurance Policy", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
@@ -411,8 +481,8 @@ fun PolicyFormDialog(
                         ObsidianTextField("Policy Number", policyNum, { policyNum = it })
                         SearchablePickerField("Provider / Bucket", subCat, providerOpts, allowCustom = true, onSelected = { subCat = it })
                         ObsidianTextField("Birth Date (dd/MM/yyyy)", birthDate, { birthDate = it })
-                        ObsidianTextField("Premium Amount (₹)", premium, { premium = it })
-                        ObsidianTextField("Sum Assured (₹)", sumAssured, { sumAssured = it })
+                        ObsidianTextField("Premium Amount (₹)", premium, { premium = it }, keyboardType = KeyboardType.Decimal)
+                        ObsidianTextField("Sum Assured (₹)", sumAssured, { sumAssured = it }, keyboardType = KeyboardType.Decimal)
                     } else if (existing?.isMatured == false) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
@@ -447,6 +517,7 @@ fun PolicyFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
+                            if (policyNum.isBlank()) return@Button
                             val derivedCat = when {
                                 subCat.contains("Brother", true) -> "Brother Savings"
                                 subCat.contains("Sister", true) -> "Sister Savings"
@@ -493,8 +564,13 @@ fun AccountTransactionsDialog(
     val list = remember(snapshot.transactions, account) {
         snapshot.transactions.filter { it.account.equals(account.name, true) }.take(60)
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f)
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
@@ -508,7 +584,7 @@ fun AccountTransactionsDialog(
                 }
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 350.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(list, key = { "acc_${it.id}_${it.syncId}" }) { tx ->
+                    itemsIndexed(list, key = { idx, it -> "acc_tx_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
                         val amt = tx.effectiveAmount
                         GlassCard(contentPadding = 10.dp) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -539,14 +615,19 @@ fun QueueInspectorDialog(
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f)
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Offline Mutation Queue (${items.size})", color = p.amber, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text("Pending edits synced atomically on next Sync", color = p.textMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(items) { item ->
+                    itemsIndexed(items, key = { idx, item -> "q_${idx}_${item.category}_${item.index}" }) { _, item ->
                         GlassCard(contentPadding = 10.dp) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -611,15 +692,20 @@ fun CommandPaletteDialog(
         if (term.isEmpty()) allCmds.take(12) else allCmds.filter { it.title.lowercase().contains(term) || it.subtitle.lowercase().contains(term) }.take(15)
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f)
+        ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Quick Command Palette", color = p.accentCyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 FinMngrSearchField(q, { q = it }, "Jump to tab, action, card, or fund...")
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(matches) { cmd ->
+                    itemsIndexed(matches, key = { idx, cmd -> "cmd_${idx}_${cmd.title}" }) { _, cmd ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = p.bgCardSecondary,
@@ -662,7 +748,8 @@ fun GoalContributionsDialog(
                 runCatching {
                     val obj = Json.parseToJsonElement(goal.contributionJson) as? JsonObject
                     (obj?.get("accounts") as? JsonObject)?.forEach { (k, v) ->
-                        val ratio = v.jsonPrimitive.doubleOrNull ?: 0.0
+                        val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
+                        val ratio = if (raw <= 1.0) raw else raw / 100.0
                         val matched = accBalances.entries.firstOrNull { it.key.equals(k, true) }?.value ?: 0.0
                         add("Bank: $k (${FinMngrFormat.formatDecimal(ratio * 100, 0)}%)" to (matched * ratio))
                     }
@@ -670,7 +757,8 @@ fun GoalContributionsDialog(
                     mfArr?.forEach { el ->
                         val r = el as? JsonObject
                         val v = r?.get("value")?.jsonPrimitive?.contentOrNull.orEmpty()
-                        val ratio = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
+                        val raw = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
+                        val ratio = if (raw <= 1.0) raw else raw / 100.0
                         val matched = bucketBalances.entries.firstOrNull { it.key.equals(v, true) }?.value ?: 0.0
                         if (v.isNotBlank()) add("MF: $v (${FinMngrFormat.formatDecimal(ratio * 100, 0)}%)" to (matched * ratio))
                     }
@@ -679,8 +767,13 @@ fun GoalContributionsDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f)
+        ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(goal.name, color = p.violet, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 DetailRow("Target", FinMngrFormat.formatInr(goal.targetAmount, privacyMasked, 0))
@@ -720,8 +813,13 @@ fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
         "F5" to "Sync Live Google Sheets",
         "F1" to "Show Keyboard Shortcuts"
     )
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(22.dp), color = p.bgCard, border = BorderStroke(1.dp, p.borderLuminous), modifier = Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.92f)
+        ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Keyboard Shortcuts", color = p.accentCyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 items.forEach { (k, desc) -> DetailRow(k, desc) }

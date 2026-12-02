@@ -22,23 +22,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -48,6 +46,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -61,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -92,6 +92,7 @@ import com.samiy.financemanager.ui.dialogs.TransactionDetailsDialog
 import com.samiy.financemanager.ui.dialogs.TransactionFormDialog
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrTab
+import com.samiy.financemanager.ui.model.FinMngrUiActions
 import com.samiy.financemanager.ui.model.UiAccount
 import com.samiy.financemanager.ui.model.UiCreditCard
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
@@ -100,12 +101,12 @@ import com.samiy.financemanager.ui.model.UiInsurance
 import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.model.UiSip
 import com.samiy.financemanager.ui.model.UiTransaction
-import com.samiy.financemanager.ui.model.FinMngrUiActions
 import com.samiy.financemanager.ui.screens.AccountsPlanningScreen
 import com.samiy.financemanager.ui.screens.CycleBudgetScreen
 import com.samiy.financemanager.ui.screens.HoldingsScreen
 import com.samiy.financemanager.ui.screens.LedgerScreen
 import com.samiy.financemanager.ui.screens.OverviewScreen
+import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.theme.FinMngrTheme
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
@@ -142,6 +143,9 @@ fun FinMngrApp(
         val p = FinMngrThemeTokens.palette
 
         var ledgerSearch by remember { mutableStateOf("") }
+        var accountsSectionReq by remember { mutableStateOf<PlanningSection?>(null) }
+        var accountsSectionTrigger by remember { mutableIntStateOf(0) }
+
         var showTxDialog by remember { mutableStateOf(false) }
         var editingTx by remember { mutableStateOf<UiTransaction?>(null) }
         var txInitialAccount by remember { mutableStateOf("") }
@@ -204,6 +208,7 @@ fun FinMngrApp(
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val containerWidth = maxWidth
                     val useRail = containerWidth >= 720.dp
+                    val listBottomPad = if (useRail) 24.dp else 92.dp
 
                     Row(modifier = Modifier.fillMaxSize()) {
                         if (useRail) {
@@ -220,14 +225,14 @@ fun FinMngrApp(
 
                         Scaffold(
                             containerColor = p.bgCanvas,
-                            contentWindowInsets = WindowInsets.safeDrawing,
+                            contentWindowInsets = WindowInsets(0),
                             topBar = {
                                 FinMngrTopBar(
                                     snapshot = snapshot,
                                     privacyMasked = privacyMasked,
                                     isSyncing = isSyncing,
                                     authLabel = authLabel,
-                                    compactHeader = containerWidth < 460.dp,
+                                    compactHeader = containerWidth < 500.dp,
                                     onSyncClick = {
                                         actions.onHapticTick()
                                         actions.onSync(true)
@@ -289,6 +294,7 @@ fun FinMngrApp(
                                         snapshot = snapshot,
                                         privacyMasked = privacyMasked,
                                         isSyncing = isSyncing,
+                                        bottomPadding = listBottomPad,
                                         onNavigateTab = onSelectTab,
                                         onOpenAddTx = {
                                             editingTx = null
@@ -299,7 +305,17 @@ fun FinMngrApp(
                                             mfPreselectScheme = null
                                             showAddMfDialog = true
                                         },
-                                        onOpenSipTracer = { onSelectTab(FinMngrTab.ACCOUNTS) },
+                                        onOpenSipTracer = {
+                                            accountsSectionReq = PlanningSection.SIPS
+                                            accountsSectionTrigger += 1
+                                            onSelectTab(FinMngrTab.ACCOUNTS)
+                                        },
+                                        onOpenCards = {
+                                            accountsSectionReq = PlanningSection.CARDS
+                                            accountsSectionTrigger += 1
+                                            onSelectTab(FinMngrTab.ACCOUNTS)
+                                        },
+                                        onInspectTx = { tx -> inspectingTx = tx },
                                         onPayCard = { card -> actions.onMarkCardPaid(card) },
                                         onMarkPolicyPaid = { pol ->
                                             editingPolicy = pol
@@ -310,12 +326,14 @@ fun FinMngrApp(
 
                                     FinMngrTab.CYCLE -> CycleBudgetScreen(
                                         snapshot = snapshot,
-                                        privacyMasked = privacyMasked
+                                        privacyMasked = privacyMasked,
+                                        bottomPadding = listBottomPad
                                     )
 
                                     FinMngrTab.HOLDINGS -> HoldingsScreen(
                                         snapshot = snapshot,
                                         privacyMasked = privacyMasked,
+                                        bottomPadding = listBottomPad,
                                         onOpenAddMf = { pre ->
                                             mfPreselectScheme = pre
                                             showAddMfDialog = true
@@ -330,6 +348,7 @@ fun FinMngrApp(
                                         snapshot = snapshot,
                                         privacyMasked = privacyMasked,
                                         externalSearchQuery = ledgerSearch,
+                                        bottomPadding = listBottomPad,
                                         onExternalSearchChange = { ledgerSearch = it },
                                         onOpenAddTx = {
                                             editingTx = null
@@ -354,6 +373,9 @@ fun FinMngrApp(
                                     FinMngrTab.ACCOUNTS -> AccountsPlanningScreen(
                                         snapshot = snapshot,
                                         privacyMasked = privacyMasked,
+                                        bottomPadding = listBottomPad,
+                                        requestedSection = accountsSectionReq,
+                                        requestedSectionTrigger = accountsSectionTrigger,
                                         onOpenAccountTx = { acc -> inspectingAccount = acc },
                                         onAddCard = { editingCard = null; showCardDialog = true },
                                         onEditCard = { c -> editingCard = c; showCardDialog = true },
@@ -363,6 +385,10 @@ fun FinMngrApp(
                                         onEditSip = { s -> editingSip = s; showSipDialog = true },
                                         onDeleteSip = { s -> confirmDeleteSip = s },
                                         onAdvanceSip = actions::onAdvanceSipCycle,
+                                        onToggleCurrentSip = { s ->
+                                            val cur = if (s.currentStatus.equals("Paid", true)) "Not Paid" else "Paid"
+                                            actions.onUpdateSipStatus(s, "current", cur)
+                                        },
                                         onToggleNextSip = { s ->
                                             val next = if (s.nextStatus.equals("Paid", true)) "Not Paid" else "Paid"
                                             actions.onUpdateSipStatus(s, "next", next)
@@ -384,11 +410,10 @@ fun FinMngrApp(
                                     )
                                 }
 
-                                // Status Toast / Undo Banner overlay
                                 Column(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
@@ -439,7 +464,6 @@ fun FinMngrApp(
                         }
                     }
 
-                    // ── Modals ──
                     if (showTxDialog) {
                         TransactionFormDialog(
                             snapshot = snapshot,
@@ -675,6 +699,7 @@ private fun FinMngrTopBar(
     onAuthClick: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
+    val cyc = snapshot.currentCycle
     val rotation by rememberInfiniteTransition(label = "sync_spin").animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -684,139 +709,139 @@ private fun FinMngrTopBar(
         ),
         label = "sync_deg"
     )
+    val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
 
     Surface(
         color = p.headerStart,
         border = BorderStroke(0.8.dp, p.border)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = if (compactHeader) 10.dp else 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compactHeader) 4.dp else 8.dp)
+                .padding(horizontal = if (compactHeader) 12.dp else 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Brand Pill + Net Worth
-            Surface(
-                shape = RoundedCornerShape(100.dp),
-                color = p.bgCard,
-                border = BorderStroke(1.dp, p.border),
-                modifier = Modifier.weight(1f, fill = false)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = if (compactHeader) 10.dp else 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(if (compactHeader) 22.dp else 26.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(9.dp))
                             .background(Brush.linearGradient(listOf(p.accentCyan, p.mint))),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("₹", color = Color.Black, fontSize = if (compactHeader) 12.sp else 14.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("₹", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                "FinMngr",
-                                color = p.textPrimary,
-                                fontSize = if (compactHeader) 12.sp else 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                            Text(
-                                "v${snapshot.appVersion}",
-                                color = p.textMuted,
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("FinMngr", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                            Text("v${snapshot.appVersion}", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
                         }
                         TnumText(
-                            text = if (compactHeader) {
-                                FinMngrFormat.formatCompactInr(snapshot.estimatedNetWorth, privacyMasked)
-                            } else {
-                                FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0)
-                            },
+                            text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0),
                             color = p.mint,
-                            fontSize = if (compactHeader) 11.5.sp else 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (snapshot.pendingQueueCount > 0) {
+                        PillChip(
+                            label = "${snapshot.pendingQueueCount}Q",
+                            textColor = p.amber,
+                            containerColor = p.amberBg,
+                            onClick = onQueueClick,
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+                    }
+                    val iconBtnSize = if (compactHeader) 36.dp else 38.dp
+                    IconButton(onClick = onSyncClick, modifier = Modifier.size(iconBtnSize)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Sync,
+                            contentDescription = "Sync",
+                            tint = if (isSyncing) p.accentCyan else p.textSecondary,
+                            modifier = Modifier.size(19.dp).rotate(if (isSyncing) rotation else 0f)
+                        )
+                    }
+                    IconButton(onClick = onPrivacyClick, modifier = Modifier.size(iconBtnSize)) {
+                        Icon(
+                            imageVector = if (privacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = "Privacy Mask",
+                            tint = if (privacyMasked) p.amber else p.textSecondary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    IconButton(onClick = onThemeClick, modifier = Modifier.size(iconBtnSize)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Brightness6,
+                            contentDescription = "Toggle Theme",
+                            tint = p.textSecondary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = p.bgPill,
+                        border = BorderStroke(1.dp, p.mint.copy(alpha = 0.65f)),
+                        modifier = Modifier.clickable(onClick = onAuthClick)
+                    ) {
+                        Text(
+                            text = authLabel.take(if (compactHeader) 6 else 14),
+                            color = p.mint,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
                 }
             }
 
-            // Flexible Cycle / Days Pill (shrinks cleanly on 360dp so icons on right never clip!)
             Surface(
-                shape = RoundedCornerShape(100.dp),
-                color = p.bgPill,
-                border = BorderStroke(1.dp, p.border),
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .clickable(onClick = onCyclePillClick)
+                shape = RoundedCornerShape(10.dp),
+                color = p.bgCard,
+                border = BorderStroke(0.8.dp, p.border),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onCyclePillClick)
             ) {
-                Text(
-                    text = "${snapshot.currentCycle.cycleMonth.ifBlank { "Cycle" }.take(if (compactHeader) 3 else 12)} • ${snapshot.currentCycle.daysLeft}d",
-                    color = p.amber,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = if (compactHeader) 8.dp else 11.dp, vertical = 6.dp)
-                )
-            }
-
-            if (snapshot.pendingQueueCount > 0) {
-                PillChip(
-                    label = "${snapshot.pendingQueueCount}Q",
-                    textColor = p.amber,
-                    containerColor = p.amberBg,
-                    onClick = onQueueClick
-                )
-            }
-
-            val iconBtnSize = if (compactHeader) 34.dp else 38.dp
-            IconButton(onClick = onSyncClick, modifier = Modifier.size(iconBtnSize)) {
-                Icon(
-                    imageVector = Icons.Rounded.Sync,
-                    contentDescription = "Sync",
-                    tint = if (isSyncing) p.accentCyan else p.textSecondary,
-                    modifier = Modifier.size(19.dp).rotate(if (isSyncing) rotation else 0f)
-                )
-            }
-            IconButton(onClick = onPrivacyClick, modifier = Modifier.size(iconBtnSize)) {
-                Icon(
-                    imageVector = if (privacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = "Privacy Mask",
-                    tint = if (privacyMasked) p.amber else p.textSecondary,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-            IconButton(onClick = onThemeClick, modifier = Modifier.size(iconBtnSize)) {
-                Icon(
-                    imageVector = Icons.Rounded.Brightness6,
-                    contentDescription = "Toggle Theme",
-                    tint = p.textSecondary,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(100.dp),
-                color = p.bgPill,
-                border = BorderStroke(1.dp, p.mint),
-                modifier = Modifier.clickable(onClick = onAuthClick)
-            ) {
-                Text(
-                    text = if (compactHeader) authLabel.take(3) else authLabel.take(12),
-                    color = p.mint,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = if (compactHeader) 8.dp else 10.dp, vertical = 6.dp)
-                )
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${cyc.cycleMonth.ifBlank { "Active Cycle" }} • ${cyc.daysLeft}d left",
+                            color = p.amber,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TnumText(
+                            text = "${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/day",
+                            color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { spendFrac },
+                        color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
+                        trackColor = p.bgPill,
+                        modifier = Modifier.fillMaxWidth().height(3.5.dp).clip(RoundedCornerShape(100.dp))
+                    )
+                }
             }
         }
     }
@@ -830,8 +855,7 @@ private fun MobileBottomBar(
     val p = FinMngrThemeTokens.palette
     NavigationBar(
         containerColor = p.headerStart,
-        tonalElevation = 0.dp,
-        modifier = Modifier.navigationBarsPadding()
+        tonalElevation = 0.dp
     ) {
         FinMngrTab.entries.forEach { tab ->
             val selected = tab == activeTab
@@ -905,8 +929,8 @@ private fun DesktopNavRail(
 private fun tabIcon(tab: FinMngrTab) = when (tab) {
     FinMngrTab.OVERVIEW -> Icons.Rounded.Dashboard
     FinMngrTab.CYCLE -> Icons.Rounded.Schedule
-    FinMngrTab.HOLDINGS -> Icons.Rounded.ShowChart
-    FinMngrTab.LEDGER -> Icons.Rounded.ReceiptLong
+    FinMngrTab.HOLDINGS -> Icons.AutoMirrored.Rounded.ShowChart
+    FinMngrTab.LEDGER -> Icons.AutoMirrored.Rounded.ReceiptLong
     FinMngrTab.ACCOUNTS -> Icons.Rounded.AccountBalance
 }
 

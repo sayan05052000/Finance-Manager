@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -53,7 +54,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 enum class CardTone {
     NEUTRAL,
@@ -62,6 +66,13 @@ enum class CardTone {
     SKY,
     ROSE,
     AMBER
+}
+
+fun formatEditableNumber(v: Double): String {
+    if (abs(v) < 0.0001) return ""
+    val scaled = (v * 100.0).roundToLong()
+    return if (scaled % 100L == 0L) (scaled / 100L).toString()
+    else v.toString().trimEnd('0').trimEnd('.')
 }
 
 @Composable
@@ -75,24 +86,24 @@ fun GlassCard(
 ) {
     val p = FinMngrThemeTokens.palette
     val (bgBrush, borderColor) = when (tone) {
-        CardTone.NEUTRAL -> Brush.linearGradient(
-            listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.55f else 0.7f))
+        CardTone.NEUTRAL -> Brush.verticalGradient(
+            listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.55f else 0.72f))
         ) to p.borderLuminous
         CardTone.EMERALD -> Brush.linearGradient(
-            listOf(p.greenBg, p.bgCard)
-        ) to p.emerald.copy(alpha = if (p.isDark) 0.45f else 0.35f)
+            listOf(p.greenBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
+        ) to p.emerald.copy(alpha = if (p.isDark) 0.42f else 0.35f)
         CardTone.VIOLET -> Brush.linearGradient(
-            listOf(p.purpleBg, p.bgCard)
-        ) to p.violet.copy(alpha = if (p.isDark) 0.45f else 0.35f)
+            listOf(p.purpleBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
+        ) to p.violet.copy(alpha = if (p.isDark) 0.42f else 0.35f)
         CardTone.SKY -> Brush.linearGradient(
-            listOf(p.blueBg, p.bgCard)
-        ) to p.sky.copy(alpha = if (p.isDark) 0.45f else 0.35f)
+            listOf(p.blueBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
+        ) to p.sky.copy(alpha = if (p.isDark) 0.42f else 0.35f)
         CardTone.ROSE -> Brush.linearGradient(
-            listOf(p.redBg, p.bgCard)
-        ) to p.rose.copy(alpha = if (p.isDark) 0.45f else 0.35f)
+            listOf(p.redBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
+        ) to p.rose.copy(alpha = if (p.isDark) 0.42f else 0.35f)
         CardTone.AMBER -> Brush.linearGradient(
-            listOf(p.amberBg, p.bgCard)
-        ) to p.amber.copy(alpha = if (p.isDark) 0.45f else 0.35f)
+            listOf(p.amberBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
+        ) to p.amber.copy(alpha = if (p.isDark) 0.42f else 0.35f)
     }
 
     Surface(
@@ -104,7 +115,8 @@ fun GlassCard(
             ),
         shape = RoundedCornerShape(cornerRadius),
         color = Color.Transparent,
-        border = BorderStroke(1.dp, borderColor)
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = if (p.isDark) 0.dp else 1.5.dp
     ) {
         Column(
             modifier = Modifier
@@ -112,6 +124,24 @@ fun GlassCard(
                 .padding(contentPadding),
             content = content
         )
+    }
+}
+
+@Composable
+fun EntityBadgeIcon(
+    icon: ImageVector,
+    tint: Color,
+    containerColor: Color,
+    size: Dp = 36.dp
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(11.dp))
+            .background(containerColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.54f))
     }
 }
 
@@ -231,7 +261,7 @@ fun FinMngrSearchField(
         value = query,
         onValueChange = onQueryChange,
         singleLine = true,
-        placeholder = { Text(placeholder, color = p.textMuted, fontSize = 13.sp) },
+        placeholder = { Text(placeholder, color = p.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search", tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
             if (query.isNotEmpty()) {
@@ -265,14 +295,14 @@ fun EmptyStatePanel(
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
-    GlassCard(modifier = modifier, contentPadding = 24.dp) {
+    GlassCard(modifier = modifier, contentPadding = 22.dp) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(icon, contentDescription = null, tint = p.textMuted, modifier = Modifier.size(36.dp))
+            EntityBadgeIcon(icon = icon, tint = p.accentCyan, containerColor = p.greenBg, size = 44.dp)
             Spacer(Modifier.height(10.dp))
-            Text(title, color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = p.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(subtitle, color = p.textSecondary, fontSize = 12.sp)
             if (primaryLabel != null && onPrimaryClick != null) {
@@ -298,7 +328,8 @@ fun EmptyStatePanel(
 
 data class PickerOption(
     val key: String,
-    val label: String
+    val label: String,
+    val enabled: Boolean = true
 )
 
 @Composable
@@ -329,7 +360,7 @@ fun SearchablePickerField(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(label, color = p.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = p.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     displayLabel,
@@ -351,15 +382,18 @@ fun SearchablePickerField(
                 it.label.lowercase().contains(q) || it.key.lowercase().contains(q)
             }
         }
-        Dialog(onDismissRequest = { showPicker = false }) {
+        Dialog(
+            onDismissRequest = { showPicker = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = p.bgCard,
                 border = BorderStroke(1.dp, p.borderLuminous),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).imePadding()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Select $label", color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Select $label", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
                     FinMngrSearchField(
                         query = search,
@@ -367,7 +401,7 @@ fun SearchablePickerField(
                         placeholder = if (allowCustom) "Search or type custom..." else "Search..."
                     )
                     Spacer(Modifier.height(10.dp))
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                         if (allowCustom && search.isNotBlank() && options.none { it.key.equals(search.trim(), true) }) {
                             val customVal = search.trim()
                             item("custom_$customVal") {
@@ -385,14 +419,14 @@ fun SearchablePickerField(
                                 }
                             }
                         }
-                        items(filtered, key = { "${it.key}::${it.label}" }) { opt ->
+                        itemsIndexed(filtered, key = { idx, opt -> "opt_${idx}_${opt.key}" }) { _, opt ->
                             val isSelected = opt.key.equals(selectedKey, ignoreCase = true)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (isSelected) p.greenBg else Color.Transparent)
-                                    .clickable {
+                                    .clickable(enabled = opt.enabled) {
                                         onSelected(opt.key)
                                         showPicker = false
                                     }
@@ -400,7 +434,11 @@ fun SearchablePickerField(
                             ) {
                                 Text(
                                     opt.label.ifBlank { "(None)" },
-                                    color = if (isSelected) p.mint else p.textPrimary,
+                                    color = when {
+                                        !opt.enabled -> p.textMuted
+                                        isSelected -> p.mint
+                                        else -> p.textPrimary
+                                    },
                                     fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )

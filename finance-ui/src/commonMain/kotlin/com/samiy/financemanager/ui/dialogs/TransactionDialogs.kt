@@ -3,15 +3,20 @@ package com.samiy.financemanager.ui.dialogs
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,19 +37,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.formatEditableNumber
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 
 @Composable
@@ -54,7 +64,8 @@ internal fun ObsidianTextField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    placeholder: String = ""
+    placeholder: String = "",
+    keyboardType: KeyboardType = KeyboardType.Text
 ) {
     val p = FinMngrThemeTokens.palette
     OutlinedTextField(
@@ -64,6 +75,7 @@ internal fun ObsidianTextField(
         placeholder = if (placeholder.isNotEmpty()) { { Text(placeholder, color = p.textMuted, fontSize = 12.sp) } } else null,
         singleLine = true,
         enabled = enabled,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = p.accentCyan,
@@ -79,6 +91,7 @@ internal fun ObsidianTextField(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TransactionFormDialog(
     snapshot: UiDatabaseSnapshot,
@@ -91,22 +104,29 @@ fun TransactionFormDialog(
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
     val today = FinanceCoreMath.todayIstString()
+    val yesterday = remember {
+        FinanceCoreMath.currentIstDate().minusDays(1)
+            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US))
+    }
     val defaultCycle = FinanceCoreMath.cycleForDate(FinanceCoreMath.currentIstDate())
 
     var dateText by remember { mutableStateOf(existing?.formattedDate?.ifBlank { today } ?: today) }
-    var txType by remember { mutableStateOf(existing?.type?.ifBlank { "Expense" } ?: "Expense") }
+    var txType by remember {
+        val raw = existing?.type?.ifBlank { "Expense" } ?: "Expense"
+        mutableStateOf(if (raw.equals("Transfer", true)) "Do not Consider" else raw)
+    }
     var debitText by remember {
         mutableStateOf(
             when {
                 existing == null -> ""
-                existing.debitWithoutSign > 0 -> existing.debitWithoutSign.toString()
-                existing.debit != 0.0 -> abs(existing.debit).toString()
+                existing.debitWithoutSign > 0 -> formatEditableNumber(existing.debitWithoutSign)
+                existing.debit != 0.0 -> formatEditableNumber(abs(existing.debit))
                 else -> ""
             }
         )
     }
     var creditText by remember {
-        mutableStateOf(if (existing != null && existing.credit > 0) existing.credit.toString() else "")
+        mutableStateOf(if (existing != null && existing.credit > 0) formatEditableNumber(existing.credit) else "")
     }
     var subCategory by remember { mutableStateOf(existing?.subCategory ?: snapshot.allSubCategories.firstOrNull().orEmpty()) }
     var account by remember { mutableStateOf(existing?.account ?: initialAccount) }
@@ -117,6 +137,17 @@ fun TransactionFormDialog(
     var yearText by remember { mutableStateOf((existing?.year?.takeIf { it > 0 } ?: defaultCycle.first).toString()) }
     var monthText by remember { mutableStateOf((existing?.month?.takeIf { it > 0 } ?: defaultCycle.second).toString()) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    val historicalNotes = remember(snapshot.transactions) {
+        snapshot.transactions
+            .filter { it.description.isNotBlank() && it.subCategory.isNotBlank() }
+            .take(150)
+            .associate { it.description to it.subCategory }
+    }
+    val suggestedSubCat = remember(description, snapshot.allSubCategories, subCategory) {
+        FinanceCoreMath.suggestSubCategory(description, snapshot.allSubCategories, historicalNotes)
+            ?.takeIf { !it.equals(subCategory, ignoreCase = true) }
+    }
 
     val subCatOpts = remember(snapshot.allSubCategories) {
         snapshot.allSubCategories.map { PickerOption(it, it) }
@@ -137,12 +168,15 @@ fun TransactionFormDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(if (isEdit) "Edit Transaction" else "Log Transaction", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -153,15 +187,22 @@ fun TransactionFormDialog(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Expense", "Income", "Do not Consider", "Transfer").forEach { t ->
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Expense", "Income", "Do not Consider").forEach { t ->
                             val active = txType.equals(t, true)
                             PillChip(
-                                label = if (t == "Do not Consider") "Transfer/DNC" else t,
+                                label = if (t == "Do not Consider") "Transfer / DNC" else t,
                                 textColor = if (active) p.accentCyan else p.textSecondary,
                                 containerColor = if (active) p.greenBg else p.bgPill,
                                 borderColor = if (active) p.accentCyan else p.border,
-                                onClick = { txType = t }
+                                onClick = {
+                                    txType = t
+                                    if (t == "Income" && taggedCard.isNotBlank()) {
+                                        offsetUnbilled = false
+                                    } else if (t == "Expense" && taggedCard.isNotBlank()) {
+                                        offsetUnbilled = true
+                                    }
+                                }
                             )
                         }
                     }
@@ -174,18 +215,63 @@ fun TransactionFormDialog(
                             monthText = cm.toString()
                         }
                     })
-
-                    if (txType.equals("Expense", true) || txType.equals("Do not Consider", true) || txType.equals("Transfer", true)) {
-                        ObsidianTextField("Debit Amount (₹)", debitText, { debitText = it }, placeholder = "e.g. 450")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillChip("Today", p.accentCyan, p.greenBg, onClick = {
+                            dateText = today
+                            FinanceCoreMath.parseFlexibleDate(today)?.let { parsed ->
+                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed)
+                                yearText = cy.toString()
+                                monthText = cm.toString()
+                            }
+                        })
+                        PillChip("Yesterday", p.textSecondary, p.bgPill, onClick = {
+                            dateText = yesterday
+                            FinanceCoreMath.parseFlexibleDate(yesterday)?.let { parsed ->
+                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed)
+                                yearText = cy.toString()
+                                monthText = cm.toString()
+                            }
+                        })
                     }
-                    if (txType.equals("Income", true) || txType.equals("Do not Consider", true) || txType.equals("Transfer", true)) {
-                        ObsidianTextField("Credit Amount (₹)", creditText, { creditText = it }, placeholder = "e.g. 5000")
+
+                    if (txType.equals("Expense", true) || txType.equals("Do not Consider", true)) {
+                        ObsidianTextField("Debit Amount (₹)", debitText, {
+                            debitText = it
+                            val d = it.toDoubleOrNull() ?: 0.0
+                            if (d > 0) offsetUnbilled = true
+                        }, placeholder = "e.g. 450", keyboardType = KeyboardType.Decimal)
+                    }
+                    if (txType.equals("Income", true) || txType.equals("Do not Consider", true)) {
+                        ObsidianTextField("Credit Amount (₹)", creditText, {
+                            creditText = it
+                            val c = it.toDoubleOrNull() ?: 0.0
+                            val d = debitText.toDoubleOrNull() ?: 0.0
+                            if (c > 0 && d <= 0) offsetUnbilled = false
+                        }, placeholder = "e.g. 5000", keyboardType = KeyboardType.Decimal)
+                    }
+
+                    ObsidianTextField("Description / Notes", description, { description = it }, placeholder = "Optional note (auto-suggests category)")
+                    if (suggestedSubCat != null) {
+                        PillChip(
+                            label = "Use suggested: $suggestedSubCat",
+                            textColor = p.mint,
+                            containerColor = p.greenBg,
+                            borderColor = p.mint.copy(alpha = 0.5f),
+                            onClick = { subCategory = suggestedSubCat }
+                        )
                     }
 
                     SearchablePickerField("Sub-Category", subCategory, subCatOpts, allowCustom = true, onSelected = { subCategory = it })
                     SearchablePickerField("Bank Account", account, accOpts, onSelected = { account = it })
                     SearchablePickerField("Loan / Credit Pool", loan, loanOpts, onSelected = { loan = it })
-                    SearchablePickerField("Tagged Credit Card", taggedCard, cardOpts, onSelected = { taggedCard = it })
+                    SearchablePickerField("Tagged Credit Card", taggedCard, cardOpts, onSelected = {
+                        taggedCard = it
+                        if (it.isNotBlank()) {
+                            val d = debitText.toDoubleOrNull() ?: 0.0
+                            val c = creditText.toDoubleOrNull() ?: 0.0
+                            offsetUnbilled = if (c > 0 && d <= 0) false else true
+                        }
+                    })
 
                     if (taggedCard.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -202,11 +288,9 @@ fun TransactionFormDialog(
                         }
                     }
 
-                    ObsidianTextField("Description / Notes", description, { description = it })
-
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ObsidianTextField("Cycle Year", yearText, { yearText = it }, modifier = Modifier.weight(1f))
-                        ObsidianTextField("Cycle Month (1-12)", monthText, { monthText = it }, modifier = Modifier.weight(1f))
+                        ObsidianTextField("Cycle Year", yearText, { yearText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                        ObsidianTextField("Cycle Month (1-12)", monthText, { monthText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
                     }
 
                     if (!errorMsg.isNullOrBlank()) {
@@ -220,8 +304,8 @@ fun TransactionFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            if (dateText.isBlank()) {
-                                errorMsg = "Date is required"
+                            if (dateText.isBlank() || FinanceCoreMath.parseFlexibleDate(dateText.trim()) == null) {
+                                errorMsg = "Enter a valid date (dd/MM/yyyy)"
                                 return@Button
                             }
                             val amounts = try {
@@ -252,7 +336,7 @@ fun TransactionFormDialog(
                                     net = netVal,
                                     description = description.trim(),
                                     year = yearText.toIntOrNull() ?: defaultCycle.first,
-                                    month = monthText.toIntOrNull() ?: defaultCycle.second,
+                                    month = (monthText.toIntOrNull() ?: defaultCycle.second).coerceIn(1, 12),
                                     taggedCreditCard = taggedCard,
                                     isEffectingUnbilled = offsetUnbilled,
                                     ccOffsetTarget = if (offsetUnbilled) "unbilled" else "billed"
@@ -285,12 +369,15 @@ fun TransactionDetailsDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f)
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Transaction Details", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)

@@ -2,13 +2,13 @@ package com.samiy.financemanager.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,18 +17,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,14 +53,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EmptyStatePanel
+import com.samiy.financemanager.ui.components.EntityBadgeIcon
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.model.FinMngrFormat
@@ -63,11 +71,13 @@ import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LedgerScreen(
     snapshot: UiDatabaseSnapshot,
     privacyMasked: Boolean,
     externalSearchQuery: String,
+    bottomPadding: Dp = 24.dp,
     onExternalSearchChange: (String) -> Unit,
     onOpenAddTx: () -> Unit,
     onOpenEditTx: (UiTransaction) -> Unit,
@@ -84,21 +94,24 @@ fun LedgerScreen(
     var sourceFilter by remember { mutableStateOf("All Sources") }
     var subCatFilter by remember { mutableStateOf("All Categories") }
     var selectedTx by remember { mutableStateOf<UiTransaction?>(null) }
+    val listState = rememberLazyListState()
 
     val cycYear = snapshot.currentCycle.cycleYear
     val cycMonth = snapshot.currentCycle.cycleMonthNumber
 
-    val cycleOptions = remember(snapshot.transactions) {
+    val cycleOptions = remember(snapshot.transactions, snapshot.currentCycle) {
         val unique = snapshot.transactions.mapNotNull { tx ->
             if (tx.cycleLabel.isNotBlank()) tx.cycleLabel else null
         }.distinct()
-        listOf(PickerOption("Active Cycle", "Active Cycle (${snapshot.currentCycle.cycleMonth.ifBlank { "Now" }})"), PickerOption("All Cycles", "All Cycles")) +
-            unique.map { PickerOption(it, it) }
+        listOf(
+            PickerOption("Active Cycle", "Active Cycle (${snapshot.currentCycle.cycleMonth.ifBlank { "Now" }})"),
+            PickerOption("All Cycles", "All Cycles")
+        ) + unique.map { PickerOption(it, it) }
     }
     val typeOptions = remember {
-        listOf("All Types", "Expense", "Income", "Do not Consider", "Transfer").map { PickerOption(it, it) }
+        listOf("All Types", "Expense", "Income", "Do not Consider").map { PickerOption(it, it) }
     }
-    val sourceOptions = remember(snapshot.accounts, snapshot.loans) {
+    val sourceOptions = remember(snapshot.accounts, snapshot.loans, privacyMasked) {
         listOf(PickerOption("All Sources", "All Sources")) +
             snapshot.accounts.map { PickerOption(it.name, "${it.name} (${FinMngrFormat.formatCompactInr(it.currentBalance, privacyMasked)})") } +
             snapshot.loans.map { PickerOption(it.name, it.name) }
@@ -149,7 +162,7 @@ fun LedgerScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isMasterDetail = maxWidth >= 760.dp
 
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FinMngrSearchField(
                     query = externalSearchQuery,
@@ -206,35 +219,37 @@ fun LedgerScreen(
                             SearchablePickerField("Account / Loan", sourceFilter, sourceOptions, onSelected = { sourceFilter = it }, modifier = Modifier.weight(1f))
                             SearchablePickerField("Sub-Category", subCatFilter, subCatOptions, onSelected = { subCatFilter = it }, modifier = Modifier.weight(1f))
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = onSortByDate, shape = RoundedCornerShape(100.dp)) {
-                                    Icon(Icons.Rounded.SwapVert, null, tint = p.sky)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Sort Sheet", color = p.textPrimary, fontSize = 11.5.sp)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
-                                        val rows = filtered.map { tx ->
-                                            listOf(
-                                                tx.id.toString(),
-                                                tx.formattedDate,
-                                                tx.type,
-                                                tx.subCategory,
-                                                tx.displaySource,
-                                                tx.effectiveAmount.toString(),
-                                                tx.description
-                                            )
-                                        }
-                                        onExportCsv(headers, rows)
-                                    },
-                                    shape = RoundedCornerShape(100.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Download, null, tint = p.mint)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("CSV", color = p.textPrimary, fontSize = 11.5.sp)
-                                }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedButton(onClick = onSortByDate, shape = RoundedCornerShape(100.dp)) {
+                                Icon(Icons.Rounded.SwapVert, null, tint = p.sky, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Sort Sheet", color = p.textPrimary, fontSize = 11.5.sp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
+                                    val rows = filtered.map { tx ->
+                                        listOf(
+                                            tx.id.toString(),
+                                            tx.formattedDate,
+                                            tx.type,
+                                            tx.subCategory,
+                                            tx.displaySource,
+                                            tx.effectiveAmount.toString(),
+                                            tx.description
+                                        )
+                                    }
+                                    onExportCsv(headers, rows)
+                                },
+                                shape = RoundedCornerShape(100.dp)
+                            ) {
+                                Icon(Icons.Rounded.Download, null, tint = p.mint, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("CSV", color = p.textPrimary, fontSize = 11.5.sp)
                             }
                             PillChip("Reset All", p.rose, p.redBg) {
                                 cycleFilter = "All Cycles"
@@ -287,10 +302,12 @@ fun LedgerScreen(
                         )
                     } else {
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = bottomPadding),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(filtered, key = { "${it.id}_${it.syncId}" }) { tx ->
+                            itemsIndexed(filtered, key = { idx, it -> "tx_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
                                 val isSel = isMasterDetail && selectedTx?.id == tx.id && selectedTx?.syncId == tx.syncId
                                 TransactionLedgerRow(
                                     tx = tx,
@@ -305,6 +322,7 @@ fun LedgerScreen(
                                 )
                             }
                         }
+                        PlatformLazyListScrollbar(listState)
                     }
                 }
 
@@ -313,7 +331,7 @@ fun LedgerScreen(
                         val activeTx = selectedTx ?: filtered.firstOrNull()
                         if (activeTx == null) {
                             EmptyStatePanel(
-                                icon = Icons.Rounded.ReceiptLong,
+                                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                                 title = "Select a Transaction",
                                 subtitle = "Click any row on the left to inspect or edit."
                             )
@@ -343,11 +361,11 @@ private fun TransactionLedgerRow(
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
-    val amtColor = when {
-        tx.isBalancingOut -> p.sky
-        amt > 0 -> p.mint
-        tx.isExpense -> p.rose
-        else -> p.textSecondary
+    val (amtColor, badgeBg, icon) = when {
+        tx.isBalancingOut -> Triple(p.sky, p.blueBg, Icons.Rounded.SwapHoriz)
+        amt > 0 -> Triple(p.mint, p.greenBg, Icons.Rounded.ArrowDownward)
+        tx.isExpense -> Triple(p.rose, p.redBg, Icons.Rounded.ArrowUpward)
+        else -> Triple(p.textSecondary, p.bgPill, Icons.Rounded.SwapHoriz)
     }
     GlassCard(
         tone = if (highlighted) CardTone.SKY else CardTone.NEUTRAL,
@@ -355,6 +373,8 @@ private fun TransactionLedgerRow(
         onClick = onClick
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 34.dp)
+            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -389,10 +409,10 @@ private fun TransactionLedgerRow(
                 )
                 Row {
                     IconButton(onClick = onEdit, modifier = Modifier.clip(RoundedCornerShape(8.dp))) {
-                        Icon(Icons.Rounded.Edit, "Edit", tint = p.sky, modifier = Modifier.padding(2.dp))
+                        Icon(Icons.Rounded.Edit, "Edit", tint = p.sky, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.clip(RoundedCornerShape(8.dp))) {
-                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = p.rose, modifier = Modifier.padding(2.dp))
+                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = p.rose, modifier = Modifier.size(18.dp))
                     }
                 }
             }

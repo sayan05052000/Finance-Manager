@@ -4,7 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,7 +40,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -63,7 +65,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 private val SHORT_MONTH_MAP = arrayOf(
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -102,6 +103,13 @@ private fun RangePillRow(
             }
         }
     }
+}
+
+private fun pickIndexFromX(xPx: Float, totalWidthPx: Float, padLeftPx: Float, padRightPx: Float, maxIdx: Int): Int {
+    if (maxIdx <= 0) return 0
+    val plotW = (totalWidthPx - padLeftPx - padRightPx).coerceAtLeast(1f)
+    val frac = ((xPx - padLeftPx) / plotW).coerceIn(0f, 0.9999f)
+    return (frac * (maxIdx + 1)).toInt().coerceIn(0, maxIdx)
 }
 
 @Composable
@@ -166,7 +174,10 @@ fun CycleBarChartCard(
         }
 
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             PillChip(
                 label = "Budget",
                 dotColor = p.sky,
@@ -199,29 +210,33 @@ fun CycleBarChartCard(
                 .fillMaxWidth()
                 .height(210.dp)
                 .pointerInput(displayed) {
-                    awaitEachGesture {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type == PointerEventType.Press || event.type == PointerEventType.Move) {
-                                val pos = event.changes.firstOrNull()?.position ?: continue
-                                val padLeft = 48.dp.toPx()
-                                val padRight = 10.dp.toPx()
-                                val plotW = (size.width - padLeft - padRight).coerceAtLeast(1f)
-                                val frac = ((pos.x - padLeft) / plotW).coerceIn(0f, 0.9999f)
-                                val idx = (frac * displayed.size).toInt().coerceIn(0, displayed.lastIndex)
-                                if (event.type == PointerEventType.Press || event.changes.firstOrNull()?.pressed == true) {
-                                    selectedIdx = idx
-                                }
-                            }
-                        }
+                    detectTapGestures { offset ->
+                        selectedIdx = pickIndexFromX(
+                            offset.x,
+                            size.width.toFloat(),
+                            52.dp.toPx(),
+                            10.dp.toPx(),
+                            displayed.lastIndex
+                        )
+                    }
+                }
+                .pointerInput(displayed) {
+                    detectHorizontalDragGestures { change, _ ->
+                        selectedIdx = pickIndexFromX(
+                            change.position.x,
+                            size.width.toFloat(),
+                            52.dp.toPx(),
+                            10.dp.toPx(),
+                            displayed.lastIndex
+                        )
                     }
                 }
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 if (displayed.isEmpty()) return@Canvas
-                val padLeft = 48.dp.toPx()
+                val padLeft = 52.dp.toPx()
                 val padTop = 14.dp.toPx()
-                val padBottom = 28.dp.toPx()
+                val padBottom = 26.dp.toPx()
                 val padRight = 10.dp.toPx()
                 val plotW = (size.width - padLeft - padRight).coerceAtLeast(1f)
                 val plotH = (size.height - padTop - padBottom).coerceAtLeast(1f)
@@ -247,16 +262,10 @@ fun CycleBarChartCard(
                         pathEffect = gridDash
                     )
                     val label = FinMngrFormat.formatCompactInr(maxVal * ratio, privacyMasked)
-                    val measured = textMeasurer.measure(
-                        label,
-                        TextStyle(color = p.textMuted, fontSize = 9.sp)
-                    )
+                    val measured = textMeasurer.measure(label, TextStyle(color = p.textMuted, fontSize = 9.sp))
                     drawText(
                         measured,
-                        topLeft = Offset(
-                            (padLeft - measured.size.width - 6.dp.toPx()).coerceAtLeast(0f),
-                            y - measured.size.height / 2f
-                        )
+                        topLeft = Offset((padLeft - measured.size.width - 6.dp.toPx()).coerceAtLeast(0f), y - measured.size.height / 2f)
                     )
                 }
 
@@ -283,11 +292,7 @@ fun CycleBarChartCard(
                             cornerRadius = CornerRadius(10.dp.toPx()),
                             style = Stroke(1.2.dp.toPx())
                         )
-                        drawCircle(
-                            color = p.mint,
-                            radius = 3.dp.toPx(),
-                            center = Offset(centerX, padTop + 3.dp.toPx())
-                        )
+                        drawCircle(color = p.mint, radius = 3.dp.toPx(), center = Offset(centerX, padTop + 3.dp.toPx()))
                     }
 
                     val bars = buildList {
@@ -298,13 +303,15 @@ fun CycleBarChartCard(
                     val totalBarsW = bars.size * barW + (bars.size - 1).coerceAtLeast(0) * gap
                     var curX = centerX - totalBarsW / 2f
                     bars.forEach { (value, barColor) ->
-                        val bh = ((value / maxVal) * plotH).toFloat().coerceIn(2.dp.toPx(), plotH)
-                        drawRoundRect(
-                            color = barColor,
-                            topLeft = Offset(curX, baseY - bh),
-                            size = Size(barW, bh),
-                            cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                        )
+                        if (value > 0.0) {
+                            val bh = ((value / maxVal) * plotH).toFloat().coerceIn(3.dp.toPx(), plotH)
+                            drawRoundRect(
+                                color = barColor,
+                                topLeft = Offset(curX, baseY - bh),
+                                size = Size(barW, bh),
+                                cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                            )
+                        }
                         curX += barW + gap
                     }
 
@@ -315,7 +322,7 @@ fun CycleBarChartCard(
                         displayed.size <= 14 -> 2
                         else -> 3
                     }
-                    if (idx % labelStep == 0 || idx == displayed.lastIndex || isSelected) {
+                    if (idx % labelStep == 0 || idx == displayed.lastIndex) {
                         val mRes = textMeasurer.measure(
                             mLabel,
                             TextStyle(
@@ -324,10 +331,7 @@ fun CycleBarChartCard(
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
                         )
-                        drawText(
-                            mRes,
-                            topLeft = Offset(centerX - mRes.size.width / 2f, baseY + 6.dp.toPx())
-                        )
+                        drawText(mRes, topLeft = Offset((centerX - mRes.size.width / 2f).coerceIn(padLeft, size.width - padRight - mRes.size.width), baseY + 6.dp.toPx()))
                     }
                 }
             }
@@ -338,16 +342,13 @@ fun CycleBarChartCard(
             Spacer(Modifier.height(10.dp))
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = p.bgCardSecondary.copy(alpha = 0.65f),
+                color = p.bgCardSecondary.copy(alpha = 0.7f),
                 border = BorderStroke(1.dp, p.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     val mFull = if (sel.monthNumber in 1..12) "${sel.month.ifBlank { SHORT_MONTH_MAP[sel.monthNumber - 1] }} ${sel.year}" else sel.month
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(mFull, color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         val isAct = sel.year == currentCycle.cycleYear && sel.monthNumber == currentCycle.cycleMonthNumber
                         if (isAct) {
@@ -356,13 +357,14 @@ fun CycleBarChartCard(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        MiniCycleStat("Budget", FinMngrFormat.formatInr(sel.budget, privacyMasked, 0), p.sky)
-                        MiniCycleStat("Expense", FinMngrFormat.formatInr(sel.spend, privacyMasked, 2), p.rose)
-                        MiniCycleStat("Investment", FinMngrFormat.formatInr(sel.investment, privacyMasked, 2), p.amber)
+                        MiniCycleStat("Budget", FinMngrFormat.formatInr(sel.budget, privacyMasked, 0), p.sky, Modifier.weight(1f))
+                        MiniCycleStat("Expense", FinMngrFormat.formatInr(sel.spend, privacyMasked, 0), p.rose, Modifier.weight(1f))
+                        MiniCycleStat("Invested", FinMngrFormat.formatInr(sel.investment, privacyMasked, 0), p.amber, Modifier.weight(1f))
                         MiniCycleStat(
                             "Surplus",
-                            FinMngrFormat.formatInr(sel.remainder, privacyMasked, 2),
-                            if (sel.remainder >= 0) p.mint else p.rose
+                            FinMngrFormat.formatInr(sel.remainder, privacyMasked, 0),
+                            if (sel.remainder >= 0) p.mint else p.rose,
+                            Modifier.weight(1f)
                         )
                     }
                 }
@@ -372,9 +374,9 @@ fun CycleBarChartCard(
 }
 
 @Composable
-private fun MiniCycleStat(label: String, value: String, color: Color) {
-    Column {
-        Text(label, color = color.copy(alpha = 0.85f), fontSize = 10.sp)
+private fun MiniCycleStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(label, color = color.copy(alpha = 0.85f), fontSize = 10.sp, maxLines = 1)
         TnumText(value, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -457,40 +459,34 @@ fun DailyTrajectoryChartCard(
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text("Daily Cycle Expense Curve", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Day of cycle against cumulative spend", color = p.textMuted, fontSize = 11.sp)
+                Text("6th-to-5th cumulative spend vs budget pace", color = p.textMuted, fontSize = 11.sp)
             }
-            PillChip("Cumulative Trajectory", textColor = p.accentCyan, containerColor = p.greenBg)
+            PillChip("Pace", dotColor = p.amber, textColor = p.amber, containerColor = p.amberBg)
         }
 
         Spacer(Modifier.height(14.dp))
+        val validMaxIdx = remember(points) { points.indexOfLast { !it.isFuture }.coerceAtLeast(0) }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(210.dp)
-                .pointerInput(points) {
-                    awaitEachGesture {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type == PointerEventType.Press || event.type == PointerEventType.Move) {
-                                val pos = event.changes.firstOrNull()?.position ?: continue
-                                val padLeft = 48.dp.toPx()
-                                val padRight = 10.dp.toPx()
-                                val plotW = (size.width - padLeft - padRight).coerceAtLeast(1f)
-                                val validMax = points.indexOfLast { !it.isFuture }.coerceAtLeast(0)
-                                val frac = ((pos.x - padLeft) / plotW).coerceIn(0f, 0.9999f)
-                                val idx = (frac * points.size).toInt().coerceIn(0, validMax)
-                                if (event.type == PointerEventType.Press || event.type == PointerEventType.Move) {
-                                    selectedIdx = idx
-                                }
-                            }
-                        }
+                .pointerInput(points, validMaxIdx) {
+                    detectTapGestures { offset ->
+                        val rawIdx = pickIndexFromX(offset.x, size.width.toFloat(), 52.dp.toPx(), 10.dp.toPx(), points.lastIndex)
+                        selectedIdx = rawIdx.coerceIn(0, validMaxIdx)
+                    }
+                }
+                .pointerInput(points, validMaxIdx) {
+                    detectHorizontalDragGestures { change, _ ->
+                        val rawIdx = pickIndexFromX(change.position.x, size.width.toFloat(), 52.dp.toPx(), 10.dp.toPx(), points.lastIndex)
+                        selectedIdx = rawIdx.coerceIn(0, validMaxIdx)
                     }
                 }
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 if (points.isEmpty()) return@Canvas
-                val padLeft = 48.dp.toPx()
-                val padTop = 34.dp.toPx()
+                val padLeft = 52.dp.toPx()
+                val padTop = 36.dp.toPx()
                 val padBottom = 26.dp.toPx()
                 val padRight = 10.dp.toPx()
                 val plotW = (size.width - padLeft - padRight).coerceAtLeast(1f)
@@ -522,7 +518,7 @@ fun DailyTrajectoryChartCard(
                         color = p.amber,
                         start = Offset(padLeft + slotW * 0.5f, baseY),
                         end = Offset(endX, endY),
-                        strokeWidth = 1.3.dp.toPx(),
+                        strokeWidth = 1.4.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
                     )
                 }
@@ -559,12 +555,13 @@ fun DailyTrajectoryChartCard(
                 drawPath(curve, color = p.accentCyan, style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 
                 for (i in points.indices) {
-                    if (i == 0 || i == points.lastIndex || i % 6 == 0) {
+                    val nearEnd = (points.lastIndex - i) in 1..3
+                    if (i == 0 || i == points.lastIndex || (i % 6 == 0 && !nearEnd)) {
                         val cx = padLeft + i * slotW + slotW * 0.5f
                         val lbl = "D${points[i].dayNumber}"
                         val m = textMeasurer.measure(lbl, TextStyle(color = p.textSecondary, fontSize = 9.sp))
-                        val tx = cx.coerceIn(padLeft, size.width - padRight - m.size.width)
-                        drawText(m, topLeft = Offset(tx - m.size.width / 2f + m.size.width / 2f, baseY + 6.dp.toPx()))
+                        val tx = (cx - m.size.width / 2f).coerceIn(padLeft, size.width - padRight - m.size.width)
+                        drawText(m, topLeft = Offset(tx, baseY + 6.dp.toPx()))
                     }
                 }
 
@@ -575,7 +572,7 @@ fun DailyTrajectoryChartCard(
                 drawCircle(p.accentCyan, 4.5.dp.toPx(), Offset(sx, sy))
 
                 val line1 = "Day ${sel.dayNumber} (${sel.displayDate}) • ${FinMngrFormat.formatCompactInr(sel.dailyExpense, privacyMasked)}"
-                val line2 = "Cumulative: ${FinMngrFormat.formatInr(sel.cumulativeExpense, privacyMasked, 2)}"
+                val line2 = "Cumulative: ${FinMngrFormat.formatInr(sel.cumulativeExpense, privacyMasked, 0)}"
                 val m1 = textMeasurer.measure(line1, TextStyle(color = p.textPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold))
                 val m2 = textMeasurer.measure(line2, TextStyle(color = p.accentCyan, fontSize = 9.5.sp))
                 val bw = max(m1.size.width, m2.size.width) + 18.dp.toPx()
@@ -627,7 +624,7 @@ fun HoldingsGrowthChartCard(
 
             if (filteredTxs.isEmpty()) {
                 return@withContext if (currentVal > 0 || currentInv > 0) {
-                    listOf(PortfolioCurvePoint("Now", currentInv, currentVal))
+                    listOf(PortfolioCurvePoint("Current", currentInv, currentVal))
                 } else emptyList()
             }
 
@@ -651,13 +648,22 @@ fun HoldingsGrowthChartCard(
                 fullSeries.add(Triple(d, runningInv, runningInv))
             }
             val ratio = if (runningInv > 0) currentVal / runningInv else 1.0
-            val scaled = fullSeries.mapIndexed { idx, (d, inv, _) ->
+            val estSeries = fullSeries.mapIndexed { idx, (d, inv, _) ->
                 val estVal = if (idx == fullSeries.lastIndex) currentVal else inv * (1.0 + (ratio - 1.0) * (idx.toDouble() / fullSeries.size.coerceAtLeast(1)))
                 Triple(d, inv, estVal)
-            }.filter { !it.first.isBefore(cutoff) }
+            }
 
-            val trimmed = scaled.ifEmpty { fullSeries.takeLast(1) }
-            val out = trimmed.map { (d, inv, v) -> PortfolioCurvePoint(d.format(fmt), inv, v) }.toMutableList()
+            val baselineBeforeCutoff = estSeries.lastOrNull { it.first.isBefore(cutoff) }
+            val insideCutoff = estSeries.filter { !it.first.isBefore(cutoff) }
+            val windowPoints = buildList {
+                if (baselineBeforeCutoff != null && insideCutoff.size < estSeries.size) {
+                    add(Triple(cutoff, baselineBeforeCutoff.second, baselineBeforeCutoff.third))
+                }
+                addAll(insideCutoff)
+                if (isEmpty() && estSeries.isNotEmpty()) add(estSeries.last())
+            }
+
+            val out = windowPoints.map { (d, inv, v) -> PortfolioCurvePoint(d.format(fmt), inv, v) }.toMutableList()
             if (currentVal > 0) {
                 out.add(PortfolioCurvePoint("Today", currentInv, currentVal))
             }
@@ -680,32 +686,37 @@ fun HoldingsGrowthChartCard(
             RangePillRow(rangeMode, listOf("6M", "1Y", "All")) { rangeMode = it }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillChip("Valuation", dotColor = p.mint, textColor = p.mint, containerColor = p.greenBg)
+            PillChip("Invested", dotColor = p.amber, textColor = p.amber, containerColor = p.amberBg)
+        }
+
+        Spacer(Modifier.height(10.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(190.dp)
+                .height(196.dp)
                 .pointerInput(curve) {
-                    awaitEachGesture {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if ((event.type == PointerEventType.Press || event.type == PointerEventType.Move) && curve.isNotEmpty()) {
-                                val pos = event.changes.firstOrNull()?.position ?: continue
-                                val padLeft = 48.dp.toPx()
-                                val padRight = 10.dp.toPx()
-                                val plotW = (size.width - padLeft - padRight).coerceAtLeast(1f)
-                                val frac = ((pos.x - padLeft) / plotW).coerceIn(0f, 0.9999f)
-                                selectedIdx = (frac * curve.size).toInt().coerceIn(0, curve.lastIndex)
-                            }
+                    detectTapGestures { offset ->
+                        if (curve.isNotEmpty()) {
+                            selectedIdx = pickIndexFromX(offset.x, size.width.toFloat(), 52.dp.toPx(), 10.dp.toPx(), curve.lastIndex)
+                        }
+                    }
+                }
+                .pointerInput(curve) {
+                    detectHorizontalDragGestures { change, _ ->
+                        if (curve.isNotEmpty()) {
+                            selectedIdx = pickIndexFromX(change.position.x, size.width.toFloat(), 52.dp.toPx(), 10.dp.toPx(), curve.lastIndex)
                         }
                     }
                 }
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 if (curve.isEmpty()) return@Canvas
-                val padLeft = 48.dp.toPx()
-                val padTop = 34.dp.toPx()
-                val padBottom = 22.dp.toPx()
+                val padLeft = 52.dp.toPx()
+                val padTop = 36.dp.toPx()
+                val padBottom = 26.dp.toPx()
                 val padRight = 10.dp.toPx()
                 val plotW = (size.width - padLeft - padRight).coerceAtLeast(1f)
                 val plotH = (size.height - padTop - padBottom).coerceAtLeast(1f)
@@ -754,8 +765,20 @@ fun HoldingsGrowthChartCard(
                     fill,
                     brush = Brush.verticalGradient(listOf(p.mint.copy(alpha = 0.25f), Color.Transparent), startY = padTop, endY = baseY)
                 )
-                drawPath(invPath, p.amber.copy(alpha = 0.8f), style = Stroke(1.4.dp.toPx(), pathEffect = dash))
+                drawPath(invPath, p.amber.copy(alpha = 0.85f), style = Stroke(1.5.dp.toPx(), pathEffect = dash))
                 drawPath(valPath, p.mint, style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+                val tickIndices = buildList {
+                    add(0)
+                    if (curve.size >= 4) add(curve.lastIndex / 2)
+                    if (curve.lastIndex > 0) add(curve.lastIndex)
+                }
+                tickIndices.forEach { idx ->
+                    val cx = padLeft + idx * stepX
+                    val m = textMeasurer.measure(curve[idx].dateLabel, TextStyle(color = p.textMuted, fontSize = 8.5.sp))
+                    val tx = (cx - m.size.width / 2f).coerceIn(padLeft, size.width - padRight - m.size.width)
+                    drawText(m, topLeft = Offset(tx, baseY + 6.dp.toPx()))
+                }
 
                 val sel = curve.getOrNull(selectedIdx) ?: return@Canvas
                 val sx = padLeft + selectedIdx * stepX

@@ -605,7 +605,7 @@ class DesktopRepository(
             return try {
                 val respBody = executePostRaw(batchPayload)
                 savePendingState(PendingSyncState())
-                val rootEl = kotlinx.serialization.json.Json.parseToJsonElement(respBody)
+                val rootEl = FinanceCoreJson.LENIENT_JSON.parseToJsonElement(respBody)
                 val root = (rootEl as? kotlinx.serialization.json.JsonObject) ?: return fetchGetSync(force = true, cached = cached)
                 (root["revision"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it != "null" }?.let {
                     DesktopSecurity.writeDbRevision(it)

@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,15 +35,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.formatEditableNumber
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.MfTxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
@@ -68,7 +73,7 @@ fun AddMfTransactionDialog(
     }
 
     var dateText by remember { mutableStateOf(FinanceCoreMath.todayIstString()) }
-    var navText by remember { mutableStateOf(matchingHolding?.nav?.takeIf { it > 0 }?.toString() ?: "") }
+    var navText by remember { mutableStateOf(matchingHolding?.nav?.takeIf { it > 0 }?.let { formatEditableNumber(it) } ?: "") }
     var amountText by remember { mutableStateOf("") }
     var unitsText by remember { mutableStateOf("") }
     var folio by remember { mutableStateOf(existingFolios.firstOrNull() ?: "") }
@@ -87,12 +92,15 @@ fun AddMfTransactionDialog(
         listOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other").map { PickerOption(it, it) }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Log Mutual Fund Trade", color = p.mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -104,14 +112,14 @@ fun AddMfTransactionDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip("Buy / SIP", if (!isRedeem) p.mint else p.textSecondary, if (!isRedeem) p.greenBg else p.bgPill) { isRedeem = false }
-                        PillChip("Redeem", if (isRedeem) p.rose else p.textSecondary, if (isRedeem) p.redBg else p.bgPill) { isRedeem = true }
+                        PillChip("Buy / SIP", if (!isRedeem) p.mint else p.textSecondary, if (!isRedeem) p.greenBg else p.bgPill, borderColor = if (!isRedeem) p.mint else p.border) { isRedeem = false }
+                        PillChip("Redeem", if (isRedeem) p.rose else p.textSecondary, if (isRedeem) p.redBg else p.bgPill, borderColor = if (isRedeem) p.rose else p.border) { isRedeem = true }
                     }
 
                     SearchablePickerField("Scheme Name", scheme, schemeOpts, allowCustom = true, onSelected = { picked ->
                         scheme = picked
                         snapshot.holdings.firstOrNull { it.schemeName.equals(picked, true) }?.let { h ->
-                            if (h.nav > 0) navText = h.nav.toString()
+                            if (h.nav > 0) navText = formatEditableNumber(h.nav)
                             if (h.savingsType.isNotBlank()) subCat = h.savingsType
                         }
                     })
@@ -126,7 +134,7 @@ fun AddMfTransactionDialog(
                             if (navV > 0 && amtV > 0) {
                                 unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
                             }
-                        }, modifier = Modifier.weight(1f))
+                        }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
                         ObsidianTextField("Amount (₹)", amountText, { a ->
                             amountText = a
                             val navV = navText.toDoubleOrNull() ?: 0.0
@@ -134,7 +142,7 @@ fun AddMfTransactionDialog(
                             if (navV > 0 && amtV > 0) {
                                 unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
                             }
-                        }, modifier = Modifier.weight(1f))
+                        }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
                     }
 
                     ObsidianTextField("Units", unitsText, { u ->
@@ -144,7 +152,7 @@ fun AddMfTransactionDialog(
                         if (navV > 0 && uV > 0) {
                             amountText = FinMngrFormat.formatDecimal(uV * navV, 2)
                         }
-                    })
+                    }, keyboardType = KeyboardType.Decimal)
 
                     ObsidianTextField("Folio Number", folio, { folio = it }, placeholder = existingFolios.firstOrNull() ?: "Optional")
                     SearchablePickerField("Savings Bucket", subCat, subCatOpts, allowCustom = true, onSelected = { subCat = it })
@@ -163,6 +171,10 @@ fun AddMfTransactionDialog(
                         onClick = {
                             if (scheme.isBlank()) {
                                 errorMsg = "Scheme name is required"
+                                return@Button
+                            }
+                            if (dateText.isBlank() || FinanceCoreMath.parseFlexibleDate(dateText.trim()) == null) {
+                                errorMsg = "Enter a valid date (dd/MM/yyyy)"
                                 return@Button
                             }
                             val rawUnits = abs(unitsText.toDoubleOrNull() ?: 0.0)
@@ -230,12 +242,15 @@ fun MfHistoryDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.92f)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -252,7 +267,7 @@ fun MfHistoryDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Buy", "Redeem").forEach { f ->
                         val active = filterType == f
-                        PillChip(f, if (active) p.accentCyan else p.textSecondary, if (active) p.greenBg else p.bgPill) { filterType = f }
+                        PillChip(f, if (active) p.accentCyan else p.textSecondary, if (active) p.greenBg else p.bgPill, borderColor = if (active) p.accentCyan else p.border) { filterType = f }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -260,7 +275,7 @@ fun MfHistoryDialog(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(items, key = { "${it.id}_${it.syncId}_${it.date}_${it.units}" }) { tx ->
+                    itemsIndexed(items, key = { idx, it -> "mf_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
                         GlassCard(contentPadding = 10.dp) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {

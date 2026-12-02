@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.1] - 2026-12-02
+
+### Obsidian Glass UI Polish, Live State Bug Fixes & Cross-Platform Hardening (`v5.1` / `versionCode 32`)
+- **Fixed Critical Live UI Stale-State Bug on Android (`FinanceRepository.kt`, `AndroidUiAdapter.kt`, `MainActivity.kt`)**:
+  - `FinanceRepository.kt`: Added `databaseVersionStateFlow` (`val databaseVersionFlow: StateFlow<Long>`) updated inside `notifySyncListeners()` so in-place `FinanceDatabase` mutations always re-emit to Compose even when instance identity doesn't change.
+  - `AndroidUiAdapter.kt`: Added `onDatabaseMutated: (FinanceDatabase?) -> Unit` invoked inside `AndroidUiActions.cb(...)`, plus combined `(cYear, cMonth)` fallback via `FinanceCoreMath.cycleForDate` when transaction cycle year/month are invalid.
+  - `MainActivity.kt`: Wired `onDatabaseMutated`, collected `repository.databaseVersionFlow`, and stacked Google Account `AlertDialog` buttons cleanly for narrow `360dp` screens.
+- **Fixed Compose Stability & Data-Binding Bugs Across `:finance-ui` & Windows Desktop**:
+  - Replaced `items(...)` calls across `OverviewScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `LedgerScreen.kt`, `AccountsPlanningScreen.kt`, `FinMngrComponents.kt` (`SearchablePickerField`), and dialogs with `itemsIndexed(..., key = ...)` to eliminate duplicate-key Compose crashes.
+  - Removed bogus `"Transfer"` option in `TransactionDialogs.kt` (matching strict GAS `"Expense"`, `"Income"`, `"Do not Consider"` types), added `"Today"`/`"Yesterday"` quick-date chips, auto-suggested category chip, automatic credit-card `offsetUnbilled` switch on debit/credit, numeric keyboards, and live goal allocation capacity indicators in `GoalFormDialog`.
+  - Fixed Windows `DesktopRepository.kt` to parse GAS responses with `FinanceCoreJson.LENIENT_JSON.parseToJsonElement(respBody)`.
+- **Obsidian Glass UI & Chart Polish**:
+  - Added cross-platform `PlatformLazyListScrollbar` (`VerticalScrollbar` on Desktop, no-op on Android) across scrollable screens, fixed double top/bottom system bar insets in `FinMngrApp.kt`, redesigned `FinMngrTopBar` into a spacious 2-row Obsidian Glass Header + Active Cycle strip, added `EntityBadgeIcon`, `FlowRow` chips, and `92.dp` bottom clearance above the mobile FAB.
+  - Upgraded `FinMngrCharts.kt` gesture handling (`detectTapGestures` + `detectHorizontalDragGestures` so chart scrubbing no longer blocks `LazyColumn` scrolling), suppressed `0.0` stub bars, fixed `"D30"`/`"D31"` label collision in `DailyTrajectoryChartCard`, and added Valuation/Invested legend pills + start/mid/end X-axis ticks in `HoldingsGrowthChartCard`.
+  - Upgraded all modal sheets/dialogs to `DialogProperties(usePlatformDefaultWidth = false)` with `.widthIn(max = 480.dp).fillMaxWidth(0.92f).imePadding()`.
+- **Verification (`v5.1` / `versionCode 32`)**:
+  - Android (`-Pproject.buildDir=C:/build/FinanceManager` -> `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `28` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1` -> `:finance-core`, `:finance-ui`, `finance-windows` `test` + `check` + `jpackage`): `17` unit tests passed (`8` core + `2` UI + `7` desktop; `0` failures, `0` skipped).
+  - Google Apps Script (`node -e` `vm.Script` syntax check on `google-apps-script/androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,931,769` bytes), Release R8 APK `app-release-unsigned.apk` (`4,806,011` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.0] - 2026-12-02
 
 ### Full Compose Multiplatform Architecture (`:finance-ui`), Reflection-Free Serialization & ART Baseline Profiles (`v5.0` / `versionCode 31`)

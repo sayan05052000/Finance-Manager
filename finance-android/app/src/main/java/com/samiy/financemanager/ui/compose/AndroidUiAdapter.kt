@@ -238,8 +238,17 @@ object AndroidUiMapper {
                 },
             transactions = sortedTxs.map { tx ->
                 val fmtDate = tx.formattedDate
-                val cYear = if (tx.year > 1900) tx.year else (FinanceCoreMath.parseFlexibleDate(fmtDate)?.let { FinanceCoreMath.cycleForDate(it).first } ?: cyc.cycleYear)
-                val cMonth = if (tx.cycleMonth in 1..12) tx.cycleMonth else cyc.cycleMonthNumber
+                val fallbackCycle = FinanceCoreMath.parseFlexibleDate(fmtDate)?.let { FinanceCoreMath.cycleForDate(it) }
+                val cYear = when {
+                    tx.year > 1900 -> tx.year
+                    fallbackCycle != null -> fallbackCycle.first
+                    else -> cyc.cycleYear
+                }
+                val cMonth = when {
+                    tx.month in 1..12 -> tx.month
+                    fallbackCycle != null -> fallbackCycle.second
+                    else -> cyc.cycleMonthNumber
+                }
                 val lbl = "${fullMonthNames[(cMonth - 1).coerceIn(0, 11)]} $cYear"
                 UiTransaction(
                     id = tx.id,
@@ -300,6 +309,7 @@ class AndroidUiActions(
     private val onTogglePrivacyUi: () -> Unit,
     private val onOpenAuthDialogUi: () -> Unit,
     private val onShowToast: (String, Boolean) -> Unit,
+    private val onDatabaseMutated: (FinanceDatabase?) -> Unit = {},
     private val onRefreshQueueUi: () -> Unit,
     private val onStageUndoTx: (Transaction) -> Unit,
     private val onRequestHapticTick: () -> Unit,
@@ -310,6 +320,7 @@ class AndroidUiActions(
     private fun cb(successMsg: String): FinanceRepository.DataCallback = object : FinanceRepository.DataCallback {
         override fun onLoaded(db: FinanceDatabase?) {
             BudgetWidgetProvider.requestWidgetUpdate(context)
+            onDatabaseMutated(db)
             onRefreshQueueUi()
             onShowToast(successMsg, false)
         }

@@ -49,7 +49,7 @@ object DesktopUiMapper {
         db: DesktopDatabase,
         queuedItems: List<QueuedMutationItem>,
         version: Long,
-        appVersion: String = "5.0"
+        appVersion: String = "5.1"
     ): UiDatabaseSnapshot {
         val today = FinanceCoreMath.currentIstDate()
         val (cycYear, cycMonth) = FinanceCoreMath.cycleForDate(today)

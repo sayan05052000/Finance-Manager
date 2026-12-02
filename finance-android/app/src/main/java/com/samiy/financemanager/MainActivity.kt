@@ -197,6 +197,11 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             onShowToast = { msg, isErr ->
                 showInAppToast(msg, if (isErr) FinMngrToast.Type.ERROR else FinMngrToast.Type.SUCCESS)
             },
+            onDatabaseMutated = { db ->
+                if (db != null) dbState = db
+                dbVersionState = repository.databaseVersion
+                queueVersionState += 1L
+            },
             onRefreshQueueUi = { queueVersionState += 1L },
             onStageUndoTx = { tx -> undoAndroidTxState = tx },
             onRequestHapticTick = { HapticHelper.tick(window?.decorView) },
@@ -355,28 +360,31 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                         }
                     },
                     confirmButton = {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    showAccountModalState = false
-                                    authManager.signOut {
-                                        showInAppToast("Signed out of Google", FinMngrToast.Type.INFO)
-                                    }
-                                }
-                            ) {
-                                Text("Sign Out", color = Color(0xFFE57A8C))
-                            }
+                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = {
                                     showAccountModalState = false
                                     authManager.signOutAndPrepareSignIn { signInLauncher.launch(it) }
                                 },
+                                modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22D3EE))
                             ) {
                                 Text("Switch Account", color = Color.Black, fontWeight = FontWeight.Bold)
                             }
-                            TextButton(onClick = { showAccountModalState = false }) {
-                                Text("Close")
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                OutlinedButton(
+                                    onClick = {
+                                        showAccountModalState = false
+                                        authManager.signOut {
+                                            showInAppToast("Signed out of Google", FinMngrToast.Type.INFO)
+                                        }
+                                    }
+                                ) {
+                                    Text("Sign Out", color = Color(0xFFE57A8C))
+                                }
+                                TextButton(onClick = { showAccountModalState = false }) {
+                                    Text("Close")
+                                }
                             }
                         }
                     }
@@ -386,10 +394,11 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                repository.databaseFlow.collect { db ->
+                repository.databaseVersionFlow.collect { ver ->
+                    val db = repository.database
                     if (!isFinishing && !isDestroyed && db != null) {
                         dbState = db
-                        dbVersionState = repository.databaseVersion
+                        dbVersionState = ver
                         queueVersionState += 1L
                         ReminderNotificationManager.checkAndSendReminders(this@MainActivity, db)
                     }

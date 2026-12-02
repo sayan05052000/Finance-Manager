@@ -122,6 +122,10 @@ class FinanceRepository private constructor(context: Context) {
     var databaseVersion: Long = 0L
         private set
 
+    private val databaseVersionStateFlow = MutableStateFlow(0L)
+    val databaseVersionFlow: StateFlow<Long>
+        get() = databaseVersionStateFlow
+
     private val databaseStateFlow = MutableStateFlow<FinanceDatabase?>(null)
     val databaseFlow: StateFlow<FinanceDatabase?>
         get() = databaseStateFlow
@@ -254,6 +258,7 @@ class FinanceRepository private constructor(context: Context) {
     private fun notifySyncListeners() {
         databaseVersion++
         val snapshot = _database
+        databaseVersionStateFlow.value = databaseVersion
         databaseStateFlow.value = snapshot
         mainHandler.post {
             for (l in syncListeners) {
