@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.7] - 2026-12-03
+
+### Softer Dark-Mode Foreground Text (`#BFC7D6`) (`v5.7` / `versionCode 38`)
+- **Reduced Bright White Glare in Dark Mode (`FinMngrTheme.kt`, `WindowsTitleBarTheme.kt`)**:
+  - Softened `ObsidianDarkPalette.textPrimary` (`#DCE3F0` -> `#BFC7D6`), `textSecondary` (`#98A4BE` -> `#8C97B0`), and `textMuted` (`#707D99` -> `#68748F`) across shared Compose UI (`Android` & `Windows`), plus matched Windows native DWM title bar `DWMWA_TEXT_COLOR` (`0xBFC7D6`) for consistent low-glare readability.
+- **Verification (`v5.7` / `versionCode 38`)**:
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `28` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `18` unit tests passed (`8` `:finance-core` + `3` `:finance-ui` + `7` `finance-windows`; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,960,441` bytes), Release R8 APK `app-release-unsigned.apk` (`4,818,295` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.6] - 2026-12-03
 
 ### Native Dark Windows Title Bar & Toned-Down Cross-Platform Contrast (`v5.6` / `versionCode 37`)

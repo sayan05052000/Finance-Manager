@@ -49,7 +49,7 @@ object WindowsTitleBarTheme {
                 dwm.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, darkVal, 4)
             }
             val captionColor = if (darkTheme) rgbToColorRef(0x10, 0x15, 0x1F) else rgbToColorRef(0xE6, 0xEB, 0xF5)
-            val textColor = if (darkTheme) rgbToColorRef(0xDC, 0xE3, 0xF0) else rgbToColorRef(0x2A, 0x34, 0x47)
+            val textColor = if (darkTheme) rgbToColorRef(0xBF, 0xC7, 0xD6) else rgbToColorRef(0x2A, 0x34, 0x47)
             val borderColor = if (darkTheme) rgbToColorRef(0x25, 0x30, 0x44) else rgbToColorRef(0xD0, 0xD8, 0xE6)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, IntByReference(captionColor), 4)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, IntByReference(textColor), 4)

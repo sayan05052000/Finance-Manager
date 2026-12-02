@@ -121,7 +121,7 @@ fun main() {
 
         val snapshot = remember(db, dbVersion) {
             val queued = repo.getQueuedItems()
-            DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.6")
+            DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.7")
         }
 
         LaunchedEffect(snapshot.transactions, undoDesktopTx) {
@@ -183,7 +183,7 @@ fun main() {
 
         Window(
             state = windowState,
-            title = "Finance Manager — Desktop v5.6",
+            title = "Finance Manager — Desktop v5.7",
             icon = appIcon,
             onCloseRequest = {
                 val awtPos = windowState.position
