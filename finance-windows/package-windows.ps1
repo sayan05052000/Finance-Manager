@@ -1,12 +1,18 @@
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$DistDir = Join-Path $PSScriptRoot "build\install\FinanceManagerWindows\lib"
-$JPackageOut = Join-Path $PSScriptRoot "build\jpackage"
+$BuildRoot = if ($PSScriptRoot -like "*OneDrive*") { "C:\build\FinanceManagerWindows" } else { $PSScriptRoot }
+$WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "root" } else { Join-Path $PSScriptRoot "build" }
+$DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
+$JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "4.1"
+$Version = "5.0"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
-& (Join-Path $RepoRoot "finance-android\gradlew.bat") -p $PSScriptRoot check installDist --no-daemon
+$GradleArgs = @("-p", $PSScriptRoot, "check", "installDist", "--no-daemon")
+if ($PSScriptRoot -like "*OneDrive*") {
+    $GradleArgs += "-Pproject.buildDir=$BuildRoot"
+}
+& (Join-Path $RepoRoot "finance-android\gradlew.bat") @GradleArgs
 if ($LASTEXITCODE -ne 0) { throw "Gradle build failed." }
 
 $running = Get-Process -Name "Finance Manager" -ErrorAction SilentlyContinue

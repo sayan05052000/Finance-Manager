@@ -13,8 +13,13 @@ import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
 import com.samiy.financemanager.BuildConfig
 import com.samiy.financemanager.auth.GoogleAuthManager
+import com.samiy.financemanager.core.FinanceCoreJson
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.SyncProtocol
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject as KxJsonObject
+import kotlinx.serialization.json.JsonPrimitive as KxJsonPrimitive
 import com.samiy.financemanager.data.local.EncryptedCacheHelper
 import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.model.CategoryItem
@@ -165,7 +170,8 @@ class FinanceRepository private constructor(context: Context) {
             val cachedJson = EncryptedCacheHelper.readCacheJson(appContext)
             if (!cachedJson.isNullOrBlank()) {
                 try {
-                    loaded = gson.fromJson(cachedJson, FinanceDatabase::class.java)
+                    loaded = FinanceCoreJson.decodeOrNull<FinanceDatabase>(cachedJson)
+                        ?: gson.fromJson(cachedJson, FinanceDatabase::class.java)
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed parsing encrypted cache", e)
                 }
@@ -200,7 +206,7 @@ class FinanceRepository private constructor(context: Context) {
     private fun saveLocalCache() {
         try {
             val cur = _database ?: return
-            val json = gson.toJson(cur)
+            val json = FinanceCoreJson.encode(cur)
             EncryptedCacheHelper.writeCacheJson(appContext, json)
             OfflineSyncBridge.mirrorTransactionsToRoom(appContext, cur.transactions)
             BudgetWidgetProvider.updateAll(appContext, cur)
@@ -286,14 +292,10 @@ class FinanceRepository private constructor(context: Context) {
 
     private fun extractDatabaseFromResponse(resultJson: String?, sinceYearRequested: Int = 0): FinanceDatabase? {
         if (resultJson.isNullOrBlank()) return null
-        val root = JsonParser.parseString(resultJson).asJsonObject
-        val status = if (root.has("status") && !root.get("status").isJsonNull) {
-            root.get("status").asString
-        } else {
-            ""
-        }
-        if (root.has("revision") && !root.get("revision").isJsonNull) {
-            EncryptedCacheHelper.writeDbRevision(appContext, root.get("revision").asString)
+        val root = FinanceCoreJson.LENIENT_JSON.parseToJsonElement(resultJson) as? KxJsonObject ?: return null
+        val status = (root["status"] as? KxJsonPrimitive)?.content?.takeIf { it != "null" } ?: ""
+        (root["revision"] as? KxJsonPrimitive)?.content?.takeIf { it != "null" }?.let {
+            EncryptedCacheHelper.writeDbRevision(appContext, it)
         }
         if ("not_modified".equals(status, ignoreCase = true) && _database != null) {
             if (CalculationEngine.refreshCycleClockIfDateChanged(_database)) {
@@ -302,26 +304,24 @@ class FinanceRepository private constructor(context: Context) {
             }
             return _database
         }
-        if (root.has("data") && root.get("data").isJsonObject) {
-            val dataObj = root.getAsJsonObject("data")
-            val freshDb = gson.fromJson(dataObj, FinanceDatabase::class.java)
-            if (freshDb != null) {
-                val partialTx = sinceYearRequested > 1900 &&
-                    root.has("meta") && root.get("meta").isJsonObject &&
-                    root.getAsJsonObject("meta").has("partialTransactions") &&
-                    root.getAsJsonObject("meta").get("partialTransactions").asBoolean
-                val existingTxs = _database?.transactions
-                if (partialTx && existingTxs != null && freshDb.transactions != null) {
-                    freshDb.transactions = SyncProtocol.mergeSinceYearTransactions(
-                        existingTxs,
-                        freshDb.transactions,
-                        sinceYearRequested
-                    ) { it.resolvedYear }
-                }
-                return applyFreshDatabase(freshDb)
+        val dataObj = root["data"] as? KxJsonObject
+        if (dataObj != null) {
+            val freshDb = FinanceCoreJson.LENIENT_JSON.decodeFromJsonElement(FinanceDatabase.serializer(), dataObj)
+            val metaObj = root["meta"] as? KxJsonObject
+            val partialTx = sinceYearRequested > 1900 &&
+                (metaObj?.get("partialTransactions") as? KxJsonPrimitive)?.content == "true"
+            val existingTxs = _database?.transactions
+            if (partialTx && existingTxs != null && freshDb.transactions != null) {
+                freshDb.transactions = SyncProtocol.mergeSinceYearTransactions(
+                    existingTxs,
+                    freshDb.transactions,
+                    sinceYearRequested
+                ) { it.resolvedYear }
             }
+            return applyFreshDatabase(freshDb)
         } else if ("error".equals(status, ignoreCase = true)) {
-            val msg = if (root.has("message")) root.get("message").asString else "Error from Google Sheets"
+            val msg = (root["message"] as? KxJsonPrimitive)?.content?.takeIf { it != "null" }
+                ?: "Error from Google Sheets"
             throw Exception(msg)
         }
         return null

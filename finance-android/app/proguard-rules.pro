@@ -3,7 +3,28 @@
 -keepattributes SourceFile,LineNumberTable,Signature,*Annotation*,InnerClasses,EnclosingMethod
 -renamesourcefileattribute SourceFile
 
-# Gson rules
+# kotlinx.serialization (zero-reflection compile-time serializers & companions)
+-keepattributes *Annotation*,InnerClasses
+-dontnote kotlinx.serialization.SerializationKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.samiy.financemanager.data.model.**$$serializer { *; }
+-keepclassmembers class com.samiy.financemanager.data.model.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.samiy.financemanager.data.model.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.samiy.financemanager.core.**$$serializer { *; }
+-keepclassmembers class com.samiy.financemanager.core.** {
+    *** Companion;
+}
+
+# Gson rules (used by batch SyncProtocol raw JSON envelopes)
 -dontwarn sun.misc.**
 -keep class com.google.gson.** { *; }
 -keep class com.google.gson.stream.** { *; }

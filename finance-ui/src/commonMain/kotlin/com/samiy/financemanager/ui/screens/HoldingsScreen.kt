@@ -1,0 +1,252 @@
+package com.samiy.financemanager.ui.screens
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.ShowChart
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.ui.charts.HoldingsGrowthChartCard
+import com.samiy.financemanager.ui.components.CardTone
+import com.samiy.financemanager.ui.components.EmptyStatePanel
+import com.samiy.financemanager.ui.components.FinMngrSearchField
+import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.MetricKpiCard
+import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.model.UiHolding
+import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+
+@Composable
+fun HoldingsScreen(
+    snapshot: UiDatabaseSnapshot,
+    privacyMasked: Boolean,
+    onOpenAddMf: (preselectScheme: String?) -> Unit,
+    onOpenMfHistory: (schemeFilter: String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = FinMngrThemeTokens.palette
+    var selectedType by remember { mutableStateOf<String?>(null) }
+    var search by remember { mutableStateOf("") }
+
+    val filteredHoldings = remember(snapshot.holdings, selectedType, search) {
+        val q = search.trim().lowercase()
+        snapshot.holdings.filter { h ->
+            val typeOk = selectedType == null || h.savingsType.equals(selectedType, true)
+            val qOk = q.isEmpty() ||
+                h.schemeName.lowercase().contains(q) ||
+                h.category.lowercase().contains(q) ||
+                h.subCategory.lowercase().contains(q) ||
+                h.savingsType.lowercase().contains(q)
+            typeOk && qOk
+        }
+    }
+
+    val displayedVal = if (selectedType == null) snapshot.totalHoldingsCurrent else filteredHoldings.sumOf { it.currentValue }
+    val displayedInv = if (selectedType == null) snapshot.totalHoldingsInvested else filteredHoldings.sumOf { it.investedValue }
+    val displayedRet = displayedVal - displayedInv
+    val displayedRoi = if (displayedInv > 0) (displayedRet / displayedInv) * 100.0 else 0.0
+    val displayed1D = if (selectedType == null) snapshot.totalHoldingsOneDayChange else filteredHoldings.sumOf { it.oneDayChange }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item("hero") {
+            GlassCard(tone = CardTone.EMERALD, contentPadding = 16.dp) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text(selectedType ?: "Total Portfolio Valuation", color = p.textSecondary, fontSize = 11.5.sp)
+                        TnumText(FinMngrFormat.formatInr(displayedVal, privacyMasked), p.textPrimary, 23.sp, FontWeight.ExtraBold)
+                    }
+                    PillChip(
+                        label = "${if (displayedRet >= 0) "+" else ""}${FinMngrFormat.formatDecimal(displayedRoi, 2)}% ROI",
+                        textColor = if (displayedRet >= 0) p.mint else p.rose,
+                        containerColor = if (displayedRet >= 0) p.greenBg else p.redBg
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricKpiCard("Invested", FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), modifier = Modifier.weight(1f))
+                    MetricKpiCard(
+                        "Returns",
+                        FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
+                        "1D: ${FinMngrFormat.formatInr(displayed1D, privacyMasked, 0)}",
+                        valueColor = if (displayedRet >= 0) p.mint else p.rose,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onOpenAddMf(null) },
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Rounded.Add, null, tint = if (p.isDark) Color.Black else Color.White)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Buy / Redeem", color = if (p.isDark) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { onOpenMfHistory(null) },
+                        shape = RoundedCornerShape(100.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Rounded.History, null, tint = p.sky)
+                        Spacer(Modifier.width(4.dp))
+                        Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        if (snapshot.savingsBreakdown.isNotEmpty()) {
+            item("buckets") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PillChip(
+                        label = "All (${snapshot.holdings.size})",
+                        textColor = if (selectedType == null) p.accentCyan else p.textSecondary,
+                        containerColor = if (selectedType == null) p.greenBg else p.bgPill,
+                        borderColor = if (selectedType == null) p.accentCyan else p.border,
+                        onClick = { selectedType = null }
+                    )
+                    snapshot.savingsBreakdown.forEach { b ->
+                        val active = selectedType.equals(b.name, true)
+                        PillChip(
+                            label = "${b.name} (${b.holdingsCount})",
+                            textColor = if (active) p.mint else p.textSecondary,
+                            containerColor = if (active) p.greenBg else p.bgPill,
+                            borderColor = if (active) p.mint else p.border,
+                            onClick = { selectedType = if (active) null else b.name }
+                        )
+                    }
+                }
+            }
+        }
+
+        item("growth_chart") {
+            HoldingsGrowthChartCard(
+                mfTransactions = snapshot.mutualFundTransactions,
+                holdings = snapshot.holdings,
+                selectedSavingsType = selectedType,
+                privacyMasked = privacyMasked
+            )
+        }
+
+        item("search") {
+            FinMngrSearchField(
+                query = search,
+                onQueryChange = { search = it },
+                placeholder = "Search scheme, category, or bucket..."
+            )
+        }
+
+        if (filteredHoldings.isEmpty()) {
+            item("empty") {
+                EmptyStatePanel(
+                    icon = Icons.Rounded.ShowChart,
+                    title = "No Matching Holdings",
+                    subtitle = "Clear your filter or log a new mutual fund purchase.",
+                    primaryLabel = "+ Buy / Redeem",
+                    onPrimaryClick = { onOpenAddMf(null) },
+                    secondaryLabel = if (selectedType != null || search.isNotEmpty()) "Reset" else null,
+                    onSecondaryClick = {
+                        selectedType = null
+                        search = ""
+                    }
+                )
+            }
+        } else {
+            items(filteredHoldings, key = { h -> "${h.schemeName}::${h.savingsType}::${h.schemeCode}" }) { h ->
+                HoldingItemCard(h, privacyMasked) {
+                    onOpenMfHistory(h.schemeName)
+                }
+            }
+        }
+
+        item("footer") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Text("FinMngr v${snapshot.appVersion}", color = p.textMuted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HoldingItemCard(h: UiHolding, privacyMasked: Boolean, onClick: () -> Unit) {
+    val p = FinMngrThemeTokens.palette
+    val retColor = if (h.returns >= 0) p.mint else p.rose
+    val oneDColor = if (h.oneDayChange >= 0) p.mint else p.rose
+    GlassCard(contentPadding = 14.dp, onClick = onClick) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(h.schemeName, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    listOf(h.savingsType, h.subCategory, h.category).filter { it.isNotBlank() }.distinct().joinToString(" • "),
+                    color = p.textMuted,
+                    fontSize = 11.sp
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                TnumText(FinMngrFormat.formatInr(h.currentValue, privacyMasked), p.textPrimary, 14.sp)
+                Text(
+                    "${if (h.returns >= 0) "+" else ""}${FinMngrFormat.formatInr(h.returns, privacyMasked, 0)}",
+                    color = retColor,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                "${FinMngrFormat.formatDecimal(h.units, 3)}u @ NAV ${FinMngrFormat.formatInr(h.nav, privacyMasked, 2)}",
+                color = p.textSecondary,
+                fontSize = 11.sp
+            )
+            Text(
+                "1D: ${if (h.oneDayChange >= 0) "+" else ""}${FinMngrFormat.formatInr(h.oneDayChange, privacyMasked, 0)}",
+                color = oneDColor,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}

@@ -1,50 +1,66 @@
 package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
-import java.io.Serializable
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeInt
+import com.samiy.financemanager.core.SafeString
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.util.Locale
 import kotlin.math.abs
+import java.io.Serializable as JavaSerializable
 
-class ExpenseTrackerItem() : Serializable {
+@Serializable
+class ExpenseTrackerItem() : JavaSerializable {
     @JvmField
+    @SerialName("expenseType")
     @SerializedName("expenseType")
-    var expenseType: String = ""
+    var expenseType: SafeString = ""
 
     @JvmField
+    @SerialName("subCategory")
     @SerializedName("subCategory")
-    var subCategory: String = ""
+    var subCategory: SafeString = ""
 
     @JvmField
+    @SerialName("amountToBePaid")
     @SerializedName("amountToBePaid")
-    var amountToBePaid: Double = 0.0
+    var amountToBePaid: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("amount")
     @SerializedName("amount")
-    var amount: Double = 0.0
+    var amount: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("year")
     @SerializedName("year")
-    var year: Int = 0
+    var year: SafeInt = 0
 
     @JvmField
+    @SerialName("month")
     @SerializedName("month")
-    var month: Int = 0
+    var month: SafeInt = 0
 
     @JvmField
+    @SerialName("percent")
     @SerializedName("percent")
-    var percent: Double = 0.0
+    var percent: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("previousMonthCost")
     @SerializedName("previousMonthCost")
-    var previousMonthCost: Double = 0.0
+    var previousMonthCost: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("deviation")
     @SerializedName("deviation")
-    var deviation: Double = 0.0
+    var deviation: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("currentMonthCost")
     @SerializedName("currentMonthCost")
-    var currentMonthCost: Double = 0.0
+    var currentMonthCost: SafeDouble = 0.0
 
     constructor(
         expenseType: String?,
@@ -71,10 +87,6 @@ class ExpenseTrackerItem() : Serializable {
                 sc.contains("ppf") || sc.contains("lic") || sc.contains("policy") || sc.contains("saving")
         }
 
-    /**
-     * - For saving categories: higher spend this cycle (currentMonthCost >= previousMonthCost) is good.
-     * - For expense categories: lower spend this cycle (currentMonthCost <= previousMonthCost) is good.
-     */
     val isGood: Boolean
         get() = if (isSaving) currentMonthCost >= previousMonthCost else currentMonthCost <= previousMonthCost
 

@@ -3,20 +3,24 @@ package com.samiy.financemanager
 import android.app.Application
 import android.content.Context
 import android.view.ContextThemeWrapper
-import android.widget.ArrayAdapter
-import android.widget.EditText
-import android.widget.ListView
-import android.widget.Spinner
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.data.FinanceRepository
 import com.samiy.financemanager.data.local.FinMngrRoomDatabase
 import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.local.TransactionEntity
-import com.samiy.financemanager.ui.dialog.FinMngrDialog
-import com.samiy.financemanager.util.SearchablePickerHelper
+import com.samiy.financemanager.data.model.Account
+import com.samiy.financemanager.data.model.CreditCard
+import com.samiy.financemanager.data.model.FinanceDatabase
+import com.samiy.financemanager.data.model.GoalItem
+import com.samiy.financemanager.data.model.Holding
+import com.samiy.financemanager.data.model.SipItem
+import com.samiy.financemanager.ui.compose.AndroidUiMapper
+import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.util.DateTimeHelper
 import com.samiy.financemanager.util.ThemeManager
-import java.text.NumberFormat
-import java.util.Locale
+import com.samiy.financemanager.widget.BudgetWidgetProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -26,7 +30,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowLooper
+import java.text.NumberFormat
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -50,43 +55,7 @@ class FinMngrUiRobolectricTest {
     }
 
     @Test
-    fun `searchable single choice modal filters options and delivers selected key`() {
-        val options = listOf(
-            SearchablePickerHelper.OptionItem("HDFC", "HDFC • ₹50k"),
-            SearchablePickerHelper.OptionItem("SBI", "SBI • ₹12k"),
-            SearchablePickerHelper.OptionItem("PNB", "PNB • ₹4k")
-        )
-        var pickedKey: String? = null
-        val dialog = FinMngrDialog.showSingleChoiceOptions(
-            themedContext,
-            "Select Account",
-            options,
-            "HDFC"
-        ) { selected -> pickedKey = selected }
-
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-        assertTrue(dialog.isShowing)
-
-        val etSearch = dialog.findViewById<EditText>(R.id.etChoiceSearch)
-        val lvList = dialog.findViewById<ListView>(R.id.lvChoiceList)
-        assertNotNull(etSearch)
-        assertNotNull(lvList)
-        assertEquals(3, lvList.adapter.count)
-
-        etSearch.setText("sbi")
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-        assertEquals(1, lvList.adapter.count)
-
-        val itemView = lvList.adapter.getView(0, null, lvList)
-        itemView.performClick()
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-
-        assertEquals("SBI", pickedKey)
-        assertTrue(!dialog.isShowing)
-    }
-
-    @Test
-    fun `queue inspector displays staged local mutations and discards cleanly`() {
+    fun `queue inspector lists staged local mutations and discards cleanly`() {
         OfflineSyncBridge.clearAllQueued(themedContext)
         OfflineSyncBridge.stageAddTransaction(
             themedContext,
@@ -95,37 +64,12 @@ class FinMngrUiRobolectricTest {
         )
         assertEquals(1, OfflineSyncBridge.getPendingCount(themedContext))
 
-        var updatedCallbacks = 0
-        val dialog = FinMngrDialog.showQueueInspector(
-            themedContext,
-            {},
-            { updatedCallbacks++ }
-        )
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-        assertTrue(dialog.isShowing)
-
         val entries = OfflineSyncBridge.getQueuedItems(themedContext)
         assertEquals(1, entries.size)
         assertTrue(entries[0].summary.contains("Coffee") || entries[0].detail.contains("Coffee"))
 
         OfflineSyncBridge.discardQueuedItem(themedContext, entries[0].category, entries[0].index)
         assertEquals(0, OfflineSyncBridge.getPendingCount(themedContext))
-        dialog.dismiss()
-    }
-
-    @Test
-    fun `searchable picker attaches cleanly to spinner with OptionItem extraction`() {
-        val spinner = Spinner(themedContext)
-        val options = listOf(
-            SearchablePickerHelper.OptionItem("All Accounts", "All Accounts"),
-            SearchablePickerHelper.OptionItem("HDFC", "HDFC • ₹25k")
-        )
-        val adapter = ArrayAdapter(themedContext, R.layout.item_spinner_selected, options)
-        spinner.adapter = adapter
-        SearchablePickerHelper.attachSpinner(spinner, "Filter by Account")
-        spinner.setSelection(1)
-
-        assertEquals("HDFC", SearchablePickerHelper.extractKey(spinner.selectedItem))
     }
 
     @Test
@@ -195,14 +139,14 @@ class FinMngrUiRobolectricTest {
 
         val next = ThemeManager.togglePrivacyMode(themedContext)
         assertTrue(next)
-        assertEquals(com.samiy.financemanager.core.FinanceCoreMath.MASKED_CURRENCY, ThemeManager.formatInr(themedContext, 12500.0, nf))
+        assertEquals(FinanceCoreMath.MASKED_CURRENCY, ThemeManager.formatInr(themedContext, 12500.0, nf))
 
         ThemeManager.setPrivacyMode(themedContext, false)
     }
 
     @Test
     fun `budgetWidgetProvider respects privacy mode and masks rupee amounts`() {
-        val db = com.samiy.financemanager.data.model.FinanceDatabase().apply {
+        val db = FinanceDatabase().apply {
             currentCycle.cycleName = "Nov 2026"
             currentCycle.daysLeft = 10
             currentCycle.remainder = 15000.0
@@ -210,7 +154,7 @@ class FinMngrUiRobolectricTest {
         }
 
         ThemeManager.setPrivacyMode(themedContext, false)
-        val unmaskedRoot = com.samiy.financemanager.widget.BudgetWidgetProvider.buildRemoteViews(themedContext, db)
+        val unmaskedRoot = BudgetWidgetProvider.buildRemoteViews(themedContext, db)
             .apply(themedContext, android.widget.FrameLayout(themedContext))
         val tvUnmaskedRem = unmaskedRoot.findViewById<android.widget.TextView>(R.id.tvWidgetRemaining)
         val tvUnmaskedDay = unmaskedRoot.findViewById<android.widget.TextView>(R.id.tvWidgetPerDay)
@@ -218,45 +162,47 @@ class FinMngrUiRobolectricTest {
         assertTrue(tvUnmaskedDay.text.toString().contains("1,500"))
 
         ThemeManager.setPrivacyMode(themedContext, true)
-        val maskedRoot = com.samiy.financemanager.widget.BudgetWidgetProvider.buildRemoteViews(themedContext, db)
+        val maskedRoot = BudgetWidgetProvider.buildRemoteViews(themedContext, db)
             .apply(themedContext, android.widget.FrameLayout(themedContext))
         val tvMaskedRem = maskedRoot.findViewById<android.widget.TextView>(R.id.tvWidgetRemaining)
         val tvMaskedDay = maskedRoot.findViewById<android.widget.TextView>(R.id.tvWidgetPerDay)
-        assertEquals(com.samiy.financemanager.core.FinanceCoreMath.MASKED_CURRENCY, tvMaskedRem.text.toString())
-        assertTrue(tvMaskedDay.text.toString().contains(com.samiy.financemanager.core.FinanceCoreMath.MASKED_CURRENCY))
+        assertEquals(FinanceCoreMath.MASKED_CURRENCY, tvMaskedRem.text.toString())
+        assertTrue(tvMaskedDay.text.toString().contains(FinanceCoreMath.MASKED_CURRENCY))
 
         ThemeManager.setPrivacyMode(themedContext, false)
     }
 
     @Test
-    fun `app shortcuts xml and dialog layouts inflate cleanly under AppTheme`() {
+    fun `app shortcuts xml resolves cleanly under AppTheme`() {
         assertTrue(themedContext.resources.getXml(R.xml.shortcuts).next() >= 0)
         assertEquals("com.samiy.financemanager.ACTION_ADD_TX", MainActivity.ACTION_ADD_TX)
         assertEquals("com.samiy.financemanager.ACTION_ADD_MF", MainActivity.ACTION_ADD_MF)
         assertEquals("com.samiy.financemanager.ACTION_OPEN_LEDGER", MainActivity.ACTION_OPEN_LEDGER)
-
-        val inflater = android.view.LayoutInflater.from(themedContext)
-        val goalBinding = com.samiy.financemanager.databinding.DialogAddGoalBinding.inflate(inflater)
-        assertNotNull(goalBinding.btnSubmitGoal)
-        val txBinding = com.samiy.financemanager.databinding.DialogAddTransactionBinding.inflate(inflater)
-        assertNotNull(txBinding.btnSubmitTransaction)
     }
 
     @Test
     fun `financeRepository awaits async initial cache and bumps databaseVersion`() {
         val appCtx = ApplicationProvider.getApplicationContext<Context>()
-        val repo = com.samiy.financemanager.data.FinanceRepository.getInstance(appCtx)
-        // Must complete without blocking forever even when cache is empty
+        val auth = com.samiy.financemanager.auth.GoogleAuthManager.getInstance(appCtx)
+        val acct = com.google.android.gms.auth.api.signin.GoogleSignInAccount.fromAccount(
+            android.accounts.Account(com.samiy.financemanager.auth.GoogleAuthManager.AUTHORIZED_EMAIL, "com.google")
+        )
+        com.samiy.financemanager.auth.GoogleAuthManager::class.java.getDeclaredField("currentAccount").apply {
+            isAccessible = true
+            set(auth, acct)
+        }
+        val repo = FinanceRepository.getInstance(appCtx)
         repo.awaitInitialCache(3000L)
         val beforeVersion = repo.databaseVersion
 
-        val fresh = com.samiy.financemanager.data.model.FinanceDatabase().apply {
-            accounts.add(com.samiy.financemanager.data.model.Account().apply {
+        val fresh = FinanceDatabase().apply {
+            accounts.add(Account().apply {
                 name = "HDFC"
                 currentBalance = 12345.0
             })
         }
         repo.applyFreshDatabase(fresh)
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
 
         assertTrue(repo.databaseVersion > beforeVersion)
         assertNotNull(repo.database)
@@ -266,31 +212,34 @@ class FinMngrUiRobolectricTest {
 
     @Test
     fun `dateTimeHelper converts UTC ISO to IST and shifts months deterministically`() {
-        // 2026-11-30T20:00:00Z is 01/12/2026 01:30 AM IST
-        assertEquals("01/12/2026", com.samiy.financemanager.util.DateTimeHelper.formatDisplayDate("2026-11-30T20:00:00Z"))
-        assertEquals("01/01/2027", com.samiy.financemanager.util.DateTimeHelper.advanceDateByOneMonth("01/12/2026"))
-        assertEquals("01/11/2026", com.samiy.financemanager.util.DateTimeHelper.rollbackDateByOneMonth("01/12/2026"))
+        assertEquals("01/12/2026", DateTimeHelper.formatDisplayDate("2026-11-30T20:00:00Z"))
+        assertEquals("01/01/2027", DateTimeHelper.advanceDateByOneMonth("01/12/2026"))
+        assertEquals("01/11/2026", DateTimeHelper.rollbackDateByOneMonth("01/12/2026"))
     }
 
     @Test
-    fun `activityMain header fits within narrow 360dp phone width without right-edge clipping`() {
-        val density = themedContext.resources.displayMetrics.density
-        val width360 = (360f * density).toInt()
-        val height800 = (800f * density).toInt()
-        val mainBinding = com.samiy.financemanager.databinding.ActivityMainBinding.inflate(
-            android.view.LayoutInflater.from(themedContext)
-        )
-        mainBinding.tvHeaderNetWorth.text = "₹7,12,325.80"
-        mainBinding.tvHeaderCycle.text = "⏳ Nov 2026 • 4d"
-        mainBinding.tvGoogleAuthText.text = "Sayan"
-        mainBinding.root.measure(
-            android.view.View.MeasureSpec.makeMeasureSpec(width360, android.view.View.MeasureSpec.EXACTLY),
-            android.view.View.MeasureSpec.makeMeasureSpec(height800, android.view.View.MeasureSpec.EXACTLY)
-        )
-        mainBinding.root.layout(0, 0, width360, height800)
+    fun `androidUiMapper maps complete database into immutable compose snapshot`() {
+        val db = FinanceDatabase().apply {
+            accounts.add(Account().apply { name = "HDFC"; currentBalance = 40000.0 })
+            holdings.add(Holding().apply {
+                schemeName = "Parag Parikh"
+                savingsType = "Mutual Fund"
+                units = 100.0
+                investedValue = 80000.0
+                currentValue = 95000.0
+            })
+            portfolioSummary.currentValuation = 95000.0
+            portfolioSummary.totalInvested = 80000.0
+            sips.add(SipItem().apply { fundName = "Parag Parikh"; currentSip = 10000.0 })
+            goals.add(GoalItem("Emergency", 100000.0, 25000.0, 25.0, 0.0, """{"accounts":{"HDFC":0.5}}"""))
+            creditCards.add(CreditCard(1, "HDFC Millennia", 3200.0, 450.0, FinanceCoreMath.todayIstString(), "", "Unpaid"))
+        }
 
-        assertTrue(mainBinding.btnGoogleAuth.right <= width360)
-        assertTrue(mainBinding.btnGoogleAuth.measuredWidth > 0)
-        assertTrue(mainBinding.btnThemeToggle.right <= mainBinding.btnGoogleAuth.left)
+        val snap = AndroidUiMapper.toSnapshot(db, emptyList(), version = 7L, appVersion = "5.0")
+        assertEquals(135000.0, snap.estimatedNetWorth, 0.01)
+        assertEquals(10000.0, snap.totalSipMonthly, 0.01)
+        assertEquals(20000.0, snap.goals.first().resolvedCurrent, 0.01)
+        assertEquals(1, snap.reminders.size)
+        assertEquals("₹1.35L", FinMngrFormat.formatCompactInr(snap.estimatedNetWorth, privacyMasked = false))
     }
 }

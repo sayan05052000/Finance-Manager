@@ -1,16 +1,12 @@
 package com.samiy.financemanager.util
 
-import android.content.Context
-import android.widget.EditText
 import com.samiy.financemanager.core.FinanceCoreMath
-import com.samiy.financemanager.ui.dialog.CustomCalendarDialog
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -76,82 +72,6 @@ object DateTimeHelper {
         val clean = formatDisplayDate(dateStr)
         val parts = clean.split("/")
         return if (parts.size == 3) parts[1].trim().toIntOrNull() ?: 0 else 0
-    }
-
-    @JvmStatic
-    fun showDatePickerDialog(context: Context?, targetEditText: EditText?) {
-        if (context == null || targetEditText == null) return
-        val currentText = targetEditText.text.toString().trim()
-        CustomCalendarDialog(context, currentText) { _, _, _, formattedDate ->
-            targetEditText.setText(formattedDate)
-        }.show()
-    }
-
-    @JvmStatic
-    fun setupDatePicker(editText: EditText?) {
-        if (editText == null) return
-        editText.isFocusable = false
-        editText.isClickable = true
-        editText.isCursorVisible = false
-        editText.setOnClickListener { v -> showDatePickerDialog(v.context, editText) }
-    }
-
-    @JvmStatic
-    fun setupPastDatePicker(editText: EditText?) {
-        if (editText == null) return
-        editText.isFocusable = false
-        editText.isClickable = true
-        editText.isCursorVisible = false
-        editText.setOnClickListener { v ->
-            val currentText = editText.text.toString().trim()
-            val dialog = CustomCalendarDialog(v.context, currentText) { _, _, _, formattedDate ->
-                editText.setText(formattedDate)
-            }
-            dialog.setMaxDate(Calendar.getInstance())
-            dialog.show()
-        }
-    }
-
-    @JvmStatic
-    fun setupFutureDatePicker(editText: EditText?) {
-        if (editText == null) return
-        editText.isFocusable = false
-        editText.isClickable = true
-        editText.isCursorVisible = false
-        editText.setOnClickListener { v ->
-            val currentText = editText.text.toString().trim()
-            val dialog = CustomCalendarDialog(v.context, currentText) { _, _, _, formattedDate ->
-                editText.setText(formattedDate)
-            }
-            dialog.setMinDate(Calendar.getInstance())
-            dialog.show()
-        }
-    }
-
-    @JvmStatic
-    fun setupDueDatePicker(editText: EditText?, maturityDateStr: String?) {
-        if (editText == null) return
-        editText.isFocusable = false
-        editText.isClickable = true
-        editText.isCursorVisible = false
-        editText.setOnClickListener { v ->
-            val currentText = editText.text.toString().trim()
-            val dialog = CustomCalendarDialog(v.context, currentText) { _, _, _, formattedDate ->
-                editText.setText(formattedDate)
-            }
-            dialog.setMinDate(Calendar.getInstance())
-
-            val matClean = formatDisplayDate(maturityDateStr)
-            if (matClean.contains("/")) {
-                runCatching { LocalDate.parse(matClean, DISPLAY_FMT) }.getOrNull()?.let { matDate ->
-                    val matCal = Calendar.getInstance().apply {
-                        set(matDate.year, matDate.monthValue - 1, matDate.dayOfMonth)
-                    }
-                    dialog.setMaxDate(matCal)
-                }
-            }
-            dialog.show()
-        }
     }
 
     @JvmStatic

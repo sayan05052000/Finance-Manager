@@ -1,0 +1,460 @@
+package com.samiy.financemanager.ui.model
+
+import androidx.compose.runtime.Immutable
+import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.core.QueuedMutationItem
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
+enum class FinMngrTab(val label: String) {
+    OVERVIEW("Overview"),
+    CYCLE("Cycle"),
+    HOLDINGS("Holdings"),
+    LEDGER("Ledger"),
+    ACCOUNTS("Accounts")
+}
+
+@Immutable
+data class UiCycleSummary(
+    val cycleName: String = "Active Cycle",
+    val cycleMonth: String = "",
+    val cycleYear: Int = 2026,
+    val cycleMonthNumber: Int = 1,
+    val cycleStart: String = "",
+    val cycleEnd: String = "",
+    val daysLeft: Int = 30,
+    val budget: Double = 0.0,
+    val totalSpend: Double = 0.0,
+    val remainder: Double = 0.0,
+    val canSpendPerDay: Double = 0.0,
+    val interestThisCycle: Double = 0.0,
+    val totalReceivables: Double = 0.0
+)
+
+@Immutable
+data class UiAccount(
+    val name: String,
+    val currentBalance: Double
+)
+
+@Immutable
+data class UiLoan(
+    val name: String,
+    val outstanding: Double,
+    val interestRate: Double = 0.0,
+    val isDebt: Boolean = true
+)
+
+@Immutable
+data class UiCreditCard(
+    val id: Int = 0,
+    val cardName: String,
+    val billedAmount: Double,
+    val unbilledAmount: Double,
+    val dueDate: String,
+    val lastPaid: String = "",
+    val status: String = "Unpaid",
+    val daysRemaining: Int? = null,
+    val isDueSoon: Boolean = false,
+    val isOverdue: Boolean = false
+) {
+    val isPaid: Boolean get() = billedAmount <= 0 || status.equals("Paid", ignoreCase = true)
+}
+
+@Immutable
+data class UiHolding(
+    val schemeName: String,
+    val schemeCode: String = "",
+    val schemeId: String = "",
+    val category: String = "",
+    val subCategory: String = "",
+    val savingsType: String = "",
+    val savingsCategory: String = "",
+    val units: Double = 0.0,
+    val avgBuyingNav: Double = 0.0,
+    val investedValue: Double = 0.0,
+    val nav: Double = 0.0,
+    val formattedNavDate: String = "",
+    val currentValue: Double = 0.0,
+    val returns: Double = 0.0,
+    val absReturn: Double = 0.0,
+    val oneDayChange: Double = 0.0,
+    val oneDayChangePercent: Double = 0.0
+)
+
+@Immutable
+data class UiSavingsBreakdown(
+    val name: String,
+    val holdingsCount: Int,
+    val currentValuation: Double,
+    val investedValue: Double,
+    val oneDayChange: Double,
+    val oneDayChangePercent: Double
+)
+
+@Immutable
+data class UiMfTransaction(
+    val id: Long,
+    val syncId: String = "",
+    val schemeName: String,
+    val schemeId: String = "",
+    val schemeCode: String = "",
+    val date: String,
+    val formattedDate: String,
+    val fundCategory: String = "Equity",
+    val fundSubCategory: String = "",
+    val platform: String = "Groww",
+    val subCategory: String = "Mutual Fund",
+    val folioNumber: String = "",
+    val amount: Double = 0.0,
+    val actualInvested: Double = 0.0,
+    val units: Double = 0.0,
+    val nav: Double = 0.0,
+    val currentNav: Double = 0.0
+) {
+    val isRedeem: Boolean get() = units < 0
+    val displayAmount: Double get() = when {
+        amount > 0 -> amount
+        actualInvested > 0 -> actualInvested
+        else -> abs(units * nav)
+    }
+}
+
+@Immutable
+data class UiTransaction(
+    val id: Long,
+    val syncId: String = "",
+    val date: String,
+    val formattedDate: String,
+    val epochDay: Long,
+    val credit: Double,
+    val debit: Double,
+    val net: Double,
+    val remainder: Double,
+    val debitWithoutSign: Double,
+    val category: String,
+    val subCategory: String,
+    val type: String,
+    val account: String,
+    val loans: String,
+    val year: Int,
+    val month: Int,
+    val cycleYear: Int,
+    val cycleMonth: Int,
+    val cycleLabel: String,
+    val description: String,
+    val taggedCreditCard: String,
+    val isEffectingUnbilled: Boolean,
+    val ccOffsetTarget: String,
+    val syncState: String
+) {
+    val isExpense: Boolean get() = type.trim().equals("Expense", ignoreCase = true)
+    val isBalancingOut: Boolean get() = isExpense && debit > 0
+    val effectiveAmount: Double
+        get() = FinanceCoreMath.resolveEffectiveTransactionAmount(net, credit, debit, debitWithoutSign)
+    val displaySource: String
+        get() = when {
+            loans.isNotBlank() && taggedCreditCard.isNotBlank() -> "$loans ($taggedCreditCard)"
+            loans.isNotBlank() -> loans
+            account.isNotBlank() -> account
+            else -> "General"
+        }
+}
+
+@Immutable
+data class UiBudget(
+    val year: Int,
+    val month: String,
+    val monthNumber: Int,
+    val budget: Double,
+    val spend: Double,
+    val remainder: Double,
+    val canSpendPerDay: Double,
+    val investment: Double
+)
+
+@Immutable
+data class UiExpenseTracker(
+    val expenseType: String,
+    val subCategory: String,
+    val previousMonthCost: Double,
+    val currentMonthCost: Double,
+    val deviation: Double,
+    val isSaving: Boolean,
+    val isGood: Boolean
+)
+
+@Immutable
+data class UiSip(
+    val fundName: String,
+    val role: String,
+    val currentSip: Double,
+    val currentMonth: String,
+    val currentStatus: String,
+    val nextSip: Double,
+    val nextMonth: String,
+    val nextStatus: String,
+    val bankAccount: String,
+    val platform: String
+)
+
+@Immutable
+data class UiGoal(
+    val name: String,
+    val targetAmount: Double,
+    val currentAmount: Double,
+    val resolvedCurrent: Double,
+    val achievedPercent: Double,
+    val savingAllocationPercent: Double,
+    val contributionJson: String,
+    val contributionSummary: String
+)
+
+@Immutable
+data class UiInsurance(
+    val policyNumber: String,
+    val birthDate: String = "",
+    val subCategory: String = "",
+    val category: String = "",
+    val premiumAmount: Double = 0.0,
+    val dueDate: String = "",
+    val formattedDueDate: String = "",
+    val lastPaid: String = "",
+    val formattedLastPaid: String = "",
+    val lastDate: String = "",
+    val formattedLastDate: String = "",
+    val installmentsRemaining: String = "",
+    val sumAssured: Double = 0.0,
+    val notes: String = "",
+    val daysRemaining: Long? = null,
+    val isLicOrTataAia: Boolean = false,
+    val isDueSoon: Boolean = false,
+    val isOverdue: Boolean = false,
+    val isMatured: Boolean = false
+)
+
+@Immutable
+data class UiReminderItem(
+    val id: String,
+    val title: String,
+    val kind: String, // "CARD" or "POLICY"
+    val subtitle: String,
+    val amount: Double,
+    val cardRef: UiCreditCard? = null,
+    val policyRef: UiInsurance? = null
+)
+
+@Immutable
+data class UiDatabaseSnapshot(
+    val version: Long = 0L,
+    val appVersion: String = "5.0",
+    val estimatedNetWorth: Double = 0.0,
+    val totalBankBalance: Double = 0.0,
+    val totalHoldingsCurrent: Double = 0.0,
+    val totalHoldingsInvested: Double = 0.0,
+    val totalHoldingsOneDayChange: Double = 0.0,
+    val totalHoldingsOneDayPct: Double = 0.0,
+    val totalHoldingsReturns: Double = 0.0,
+    val totalHoldingsRoi: Double = 0.0,
+    val afterTaxApprox: Double = 0.0,
+    val totalUnits: Double = 0.0,
+    val latestNavDate: String = "",
+    val totalLoanDebt: Double = 0.0,
+    val totalReceivables: Double = 0.0,
+    val totalLedgers: Double = 0.0,
+    val creditCardDueAmount: Double = 0.0,
+    val creditCardPaymentBalance: Double = 0.0,
+    val totalCardBilled: Double = 0.0,
+    val totalCardUnbilled: Double = 0.0,
+    val totalSipMonthly: Double = 0.0,
+    val totalAnnualInsurancePremiums: Double = 0.0,
+    val insuranceFundedAmount: Double = 0.0,
+    val insuranceTargetAmount: Double = 0.0,
+    val currentCycle: UiCycleSummary = UiCycleSummary(),
+    val accounts: List<UiAccount> = emptyList(),
+    val loans: List<UiLoan> = emptyList(),
+    val creditCards: List<UiCreditCard> = emptyList(),
+    val holdings: List<UiHolding> = emptyList(),
+    val savingsBreakdown: List<UiSavingsBreakdown> = emptyList(),
+    val mutualFundTransactions: List<UiMfTransaction> = emptyList(),
+    val transactions: List<UiTransaction> = emptyList(),
+    val budget: List<UiBudget> = emptyList(),
+    val expenseTracker: List<UiExpenseTracker> = emptyList(),
+    val sips: List<UiSip> = emptyList(),
+    val goals: List<UiGoal> = emptyList(),
+    val insurance: List<UiInsurance> = emptyList(),
+    val allSubCategories: List<String> = emptyList(),
+    val reminders: List<UiReminderItem> = emptyList(),
+    val pendingQueueCount: Int = 0,
+    val pendingQueueItems: List<QueuedMutationItem> = emptyList()
+)
+
+data class TxDraft(
+    val existingId: Long = 0L,
+    val existingSyncId: String = "",
+    val date: String,
+    val type: String,
+    val subCategory: String,
+    val account: String,
+    val loans: String,
+    val credit: Double,
+    val debitWithoutSign: Double,
+    val debit: Double,
+    val net: Double,
+    val description: String,
+    val year: Int,
+    val month: Int,
+    val taggedCreditCard: String,
+    val isEffectingUnbilled: Boolean,
+    val ccOffsetTarget: String
+)
+
+data class MfTxDraft(
+    val schemeName: String,
+    val schemeCode: String,
+    val schemeId: String,
+    val date: String,
+    val fundCategory: String,
+    val fundSubCategory: String,
+    val platform: String,
+    val subCategory: String,
+    val folioNumber: String,
+    val amount: Double,
+    val actualInvested: Double,
+    val units: Double,
+    val nav: Double
+)
+
+data class SipDraft(
+    val fundName: String,
+    val role: String,
+    val currentSip: Double,
+    val currentMonth: String = "",
+    val currentStatus: String = "Not Paid",
+    val nextSip: Double,
+    val nextMonth: String = "",
+    val nextStatus: String = "Not Paid",
+    val bankAccount: String,
+    val platform: String
+)
+
+data class CardDraft(
+    val cardName: String,
+    val billedAmount: Double,
+    val unbilledAmount: Double,
+    val dueDate: String,
+    val status: String = "Unpaid"
+)
+
+data class GoalDraft(
+    val oldName: String? = null,
+    val name: String,
+    val targetAmount: Double,
+    val currentAmount: Double,
+    val contributionJson: String
+)
+
+data class PolicyDraft(
+    val policyNumber: String,
+    val birthDate: String,
+    val subCategory: String,
+    val category: String,
+    val premiumAmount: Double,
+    val sumAssured: Double,
+    val dueDate: String,
+    val lastPaid: String,
+    val lastDate: String,
+    val installmentsRemaining: String,
+    val notes: String
+)
+
+interface FinMngrUiActions {
+    fun onSync(force: Boolean)
+    fun onToggleTheme()
+    fun onTogglePrivacy()
+    fun onOpenAccountDialog()
+    fun onSaveTransaction(draft: TxDraft)
+    fun onDeleteTransaction(tx: UiTransaction)
+    fun onSortTransactionsByDate()
+    fun onAddMfTransaction(draft: MfTxDraft)
+    fun onDeleteMfTransaction(tx: UiMfTransaction)
+    fun onAdvanceSipCycle(sip: UiSip)
+    fun onUpdateSipStatus(sip: UiSip, whichMonth: String, status: String)
+    fun onSaveSip(draft: SipDraft, isEdit: Boolean)
+    fun onDeleteSip(fundName: String)
+    fun onAddCreditCard(draft: CardDraft)
+    fun onUpdateCreditCard(draft: CardDraft)
+    fun onMarkCardBilled(card: UiCreditCard)
+    fun onMarkCardPaid(card: UiCreditCard)
+    fun onSaveGoal(draft: GoalDraft)
+    fun onDeleteGoal(goalName: String)
+    fun onAddPolicy(draft: PolicyDraft)
+    fun onUpdatePolicy(draft: PolicyDraft)
+    fun onDiscardQueueItem(category: String, index: Int)
+    fun onClearQueue()
+    fun onCopyText(text: String)
+    fun onHapticTick()
+    fun onHapticConfirm()
+    fun onExportCsv(defaultFileName: String, headers: List<String>, rows: List<List<String>>) {}
+}
+
+object FinMngrFormat {
+    fun formatInr(amount: Double, privacyMasked: Boolean, decimals: Int = 2): String {
+        if (privacyMasked) return FinanceCoreMath.MASKED_CURRENCY
+        val neg = amount < 0
+        val absVal = abs(amount)
+        val formattedAbs = formatIndianNumber(absVal, decimals)
+        return if (neg) "-₹$formattedAbs" else "₹$formattedAbs"
+    }
+
+    fun formatCompactInr(amount: Double, privacyMasked: Boolean): String {
+        if (privacyMasked) return "₹•••"
+        val neg = amount < 0
+        val absVal = abs(amount)
+        val s = when {
+            absVal >= 1_00_00_000.0 -> "${formatDecimal(absVal / 1_00_00_000.0, 2)}Cr"
+            absVal >= 1_00_000.0 -> "${formatDecimal(absVal / 1_00_000.0, 2)}L"
+            absVal >= 1_000.0 -> "${formatDecimal(absVal / 1_000.0, 1)}k"
+            else -> formatIndianNumber(absVal, 0)
+        }
+        return if (neg) "-₹$s" else "₹$s"
+    }
+
+    fun formatDecimal(value: Double, decimals: Int): String {
+        if (decimals <= 0) return value.roundToLong().toString()
+        var factor = 1L
+        repeat(decimals) { factor *= 10L }
+        val scaled = (abs(value) * factor).roundToLong()
+        val intPart = scaled / factor
+        val fracPart = (scaled % factor).toString().padStart(decimals, '0')
+        val prefix = if (value < 0 && scaled > 0) "-" else ""
+        return "$prefix$intPart.$fracPart"
+    }
+
+    fun formatIndianNumber(absValue: Double, decimals: Int): String {
+        val decStr = if (decimals > 0) {
+            var factor = 1L
+            repeat(decimals) { factor *= 10L }
+            val scaled = (absValue * factor).roundToLong()
+            val intVal = scaled / factor
+            val fracVal = (scaled % factor).toString().padStart(decimals, '0')
+            return "${groupIndianInteger(intVal)}.$fracVal"
+        } else {
+            return groupIndianInteger(absValue.roundToLong())
+        }
+    }
+
+    private fun groupIndianInteger(num: Long): String {
+        val s = num.toString()
+        if (s.length <= 3) return s
+        val last3 = s.substring(s.length - 3)
+        var rem = s.substring(0, s.length - 3)
+        val sb = StringBuilder()
+        while (rem.length > 2) {
+            sb.insert(0, "," + rem.substring(rem.length - 2))
+            rem = rem.substring(0, rem.length - 2)
+        }
+        if (rem.isNotEmpty()) sb.insert(0, rem)
+        return sb.append(",").append(last3).toString()
+    }
+}

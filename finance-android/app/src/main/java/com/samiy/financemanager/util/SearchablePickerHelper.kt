@@ -20,7 +20,6 @@ import androidx.core.content.ContextCompat
 import com.samiy.financemanager.R
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.data.model.Account
-import com.samiy.financemanager.ui.adapter.AllocationSourceAdapter
 import java.util.Locale
 
 /**
@@ -75,7 +74,6 @@ object SearchablePickerHelper {
     fun extractKey(item: Any?): String {
         if (item == null) return ""
         if (item is OptionItem) return item.key
-        if (item is AllocationSourceAdapter.SourceItem) return item.name
         val s = item.toString().trim()
         val sep = s.indexOf(" • ")
         return if (sep > 0) s.substring(0, sep).trim() else s

@@ -1,5 +1,6 @@
 package com.samiy.financemanager.desktop
 
+import com.samiy.financemanager.core.FinanceCoreMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,11 +45,11 @@ class DesktopModelsTest {
 
     @Test
     fun resolveTransactionAmounts_supportsDoNotConsiderDebitCreditOrBoth() {
-        assertEquals(250.0 to 0.0, DesktopForms.resolveTransactionAmounts("Expense", "250", ""))
-        assertEquals(0.0 to 5000.0, DesktopForms.resolveTransactionAmounts("Income", "", "5000"))
-        assertEquals(1200.0 to 0.0, DesktopForms.resolveTransactionAmounts("Do not Consider", "1200", ""))
-        assertEquals(0.0 to 800.0, DesktopForms.resolveTransactionAmounts("Do not Consider", "", "800"))
-        assertEquals(1000.0 to 1000.0, DesktopForms.resolveTransactionAmounts("Do not Consider", "1000", "1000"))
+        assertEquals(250.0 to 0.0, FinanceCoreMath.resolveTransactionAmounts("Expense", "250", ""))
+        assertEquals(0.0 to 5000.0, FinanceCoreMath.resolveTransactionAmounts("Income", "", "5000"))
+        assertEquals(1200.0 to 0.0, FinanceCoreMath.resolveTransactionAmounts("Do not Consider", "1200", ""))
+        assertEquals(0.0 to 800.0, FinanceCoreMath.resolveTransactionAmounts("Do not Consider", "", "800"))
+        assertEquals(1000.0 to 1000.0, FinanceCoreMath.resolveTransactionAmounts("Do not Consider", "1000", "1000"))
     }
 
     @Test
@@ -92,12 +93,10 @@ class DesktopModelsTest {
         assertEquals(30.0, afterBuy.holdings[0].units, 0.001)
         assertEquals(15000.0, afterBuy.holdings[0].investedValue, 0.01)
 
-        // Reversing buy restores 10.0 units and 5000.0 invested
         val afterRevBuy = repo.applyMfTxHoldingDelta(afterBuy, buyTx, reverse = true)
         assertEquals(10.0, afterRevBuy.holdings[0].units, 0.001)
         assertEquals(5000.0, afterRevBuy.holdings[0].investedValue, 0.01)
 
-        // Full redeem removes holding; reversing full redeem restores it
         val fullRedeem = DesktopMfTransaction(
             schemeName = "Liquid Fund",
             subCategory = "Emergency Mutual Fund",
@@ -115,97 +114,20 @@ class DesktopModelsTest {
     }
 
     @Test
-    fun `contextual balance options and searchable combo preserve clean keys`() {
+    fun uiMapper_producesCompleteSnapshotForComposeUi() {
         val db = DesktopDatabase(
-            accounts = listOf(DesktopAccount("HDFC SAVINGS", 42500.0), DesktopAccount("PNB", -120.5)),
-            loans = listOf(
-                DesktopLoan("SLICE CREDIT", -8000.0, isDebt = true),
-                DesktopLoan("CREDIT CARD", -10000.0, isDebt = true),
-                DesktopLoan("PAYMENT", 2500.0, isDebt = false)
-            ),
-            creditCards = listOf(DesktopCreditCard(cardName = "Cred Card", billedAmount = 5000.0, unbilledAmount = 1250.0)),
-            holdings = listOf(
-                DesktopHolding("Bandhan Small Cap", units = 10.0, currentValue = 2000.0, savingsType = "Mutual Fund", nav = 200.0),
-                DesktopHolding("Bandhan Small Cap", units = 5.0, currentValue = 1000.0, savingsType = "Emergency Mutual Fund", nav = 200.0)
-            )
+            accounts = listOf(DesktopAccount("HDFC", 50000.0)),
+            holdings = listOf(DesktopHolding(schemeName = "Nifty 50", savingsType = "Mutual Fund", units = 10.0, investedValue = 1000.0, currentValue = 1250.0, oneDayChange = 25.0)),
+            creditCards = listOf(DesktopCreditCard(cardName = "Millennia", billedAmount = 2000.0, unbilledAmount = 500.0, dueDate = FinanceCoreMath.todayIstString())),
+            sips = listOf(DesktopSip(fundName = "Nifty 50", currentSip = 5000.0, currentMonth = "Nov 2026")),
+            goals = listOf(DesktopGoal(name = "Emergency", targetAmount = 100000.0, currentAmount = 25000.0))
         )
-
-        val accOpts = DesktopUiHelpers.buildAccountOptions(db, includeBlank = true)
-        assertEquals("", accOpts.first().key)
-        assertTrue(accOpts[1].label.contains("HDFC SAVINGS"))
-        assertTrue(accOpts[1].label.contains("42,500"))
-        assertTrue(accOpts[2].label.contains("-₹120.50"))
-
-        val loanOpts = DesktopUiHelpers.buildLoanOptions(db)
-        val ccOpt = loanOpts.first { it.key == "CREDIT CARD" }
-        assertTrue(ccOpt.label.contains("Due: ₹7,500"))
-        assertTrue(ccOpt.label.contains("Pay: ₹2,500"))
-
-        val cardOpts = DesktopUiHelpers.buildCreditCardOptions(db, includeNone = true)
-        assertEquals("", cardOpts[0].key)
-        assertEquals("Cred Card", cardOpts[1].key)
-        assertTrue(cardOpts[1].label.contains("Billed: ₹5,000"))
-        assertTrue(cardOpts[1].label.contains("Unbilled: ₹1,250"))
-
-        val holdOpts = DesktopUiHelpers.buildHoldingOptions(db)
-        assertEquals(1, holdOpts.size)
-        assertEquals("Bandhan Small Cap", holdOpts[0].key)
-        assertTrue(holdOpts[0].label.contains("15u"))
-        assertTrue(holdOpts[0].label.contains("3,000"))
-
-        val filtered = DesktopUiHelpers.filterSelectOptions(accOpts, "hdfc")
-        assertEquals(listOf("HDFC SAVINGS"), filtered.map { it.key })
-
-        val combo = javax.swing.JComboBox<SelectOption>()
-        DesktopUiHelpers.makeSearchable(combo, accOpts, initialKey = "PNB")
-        assertEquals("PNB", DesktopUiHelpers.optionKey(combo))
-        DesktopUiHelpers.selectOptionByKey(combo, "HDFC SAVINGS")
-        assertEquals("HDFC SAVINGS", DesktopUiHelpers.optionKey(combo))
-    }
-
-    @Test
-    fun `table sorter orders currency percentages and dates naturally instead of alphabetically`() {
-        assertTrue(DesktopUiHelpers.compareTableCells("₹9,000", "₹10,000") < 0)
-        assertTrue(DesktopUiHelpers.compareTableCells("-₹500", "+₹200") < 0)
-        assertTrue(DesktopUiHelpers.compareTableCells("9.2%", "12.5%") < 0)
-        assertTrue(DesktopUiHelpers.compareTableCells("06/11/2026", "01/12/2026") < 0)
-
-        val model = DesktopUiHelpers.readOnlyModel("Item", "Amount", "Date")
-        model.addRow(arrayOf("Small", "₹9,000", "01/12/2026"))
-        model.addRow(arrayOf("Large", "₹10,000", "06/11/2026"))
-        val table = DesktopUiHelpers.styledTable(model)
-        val sorter = table.rowSorter as javax.swing.table.TableRowSorter<*>
-        sorter.toggleSortOrder(1)
-        assertEquals("₹9,000", table.getValueAt(0, 1))
-        sorter.toggleSortOrder(1)
-        assertEquals("₹10,000", table.getValueAt(0, 1))
-
-        sorter.toggleSortOrder(2)
-        assertEquals("06/11/2026", table.getValueAt(0, 2))
-    }
-
-    @Test
-    fun `replaceTableRows batches updates and preserves active TableRowSorter sort order`() {
-        val model = DesktopUiHelpers.readOnlyModel("Item", "Amount")
-        model.addRow(arrayOf("Small", "₹1,000"))
-        model.addRow(arrayOf("Large", "₹10,000"))
-        val table = DesktopUiHelpers.styledTable(model)
-        val sorter = table.rowSorter as javax.swing.table.TableRowSorter<*>
-        // Sort descending on Amount
-        sorter.toggleSortOrder(1)
-        sorter.toggleSortOrder(1)
-        assertEquals("₹10,000", table.getValueAt(0, 1))
-
-        val nextRows = listOf<Array<Any?>>(
-            arrayOf("Mid", "₹5,000"),
-            arrayOf("Top", "₹25,000"),
-            arrayOf("Low", "₹500")
-        )
-        DesktopUiHelpers.replaceTableRows(table, model, nextRows, autoFit = true)
-
-        assertEquals(3, model.rowCount)
-        assertEquals(1, sorter.sortKeys.size)
-        assertEquals("₹25,000", table.getValueAt(0, 1))
-        assertEquals("₹500", table.getValueAt(2, 1))
+        val snap = DesktopUiMapper.toSnapshot(db, emptyList(), version = 42L, appVersion = "5.0")
+        assertEquals(51250.0, snap.estimatedNetWorth, 0.01)
+        assertEquals(50000.0, snap.totalBankBalance, 0.01)
+        assertEquals(1250.0, snap.totalHoldingsCurrent, 0.01)
+        assertEquals(5000.0, snap.totalSipMonthly, 0.01)
+        assertEquals("Feb 2026", DesktopUiMapper.nextMonthLabel("Jan 2026"))
+        assertEquals(1, snap.reminders.size)
     }
 }

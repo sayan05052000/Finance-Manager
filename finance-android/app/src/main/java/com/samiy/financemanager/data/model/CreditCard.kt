@@ -1,45 +1,60 @@
 package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeInt
+import com.samiy.financemanager.core.SafeString
 import com.samiy.financemanager.util.DateTimeHelper
-import java.io.Serializable
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.io.Serializable as JavaSerializable
 
-class CreditCard() : Serializable {
+@Serializable
+class CreditCard() : JavaSerializable {
     @JvmField
+    @SerialName("id")
     @SerializedName("id")
-    var id: Int = 0
+    var id: SafeInt = 0
 
     @JvmField
+    @SerialName("cardName")
     @SerializedName("cardName")
-    var cardName: String = ""
+    var cardName: SafeString = ""
 
     @JvmField
+    @SerialName("billedAmount")
     @SerializedName("billedAmount")
-    var billedAmount: Double = 0.0
+    var billedAmount: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("unbilledAmount")
     @SerializedName("unbilledAmount")
-    var unbilledAmount: Double = 0.0
+    var unbilledAmount: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("dueDate")
     @SerializedName("dueDate")
-    var dueDate: String = ""
+    var dueDate: SafeString = ""
 
     @JvmField
+    @SerialName("lastPaid")
     @SerializedName("lastPaid")
-    var lastPaid: String = ""
+    var lastPaid: SafeString = ""
 
     @JvmField
+    @SerialName("status")
     @SerializedName("status")
-    var status: String = "Unpaid"
+    var status: SafeString = "Unpaid"
 
     @JvmField
+    @SerialName("syncId")
     @SerializedName("syncId")
-    var syncId: String = ""
+    var syncId: SafeString = ""
 
     @JvmField
+    @SerialName("syncUpdatedAt")
     @SerializedName("syncUpdatedAt")
-    var syncUpdatedAt: String = ""
+    var syncUpdatedAt: SafeString = ""
 
     constructor(
         id: Int,
@@ -62,14 +77,12 @@ class CreditCard() : Serializable {
     val daysRemaining: Int?
         get() = DateTimeHelper.getDaysRemaining(dueDate)
 
-    /** True if billed amount > 0 and due date is within upcoming 14 days (0 <= daysLeft <= 14). */
     val isDueSoon: Boolean
         get() {
             val days = daysRemaining
             return billedAmount > 0 && days != null && days in 0..14
         }
 
-    /** True if billed amount > 0 and due date is in the past (daysLeft < 0). */
     val isOverdue: Boolean
         get() {
             val days = daysRemaining

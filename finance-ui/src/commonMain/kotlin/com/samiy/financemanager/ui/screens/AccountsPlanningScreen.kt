@@ -1,0 +1,350 @@
+package com.samiy.financemanager.ui.screens
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.ui.components.CardTone
+import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.MetricKpiCard
+import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.UiAccount
+import com.samiy.financemanager.ui.model.UiCreditCard
+import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.model.UiGoal
+import com.samiy.financemanager.ui.model.UiInsurance
+import com.samiy.financemanager.ui.model.UiSip
+import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+
+private enum class PlanningSection(val title: String) {
+    ALL("All"),
+    ACCOUNTS("Banks & Loans"),
+    CARDS("Cards"),
+    SIPS("SIPs"),
+    GOALS("Goals"),
+    INSURANCE("Insurance")
+}
+
+@Composable
+fun AccountsPlanningScreen(
+    snapshot: UiDatabaseSnapshot,
+    privacyMasked: Boolean,
+    onOpenAccountTx: (UiAccount) -> Unit,
+    onAddCard: () -> Unit,
+    onEditCard: (UiCreditCard) -> Unit,
+    onMarkCardBilled: (UiCreditCard) -> Unit,
+    onMarkCardPaid: (UiCreditCard) -> Unit,
+    onAddSip: () -> Unit,
+    onEditSip: (UiSip) -> Unit,
+    onDeleteSip: (UiSip) -> Unit,
+    onAdvanceSip: (UiSip) -> Unit,
+    onToggleNextSip: (UiSip) -> Unit,
+    onAddGoal: () -> Unit,
+    onEditGoal: (UiGoal) -> Unit,
+    onDeleteGoal: (UiGoal) -> Unit,
+    onInspectGoal: (UiGoal) -> Unit,
+    onAddPolicy: () -> Unit,
+    onEditPolicy: (UiInsurance, autoMarkPaid: Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = FinMngrThemeTokens.palette
+    var section by remember { mutableStateOf(PlanningSection.ALL) }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item("summary_kpis") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MetricKpiCard("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0), tone = CardTone.EMERALD, valueColor = p.mint, modifier = Modifier.weight(1f))
+                MetricKpiCard("CC Billed / Unbilled", FinMngrFormat.formatCompactInr(snapshot.totalCardBilled, privacyMasked), "Unbilled: ${FinMngrFormat.formatCompactInr(snapshot.totalCardUnbilled, privacyMasked)}", p.amber, CardTone.AMBER, Modifier.weight(1f))
+            }
+        }
+
+        item("section_chips") {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PlanningSection.entries.forEach { s ->
+                    val active = section == s
+                    PillChip(
+                        label = s.title,
+                        textColor = if (active) p.accentCyan else p.textSecondary,
+                        containerColor = if (active) p.greenBg else p.bgPill,
+                        borderColor = if (active) p.accentCyan else p.border,
+                        onClick = { section = s }
+                    )
+                }
+            }
+        }
+
+        if (section == PlanningSection.ALL || section == PlanningSection.ACCOUNTS) {
+            item("banks_hdr") {
+                SectionHeaderRow("Bank Accounts (${snapshot.accounts.size})", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0))
+            }
+            items(snapshot.accounts, key = { "acc_${it.name}" }) { acc ->
+                GlassCard(contentPadding = 12.dp, onClick = { onOpenAccountTx(acc) }) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text(acc.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Tap to inspect account ledger", color = p.textMuted, fontSize = 10.5.sp)
+                        }
+                        TnumText(FinMngrFormat.formatInr(acc.currentBalance, privacyMasked), p.mint, 14.sp)
+                    }
+                }
+            }
+
+            item("loans_hdr") {
+                SectionHeaderRow("Loans & Receivables (${snapshot.loans.size})", "Debt: ${FinMngrFormat.formatInr(snapshot.totalLoanDebt, privacyMasked, 0)}")
+            }
+            items(snapshot.loans, key = { "loan_${it.name}" }) { ln ->
+                val badge = when {
+                    ln.name.equals("CREDIT CARD", true) -> "CC Due: ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
+                    ln.isDebt -> "Debt"
+                    ln.outstanding > 0 -> "Receivable"
+                    else -> "Ledger"
+                }
+                GlassCard(contentPadding = 12.dp) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text(ln.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text(badge, color = if (ln.isDebt) p.rose else p.sky, fontSize = 11.sp)
+                        }
+                        TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), if (ln.isDebt) p.rose else p.mint, 13.5.sp)
+                    }
+                }
+            }
+        }
+
+        if (section == PlanningSection.ALL || section == PlanningSection.CARDS) {
+            item("cards_hdr") {
+                SectionHeaderRow("Credit Cards (${snapshot.creditCards.size})", actionLabel = "+ Add Card", onAction = onAddCard)
+            }
+            items(snapshot.creditCards, key = { "cc_${it.cardName}_${it.id}" }) { card ->
+                GlassCard(tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onEditCard(card) }) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(card.cardName, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Due: ${card.dueDate.ifBlank { "—" }} • Unbilled: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)}",
+                                color = p.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            TnumText(FinMngrFormat.formatInr(card.billedAmount, privacyMasked), if (card.isPaid) p.mint else p.rose, 14.sp)
+                            Text(card.status, color = if (card.isPaid) p.mint else p.amber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillChip("Edit", p.sky, p.blueBg) { onEditCard(card) }
+                        if (card.unbilledAmount > 0) {
+                            PillChip("Bill Generated", p.amber, p.amberBg) { onMarkCardBilled(card) }
+                        }
+                        if (card.billedAmount > 0 || !card.isPaid) {
+                            PillChip("Mark Paid +1m", p.mint, p.greenBg) { onMarkCardPaid(card) }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (section == PlanningSection.ALL || section == PlanningSection.SIPS) {
+            item("sips_hdr") {
+                SectionHeaderRow(
+                    "SIP Tracer (${snapshot.sips.size}) • ${FinMngrFormat.formatInr(snapshot.totalSipMonthly, privacyMasked, 0)}/mo",
+                    actionLabel = "+ Add SIP",
+                    onAction = onAddSip
+                )
+            }
+            items(snapshot.sips, key = { "sip_${it.fundName}" }) { sip ->
+                val curPaid = sip.currentStatus.equals("Paid", true)
+                val nextPaid = sip.nextStatus.equals("Paid", true)
+                GlassCard(tone = CardTone.SKY, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(sip.fundName, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("${sip.role} • ${sip.bankAccount} • ${sip.platform}", color = p.textMuted, fontSize = 11.sp)
+                        }
+                        TnumText(FinMngrFormat.formatInr(sip.currentSip, privacyMasked, 0), p.accentCyan, 14.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillChip(
+                            "${sip.currentMonth.ifBlank { "Current" }}: ${sip.currentStatus}",
+                            if (curPaid) p.mint else p.amber,
+                            if (curPaid) p.greenBg else p.amberBg
+                        ) { onAdvanceSip(sip) }
+                        PillChip(
+                            "${sip.nextMonth.ifBlank { "Next" }}: ${sip.nextStatus}",
+                            if (nextPaid) p.mint else p.textSecondary,
+                            if (nextPaid) p.greenBg else p.bgPill
+                        ) { onToggleNextSip(sip) }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { onEditSip(sip) }) {
+                            Icon(Icons.Rounded.Edit, "Edit SIP", tint = p.sky)
+                        }
+                        IconButton(onClick = { onDeleteSip(sip) }) {
+                            Icon(Icons.Rounded.DeleteOutline, "Delete SIP", tint = p.rose)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (section == PlanningSection.ALL || section == PlanningSection.GOALS) {
+            item("goals_hdr") {
+                SectionHeaderRow("Financial Goals (${snapshot.goals.size})", actionLabel = "+ Add Goal", onAction = onAddGoal)
+            }
+            items(snapshot.goals, key = { "goal_${it.name}" }) { goal ->
+                val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
+                GlassCard(tone = CardTone.VIOLET, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(goal.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text(goal.contributionSummary, color = p.textMuted, fontSize = 11.sp)
+                        }
+                        TnumText("${FinMngrFormat.formatDecimal(pct, 1)}%", if (pct >= 100.0) p.mint else p.violet, 13.5.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { (pct / 100.0).toFloat().coerceIn(0f, 1f) },
+                        color = if (pct >= 100.0) p.mint else p.violet,
+                        trackColor = p.bgPill,
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(100.dp))
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        TnumText(
+                            "${FinMngrFormat.formatInr(goal.resolvedCurrent, privacyMasked, 0)} / ${FinMngrFormat.formatInr(goal.targetAmount, privacyMasked, 0)}",
+                            p.textSecondary,
+                            11.5.sp
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PillChip("Edit", p.sky, p.blueBg) { onEditGoal(goal) }
+                            PillChip("Delete", p.rose, p.redBg) { onDeleteGoal(goal) }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (section == PlanningSection.ALL || section == PlanningSection.INSURANCE) {
+            item("ins_shield") {
+                val pct = if (snapshot.totalAnnualInsurancePremiums > 0) {
+                    (snapshot.insuranceFundedAmount / snapshot.totalAnnualInsurancePremiums) * 100.0
+                } else 0.0
+                GlassCard(tone = CardTone.EMERALD, contentPadding = 14.dp) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Annual Insurance Shield", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        TnumText("${FinMngrFormat.formatDecimal(pct, 1)}% Funded", if (pct >= 100) p.mint else p.amber, 12.sp)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { (pct / 100.0).toFloat().coerceIn(0f, 1f) },
+                        color = if (pct >= 100) p.mint else p.amber,
+                        trackColor = p.bgPill,
+                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(100.dp))
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Goal Corpus: ${FinMngrFormat.formatInr(snapshot.insuranceFundedAmount, privacyMasked, 0)} / Premiums: ${FinMngrFormat.formatInr(snapshot.totalAnnualInsurancePremiums, privacyMasked, 0)}",
+                        color = p.textSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+
+            item("ins_hdr") {
+                SectionHeaderRow("Insurance Policies (${snapshot.insurance.size})", actionLabel = "+ Add Policy", onAction = onAddPolicy)
+            }
+            items(snapshot.insurance, key = { "pol_${it.policyNumber}_${it.subCategory}" }) { pol ->
+                GlassCard(contentPadding = 14.dp, onClick = { onEditPolicy(pol, false) }) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${pol.subCategory.ifBlank { "Policy" }} • #${pol.policyNumber}", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (pol.isMatured) "Stopped / Fully Paid"
+                                else "Due: ${pol.formattedDueDate.ifBlank { "—" }} • Last Paid: ${pol.formattedLastPaid.ifBlank { "N/A" }}",
+                                color = if (pol.isMatured) p.mint else p.textMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        TnumText(FinMngrFormat.formatInr(pol.premiumAmount, privacyMasked, 0), p.sky, 13.5.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillChip("Edit", p.sky, p.blueBg) { onEditPolicy(pol, false) }
+                        if (!pol.isMatured) {
+                            PillChip("Mark Paid +1 Yr", p.mint, p.greenBg) { onEditPolicy(pol, true) }
+                        }
+                    }
+                }
+            }
+        }
+
+        item("acc_footer") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Text("FinMngr v${snapshot.appVersion}", color = p.textMuted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeaderRow(
+    title: String,
+    trailingText: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    val p = FinMngrThemeTokens.palette
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (trailingText != null) {
+            TnumText(trailingText, p.mint, 12.5.sp)
+        }
+        if (actionLabel != null && onAction != null) {
+            PillChip(actionLabel, p.accentCyan, p.greenBg, borderColor = p.accentCyan.copy(alpha = 0.45f), onClick = onAction)
+        }
+    }
+}

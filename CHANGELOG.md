@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.0] - 2026-12-02
+
+### Full Compose Multiplatform Architecture (`:finance-ui`), Reflection-Free Serialization & ART Baseline Profiles (`v5.0` / `versionCode 31`)
+- **Shared Compose Multiplatform UI Module (`:finance-ui` on Kotlin `2.0.21` K2 + Compose `1.7.0`)**:
+  - Replaced both Android XML Views/Fragments/RecyclerView/BottomSheets (`viewBinding = false`) and Windows Swing/FlatLaf UI (`flatlaf` removed) with a single `@Immutable` Compose Multiplatform UI in `finance-ui/src/commonMain`.
+  - Features Deep Obsidian Dark (`#05070B` canvas, `#0B0F17` cards, `#1E273B` borders, `#22D3EE` cyan, `#4CC9A4` mint) + Mist Light Material 3 theme, tabular numeric typography (`tnum`), interactive touch/mouse-scrubbing Compose `Canvas` charts (`CycleBarChartCard`, `DailyTrajectoryChartCard`, `HoldingsGrowthChartCard`), `360dp`-safe top bar without right-edge clipping, bottom navigation (mobile) / collapsible `NavigationRail` sidebar (`>= 720.dp` tablets & Windows Desktop), and Master-Detail Ledger split view (`>= 760.dp`).
+  - Integrated complete shared screens (`OverviewScreen`, `CycleBudgetScreen`, `HoldingsScreen`, `LedgerScreen`, `AccountsPlanningScreen`) and modal workflows (`TransactionFormDialog`, `TransactionDetailsDialog`, `AddMfTransactionDialog`, `MfHistoryDialog`, `SipFormDialog`, `CardFormDialog`, `GoalFormDialog`, `GoalContributionsDialog`, `PolicyFormDialog`, `AccountTransactionsDialog`, `QueueInspectorDialog`, `CommandPaletteDialog`, `ShortcutsHelpDialog`).
+- **Platform Hosts (`finance-android` & `finance-windows`)**:
+  - **Android Host (`MainActivity.kt`, `AndroidUiAdapter.kt`)**: Preserves Google OAuth (`samiyasti@gmail.com`), Biometric Lock, WorkManager background sync, AES-256-GCM local cache, Room SQLite mirror & offline mutation queue, home-screen widget (`BudgetWidgetProvider`), app shortcuts (`ACTION_ADD_TX`, `ACTION_ADD_MF`, `ACTION_OPEN_LEDGER`), CSV SAF export, Undo delete banner, and daily due-date reminder notifications (`InsurancePolicy.isFullyPaidOrMatured()`).
+  - **Windows Host (`Main.kt`, `DesktopUiAdapter.kt`, `package-windows.ps1`, `FinanceManager-Windows.bat`)**: Compose Desktop Skiko/Direct3D window with saved bounds/maximized state, persisted dark/light & privacy toggles, `Ctrl+K` Command Palette, `Ctrl+N` / `Ctrl+F` / `Ctrl+H` / `Ctrl+T` / `F5` / `F1` hotkeys, CSV `JFileChooser` export, Undo delete banner, and OneDrive-safe external build directory support (`-Pproject.buildDir=C:\build\FinanceManagerWindows`).
+- **Zero-Reflection `kotlinx.serialization` (`1.7.3`) & ART Baseline Profile**:
+  - Migrated Android encrypted local cache, Windows encrypted local cache, pending queue serialization, and GAS response decoding across all `finance-android` and `finance-windows` domain models (`SafeDouble`, `SafeInt`, `SafeLong`, `SafeBool`, `SafeNullableBool`, `SafeString`, `CategoryItemSerializer`, `DesktopCategorySerializer`) to compile-time `FinanceCoreJson.LENIENT_JSON` with updated R8 ProGuard keep rules.
+  - Added Android ART Baseline Profile (`finance-android/app/src/main/baseline-prof.txt`) + `androidx.profileinstaller:1.3.1` to pre-AOT hot startup, Compose UI, OkHttp, and serialization paths on install.
+- **Preserved Google Sheets & Apps Script Architecture**:
+  - Zero changes to `google-apps-script/androidscript.gs` data schema, 6th-to-5th IST cycle rules, `batchPushAndPull`, `ifRevision`, or Google Sheets tabs (`0%` data loss).
+- **Verification (`v5.0` / `versionCode 31`)**:
+  - `8` `:finance-core` tests, `2` `:finance-ui` `desktopTest` tests, `7` `:finance-windows` tests, and `28` `:finance-android` tests (`45/45` passing), `lintDebug`, `assembleDebug` (`FinanceManager.apk` `22,894,905` bytes, SHA256 `12C1D0F5B51E31A36A514E15E53D9329880A127105521669A0516065DFCD07B2`), `assembleRelease` (R8 + ART Baseline Profile `4,785,531` bytes, SHA256 `5220AE3D1F1B70E6BE8173EC9D2D783A534FB02468A58E532BFEF068C013A928`), `androidscript.gs` Node `vm.Script` syntax check (`GAS_SYNTAX_OK`), and `package-windows.ps1` (`v5.0`, `Finance Manager.exe` `549,376` bytes, SHA256 `F6F38E508050A2F5E6CE0611944B2AD9BF82EF2F05EF3CB8C30DCBCCC11541B5`) verified passing (`0` `.java` files in `src/`).
+
+---
+
 ## [v4.1] - 2026-12-02
 
 ### 100% Pure-Kotlin Codebase (`0` Java Files) & Warm Apps Script Batch Caching (`v4.1` / `versionCode 30`)

@@ -1,15 +1,37 @@
 package com.samiy.financemanager.desktop
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.CoreAccountLike
 import com.samiy.financemanager.core.CoreGoalLike
 import com.samiy.financemanager.core.CoreHoldingLike
 import com.samiy.financemanager.core.CoreLoanLike
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.FinanceCoreRollup
+import com.samiy.financemanager.core.SafeBool
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeInt
+import com.samiy.financemanager.core.SafeLong
+import com.samiy.financemanager.core.SafeString
 import com.samiy.financemanager.core.SyncProtocol
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.util.Locale
-import kotlin.math.abs
 
 object DesktopDateHelper {
     fun formatDisplayDate(dateStr: String?): String = FinanceCoreMath.formatDisplayDate(dateStr)
@@ -24,27 +46,24 @@ object DesktopDateHelper {
     }
 }
 
+@Serializable
 data class DesktopDatabase(
-    @SerializedName("accounts") val accounts: List<DesktopAccount> = emptyList(),
-    @SerializedName("loans") val loans: List<DesktopLoan> = emptyList(),
-    @SerializedName("holdings") val holdings: List<DesktopHolding> = emptyList(),
-    @SerializedName("transactions") val transactions: List<DesktopTransaction> = emptyList(),
-    @SerializedName("mutualFundTransactions") val mutualFundTransactions: List<DesktopMfTransaction> = emptyList(),
-    @SerializedName("sips") val sips: List<DesktopSip> = emptyList(),
-    @SerializedName("creditCards") val creditCards: List<DesktopCreditCard> = emptyList(),
-    @SerializedName("budget") val budget: List<DesktopBudget> = emptyList(),
-    @SerializedName("goals") val goals: List<DesktopGoal> = emptyList(),
-    @SerializedName("insurance") val insurance: List<DesktopInsurance> = emptyList(),
-    @SerializedName("categories") val categories: List<DesktopCategory> = emptyList()
+    @SerialName("accounts") val accounts: List<DesktopAccount> = emptyList(),
+    @SerialName("loans") val loans: List<DesktopLoan> = emptyList(),
+    @SerialName("holdings") val holdings: List<DesktopHolding> = emptyList(),
+    @SerialName("transactions") val transactions: List<DesktopTransaction> = emptyList(),
+    @SerialName("mutualFundTransactions") val mutualFundTransactions: List<DesktopMfTransaction> = emptyList(),
+    @SerialName("sips") val sips: List<DesktopSip> = emptyList(),
+    @SerialName("creditCards") val creditCards: List<DesktopCreditCard> = emptyList(),
+    @SerialName("budget") val budget: List<DesktopBudget> = emptyList(),
+    @SerialName("goals") val goals: List<DesktopGoal> = emptyList(),
+    @SerialName("insurance") val insurance: List<DesktopInsurance> = emptyList(),
+    @SerialName("categories") val categories: List<DesktopCategory> = emptyList()
 ) {
     fun totalBankBalance(): Double = FinanceCoreRollup.totalBankBalance(accounts)
-
     fun creditCardPaymentBalance(): Double = FinanceCoreRollup.creditCardPaymentBalance(loans)
-
     fun creditCardDueAmount(): Double = FinanceCoreRollup.creditCardDueAmount(loans)
-
     fun totalLoanDebt(): Double = FinanceCoreRollup.totalLoanDebt(loans)
-
     fun totalReceivables(): Double = FinanceCoreRollup.totalReceivables(loans)
     fun totalLedgers(): Double = FinanceCoreRollup.totalLedgers(loans)
     fun totalHoldingsValue(): Double = holdings.sumOf { it.currentValue }
@@ -56,46 +75,48 @@ data class DesktopDatabase(
         goals.firstOrNull { it.name.contains("health and life insurance", ignoreCase = true) }
     fun estimatedNetWorth(): Double =
         FinanceCoreRollup.estimatedNetWorth(totalBankBalance(), totalHoldingsValue(), totalLoanDebt())
-
     fun calculateGoalBalance(g: DesktopGoal): Double =
         FinanceCoreRollup.calculateGoalBalance(g, accounts, holdings)
 }
 
+@Serializable
 data class DesktopAccount(
-    @SerializedName("name") val name: String = "",
-    @SerializedName("currentBalance") val currentBalance: Double = 0.0
+    @SerialName("name") val name: SafeString = "",
+    @SerialName("currentBalance") val currentBalance: SafeDouble = 0.0
 ) : CoreAccountLike {
     override val accountName: String get() = name
     override val accountBalance: Double get() = currentBalance
 }
 
+@Serializable
 data class DesktopLoan(
-    @SerializedName("name") val name: String = "",
-    @SerializedName("outstanding") val outstanding: Double = 0.0,
-    @SerializedName("interestRate") val interestRate: Double = 0.0,
-    @SerializedName("isDebt") val isDebt: Boolean = false
+    @SerialName("name") val name: SafeString = "",
+    @SerialName("outstanding") val outstanding: SafeDouble = 0.0,
+    @SerialName("interestRate") val interestRate: SafeDouble = 0.0,
+    @SerialName("isDebt") val isDebt: SafeBool = false
 ) : CoreLoanLike {
     override val loanName: String get() = name
     override val loanOutstanding: Double get() = outstanding
     override val loanIsDebt: Boolean get() = isDebt
 }
 
+@Serializable
 data class DesktopHolding(
-    @SerializedName("schemeName") val schemeName: String = "",
-    @SerializedName("category") val category: String = "",
-    @SerializedName("subCategory") val subCategory: String = "",
-    @SerializedName("savingsType") val savingsType: String = "",
-    @SerializedName("savingsCategory") val savingsCategory: String = "",
-    @SerializedName("units") val units: Double = 0.0,
-    @SerializedName("avgBuyingNav") val avgBuyingNav: Double = 0.0,
-    @SerializedName("investedValue") val investedValue: Double = 0.0,
-    @SerializedName("nav") val nav: Double = 0.0,
-    @SerializedName("navDate") val navDate: String = "",
-    @SerializedName("currentValue") val currentValue: Double = 0.0,
-    @SerializedName("returns") val returns: Double = 0.0,
-    @SerializedName("absReturn") val absReturn: Double = 0.0,
-    @SerializedName("oneDayChange") val oneDayChange: Double = 0.0,
-    @SerializedName("oneDayChangePercent") val oneDayChangePercent: Double = 0.0
+    @SerialName("schemeName") val schemeName: SafeString = "",
+    @SerialName("category") val category: SafeString = "",
+    @SerialName("subCategory") val subCategory: SafeString = "",
+    @SerialName("savingsType") val savingsType: SafeString = "",
+    @SerialName("savingsCategory") val savingsCategory: SafeString = "",
+    @SerialName("units") val units: SafeDouble = 0.0,
+    @SerialName("avgBuyingNav") val avgBuyingNav: SafeDouble = 0.0,
+    @SerialName("investedValue") val investedValue: SafeDouble = 0.0,
+    @SerialName("nav") val nav: SafeDouble = 0.0,
+    @SerialName("navDate") val navDate: SafeString = "",
+    @SerialName("currentValue") val currentValue: SafeDouble = 0.0,
+    @SerialName("returns") val returns: SafeDouble = 0.0,
+    @SerialName("absReturn") val absReturn: SafeDouble = 0.0,
+    @SerialName("oneDayChange") val oneDayChange: SafeDouble = 0.0,
+    @SerialName("oneDayChangePercent") val oneDayChangePercent: SafeDouble = 0.0
 ) : CoreHoldingLike {
     fun formattedNavDate(): String = DesktopDateHelper.formatDisplayDate(navDate)
     override val holdingSchemeName: String get() = schemeName
@@ -109,55 +130,59 @@ data class DesktopHolding(
     override val holdingNavEpochDay: Long get() = DesktopDateHelper.epochDay(formattedNavDate())
 }
 
+@Serializable
 data class DesktopSip(
-    @SerializedName("fundName") val fundName: String = "",
-    @SerializedName("role") val role: String = "",
-    @SerializedName("currentSip") val currentSip: Double = 0.0,
-    @SerializedName("currentMonth") val currentMonth: String = "",
-    @SerializedName("currentStatus") val currentStatus: String = "Not Paid",
-    @SerializedName("nextSip") val nextSip: Double = 0.0,
-    @SerializedName("nextMonth") val nextMonth: String = "",
-    @SerializedName("nextStatus") val nextStatus: String = "Not Paid",
-    @SerializedName("bankAccount") val bankAccount: String = "",
-    @SerializedName("platform") val platform: String = "",
-    @SerializedName("syncId") val syncId: String = "",
-    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
+    @SerialName("fundName") val fundName: SafeString = "",
+    @SerialName("role") val role: SafeString = "",
+    @SerialName("currentSip") val currentSip: SafeDouble = 0.0,
+    @SerialName("currentMonth") val currentMonth: SafeString = "",
+    @SerialName("currentStatus") val currentStatus: SafeString = "Not Paid",
+    @SerialName("nextSip") val nextSip: SafeDouble = 0.0,
+    @SerialName("nextMonth") val nextMonth: SafeString = "",
+    @SerialName("nextStatus") val nextStatus: SafeString = "Not Paid",
+    @SerialName("bankAccount") val bankAccount: SafeString = "",
+    @SerialName("platform") val platform: SafeString = "",
+    @SerialName("syncId") val syncId: SafeString = "",
+    @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = ""
 )
 
+@Serializable
 data class DesktopCreditCard(
-    @SerializedName("id") val id: Int = 0,
-    @SerializedName("cardName") val cardName: String = "",
-    @SerializedName("billedAmount") val billedAmount: Double = 0.0,
-    @SerializedName("unbilledAmount") val unbilledAmount: Double = 0.0,
-    @SerializedName("dueDate") val dueDate: String = "",
-    @SerializedName("lastPaid") val lastPaid: String = "",
-    @SerializedName("status") val status: String = "Unpaid",
-    @SerializedName("syncId") val syncId: String = "",
-    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
+    @SerialName("id") val id: SafeInt = 0,
+    @SerialName("cardName") val cardName: SafeString = "",
+    @SerialName("billedAmount") val billedAmount: SafeDouble = 0.0,
+    @SerialName("unbilledAmount") val unbilledAmount: SafeDouble = 0.0,
+    @SerialName("dueDate") val dueDate: SafeString = "",
+    @SerialName("lastPaid") val lastPaid: SafeString = "",
+    @SerialName("status") val status: SafeString = "Unpaid",
+    @SerialName("syncId") val syncId: SafeString = "",
+    @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = ""
 ) {
     fun formattedDueDate(): String = DesktopDateHelper.formatDisplayDate(dueDate)
 }
 
+@Serializable
 data class DesktopBudget(
-    @SerializedName("year") val year: Int = 0,
-    @SerializedName("month") val month: String = "",
-    @SerializedName("monthNumber") val monthNumber: Int = 0,
-    @SerializedName("budget") val budget: Double = 0.0,
-    @SerializedName("spend") val spend: Double = 0.0,
-    @SerializedName("remainder") val remainder: Double = 0.0,
-    @SerializedName("canSpendPerDay") val canSpendPerDay: Double = 0.0,
-    @SerializedName("investment") val investment: Double = 0.0
+    @SerialName("year") val year: SafeInt = 0,
+    @SerialName("month") val month: SafeString = "",
+    @SerialName("monthNumber") val monthNumber: SafeInt = 0,
+    @SerialName("budget") val budget: SafeDouble = 0.0,
+    @SerialName("spend") val spend: SafeDouble = 0.0,
+    @SerialName("remainder") val remainder: SafeDouble = 0.0,
+    @SerialName("canSpendPerDay") val canSpendPerDay: SafeDouble = 0.0,
+    @SerialName("investment") val investment: SafeDouble = 0.0
 )
 
+@Serializable
 data class DesktopGoal(
-    @SerializedName("name") val name: String = "",
-    @SerializedName("targetAmount") val targetAmount: Double = 0.0,
-    @SerializedName("currentAmount") val currentAmount: Double = 0.0,
-    @SerializedName("achievedPercent") val achievedPercent: Double = 0.0,
-    @SerializedName("savingAllocationPercent") val savingAllocationPercent: Double = 0.0,
-    @SerializedName("contributionJson") val contributionJson: String = "{}",
-    @SerializedName("syncId") val syncId: String = "",
-    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
+    @SerialName("name") val name: SafeString = "",
+    @SerialName("targetAmount") val targetAmount: SafeDouble = 0.0,
+    @SerialName("currentAmount") val currentAmount: SafeDouble = 0.0,
+    @SerialName("achievedPercent") val achievedPercent: SafeDouble = 0.0,
+    @SerialName("savingAllocationPercent") val savingAllocationPercent: SafeDouble = 0.0,
+    @SerialName("contributionJson") val contributionJson: SafeString = "{}",
+    @SerialName("syncId") val syncId: SafeString = "",
+    @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = ""
 ) : CoreGoalLike {
     override val goalName: String get() = name
     override val goalTargetAmount: Double get() = targetAmount
@@ -169,20 +194,21 @@ data class DesktopGoal(
         FinanceCoreRollup.formatGoalContributionSummary(contributionJson, savingAllocationPercent)
 }
 
+@Serializable
 data class DesktopInsurance(
-    @SerializedName("policyNumber") val policyNumber: String = "",
-    @SerializedName("birthDate") val birthDate: String = "",
-    @SerializedName("subCategory") val subCategory: String = "",
-    @SerializedName("category") val category: String = "",
-    @SerializedName("premiumAmount") val premiumAmount: Double = 0.0,
-    @SerializedName("dueDate") val dueDate: String = "",
-    @SerializedName("lastPaid") val lastPaid: String = "",
-    @SerializedName("lastDate") val lastDate: String = "",
-    @SerializedName("installmentsRemaining") val installmentsRemaining: String = "",
-    @SerializedName("sumAssured") val sumAssured: Double = 0.0,
-    @SerializedName("notes") val notes: String = "",
-    @SerializedName("syncId") val syncId: String = "",
-    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
+    @SerialName("policyNumber") val policyNumber: SafeString = "",
+    @SerialName("birthDate") val birthDate: SafeString = "",
+    @SerialName("subCategory") val subCategory: SafeString = "",
+    @SerialName("category") val category: SafeString = "",
+    @SerialName("premiumAmount") val premiumAmount: SafeDouble = 0.0,
+    @SerialName("dueDate") val dueDate: SafeString = "",
+    @SerialName("lastPaid") val lastPaid: SafeString = "",
+    @SerialName("lastDate") val lastDate: SafeString = "",
+    @SerialName("installmentsRemaining") val installmentsRemaining: SafeString = "",
+    @SerialName("sumAssured") val sumAssured: SafeDouble = 0.0,
+    @SerialName("notes") val notes: SafeString = "",
+    @SerialName("syncId") val syncId: SafeString = "",
+    @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = ""
 ) {
     fun formattedDueDate(): String = DesktopDateHelper.formatDisplayDate(dueDate)
     fun formattedLastPaid(): String = DesktopDateHelper.formatDisplayDate(lastPaid)
@@ -230,69 +256,95 @@ data class DesktopInsurance(
     }
 }
 
+object DesktopCategorySerializer : KSerializer<DesktopCategory> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("DesktopCategory")
+
+    override fun serialize(encoder: Encoder, value: DesktopCategory) {
+        val je = encoder as? JsonEncoder ?: return
+        val obj = buildJsonObject {
+            put("name", value.name)
+            put("subCategories", JsonArray(value.subCategories.map { JsonPrimitive(it) }))
+        }
+        je.encodeJsonElement(obj)
+    }
+
+    override fun deserialize(decoder: Decoder): DesktopCategory {
+        val jd = decoder as? JsonDecoder ?: return DesktopCategory()
+        return when (val el = jd.decodeJsonElement()) {
+            is JsonPrimitive -> DesktopCategory(name = el.contentOrNull.orEmpty())
+            is JsonObject -> DesktopCategory(
+                name = el["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                subCategories = (el["subCategories"] as? JsonArray)
+                    ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?: emptyList()
+            )
+            else -> DesktopCategory()
+        }
+    }
+}
+
+@Serializable(with = DesktopCategorySerializer::class)
 data class DesktopCategory(
-    @SerializedName("name") val name: String = "",
-    @SerializedName("subCategories") val subCategories: List<String> = emptyList()
+    @SerialName("name") val name: SafeString = "",
+    @SerialName("subCategories") val subCategories: List<String> = emptyList()
 )
 
+@Serializable
 data class DesktopMfTransaction(
-    @SerializedName("id") val id: Long = 0,
-    @SerializedName("schemeName") val schemeName: String = "",
-    @SerializedName("schemeId") val schemeId: String = "",
-    @SerializedName("schemeCode") val schemeCode: String = "",
-    @SerializedName("date") val date: String = "",
-    @SerializedName("fundCategory") val fundCategory: String = "",
-    @SerializedName("platform") val platform: String = "",
-    @SerializedName("subCategory") val subCategory: String = "",
-    @SerializedName("folioNumber") val folioNumber: String = "",
-    @SerializedName("amount") val amount: Double = 0.0,
-    @SerializedName("actualInvested") val actualInvested: Double = 0.0,
-    @SerializedName("units") val units: Double = 0.0,
-    @SerializedName("nav") val nav: Double = 0.0,
-    @SerializedName("currentNav") val currentNav: Double = 0.0,
-    @SerializedName("syncId") val syncId: String = "",
-    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = ""
+    @SerialName("id") val id: SafeLong = 0,
+    @SerialName("schemeName") val schemeName: SafeString = "",
+    @SerialName("schemeId") val schemeId: SafeString = "",
+    @SerialName("schemeCode") val schemeCode: SafeString = "",
+    @SerialName("date") val date: SafeString = "",
+    @SerialName("fundCategory") val fundCategory: SafeString = "",
+    @SerialName("platform") val platform: SafeString = "",
+    @SerialName("subCategory") val subCategory: SafeString = "",
+    @SerialName("folioNumber") val folioNumber: SafeString = "",
+    @SerialName("amount") val amount: SafeDouble = 0.0,
+    @SerialName("actualInvested") val actualInvested: SafeDouble = 0.0,
+    @SerialName("units") val units: SafeDouble = 0.0,
+    @SerialName("nav") val nav: SafeDouble = 0.0,
+    @SerialName("currentNav") val currentNav: SafeDouble = 0.0,
+    @SerialName("syncId") val syncId: SafeString = "",
+    @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = ""
 ) {
     fun formattedDate(): String = DesktopDateHelper.formatDisplayDate(date)
     fun isRedeem(): Boolean = units < 0
 }
 
+@Serializable
 data class DesktopTransaction(
-    @SerializedName("id") val id: Long = 0,
-    @SerializedName("date") val date: String = "",
-    @SerializedName("credit") val credit: Double = 0.0,
-    @SerializedName("debit") val debit: Double = 0.0,
-    @SerializedName("net") val net: Double = 0.0,
-    @SerializedName("subCategory") val subCategory: String = "",
-    @SerializedName("type") val type: String = "Expense",
-    @SerializedName("loans") val loans: String = "",
-    @SerializedName("account") val account: String = "",
-    @SerializedName("category") val category: String = "",
-    @SerializedName("year") val year: Int = 0,
-    @SerializedName("month") val month: Int = 0,
-    @SerializedName("debitWithoutSign") val debitWithoutSign: Double = 0.0,
-    @SerializedName("description") val description: String = "",
-    @SerializedName("taggedCreditCard") val taggedCreditCard: String = "",
-    @SerializedName("isEffectingUnbilled") val isEffectingUnbilled: Boolean = true,
-    @SerializedName("ccOffsetTarget") val ccOffsetTarget: String = "",
-    @SerializedName("syncId") val syncId: String = "",
-    @SerializedName("syncUpdatedAt") val syncUpdatedAt: String = "",
-    @SerializedName("syncState") val syncState: String = SyncProtocol.SYNC_STATE_CLEAN
+    @SerialName("id") val id: SafeLong = 0,
+    @SerialName("date") val date: SafeString = "",
+    @SerialName("credit") val credit: SafeDouble = 0.0,
+    @SerialName("debit") val debit: SafeDouble = 0.0,
+    @SerialName("net") val net: SafeDouble = 0.0,
+    @SerialName("subCategory") val subCategory: SafeString = "",
+    @SerialName("type") val type: SafeString = "Expense",
+    @SerialName("loans") val loans: SafeString = "",
+    @SerialName("account") val account: SafeString = "",
+    @SerialName("category") val category: SafeString = "",
+    @SerialName("year") val year: SafeInt = 0,
+    @SerialName("month") val month: SafeInt = 0,
+    @SerialName("debitWithoutSign") val debitWithoutSign: SafeDouble = 0.0,
+    @SerialName("description") val description: SafeString = "",
+    @SerialName("taggedCreditCard") val taggedCreditCard: SafeString = "",
+    @SerialName("isEffectingUnbilled") val isEffectingUnbilled: SafeBool = true,
+    @SerialName("ccOffsetTarget") val ccOffsetTarget: SafeString = "",
+    @SerialName("syncId") val syncId: SafeString = "",
+    @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = "",
+    @SerialName("syncState") val syncState: SafeString = SyncProtocol.SYNC_STATE_CLEAN
 ) {
     fun formattedDate(): String = FinanceCoreMath.correctCycleDate(date, year, month)
-
     fun epochDay(): Long = DesktopDateHelper.epochDay(formattedDate())
-
     fun displaySource(): String = when {
         loans.isNotBlank() && taggedCreditCard.isNotBlank() -> "$loans ($taggedCreditCard)"
         loans.isNotBlank() -> loans
         account.isNotBlank() -> account
         else -> "General"
     }
-
     fun effectiveAmount(): Double =
         FinanceCoreMath.resolveEffectiveTransactionAmount(net, credit, debit, debitWithoutSign)
-
     fun isInCycle(cycleYear: Int, cycleMonth: Int): Boolean =
         FinanceCoreMath.isTransactionInCycle(year, month, formattedDate(), cycleYear, cycleMonth)
 

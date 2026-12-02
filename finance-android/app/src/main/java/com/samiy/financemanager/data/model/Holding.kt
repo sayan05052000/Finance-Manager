@@ -2,90 +2,115 @@ package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.CoreHoldingLike
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeString
 import com.samiy.financemanager.util.DateTimeHelper
-import java.io.Serializable
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.text.DecimalFormat
+import java.io.Serializable as JavaSerializable
 
-class Holding : Serializable, CoreHoldingLike {
+@Serializable
+class Holding : JavaSerializable, CoreHoldingLike {
     @JvmField
+    @SerialName("schemeName")
     @SerializedName("schemeName")
-    var schemeName: String = ""
+    var schemeName: SafeString = ""
 
     @JvmField
+    @SerialName("schemeCode")
     @SerializedName("schemeCode")
-    var schemeCode: String = ""
+    var schemeCode: SafeString = ""
 
     @JvmField
+    @SerialName("schemeId")
     @SerializedName("schemeId")
-    var schemeId: String = ""
+    var schemeId: SafeString = ""
 
     @JvmField
+    @SerialName("category")
     @SerializedName("category")
-    var category: String = ""
+    var category: SafeString = ""
 
     @JvmField
+    @SerialName("subCategory")
     @SerializedName("subCategory")
-    var subCategory: String = ""
+    var subCategory: SafeString = ""
 
     @JvmField
+    @SerialName("savingsType")
     @SerializedName("savingsType")
-    var savingsType: String = ""
+    var savingsType: SafeString = ""
 
     @JvmField
+    @SerialName("savingsCategory")
     @SerializedName("savingsCategory")
-    var savingsCategory: String = ""
+    var savingsCategory: SafeString = ""
 
     @JvmField
+    @SerialName("source")
     @SerializedName("source")
-    var source: String = ""
+    var source: SafeString = ""
 
     @JvmField
+    @SerialName("units")
     @SerializedName("units")
-    var units: Double = 0.0
+    var units: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("avgBuyingNav")
     @SerializedName("avgBuyingNav")
-    var avgBuyingNav: Double = 0.0
+    var avgBuyingNav: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("investedValue")
     @SerializedName("investedValue")
-    var investedValue: Double = 0.0
+    var investedValue: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("nav")
     @SerializedName("nav")
-    var nav: Double = 0.0
+    var nav: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("navDate")
     @SerializedName("navDate")
-    var navDate: String = ""
+    var navDate: SafeString = ""
 
     @JvmField
+    @SerialName("currentValue")
     @SerializedName("currentValue")
-    var currentValue: Double = 0.0
+    var currentValue: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("returns")
     @SerializedName("returns")
-    var returns: Double = 0.0
+    var returns: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("absReturn")
     @SerializedName("absReturn")
-    var absReturn: Double = 0.0
+    var absReturn: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("afterTaxReturn")
     @SerializedName("afterTaxReturn")
-    var afterTaxReturn: Double = 0.0
+    var afterTaxReturn: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("previousValue")
     @SerializedName("previousValue")
-    var previousValue: Double = 0.0
+    var previousValue: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("oneDayChange")
     @SerializedName("oneDayChange")
-    var oneDayChange: Double = 0.0
+    var oneDayChange: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("oneDayChangePercent")
     @SerializedName("oneDayChangePercent")
-    var oneDayChangePercent: Double = 0.0
+    var oneDayChangePercent: SafeDouble = 0.0
 
     val formattedNavDate: String
         get() {

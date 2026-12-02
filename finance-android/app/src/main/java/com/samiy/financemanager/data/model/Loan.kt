@@ -2,24 +2,34 @@ package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.CoreLoanLike
-import java.io.Serializable
+import com.samiy.financemanager.core.SafeBool
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeString
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.io.Serializable as JavaSerializable
 
-class Loan : Serializable, CoreLoanLike {
+@Serializable
+class Loan : JavaSerializable, CoreLoanLike {
     @JvmField
+    @SerialName("name")
     @SerializedName("name")
-    var name: String = ""
+    var name: SafeString = ""
 
     @JvmField
+    @SerialName("outstanding")
     @SerializedName("outstanding")
-    var outstanding: Double = 0.0
+    var outstanding: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("interestRate")
     @SerializedName("interestRate")
-    var interestRate: Double = 0.0
+    var interestRate: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("isDebt")
     @SerializedName("isDebt")
-    var isDebt: Boolean = true
+    var isDebt: SafeBool = true
 
     override val loanName: String
         get() = name.orEmpty()

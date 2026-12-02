@@ -1,106 +1,134 @@
 package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
+import com.samiy.financemanager.core.SafeBool
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeInt
+import com.samiy.financemanager.core.SafeLong
+import com.samiy.financemanager.core.SafeNullableBool
+import com.samiy.financemanager.core.SafeString
 import com.samiy.financemanager.util.DateTimeHelper
-import java.io.Serializable
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.util.Locale
+import java.io.Serializable as JavaSerializable
 
-class Transaction : Serializable {
+@Serializable
+class Transaction : JavaSerializable {
     @JvmField
+    @SerialName("id")
     @SerializedName("id")
-    var id: Long = 0L
+    var id: SafeLong = 0L
 
     @JvmField
+    @SerialName("date")
     @SerializedName("date")
-    var date: String = ""
+    var date: SafeString = ""
 
     @JvmField
+    @SerialName("credit")
     @SerializedName("credit")
-    var credit: Double = 0.0
+    var credit: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("debit")
     @SerializedName("debit")
-    var debit: Double = 0.0
+    var debit: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("net")
     @SerializedName("net")
-    var net: Double = 0.0
+    var net: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("remainder")
     @SerializedName("remainder")
-    var remainder: Double = 0.0
+    var remainder: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("subCategory")
     @SerializedName("subCategory")
-    var subCategory: String = ""
+    var subCategory: SafeString = ""
 
     @JvmField
+    @SerialName("type")
     @SerializedName("type")
-    var type: String = "Expense"
+    var type: SafeString = "Expense"
 
     @JvmField
+    @SerialName("loans")
     @SerializedName("loans")
-    var loans: String = ""
+    var loans: SafeString = ""
 
     @JvmField
+    @SerialName("account")
     @SerializedName("account")
-    var account: String = ""
+    var account: SafeString = ""
 
     @JvmField
+    @SerialName("category")
     @SerializedName("category")
-    var category: String = ""
+    var category: SafeString = ""
 
     @JvmField
+    @SerialName("year")
     @SerializedName("year")
-    var year: Int = 0
+    var year: SafeInt = 0
 
     @JvmField
+    @SerialName("month")
     @SerializedName("month")
-    var month: Int = 0
+    var month: SafeInt = 0
 
     @JvmField
+    @SerialName("debitWithoutSign")
     @SerializedName("debitWithoutSign")
-    var debitWithoutSign: Double = 0.0
+    var debitWithoutSign: SafeDouble = 0.0
 
-    /**
-     * Column 14 in Transactions tab indicates if the transaction has been processed by the sheet
-     * (e.g. 'Done' or empty).
-     */
     @JvmField
+    @SerialName("scannedForBudgetAnalysis")
     @SerializedName("scannedForBudgetAnalysis")
-    var scannedForBudgetAnalysis: String = ""
+    var scannedForBudgetAnalysis: SafeString = ""
 
     @JvmField
+    @SerialName("isProcessed")
     @SerializedName("isProcessed")
-    var isProcessed: Boolean = false
+    var isProcessed: SafeBool = false
 
     @JvmField
+    @SerialName("description")
     @SerializedName("description")
-    var description: String = ""
+    var description: SafeString = ""
 
     @JvmField
+    @SerialName("taggedCreditCard")
     @SerializedName("taggedCreditCard")
-    var taggedCreditCard: String = ""
+    var taggedCreditCard: SafeString = ""
 
     @JvmField
+    @SerialName("isEffectingUnbilled")
     @SerializedName("isEffectingUnbilled")
-    var isEffectingUnbilled: Boolean? = true
+    var isEffectingUnbilled: SafeNullableBool = true
 
     @JvmField
+    @SerialName("ccOffsetTarget")
     @SerializedName("ccOffsetTarget")
-    var ccOffsetTarget: String = "unbilled" // "unbilled" or "billed"
+    var ccOffsetTarget: SafeString = "unbilled"
 
     @JvmField
+    @SerialName("syncId")
     @SerializedName("syncId")
-    var syncId: String = ""
+    var syncId: SafeString = ""
 
     @JvmField
+    @SerialName("syncUpdatedAt")
     @SerializedName("syncUpdatedAt")
-    var syncUpdatedAt: String = ""
+    var syncUpdatedAt: SafeString = ""
 
     @JvmField
+    @SerialName("syncState")
     @SerializedName("syncState")
-    var syncState: String = "CLEAN"
+    var syncState: SafeString = "CLEAN"
 
     @get:JvmName("isOffsetUnbilled")
     val isOffsetUnbilled: Boolean
@@ -122,27 +150,14 @@ class Transaction : Serializable {
             return "General"
         }
 
-    /**
-     * A transaction is an expense ONLY if explicitly marked as "Expense".
-     * A value in debit does not make it an expense (e.g. "Do not Consider", "Transfer", "Income").
-     */
     @get:JvmName("isExpense")
     val isExpense: Boolean
         get() = "Expense".equals(type.orEmpty().trim(), ignoreCase = true)
 
-    /**
-     * If an expense has a positive debit, it means it is balancing out (refund, cashback, reversal).
-     */
     @get:JvmName("isBalancingOut")
     val isBalancingOut: Boolean
         get() = isExpense && debit > 0
 
-    /**
-     * Net budget spend contribution:
-     * - Returns 0 for non-expenses (e.g. transfers, "Do not Consider").
-     * - Returns positive amount for normal expenses (debit < 0 -> -debit).
-     * - Returns negative amount for balancing out expenses (debit > 0 -> -debit).
-     */
     val expenseContribution: Double
         get() {
             if (!isExpense) return 0.0

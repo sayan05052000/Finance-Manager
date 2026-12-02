@@ -16,7 +16,6 @@ import com.samiy.financemanager.MainActivity
 import com.samiy.financemanager.R
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.data.model.FinanceDatabase
-import com.samiy.financemanager.ui.dialog.EditPolicyBottomSheet
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -57,7 +56,7 @@ object ReminderNotificationManager {
         val notificationManager = NotificationManagerCompat.from(context)
 
         db.insurance?.forEach { p ->
-            if (p != null && p.isLicOrTataAia && !EditPolicyBottomSheet.isPolicyFullyPaidOrMatured(p)) {
+            if (p != null && p.isLicOrTataAia && !p.isFullyPaidOrMatured()) {
                 val days = p.daysRemaining
                 if (days != null && days in 0..14) {
                     val itemKey = "policy_${p.policyNumber?.trim() ?: "unknown"}"

@@ -1,85 +1,112 @@
 package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
-import java.io.Serializable
+import com.samiy.financemanager.core.SafeBool
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeInt
+import com.samiy.financemanager.core.SafeString
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.io.Serializable as JavaSerializable
 
-class CurrentCycle : Serializable {
+@Serializable
+class CurrentCycle : JavaSerializable {
     @JvmField
+    @SerialName("cycleName")
     @SerializedName("cycleName")
-    var cycleName: String = "November 2026 ★ (Active)"
+    var cycleName: SafeString = "November 2026 ★ (Active)"
 
     @JvmField
+    @SerialName("cycleMonth")
     @SerializedName("cycleMonth")
-    var cycleMonth: String = "November 2026"
+    var cycleMonth: SafeString = "November 2026"
 
     @JvmField
+    @SerialName("cycleYear")
     @SerializedName("cycleYear")
-    var cycleYear: Int = 2026
+    var cycleYear: SafeInt = 2026
 
     @JvmField
+    @SerialName("cycleMonthNumber")
     @SerializedName("cycleMonthNumber")
-    var cycleMonthNumber: Int = 11
+    var cycleMonthNumber: SafeInt = 11
 
     @JvmField
+    @SerialName("cycleStart")
     @SerializedName("cycleStart")
-    var cycleStart: String = "06/11/2026"
+    var cycleStart: SafeString = "06/11/2026"
 
     @JvmField
+    @SerialName("cycleEnd")
     @SerializedName("cycleEnd")
-    var cycleEnd: String = "05/12/2026"
+    var cycleEnd: SafeString = "05/12/2026"
 
     @JvmField
+    @SerialName("daysLeft")
     @SerializedName("daysLeft")
-    var daysLeft: Int = 30
+    var daysLeft: SafeInt = 30
 
     @JvmField
+    @SerialName("budget")
     @SerializedName("budget")
-    var budget: Double = 54550.0
+    var budget: SafeDouble = 54550.0
 
     @JvmField
+    @SerialName("totalSpend")
     @SerializedName("totalSpend")
-    var totalSpend: Double = 24340.28
+    var totalSpend: SafeDouble = 24340.28
 
     @JvmField
+    @SerialName("remainder")
     @SerializedName("remainder")
-    var remainder: Double = 30209.72
+    var remainder: SafeDouble = 30209.72
 
     @JvmField
+    @SerialName("canSpendPerDay")
     @SerializedName("canSpendPerDay")
-    var canSpendPerDay: Double = 1006.99
+    var canSpendPerDay: SafeDouble = 1006.99
 
     @JvmField
+    @SerialName("interestThisCycle")
     @SerializedName("interestThisCycle")
-    var interestThisCycle: Double = 26.37
+    var interestThisCycle: SafeDouble = 26.37
 
     @JvmField
+    @SerialName("cashbackRefunds")
     @SerializedName("cashbackRefunds")
-    var cashbackRefunds: Double = 0.0
+    var cashbackRefunds: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("totalReceivables")
     @SerializedName("totalReceivables")
-    var totalReceivables: Double = 1230294.23
+    var totalReceivables: SafeDouble = 1230294.23
 
     @JvmField
+    @SerialName("subCategories")
     @SerializedName("subCategories")
     var subCategories: MutableList<SubCategorySpend> = ArrayList()
 
     @JvmField
+    @SerialName("receivables")
     @SerializedName("receivables")
     var receivables: MutableList<ReceivableItem> = ArrayList()
 
-    class SubCategorySpend() : Serializable {
+    @Serializable
+    class SubCategorySpend() : JavaSerializable {
         @JvmField
+        @SerialName("name")
         @SerializedName("name")
-        var name: String = ""
+        var name: SafeString = ""
 
         @JvmField
+        @SerialName("amount")
         @SerializedName("amount")
-        var amount: Double = 0.0
+        var amount: SafeDouble = 0.0
 
         @JvmField
+        @SerialName("percentage")
         @SerializedName("percentage")
-        var percentage: Double = 0.0
+        var percentage: SafeDouble = 0.0
 
         constructor(name: String?, amount: Double, percentage: Double) : this() {
             this.name = name ?: ""
@@ -88,25 +115,31 @@ class CurrentCycle : Serializable {
         }
     }
 
-    class ReceivableItem : Serializable {
+    @Serializable
+    class ReceivableItem : JavaSerializable {
         @JvmField
+        @SerialName("source")
         @SerializedName("source")
-        var source: String = ""
+        var source: SafeString = ""
 
         @JvmField
+        @SerialName("amount")
         @SerializedName("amount")
-        var amount: Double = 0.0
+        var amount: SafeDouble = 0.0
 
         @JvmField
+        @SerialName("isAdvance")
         @SerializedName("isAdvance")
-        var isAdvance: Boolean = false
+        var isAdvance: SafeBool = false
 
         @JvmField
+        @SerialName("tag")
         @SerializedName("tag")
-        var tag: String = ""
+        var tag: SafeString = ""
 
         @JvmField
+        @SerialName("note")
         @SerializedName("note")
-        var note: String = ""
+        var note: SafeString = ""
     }
 }

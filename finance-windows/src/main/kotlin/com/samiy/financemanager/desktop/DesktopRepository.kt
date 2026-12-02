@@ -6,10 +6,14 @@ import com.google.gson.JsonDeserializer
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
+import com.samiy.financemanager.core.FinanceCoreJson
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.PendingSyncState
+import com.samiy.financemanager.core.SafeLong
+import com.samiy.financemanager.core.SafeString
 import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.core.SyncTombstone
+import kotlinx.serialization.Serializable
 import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -23,10 +27,11 @@ import java.util.concurrent.TimeUnit
 
 class OfflineQueuedException(message: String) : RuntimeException(message)
 
+@Serializable
 data class DesktopPendingMutation(
-    val id: String = UUID.randomUUID().toString(),
-    val createdAt: Long = System.currentTimeMillis(),
-    val payloadJson: String
+    val id: SafeString = UUID.randomUUID().toString(),
+    val createdAt: SafeLong = System.currentTimeMillis(),
+    val payloadJson: SafeString
 )
 
 class DesktopRepository(
@@ -83,7 +88,7 @@ class DesktopRepository(
         return try {
             val json = DesktopSecurity.readEncryptedCache()
             if (!json.isNullOrBlank()) {
-                gson.fromJson(json, DesktopDatabase::class.java) ?: DesktopDatabase()
+                FinanceCoreJson.decodeOrNull<DesktopDatabase>(json) ?: DesktopDatabase()
             } else {
                 DesktopDatabase()
             }
@@ -93,18 +98,14 @@ class DesktopRepository(
     }
 
     fun saveCache(db: DesktopDatabase) {
-        DesktopSecurity.writeEncryptedCache(gson.toJson(db))
+        DesktopSecurity.writeEncryptedCache(FinanceCoreJson.encode(db))
     }
 
-    internal fun serializeQueue(items: List<DesktopPendingMutation>): String = gson.toJson(items)
+    internal fun serializeQueue(items: List<DesktopPendingMutation>): String = FinanceCoreJson.encode(items)
 
     internal fun parseQueue(raw: String?): MutableList<DesktopPendingMutation> {
         if (raw.isNullOrBlank()) return mutableListOf()
-        return try {
-            gson.fromJson<List<DesktopPendingMutation>>(raw, legacyQueueType)?.toMutableList() ?: mutableListOf()
-        } catch (_: Exception) {
-            mutableListOf()
-        }
+        return FinanceCoreJson.decodeOrNull<List<DesktopPendingMutation>>(raw)?.toMutableList() ?: mutableListOf()
     }
 
     internal fun loadPendingState(): PendingSyncState {
@@ -604,12 +605,17 @@ class DesktopRepository(
             return try {
                 val respBody = executePostRaw(batchPayload)
                 savePendingState(PendingSyncState())
-                val root = JsonParser.parseString(respBody).asJsonObject
-                root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
-                val dataObj = root.getAsJsonObject("data") ?: return fetchGetSync(force = true, cached = cached)
-                var fresh = gson.fromJson(dataObj, DesktopDatabase::class.java)
+                val rootEl = kotlinx.serialization.json.Json.parseToJsonElement(respBody)
+                val root = (rootEl as? kotlinx.serialization.json.JsonObject) ?: return fetchGetSync(force = true, cached = cached)
+                (root["revision"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it != "null" }?.let {
+                    DesktopSecurity.writeDbRevision(it)
+                }
+                val dataEl = root["data"] as? kotlinx.serialization.json.JsonObject
+                    ?: return fetchGetSync(force = true, cached = cached)
+                var fresh = FinanceCoreJson.LENIENT_JSON.decodeFromJsonElement(DesktopDatabase.serializer(), dataEl)
+                val metaObj = root["meta"] as? kotlinx.serialization.json.JsonObject
                 val isPartial = batchSinceYear > 1900 &&
-                    root.getAsJsonObject("meta")?.get("partialTransactions")?.asBoolean == true
+                    (metaObj?.get("partialTransactions") as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
                 if (isPartial && cached.transactions.isNotEmpty()) {
                     val mergedTx = SyncProtocol.mergeSinceYearTransactions(cached.transactions, fresh.transactions, batchSinceYear) { tx ->
                         if (tx.year > 0) tx.year else (FinanceCoreMath.parseFlexibleDate(tx.formattedDate())?.year ?: 0)
@@ -701,19 +707,29 @@ class DesktopRepository(
             .build()
         client.newCall(req).execute().use { resp ->
             val body = resp.body?.string() ?: throw IllegalStateException("Empty response")
-            val root = JsonParser.parseString(body).asJsonObject
-            val status = root.get("status")?.asString ?: ""
+            val rootEl = FinanceCoreJson.LENIENT_JSON.parseToJsonElement(body)
+            val root = rootEl as? kotlinx.serialization.json.JsonObject ?: throw IllegalStateException("Invalid response")
+            val status = (root["status"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it != "null" } ?: ""
             if (status.equals("not_modified", true) && cached.accounts.isNotEmpty()) {
-                root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
+                (root["revision"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it != "null" }?.let {
+                    DesktopSecurity.writeDbRevision(it)
+                }
                 return cached
             }
             if (status.equals("error", true)) {
-                throw IllegalStateException(root.get("message")?.asString ?: "Sync error")
+                val errMsg = (root["message"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it != "null" }
+                    ?: "Sync error"
+                throw IllegalStateException(errMsg)
             }
-            root.get("revision")?.asString?.let { DesktopSecurity.writeDbRevision(it) }
-            val dataObj = root.getAsJsonObject("data") ?: throw IllegalStateException("Missing data")
-            var fresh = gson.fromJson(dataObj, DesktopDatabase::class.java)
-            val isPartial = sinceYear > 1900 && root.getAsJsonObject("meta")?.get("partialTransactions")?.asBoolean == true
+            (root["revision"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it != "null" }?.let {
+                DesktopSecurity.writeDbRevision(it)
+            }
+            val dataEl = root["data"] as? kotlinx.serialization.json.JsonObject
+                ?: throw IllegalStateException("Missing data")
+            var fresh = FinanceCoreJson.LENIENT_JSON.decodeFromJsonElement(DesktopDatabase.serializer(), dataEl)
+            val metaObj = root["meta"] as? kotlinx.serialization.json.JsonObject
+            val isPartial = sinceYear > 1900 &&
+                (metaObj?.get("partialTransactions") as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
             if (isPartial && cached.transactions.isNotEmpty()) {
                 val mergedTx = SyncProtocol.mergeSinceYearTransactions(cached.transactions, fresh.transactions, sinceYear) { tx ->
                     if (tx.year > 0) tx.year else (FinanceCoreMath.parseFlexibleDate(tx.formattedDate())?.year ?: 0)

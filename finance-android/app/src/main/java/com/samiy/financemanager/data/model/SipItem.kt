@@ -1,56 +1,73 @@
 package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
-import java.io.Serializable
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeString
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.io.Serializable as JavaSerializable
 
-class SipItem : Serializable {
+@Serializable
+class SipItem : JavaSerializable {
     @JvmField
+    @SerialName("fundName")
     @SerializedName("fundName")
-    var fundName: String = ""
+    var fundName: SafeString = ""
 
     @JvmField
+    @SerialName("role")
     @SerializedName("role")
-    var role: String = ""
+    var role: SafeString = ""
 
     @JvmField
+    @SerialName("currentSip")
     @SerializedName("currentSip")
-    var currentSip: Double = 0.0
+    var currentSip: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("currentMonth")
     @SerializedName("currentMonth")
-    var currentMonth: String = ""
+    var currentMonth: SafeString = ""
 
     @JvmField
+    @SerialName("currentStatus")
     @SerializedName("currentStatus")
-    var currentStatus: String = "Not Paid"
+    var currentStatus: SafeString = "Not Paid"
 
     @JvmField
+    @SerialName("nextSip")
     @SerializedName("nextSip")
-    var nextSip: Double = 0.0
+    var nextSip: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("nextMonth")
     @SerializedName("nextMonth")
-    var nextMonth: String = ""
+    var nextMonth: SafeString = ""
 
     @JvmField
+    @SerialName("nextStatus")
     @SerializedName("nextStatus")
-    var nextStatus: String = "Not Paid"
+    var nextStatus: SafeString = "Not Paid"
 
     @JvmField
+    @SerialName("bankAccount")
     @SerializedName("bankAccount")
-    var bankAccount: String = ""
+    var bankAccount: SafeString = ""
 
     @JvmField
+    @SerialName("platform")
     @SerializedName("platform")
-    var platform: String = ""
+    var platform: SafeString = ""
 
     @JvmField
+    @SerialName("syncId")
     @SerializedName("syncId")
-    var syncId: String = ""
+    var syncId: SafeString = ""
 
     @JvmField
+    @SerialName("syncUpdatedAt")
     @SerializedName("syncUpdatedAt")
-    var syncUpdatedAt: String = ""
+    var syncUpdatedAt: SafeString = ""
 
     fun copy(): SipItem = SipItem().also {
         it.fundName = fundName

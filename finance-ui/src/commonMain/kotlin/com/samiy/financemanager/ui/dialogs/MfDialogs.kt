@@ -1,0 +1,293 @@
+package com.samiy.financemanager.ui.dialogs
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.PickerOption
+import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.components.SearchablePickerField
+import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.MfTxDraft
+import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.model.UiMfTransaction
+import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import kotlin.math.abs
+
+@Composable
+fun AddMfTransactionDialog(
+    snapshot: UiDatabaseSnapshot,
+    preselectedScheme: String? = null,
+    onSubmit: (MfTxDraft) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    var isRedeem by remember { mutableStateOf(false) }
+    var scheme by remember { mutableStateOf(preselectedScheme ?: snapshot.holdings.firstOrNull()?.schemeName.orEmpty()) }
+    val matchingHolding = snapshot.holdings.firstOrNull { it.schemeName.equals(scheme, true) }
+    val existingFolios = remember(snapshot.mutualFundTransactions, scheme) {
+        snapshot.mutualFundTransactions
+            .filter { it.schemeName.equals(scheme, true) && it.folioNumber.isNotBlank() }
+            .map { it.folioNumber }
+            .distinct()
+    }
+
+    var dateText by remember { mutableStateOf(FinanceCoreMath.todayIstString()) }
+    var navText by remember { mutableStateOf(matchingHolding?.nav?.takeIf { it > 0 }?.toString() ?: "") }
+    var amountText by remember { mutableStateOf("") }
+    var unitsText by remember { mutableStateOf("") }
+    var folio by remember { mutableStateOf(existingFolios.firstOrNull() ?: "") }
+    var platform by remember { mutableStateOf("Groww") }
+    var subCat by remember { mutableStateOf(matchingHolding?.savingsType?.ifBlank { "Mutual Fund" } ?: "Mutual Fund") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    val schemeOpts = remember(snapshot.holdings) {
+        snapshot.holdings.map { PickerOption(it.schemeName, "${it.schemeName} (${FinMngrFormat.formatDecimal(it.units, 2)}u)") }.distinctBy { it.key }
+    }
+    val subCatOpts = remember {
+        listOf("Mutual Fund", "Emergency Mutual Fund", "Family Mutual Fund", "Credit Mutual Fund", "Kuvera Surplus(Family)")
+            .map { PickerOption(it, it) }
+    }
+    val platformOpts = remember {
+        listOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other").map { PickerOption(it, it) }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text("Log Mutual Fund Trade", color = p.mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Units & Amount auto-compute from NAV", color = p.textMuted, fontSize = 11.sp)
+                Spacer(Modifier.height(10.dp))
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillChip("Buy / SIP", if (!isRedeem) p.mint else p.textSecondary, if (!isRedeem) p.greenBg else p.bgPill) { isRedeem = false }
+                        PillChip("Redeem", if (isRedeem) p.rose else p.textSecondary, if (isRedeem) p.redBg else p.bgPill) { isRedeem = true }
+                    }
+
+                    SearchablePickerField("Scheme Name", scheme, schemeOpts, allowCustom = true, onSelected = { picked ->
+                        scheme = picked
+                        snapshot.holdings.firstOrNull { it.schemeName.equals(picked, true) }?.let { h ->
+                            if (h.nav > 0) navText = h.nav.toString()
+                            if (h.savingsType.isNotBlank()) subCat = h.savingsType
+                        }
+                    })
+
+                    ObsidianTextField("Date (dd/MM/yyyy)", dateText, { dateText = it })
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ObsidianTextField("NAV (₹)", navText, { n ->
+                            navText = n
+                            val navV = n.toDoubleOrNull() ?: 0.0
+                            val amtV = amountText.toDoubleOrNull() ?: 0.0
+                            if (navV > 0 && amtV > 0) {
+                                unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
+                            }
+                        }, modifier = Modifier.weight(1f))
+                        ObsidianTextField("Amount (₹)", amountText, { a ->
+                            amountText = a
+                            val navV = navText.toDoubleOrNull() ?: 0.0
+                            val amtV = a.toDoubleOrNull() ?: 0.0
+                            if (navV > 0 && amtV > 0) {
+                                unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
+                            }
+                        }, modifier = Modifier.weight(1f))
+                    }
+
+                    ObsidianTextField("Units", unitsText, { u ->
+                        unitsText = u
+                        val navV = navText.toDoubleOrNull() ?: 0.0
+                        val uV = u.toDoubleOrNull() ?: 0.0
+                        if (navV > 0 && uV > 0) {
+                            amountText = FinMngrFormat.formatDecimal(uV * navV, 2)
+                        }
+                    })
+
+                    ObsidianTextField("Folio Number", folio, { folio = it }, placeholder = existingFolios.firstOrNull() ?: "Optional")
+                    SearchablePickerField("Savings Bucket", subCat, subCatOpts, allowCustom = true, onSelected = { subCat = it })
+                    SearchablePickerField("Platform", platform, platformOpts, allowCustom = true, onSelected = { platform = it })
+
+                    if (!errorMsg.isNullOrBlank()) {
+                        Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (scheme.isBlank()) {
+                                errorMsg = "Scheme name is required"
+                                return@Button
+                            }
+                            val rawUnits = abs(unitsText.toDoubleOrNull() ?: 0.0)
+                            val navVal = navText.toDoubleOrNull() ?: 0.0
+                            val amtVal = amountText.toDoubleOrNull() ?: (rawUnits * navVal)
+                            if (rawUnits <= 0.0) {
+                                errorMsg = "Units must be greater than zero"
+                                return@Button
+                            }
+                            if (isRedeem && matchingHolding != null && rawUnits > matchingHolding.units + 0.0001) {
+                                errorMsg = "Insufficient units (holding has ${FinMngrFormat.formatDecimal(matchingHolding.units, 3)}u)"
+                                return@Button
+                            }
+                            val signedUnits = if (isRedeem) -rawUnits else rawUnits
+                            onSubmit(
+                                MfTxDraft(
+                                    schemeName = scheme.trim(),
+                                    schemeCode = matchingHolding?.schemeCode.orEmpty(),
+                                    schemeId = matchingHolding?.schemeId.orEmpty(),
+                                    date = dateText.trim(),
+                                    fundCategory = matchingHolding?.category?.ifBlank { "Equity" } ?: "Equity",
+                                    fundSubCategory = matchingHolding?.subCategory?.ifBlank { "Small Cap" } ?: "Small Cap",
+                                    platform = platform,
+                                    subCategory = subCat,
+                                    folioNumber = folio.trim(),
+                                    amount = if (isRedeem) 0.0 else amtVal,
+                                    actualInvested = if (isRedeem) 0.0 else amtVal,
+                                    units = signedUnits,
+                                    nav = navVal
+                                )
+                            )
+                            onDismiss()
+                        },
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.mint)
+                    ) {
+                        Text(if (isRedeem) "Redeem Units" else "Save Buy/SIP", color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MfHistoryDialog(
+    snapshot: UiDatabaseSnapshot,
+    schemeFilter: String?,
+    privacyMasked: Boolean,
+    onAddTrade: (String?) -> Unit,
+    onDeleteTrade: (UiMfTransaction) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    var filterType by remember { mutableStateOf("All") }
+    val items = remember(snapshot.mutualFundTransactions, schemeFilter, filterType) {
+        snapshot.mutualFundTransactions.filter { tx ->
+            val sOk = schemeFilter.isNullOrBlank() || tx.schemeName.equals(schemeFilter, true)
+            val tOk = when (filterType) {
+                "Buy" -> !tx.isRedeem
+                "Redeem" -> tx.isRedeem
+                else -> true
+            }
+            sOk && tOk
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(schemeFilter ?: "All Mutual Fund Trades", color = p.sky, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                        Text("${items.size} trades", color = p.textMuted, fontSize = 11.sp)
+                    }
+                    PillChip("+ Add", p.mint, p.greenBg) {
+                        onDismiss()
+                        onAddTrade(schemeFilter)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("All", "Buy", "Redeem").forEach { f ->
+                        val active = filterType == f
+                        PillChip(f, if (active) p.accentCyan else p.textSecondary, if (active) p.greenBg else p.bgPill) { filterType = f }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(items, key = { "${it.id}_${it.syncId}_${it.date}_${it.units}" }) { tx ->
+                        GlassCard(contentPadding = 10.dp) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(tx.schemeName, color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "${tx.formattedDate} • ${if (tx.isRedeem) "Redeem" else "Buy/SIP"} • ${FinMngrFormat.formatDecimal(tx.units, 3)}u @ ${FinMngrFormat.formatInr(tx.nav, privacyMasked, 2)}",
+                                        color = p.textMuted,
+                                        fontSize = 10.5.sp
+                                    )
+                                }
+                                TnumText(
+                                    FinMngrFormat.formatInr(tx.displayAmount, privacyMasked, 0),
+                                    if (tx.isRedeem) p.rose else p.mint,
+                                    12.5.sp
+                                )
+                                IconButton(onClick = { onDeleteTrade(tx) }) {
+                                    Icon(Icons.Rounded.DeleteOutline, "Delete Trade", tint = p.rose)
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
+                }
+            }
+        }
+    }
+}

@@ -3,42 +3,55 @@ package com.samiy.financemanager.data.model
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.CoreGoalLike
-import java.io.Serializable
+import com.samiy.financemanager.core.SafeDouble
+import com.samiy.financemanager.core.SafeString
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.util.Locale
 import kotlin.math.round
+import java.io.Serializable as JavaSerializable
 
-class GoalItem() : Serializable, CoreGoalLike {
+@Serializable
+class GoalItem() : JavaSerializable, CoreGoalLike {
     @JvmField
+    @SerialName("name")
     @SerializedName("name")
-    var name: String = ""
+    var name: SafeString = ""
 
     @JvmField
+    @SerialName("targetAmount")
     @SerializedName("targetAmount")
-    var targetAmount: Double = 0.0
+    var targetAmount: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("currentAmount")
     @SerializedName("currentAmount")
-    var currentAmount: Double = 0.0
+    var currentAmount: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("achievedPercent")
     @SerializedName("achievedPercent")
-    var achievedPercent: Double = 0.0
+    var achievedPercent: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("savingAllocationPercent")
     @SerializedName("savingAllocationPercent")
-    var savingAllocationPercent: Double = 0.0
+    var savingAllocationPercent: SafeDouble = 0.0
 
     @JvmField
+    @SerialName("contributionJson")
     @SerializedName("contributionJson")
-    var contributionJson: String = "{}"
+    var contributionJson: SafeString = "{}"
 
     @JvmField
+    @SerialName("syncId")
     @SerializedName("syncId")
-    var syncId: String = ""
+    var syncId: SafeString = ""
 
     @JvmField
+    @SerialName("syncUpdatedAt")
     @SerializedName("syncUpdatedAt")
-    var syncUpdatedAt: String = ""
+    var syncUpdatedAt: SafeString = ""
 
     constructor(
         name: String?,
