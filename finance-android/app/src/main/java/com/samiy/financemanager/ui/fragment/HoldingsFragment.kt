@@ -39,10 +39,14 @@ import com.samiy.financemanager.util.HapticHelper
 import com.samiy.financemanager.util.KeyboardHelper
 import com.samiy.financemanager.util.SwipeRefreshHelper
 import com.samiy.financemanager.util.ThemeManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -67,6 +71,11 @@ class HoldingsFragment : Fragment() {
     private var currentSortIndex = 0 // 0: Current Value, 1: Invested Amount, 2: Day Change, 3: Name, 4: NAV Date
     private var currentGrowthRangeMode = 3 // 0=3M, 1=6M, 2=1Y, 3=All
     private var selectedGrowthSavingsType = "All"
+    private var lastRenderedVersion = -1L
+    private var lastRenderedPrivacy: Boolean? = null
+    private var growthChartJob: Job? = null
+    private val growthCurveCache = HashMap<String, List<HoldingsGrowthChartView.GrowthDataPoint>>()
+    private var growthCurveCacheVersion = -1L
 
     private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
 
@@ -178,6 +187,10 @@ class HoldingsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        growthChartJob?.cancel()
+        growthChartJob = null
+        lastRenderedVersion = -1L
+        lastRenderedPrivacy = null
         _binding?.rvHoldings?.adapter = null
         _headerBinding = null
         _footerBinding = null
@@ -191,8 +204,16 @@ class HoldingsFragment : Fragment() {
     fun populateUI() {
         val b = _headerBinding ?: return
         val ctx = context ?: return
-        val db = FinanceRepository.getInstance(ctx).database ?: return
-        adapter.setPrivacyMasked(ThemeManager.isPrivacyMode(ctx))
+        val repo = FinanceRepository.getInstance(ctx)
+        val db = repo.database ?: return
+        val isPrivacy = ThemeManager.isPrivacyMode(ctx)
+        val version = repo.databaseVersion
+        if (lastRenderedVersion == version && lastRenderedPrivacy == isPrivacy) {
+            return
+        }
+        lastRenderedVersion = version
+        lastRenderedPrivacy = isPrivacy
+        adapter.setPrivacyMasked(isPrivacy)
         val ps = db.portfolioSummary ?: PortfolioSummary()
 
         b.tvTotalInvested.text = formatCurrency(ps.totalInvested)
@@ -466,28 +487,64 @@ class HoldingsFragment : Fragment() {
         val b = _headerBinding ?: return
         val ctx = context ?: return
         if (!isAdded) return
-        val db = FinanceRepository.getInstance(ctx).database ?: return
+        val repo = FinanceRepository.getInstance(ctx)
+        val db = repo.database ?: return
         val mfTxs = db.mutualFundTransactions ?: return
         if (mfTxs.isEmpty()) return
 
-        val isAll = "All".equals(selectedGrowthSavingsType, ignoreCase = true)
+        val dbVersion = repo.databaseVersion
+        if (growthCurveCacheVersion != dbVersion) {
+            growthCurveCache.clear()
+            growthCurveCacheVersion = dbVersion
+        }
+
+        val savingsType = selectedGrowthSavingsType
+        val rangeMode = currentGrowthRangeMode
+        val cacheKey = "${savingsType.lowercase(Locale.ROOT)}|$rangeMode"
+        growthCurveCache[cacheKey]?.let { cached ->
+            b.holdingsGrowthChartView.setData(cached)
+            return
+        }
+
+        val txSnapshot = ArrayList(mfTxs)
+        val holdingsSnapshot = db.holdings?.let { ArrayList(it) } ?: emptyList()
+        val summarySnapshot = db.portfolioSummary
+
+        growthChartJob?.cancel()
+        growthChartJob = viewLifecycleOwner.lifecycleScope.launch {
+            val points = withContext(Dispatchers.Default) {
+                computeGrowthPoints(txSnapshot, holdingsSnapshot, summarySnapshot, savingsType, rangeMode)
+            }
+            if (!isAdded || _headerBinding == null) return@launch
+            growthCurveCache[cacheKey] = points
+            if (selectedGrowthSavingsType == savingsType && currentGrowthRangeMode == rangeMode) {
+                _headerBinding?.holdingsGrowthChartView?.setData(points)
+            }
+        }
+    }
+
+    private fun computeGrowthPoints(
+        mfTxs: List<MutualFundTransaction>,
+        holdings: List<Holding>,
+        portfolioSummary: PortfolioSummary?,
+        savingsType: String,
+        rangeMode: Int
+    ): List<HoldingsGrowthChartView.GrowthDataPoint> {
+        val isAll = "All".equals(savingsType, ignoreCase = true)
         val filteredTx = mfTxs.filter { tx ->
-            isAll || (tx.subCategory != null && tx.subCategory.equals(selectedGrowthSavingsType, ignoreCase = true))
+            isAll || (tx.subCategory != null && tx.subCategory.equals(savingsType, ignoreCase = true))
         }.sortedWith { t1, t2 ->
             parseTxTimestamp(t1.date).compareTo(parseTxTimestamp(t2.date))
         }
 
-        val sdfDate = SimpleDateFormat("dd/MM/yyyy", Locale.US)
-        val sdfLabel = SimpleDateFormat("MMM ''yy", Locale.US)
-
         val dateGroupMap = LinkedHashMap<String, MutableList<MutualFundTransaction>>()
         for (tx in filteredTx) {
             val cleanDate = DateTimeHelper.formatDisplayDate(tx.date)
-            if (cleanDate.isNullOrEmpty()) continue
+            if (cleanDate.isEmpty()) continue
             dateGroupMap.getOrPut(cleanDate) { mutableListOf() }.add(tx)
         }
 
-        val allPoints = ArrayList<HoldingsGrowthChartView.GrowthDataPoint>()
+        val allPoints = ArrayList<HoldingsGrowthChartView.GrowthDataPoint>(dateGroupMap.size + 1)
         val unitsByScheme = HashMap<String, Double>()
         val investedByScheme = HashMap<String, Double>()
         val navByScheme = HashMap<String, Double>()
@@ -521,11 +578,9 @@ class HoldingsFragment : Fragment() {
                 }
             }
 
-            val ts = parseTxTimestamp(dateStr)
-            var label = dateStr
-            try {
-                sdfDate.parse(dateStr)?.let { label = sdfLabel.format(it) }
-            } catch (_: Exception) {}
+            val parsedDate = parseLocalDate(dateStr)
+            val ts = parsedDate?.atStartOfDay(IST_ZONE)?.toInstant()?.toEpochMilli() ?: 0L
+            val label = parsedDate?.format(AXIS_LABEL_FMT) ?: dateStr
 
             allPoints.add(
                 HoldingsGrowthChartView.GrowthDataPoint(
@@ -537,29 +592,30 @@ class HoldingsFragment : Fragment() {
         var currentVal = 0.0
         var currentInv = 0.0
         if (!isAll) {
-            db.portfolioSummary?.savingsTypeBreakdown?.firstOrNull {
-                it.name != null && it.name.equals(selectedGrowthSavingsType, ignoreCase = true)
+            portfolioSummary?.savingsTypeBreakdown?.firstOrNull {
+                it.name != null && it.name.equals(savingsType, ignoreCase = true)
             }?.let {
                 currentVal = it.currentValuation
                 currentInv = it.investedValue
             }
-            if (currentVal == 0.0 && db.holdings != null) {
-                for (h in db.holdings) {
+            if (currentVal == 0.0) {
+                for (h in holdings) {
                     val st = h.savingsType?.trim()?.takeIf { it.isNotEmpty() } ?: h.subCategory
-                    if (st != null && st.equals(selectedGrowthSavingsType, ignoreCase = true)) {
+                    if (st != null && st.equals(savingsType, ignoreCase = true)) {
                         currentVal += h.currentValue
                         currentInv += h.investedValue
                     }
                 }
             }
-        } else if (db.portfolioSummary != null) {
-            currentVal = db.portfolioSummary.currentValuation
-            currentInv = db.portfolioSummary.totalInvested
+        } else if (portfolioSummary != null) {
+            currentVal = portfolioSummary.currentValuation
+            currentInv = portfolioSummary.totalInvested
         }
 
+        val todayIst = LocalDate.now(IST_ZONE)
         val nowTs = System.currentTimeMillis()
-        val todayStr = sdfDate.format(Date(nowTs))
-        val todayLabel = sdfLabel.format(Date(nowTs))
+        val todayStr = todayIst.format(DISPLAY_DATE_FMT)
+        val todayLabel = todayIst.format(AXIS_LABEL_FMT)
 
         if (currentVal > 0 || currentInv > 0) {
             if (allPoints.isNotEmpty() && todayStr == allPoints.last().fullDate) {
@@ -576,46 +632,42 @@ class HoldingsFragment : Fragment() {
             )
         }
 
-        if (allPoints.isEmpty()) {
-            b.holdingsGrowthChartView.setData(emptyList())
-            return
-        }
+        if (allPoints.isEmpty()) return emptyList()
 
         val maxTs = allPoints.last().timestamp
-        val cutoffTs = when (currentGrowthRangeMode) {
+        val cutoffTs = when (rangeMode) {
             0 -> maxTs - 90L * 24L * 3600L * 1000L
             1 -> maxTs - 180L * 24L * 3600L * 1000L
             2 -> maxTs - 365L * 24L * 3600L * 1000L
             else -> 0L
         }
 
-        val filteredPoints = if (cutoffTs > 0L) {
+        return if (cutoffTs > 0L) {
             val sub = allPoints.filter { it.timestamp >= cutoffTs }.toMutableList()
             if (sub.size < 2 && allPoints.size >= 2) {
-                mutableListOf(allPoints[allPoints.size - 2], allPoints.last())
+                listOf(allPoints[allPoints.size - 2], allPoints.last())
             } else {
                 sub
             }
         } else {
             allPoints
         }
-
-        b.holdingsGrowthChartView.setData(filteredPoints)
     }
 
-    private fun parseTxTimestamp(dateStr: String?): Long {
-        if (dateStr.isNullOrBlank()) return 0L
+    private fun parseLocalDate(dateStr: String?): LocalDate? {
+        if (dateStr.isNullOrBlank()) return null
         val clean = DateTimeHelper.formatDisplayDate(dateStr)
-        if (!clean.isNullOrEmpty() && clean.contains("/")) {
-            try {
-                val sdf = SimpleDateFormat("dd/MM/yyyy", Locale.US)
-                sdf.parse(clean)?.let { return it.time }
-            } catch (_: Exception) {}
-        }
-        return 0L
+        if (!clean.contains("/")) return null
+        return runCatching { LocalDate.parse(clean, DISPLAY_DATE_FMT) }.getOrNull()
     }
+
+    private fun parseTxTimestamp(dateStr: String?): Long =
+        parseLocalDate(dateStr)?.atStartOfDay(IST_ZONE)?.toInstant()?.toEpochMilli() ?: 0L
 
     companion object {
+        private val IST_ZONE = ZoneId.of("Asia/Kolkata")
+        private val DISPLAY_DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US)
+        private val AXIS_LABEL_FMT = DateTimeFormatter.ofPattern("MMM ''yy", Locale.US)
         @JvmStatic
         fun getLatestNavDate(holdings: List<Holding>?): String {
             if (holdings.isNullOrEmpty()) return ""

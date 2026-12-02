@@ -10,6 +10,7 @@ import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.PendingSyncState
 import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.core.SyncTombstone
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -38,6 +39,7 @@ class DesktopRepository(
         ?: DesktopSecurity.readConfigProperty("apiSecret", "")
 ) {
     private val client = OkHttpClient.Builder()
+        .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
         .followRedirects(true)
         .followSslRedirects(true)
         .connectTimeout(30, TimeUnit.SECONDS)

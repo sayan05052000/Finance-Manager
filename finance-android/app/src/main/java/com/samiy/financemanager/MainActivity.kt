@@ -141,7 +141,6 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 repository.databaseFlow.collect { db ->
                     if (!isFinishing && !isDestroyed && db != null) {
                         updateHeaderInfo()
-                        notifyActiveFragment()
                         ReminderNotificationManager.checkAndSendReminders(this@MainActivity, db)
                     }
                 }
@@ -215,9 +214,10 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
     override fun onResume() {
         super.onResume()
         if (authManager.isAuthorized) {
-            repository.refreshLocalClockIfNeeded()
+            if (repository.refreshLocalClockIfNeeded()) {
+                notifyActiveFragment()
+            }
             updateHeaderInfo()
-            notifyActiveFragment()
             startAutoSync()
         }
         if (ThemeManager.hasPendingThemeToast()) {

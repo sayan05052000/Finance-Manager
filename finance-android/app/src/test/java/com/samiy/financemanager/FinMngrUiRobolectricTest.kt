@@ -241,4 +241,34 @@ class FinMngrUiRobolectricTest {
         val txBinding = com.samiy.financemanager.databinding.DialogAddTransactionBinding.inflate(inflater)
         assertNotNull(txBinding.btnSubmitTransaction)
     }
+
+    @Test
+    fun `financeRepository awaits async initial cache and bumps databaseVersion`() {
+        val appCtx = ApplicationProvider.getApplicationContext<Context>()
+        val repo = com.samiy.financemanager.data.FinanceRepository.getInstance(appCtx)
+        // Must complete without blocking forever even when cache is empty
+        repo.awaitInitialCache(3000L)
+        val beforeVersion = repo.databaseVersion
+
+        val fresh = com.samiy.financemanager.data.model.FinanceDatabase().apply {
+            accounts.add(com.samiy.financemanager.data.model.Account().apply {
+                name = "HDFC"
+                currentBalance = 12345.0
+            })
+        }
+        repo.applyFreshDatabase(fresh)
+
+        assertTrue(repo.databaseVersion > beforeVersion)
+        assertNotNull(repo.database)
+        assertEquals(1, repo.database.accounts.size)
+        assertEquals(12345.0, repo.awaitInitialCache(500L).accounts[0].currentBalance, 0.01)
+    }
+
+    @Test
+    fun `dateTimeHelper converts UTC ISO to IST and shifts months deterministically`() {
+        // 2026-11-30T20:00:00Z is 01/12/2026 01:30 AM IST
+        assertEquals("01/12/2026", com.samiy.financemanager.util.DateTimeHelper.formatDisplayDate("2026-11-30T20:00:00Z"))
+        assertEquals("01/01/2027", com.samiy.financemanager.util.DateTimeHelper.advanceDateByOneMonth("01/12/2026"))
+        assertEquals("01/11/2026", com.samiy.financemanager.util.DateTimeHelper.rollbackDateByOneMonth("01/12/2026"))
+    }
 }

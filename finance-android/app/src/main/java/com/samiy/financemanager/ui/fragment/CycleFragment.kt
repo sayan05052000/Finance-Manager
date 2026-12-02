@@ -36,6 +36,8 @@ class CycleFragment : Fragment() {
 
     private var _binding: FragmentCycleBinding? = null
     private val binding get() = _binding!!
+    private var lastRenderedVersion = -1L
+    private var lastRenderedPrivacy: Boolean? = null
 
     private var currentTrackerFilter = 0 // 0=All, 1=Savings, 2=Expenses
     private var currentRangeMode = 0 // 0=6M, 1=1Y, 2=All
@@ -87,6 +89,8 @@ class CycleFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        lastRenderedVersion = -1L
+        lastRenderedPrivacy = null
         _binding = null
     }
 
@@ -184,8 +188,17 @@ class CycleFragment : Fragment() {
     fun populateUI() {
         val b = _binding ?: return
         val ctx = context ?: return
-        val db = FinanceRepository.getInstance(ctx).database ?: return
+        val repo = FinanceRepository.getInstance(ctx)
+        val db = repo.database ?: return
         val c = db.currentCycle ?: return
+
+        val isPrivacy = ThemeManager.isPrivacyMode(ctx)
+        val version = repo.databaseVersion
+        if (lastRenderedVersion == version && lastRenderedPrivacy == isPrivacy) {
+            return
+        }
+        lastRenderedVersion = version
+        lastRenderedPrivacy = isPrivacy
 
         b.tvCycleDetailTitle.text = c.cycleName
         b.tvCycleDetailPeriod.text = "${c.cycleStart} – ${c.cycleEnd} • ${c.daysLeft} days left"

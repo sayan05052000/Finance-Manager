@@ -67,6 +67,9 @@ class LedgerFragment : Fragment() {
     private lateinit var viewModel: LedgerViewModel
     private lateinit var adapter: TransactionsAdapter
     private var searchQuery = ""
+    private var lastRenderedVersion = -1L
+    private var lastRenderedPrivacy: Boolean? = null
+    private var filtersDirty = false
     private val searchDebounceHandler = Handler(Looper.getMainLooper())
     private var pendingSearchRunnable: Runnable? = null
     private var lastFilteredTransactions: List<Transaction> = emptyList()
@@ -304,6 +307,8 @@ class LedgerFragment : Fragment() {
         pendingSearchRunnable?.let { searchDebounceHandler.removeCallbacks(it) }
         stopRefreshing()
         context?.let { FinanceRepository.getInstance(it).removeSyncStatusListener(syncStatusListener) }
+        lastRenderedVersion = -1L
+        lastRenderedPrivacy = null
         super.onDestroyView()
         _binding = null
     }
@@ -445,6 +450,7 @@ class LedgerFragment : Fragment() {
     }
 
     fun setInitialFilter(accountName: String?, loanName: String?) {
+        filtersDirty = true
         if (!accountName.isNullOrBlank()) {
             savedSelectedAccount = accountName.trim()
             savedSelectedLoan = "All Loan Accounts"
@@ -464,10 +470,23 @@ class LedgerFragment : Fragment() {
     fun populateUI() {
         val b = _binding ?: return
         val ctx = context ?: return
-        val db = FinanceRepository.getInstance(ctx).database ?: return
+        val repo = FinanceRepository.getInstance(ctx)
+        val db = repo.database ?: return
 
-        allTransactions = if (db.transactions != null) ArrayList(db.transactions) else ArrayList()
-        allTransactions.sortWith(Transaction.DATE_DESC_COMPARATOR)
+        val isPrivacy = ThemeManager.isPrivacyMode(ctx)
+        val version = repo.databaseVersion
+        if (lastRenderedVersion == version && lastRenderedPrivacy == isPrivacy && !filtersDirty) {
+            return
+        }
+        lastRenderedVersion = version
+        lastRenderedPrivacy = isPrivacy
+        filtersDirty = false
+
+        val src = db.transactions
+        allTransactions = if (src != null) ArrayList(src) else ArrayList()
+        if (allTransactions.size > 1 && Transaction.DATE_DESC_COMPARATOR.compare(allTransactions[0], allTransactions[1]) > 0) {
+            allTransactions.sortWith(Transaction.DATE_DESC_COMPARATOR)
+        }
 
         val cycles = ArrayList<Any>().apply { add("All Cycles") }
         val activeCycleMonth = db.currentCycle?.cycleMonth?.takeIf { it.isNotEmpty() } ?: "November 2026"

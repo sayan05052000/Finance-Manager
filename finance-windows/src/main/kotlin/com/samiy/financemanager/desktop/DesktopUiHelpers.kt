@@ -295,15 +295,53 @@ object DesktopUiHelpers {
         return value
     }
 
+    /**
+     * Replaces all rows in a sorted JTable without triggering O(N^2) intermediate TableRowSorter
+     * re-evaluations, while preserving custom column renderers and active sort keys.
+     */
+    fun replaceTableRows(
+        table: JTable,
+        model: DefaultTableModel,
+        rows: List<Array<Any?>>,
+        autoFit: Boolean = true
+    ) {
+        val existingSorter = table.rowSorter
+        val sortKeys = existingSorter?.sortKeys?.toList()
+        if (existingSorter != null) {
+            table.rowSorter = null
+        }
+        try {
+            model.rowCount = 0
+            for (row in rows) {
+                model.addRow(row)
+            }
+        } finally {
+            if (existingSorter != null) {
+                (existingSorter as? DefaultRowSorter<*, *>)?.allRowsChanged()
+                table.rowSorter = existingSorter
+                if (!sortKeys.isNullOrEmpty()) {
+                    runCatching { existingSorter.sortKeys = sortKeys }
+                }
+            }
+        }
+        if (autoFit) {
+            autoFitColumns(table)
+        }
+    }
+
     fun autoFitColumns(table: JTable) {
-        val headerRenderer = table.tableHeader.defaultRenderer
+        val cellFm = table.getFontMetrics(table.font)
+        val headerFm = table.getFontMetrics(table.tableHeader.font)
+        val maxRows = minOf(table.rowCount, 60)
         for (col in 0 until table.columnCount) {
             val column = table.columnModel.getColumn(col)
-            var maxW = headerRenderer.getTableCellRendererComponent(table, column.headerValue, false, false, -1, col).preferredSize.width + 24
-            val maxRows = minOf(table.rowCount, 60)
+            val headerText = column.headerValue?.toString().orEmpty()
+            var maxW = headerFm.stringWidth(headerText) + 28
             for (row in 0 until maxRows) {
-                val comp = table.prepareRenderer(table.getCellRenderer(row, col), row, col)
-                maxW = maxOf(maxW, comp.preferredSize.width + 22)
+                val valueStr = table.getValueAt(row, col)?.toString().orEmpty()
+                if (valueStr.isNotEmpty()) {
+                    maxW = maxOf(maxW, cellFm.stringWidth(valueStr) + 24)
+                }
             }
             column.preferredWidth = maxW.coerceIn(70, 340)
         }

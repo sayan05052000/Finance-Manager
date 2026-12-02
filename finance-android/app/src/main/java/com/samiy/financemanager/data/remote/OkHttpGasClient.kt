@@ -2,6 +2,7 @@ package com.samiy.financemanager.data.remote
 
 import com.google.gson.JsonParser
 import com.samiy.financemanager.BuildConfig
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,7 +17,10 @@ import java.util.concurrent.TimeUnit
  * connection pooling, 302 redirect handling, and strict no-cache headers.
  */
 object OkHttpGasClient {
+    private val sharedPool = ConnectionPool(5, 5, TimeUnit.MINUTES)
+
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectionPool(sharedPool)
         .followRedirects(true)
         .followSslRedirects(true)
         .connectTimeout(30, TimeUnit.SECONDS)

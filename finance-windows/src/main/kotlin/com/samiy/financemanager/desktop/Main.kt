@@ -47,10 +47,12 @@ fun main() {
     }
 }
 
-class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
+class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v4.0") {
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val repo = DesktopRepository()
-    private var db: DesktopDatabase = repo.loadCache()
+    private var db: DesktopDatabase = DesktopDatabase()
+    @Volatile
+    private var hasFreshSync: Boolean = false
     private val inrFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     private var privacyMasked: Boolean = DesktopSecurity.isPrivacyMode()
     private var lastNormalBounds: Rectangle? = null
@@ -59,7 +61,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
     private val contentPanel = JPanel(cardLayout)
     private val navButtons = LinkedHashMap<String, JButton>()
 
-    private val lblStatus = JLabel("Cached data loaded")
+    private val lblStatus = JLabel("Loading cached data…")
     private val lblNetWorth = JLabel("Net Worth: ₹0")
     private val lblActiveCycle = JLabel("Active Cycle")
     private val btnPrivacy = FluidPillButton(
@@ -336,8 +338,15 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
         switchPage(initialTab)
         registerKeyboardShortcuts()
         installContextMenus()
-        refreshUi()
-        triggerSync()
+        uiScope.launch {
+            val cached = withContext(Dispatchers.IO) { repo.loadCache() }
+            if (!hasFreshSync) {
+                db = cached
+                refreshUi()
+                lblStatus.text = "Cached data loaded (${db.transactions.size} txs)"
+            }
+            triggerSync()
+        }
     }
 
     private fun persistWindowState() {
@@ -546,7 +555,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
             font = Font("Segoe UI", Font.BOLD, 18)
             foreground = ThemeColors.TEAL
         }
-        val ver = JLabel("v3.9").apply {
+        val ver = JLabel("v4.0").apply {
             font = Font("Segoe UI", Font.PLAIN, 11)
             foreground = ThemeColors.TEXT_SECONDARY
         }
@@ -787,6 +796,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
 
     private fun stageMutation(label: String, mutator: (DesktopDatabase) -> DesktopDatabase) {
         try {
+            hasFreshSync = true
             db = mutator(db)
             refreshUi()
             val qCount = repo.pendingMutationCount()
@@ -803,6 +813,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
         uiScope.launch {
             try {
                 val fresh = withContext(Dispatchers.IO) { block() }
+                hasFreshSync = true
                 db = fresh
                 refreshUi()
                 val qCount = repo.pendingMutationCount()
@@ -896,10 +907,10 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
 
         populateLedger()
 
-        budgetModel.rowCount = 0
-        db.budget.sortedWith(compareByDescending<DesktopBudget> { it.year }.thenByDescending { it.monthNumber }).forEach {
-            budgetModel.addRow(arrayOf(it.year, it.month, fmt(it.budget), fmt(it.spend), fmt(it.remainder), fmt(it.canSpendPerDay), fmt(it.investment)))
-        }
+        val budgetRows = db.budget
+            .sortedWith(compareByDescending<DesktopBudget> { it.year }.thenByDescending { it.monthNumber })
+            .map { arrayOf<Any?>(it.year, it.month, fmt(it.budget), fmt(it.spend), fmt(it.remainder), fmt(it.canSpendPerDay), fmt(it.investment)) }
+        DesktopUiHelpers.replaceTableRows(budgetTable, budgetModel, budgetRows)
         cycleBarChart.setData(db.budget, cycYear, cycMonth)
         dailyTrajectoryChart.setData(db.transactions, cycYear, cycMonth, activeBudget)
         holdingsGrowthChart.setData(db.mutualFundTransactions, db.holdings, db.totalHoldingsValue(), db.totalHoldingsInvested())
@@ -924,10 +935,10 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
             loansModel.addRow(arrayOf(it.name, kind, fmt(it.outstanding)))
         }
 
-        cardsModel.rowCount = 0
-        db.creditCards.forEach {
-            cardsModel.addRow(arrayOf(it.cardName, fmt(it.billedAmount), fmt(it.unbilledAmount), it.formattedDueDate(), it.status))
+        val cardRows = db.creditCards.map {
+            arrayOf<Any?>(it.cardName, fmt(it.billedAmount), fmt(it.unbilledAmount), it.formattedDueDate(), it.status)
         }
+        DesktopUiHelpers.replaceTableRows(cardsTable, cardsModel, cardRows)
 
         val curCat = DesktopUiHelpers.optionKey(cmbHoldingsCatFilter).ifBlank { "All Categories" }
         val cats = listOf("All Categories") + db.holdings.map { it.category.trim() }.filter { it.isNotBlank() }.distinct()
@@ -939,42 +950,42 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
 
         populateHoldingsTable()
 
-        holdingsSummaryModel.rowCount = 0
         val totalPortVal = db.totalHoldingsValue().coerceAtLeast(1.0)
-        db.holdings.groupBy {
+        val holdingsSummaryRows = db.holdings.groupBy {
             val c = it.category.ifBlank { "Uncategorized" }
             val sc = it.subCategory.ifBlank { it.savingsType }.ifBlank { "General" }
             "$c → $sc"
-        }.entries.sortedByDescending { e -> e.value.sumOf { it.currentValue } }.forEach { (group, list) ->
+        }.entries.sortedByDescending { e -> e.value.sumOf { it.currentValue } }.map { (group, list) ->
             val inv = list.sumOf { it.investedValue }
             val cur = list.sumOf { it.currentValue }
             val ret = list.sumOf { it.returns }
             val oneD = list.sumOf { it.oneDayChange }
             val retPrefix = if (ret >= 0) "+" else ""
             val share = (cur / totalPortVal) * 100.0
-            holdingsSummaryModel.addRow(arrayOf(
+            arrayOf<Any?>(
                 group, list.size, fmt(inv), fmt(cur), "$retPrefix${fmt(ret)}", fmt(oneD), String.format(Locale.US, "%.1f%%", share)
-            ))
+            )
         }
+        DesktopUiHelpers.replaceTableRows(holdingsSummaryTable, holdingsSummaryModel, holdingsSummaryRows)
 
-        sipsModel.rowCount = 0
-        db.sips.forEach {
-            sipsModel.addRow(arrayOf(
+        val sipRows = db.sips.map {
+            arrayOf<Any?>(
                 it.fundName, it.role, fmt(it.currentSip), it.currentMonth,
                 it.currentStatus, fmt(it.nextSip), it.bankAccount, it.platform
-            ))
+            )
         }
+        DesktopUiHelpers.replaceTableRows(sipsTable, sipsModel, sipRows)
 
-        goalsModel.rowCount = 0
-        db.goals.forEach {
+        val goalRows = db.goals.map {
             val cur = db.calculateGoalBalance(it)
             val goalPct = if (it.targetAmount > 0) (cur / it.targetAmount) * 100.0 else it.achievedPercent
-            goalsModel.addRow(arrayOf(
+            arrayOf<Any?>(
                 it.name, fmt(it.targetAmount), fmt(cur),
                 String.format(Locale.US, "%.1f%%", goalPct),
                 it.contributionSummary()
-            ))
+            )
         }
+        DesktopUiHelpers.replaceTableRows(goalsTable, goalsModel, goalRows)
 
         // Insurance Financing Summary (matches Android AccountsFragment)
         val totalPremiums = db.totalAnnualInsurancePremiums()
@@ -999,12 +1010,11 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
             lblInsRemainingNote.foreground = ThemeColors.TEXT_SECONDARY
         }
 
-        insuranceModel.rowCount = 0
-        db.insurance.forEach {
+        val insuranceRows = db.insurance.map {
             val isMatured = it.isFullyPaidOrMatured()
             val catDisplay = if (it.category.isNotBlank() && !it.category.equals("Insurance", true) && !it.category.equals(it.subCategory, true)) it.category else "—"
             val dueOrStatus = if (isMatured) "Stopped / Fully Paid" else it.formattedDueDate().ifBlank { "No Due Date" }
-            insuranceModel.addRow(arrayOf(
+            arrayOf<Any?>(
                 it.policyNumber,
                 it.subCategory.ifBlank { "Insurance" },
                 catDisplay,
@@ -1015,14 +1025,9 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
                 it.installmentsRemaining.ifBlank { "—" },
                 if (it.sumAssured > 0) fmt(it.sumAssured) else "—",
                 it.notes.ifBlank { "—" }
-            ))
+            )
         }
-        autoFitColumns(budgetTable)
-        autoFitColumns(cardsTable)
-        autoFitColumns(holdingsSummaryTable)
-        autoFitColumns(sipsTable)
-        autoFitColumns(goalsTable)
-        autoFitColumns(insuranceTable)
+        DesktopUiHelpers.replaceTableRows(insuranceTable, insuranceModel, insuranceRows)
     }
 
     private fun populateLedger() {
@@ -1032,8 +1037,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
         val sourceFilter = DesktopUiHelpers.optionKey(cmbSourceFilter).ifBlank { "All Sources" }
         val (cycYear, cycMonth) = currentIstCycle()
 
-        ledgerModel.rowCount = 0
-        db.transactions
+        val rows = db.transactions
             .sortedWith(DesktopTransaction.DESC_COMPARATOR)
             .filter { tx ->
                 val cycleOk = cycleFilter == "All Cycles" || tx.isInCycle(cycYear, cycMonth)
@@ -1052,15 +1056,15 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
                     tx.effectiveAmount().toString().contains(q)
                 cycleOk && typeOk && sourceOk && qOk
             }
-            .forEach { tx ->
+            .map { tx ->
                 val amt = tx.effectiveAmount()
                 val formattedAmt = (if (amt > 0) "+" else "") + fmt(amt)
-                ledgerModel.addRow(arrayOf(
+                arrayOf<Any?>(
                     tx.id, tx.formattedDate(), tx.type, tx.category, tx.subCategory,
                     tx.displaySource(), formattedAmt, tx.description
-                ))
+                )
             }
-        autoFitColumns(ledgerTable)
+        DesktopUiHelpers.replaceTableRows(ledgerTable, ledgerModel, rows)
     }
 
     private fun showTransactionDetails(tx: DesktopTransaction) {
@@ -1180,8 +1184,7 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
         val q = txtHoldingsSearch.text.trim().lowercase(Locale.ROOT)
         val catFilter = DesktopUiHelpers.optionKey(cmbHoldingsCatFilter).ifBlank { "All Categories" }
         val subCatFilter = DesktopUiHelpers.optionKey(cmbHoldingsSubCatFilter).ifBlank { "All Sub-Categories" }
-        holdingsModel.rowCount = 0
-        db.holdings.filter {
+        val rows = db.holdings.filter {
             val cOk = catFilter == "All Categories" || it.category.equals(catFilter, true)
             val sc = it.subCategory.ifBlank { it.savingsType }
             val scOk = subCatFilter == "All Sub-Categories" || sc.equals(subCatFilter, true)
@@ -1191,15 +1194,15 @@ class FinanceDesktopFrame : JFrame("Finance Manager — Desktop v3.9") {
                 it.subCategory.lowercase(Locale.ROOT).contains(q) ||
                 it.savingsType.lowercase(Locale.ROOT).contains(q)
             cOk && scOk && qOk
-        }.forEach {
+        }.map {
             val retPrefix = if (it.returns >= 0) "+" else ""
-            holdingsModel.addRow(arrayOf(
+            arrayOf<Any?>(
                 it.schemeName, it.category, it.subCategory, it.savingsType,
                 String.format(Locale.US, "%.3f", it.units), fmt(it.nav), it.formattedNavDate(),
                 fmt(it.investedValue), fmt(it.currentValue), "$retPrefix${fmt(it.returns)}", fmt(it.oneDayChange)
-            ))
+            )
         }
-        autoFitColumns(holdingsTable)
+        DesktopUiHelpers.replaceTableRows(holdingsTable, holdingsModel, rows)
     }
 
     private fun createMfTransactionsPanel(filterScheme: String? = null, onDeleted: () -> Unit = {}): JPanel {

@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v4.0] - 2026-12-02
+
+### Startup Latency Elimination, Single-Pass Engine, Full Kotlin Core Utils & Desktop Table/Thread Optimization (`v4.0` / `versionCode 29`)
+- **Zero-Blocking Android Cold Start & Connection Pooling (`FinanceRepository.java`, `OkHttpGasClient.kt`, `BackgroundSyncWorker.kt`)**:
+  - Moved AES-GCM encrypted cache deserialization off `FinanceRepository`'s constructor onto its background single-thread `executor`, guarded by `hasLiveDatabase` (`AtomicBoolean`), `initialCacheLatch` (`CountDownLatch`), `awaitInitialCache(timeoutMs)`, and monotonic `databaseVersion`.
+  - Added `repo.awaitInitialCache(3000L)` in `BackgroundSyncWorker` so background reminders never miss cached state.
+  - Configured a shared OkHttp `ConnectionPool(5, 5, TimeUnit.MINUTES)` in `OkHttpGasClient.kt` to reuse TLS connections across rapid GAS sync & mutation calls.
+- **Single-Pass Calculation Engine & 100% Kotlin Domain Utilities (`CalculationEngine.kt`, `DateTimeHelper.kt`, `SipHelper.kt`, `KeyboardHelper.kt`, `ReminderNotificationManager.kt`, `BackgroundSyncManager.kt`, `AutoSyncReceiver.kt`)**:
+  - Migrated `CalculationEngine` and 7 remaining Java utility/receiver/worker classes to Kotlin (deleting all 8 `.java` counterparts), keeping `@JvmStatic` interoperability for Java callers.
+  - Merged current-cycle and previous-cycle sub-category aggregation into a single pass over `db.transactions` in `CalculationEngine.kt`.
+  - Replaced per-call `SimpleDateFormat` allocations in `DateTimeHelper.kt` with thread-safe `java.time.format.DateTimeFormatter` (`UTC` -> `Asia/Kolkata` conversion and fast `LocalDate` arithmetic).
+- **UI Memoization & Off-Thread Chart Aggregation (`MainActivity.kt`, All 5 Fragments)**:
+  - Eliminated duplicate back-to-back `notifyActiveFragment()` calls across `MainActivity.databaseFlow.collect` and `onResume()`.
+  - Added `(databaseVersion, isPrivacy)` render memoization across `OverviewFragment`, `CycleFragment`, `AccountsFragment`, `LedgerFragment`, and `HoldingsFragment`, skipped redundant `O(N log N)` sorting in `LedgerFragment` when already ordered descending, and offloaded `HoldingsFragment` MF growth curve aggregation onto `Dispatchers.Default` with `(databaseVersion, savingsType, rangeMode)` caching.
+- **Windows Desktop Startup, Batched Table Refreshes & Form Modularization (`Main.kt`, `DesktopRepository.kt`, `DesktopUiHelpers.kt`, `DesktopForms.kt`, `DesktopEntityForms.kt`)**:
+  - Moved initial Windows encrypted cache load off the Swing EDT onto `Dispatchers.IO` (`hasFreshSync`-guarded) and added a shared `ConnectionPool(5, 5, TimeUnit.MINUTES)` in `DesktopRepository.kt`.
+  - Added `DesktopUiHelpers.replaceTableRows(...)` across all main desktop tables (detaching `TableRowSorter` cleanly with `DefaultRowSorter.allRowsChanged()` + restoring sort keys) and replaced slow cell-renderer width probing with fast `FontMetrics.stringWidth` column sizing.
+  - Split SIP, Credit Card, Financial Goal, and Insurance Policy dialogs out of `DesktopForms.kt` into `DesktopEntityForms.kt` with delegator entrypoints.
+- **Verification (`v4.0` / `versionCode 29`)**:
+  - All `7` `:finance-core` tests, `9` Windows tests (including `replaceTableRows` sort-key preservation), and `29` Android tests (`45/45` passing — including `FinanceRepository.awaitInitialCache` + `databaseVersion`, `DateTimeHelper` ISO-IST conversion, and `CalculationEngine` single-pass aggregation), `lintDebug`, `assembleDebug` (`9,067,756` bytes, SHA256 `33A22C5F2E16AA2FC06D8111BE6F151E33444B218AF242103A90FB46296E9D1D`), `assembleRelease` (R8 `3,686,484` bytes, SHA256 `2373382AFCCFC8F070F73E465206A8F28E87324E0680C46700A66105FFF64E54`), `androidscript.gs` Node `vm.Script` syntax check, and `package-windows.ps1` (`v4.0`, `Finance Manager.exe` `549,376` bytes) verified passing.
+
+---
+
 ## [v3.9] - 2026-12-02
 
 ### Full Kotlin UI Migration, App Shortcuts, Undo Snackbar, Complete Tablet Layouts & Desktop Power UX (`v3.9` / `versionCode 28`)

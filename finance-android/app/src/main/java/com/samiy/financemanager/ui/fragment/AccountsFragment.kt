@@ -53,6 +53,8 @@ class AccountsFragment : Fragment() {
 
     private var currentSection = "ALL"
     private var isNonZeroOnly = false
+    private var lastRenderedVersion = -1L
+    private var lastRenderedPrivacy: Boolean? = null
     private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
 
     override fun onCreateView(
@@ -144,6 +146,8 @@ class AccountsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        lastRenderedVersion = -1L
+        lastRenderedPrivacy = null
         _binding = null
     }
 
@@ -219,7 +223,15 @@ class AccountsFragment : Fragment() {
 
     fun populateUI() {
         val ctx = context ?: return
-        val db = FinanceRepository.getInstance(ctx).database ?: return
+        val repo = FinanceRepository.getInstance(ctx)
+        val db = repo.database ?: return
+        val isPrivacy = ThemeManager.isPrivacyMode(ctx)
+        val version = repo.databaseVersion
+        if (lastRenderedVersion == version && lastRenderedPrivacy == isPrivacy) {
+            return
+        }
+        lastRenderedVersion = version
+        lastRenderedPrivacy = isPrivacy
         populateBankAndLoanAccounts()
         populateInsuranceFinancing(db)
         populateInsurancePolicies(db)

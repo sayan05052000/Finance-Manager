@@ -36,6 +36,8 @@ class OverviewFragment : Fragment() {
 
     private var _binding: FragmentOverviewBinding? = null
     private val binding get() = _binding!!
+    private var lastRenderedVersion = -1L
+    private var lastRenderedPrivacy: Boolean? = null
 
     private val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
 
@@ -99,6 +101,8 @@ class OverviewFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        lastRenderedVersion = -1L
+        lastRenderedPrivacy = null
         _binding = null
     }
 
@@ -109,12 +113,21 @@ class OverviewFragment : Fragment() {
     fun populateUI() {
         val b = _binding ?: return
         val ctx = context ?: return
-        val db = FinanceRepository.getInstance(ctx).database
+        val repo = FinanceRepository.getInstance(ctx)
+        val db = repo.database
         if (db == null) {
             b.layoutOverviewSkeleton.visibility = View.VISIBLE
             return
         }
         b.layoutOverviewSkeleton.visibility = View.GONE
+
+        val isPrivacy = ThemeManager.isPrivacyMode(ctx)
+        val version = repo.databaseVersion
+        if (lastRenderedVersion == version && lastRenderedPrivacy == isPrivacy) {
+            return
+        }
+        lastRenderedVersion = version
+        lastRenderedPrivacy = isPrivacy
 
         val netWorth = db.estimatedNetWorth
         val bankBalances = db.totalBankBalance

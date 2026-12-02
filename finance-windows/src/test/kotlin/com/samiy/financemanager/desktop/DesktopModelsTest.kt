@@ -183,4 +183,29 @@ class DesktopModelsTest {
         sorter.toggleSortOrder(2)
         assertEquals("06/11/2026", table.getValueAt(0, 2))
     }
+
+    @Test
+    fun `replaceTableRows batches updates and preserves active TableRowSorter sort order`() {
+        val model = DesktopUiHelpers.readOnlyModel("Item", "Amount")
+        model.addRow(arrayOf("Small", "₹1,000"))
+        model.addRow(arrayOf("Large", "₹10,000"))
+        val table = DesktopUiHelpers.styledTable(model)
+        val sorter = table.rowSorter as javax.swing.table.TableRowSorter<*>
+        // Sort descending on Amount
+        sorter.toggleSortOrder(1)
+        sorter.toggleSortOrder(1)
+        assertEquals("₹10,000", table.getValueAt(0, 1))
+
+        val nextRows = listOf<Array<Any?>>(
+            arrayOf("Mid", "₹5,000"),
+            arrayOf("Top", "₹25,000"),
+            arrayOf("Low", "₹500")
+        )
+        DesktopUiHelpers.replaceTableRows(table, model, nextRows, autoFit = true)
+
+        assertEquals(3, model.rowCount)
+        assertEquals(1, sorter.sortKeys.size)
+        assertEquals("₹25,000", table.getValueAt(0, 1))
+        assertEquals("₹500", table.getValueAt(2, 1))
+    }
 }

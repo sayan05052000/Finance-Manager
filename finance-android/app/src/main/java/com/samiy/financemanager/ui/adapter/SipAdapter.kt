@@ -195,7 +195,9 @@ class SipAdapter : ListAdapter<SipItem, SipAdapter.ViewHolder>(DIFF_CALLBACK) {
                 ) {
                     HapticHelper.confirm(v)
                     val advanced = SipHelper.advanceSipCycle(sip)
-                    listener?.onAdvanceCycle(sip, advanced)
+                    if (advanced != null) {
+                        listener?.onAdvanceCycle(sip, advanced)
+                    }
                 }
             } else {
                 FinMngrDialog.showConfirmation(

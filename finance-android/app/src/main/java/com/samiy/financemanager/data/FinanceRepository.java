@@ -115,10 +115,17 @@ public class FinanceRepository {
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final java.util.concurrent.atomic.AtomicBoolean hasLiveDatabase = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private final java.util.concurrent.CountDownLatch initialCacheLatch = new java.util.concurrent.CountDownLatch(1);
 
-    private FinanceDatabase database;
+    private volatile FinanceDatabase database;
+    private volatile long databaseVersion = 0L;
     private final MutableStateFlow<FinanceDatabase> databaseStateFlow =
             kotlinx.coroutines.flow.StateFlowKt.MutableStateFlow(null);
+
+    public long getDatabaseVersion() {
+        return databaseVersion;
+    }
 
     public StateFlow<FinanceDatabase> getDatabaseFlow() {
         return databaseStateFlow;
@@ -138,7 +145,19 @@ public class FinanceRepository {
 
     private FinanceRepository(Context context) {
         this.context = context;
-        loadLocalCache();
+        executor.execute(this::loadLocalCache);
+    }
+
+    /**
+     * Waits briefly for the initial asynchronous encrypted cache hydration on background threads/tests.
+     */
+    public FinanceDatabase awaitInitialCache(long timeoutMs) {
+        try {
+            initialCacheLatch.await(Math.max(10L, timeoutMs), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return getDatabase();
     }
 
     public FinanceDatabase getDatabase() {
@@ -160,35 +179,46 @@ public class FinanceRepository {
 
     private void loadLocalCache() {
         try {
+            if (hasLiveDatabase.get()) return;
+            FinanceDatabase loaded = null;
             String cachedJson = EncryptedCacheHelper.readCacheJson(context);
             if (cachedJson != null && !cachedJson.trim().isEmpty()) {
                 try {
-                    database = gson.fromJson(cachedJson, FinanceDatabase.class);
+                    loaded = gson.fromJson(cachedJson, FinanceDatabase.class);
                 } catch (Exception e) {
                     Log.w(TAG, "Failed parsing encrypted cache", e);
                 }
             }
 
-            if (database == null) {
-                database = new FinanceDatabase();
+            if (loaded == null) {
+                loaded = new FinanceDatabase();
             }
 
-            if (database.transactions == null || database.transactions.isEmpty()) {
+            if (loaded.transactions == null || loaded.transactions.isEmpty()) {
                 java.util.List<Transaction> roomFallback = OfflineSyncBridge.loadTransactionsFromRoom(context);
                 if (roomFallback != null && !roomFallback.isEmpty()) {
-                    database.transactions = new java.util.ArrayList<>(roomFallback);
+                    loaded.transactions = new java.util.ArrayList<>(roomFallback);
                 }
             }
 
-            if (database.transactions != null) {
-                java.util.Collections.sort(database.transactions, Transaction.DATE_DESC_COMPARATOR);
+            if (loaded.transactions != null) {
+                java.util.Collections.sort(loaded.transactions, Transaction.DATE_DESC_COMPARATOR);
             }
-            CalculationEngine.recalculate(database);
-            databaseStateFlow.setValue(database);
+            CalculationEngine.recalculate(loaded);
+            if (!hasLiveDatabase.get()) {
+                database = loaded;
+                databaseVersion++;
+                databaseStateFlow.setValue(loaded);
+                notifySyncListeners();
+            }
         } catch (Exception e) {
             Log.e(TAG, "Error loading local cache", e);
-            database = new FinanceDatabase();
-            databaseStateFlow.setValue(database);
+            if (!hasLiveDatabase.get()) {
+                database = new FinanceDatabase();
+                databaseStateFlow.setValue(database);
+            }
+        } finally {
+            initialCacheLatch.countDown();
         }
     }
 
@@ -261,6 +291,7 @@ public class FinanceRepository {
     }
 
     private void notifySyncListeners() {
+        databaseVersion++;
         databaseStateFlow.setValue(this.database);
         mainHandler.post(() -> {
             for (SyncListener l : syncListeners) {
@@ -290,7 +321,9 @@ public class FinanceRepository {
                 java.util.Collections.sort(freshDb.transactions, Transaction.DATE_DESC_COMPARATOR);
             }
             CalculationEngine.recalculate(freshDb);
+            hasLiveDatabase.set(true);
             this.database = freshDb;
+            initialCacheLatch.countDown();
             saveLocalCache();
             notifySyncListeners();
             return this.database;
@@ -317,6 +350,7 @@ public class FinanceRepository {
         }
         if ("not_modified".equalsIgnoreCase(status) && this.database != null) {
             if (CalculationEngine.refreshCycleClockIfDateChanged(this.database)) {
+                databaseVersion++;
                 saveLocalCache();
                 notifySyncListeners();
             }
