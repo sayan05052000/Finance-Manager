@@ -5,7 +5,7 @@ $WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "roo
 $DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "5.5"
+$Version = "5.6"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 $GradleArgs = @("-p", $PSScriptRoot, "check", "installDist", "--no-daemon")

@@ -121,7 +121,7 @@ fun main() {
 
         val snapshot = remember(db, dbVersion) {
             val queued = repo.getQueuedItems()
-            DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.5")
+            DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.6")
         }
 
         LaunchedEffect(snapshot.transactions, undoDesktopTx) {
@@ -183,7 +183,7 @@ fun main() {
 
         Window(
             state = windowState,
-            title = "Finance Manager — Desktop v5.5",
+            title = "Finance Manager — Desktop v5.6",
             icon = appIcon,
             onCloseRequest = {
                 val awtPos = windowState.position
@@ -241,6 +241,11 @@ fun main() {
                 if (savedBounds?.maximized == true) {
                     awtWindow.extendedState = Frame.MAXIMIZED_BOTH
                 }
+            }
+            LaunchedEffect(awtWindow, darkTheme) {
+                WindowsTitleBarTheme.apply(awtWindow, darkTheme)
+                delay(40)
+                WindowsTitleBarTheme.apply(awtWindow, darkTheme)
             }
 
             FinMngrApp(

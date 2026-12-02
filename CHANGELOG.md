@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.6] - 2026-12-03
+
+### Native Dark Windows Title Bar & Toned-Down Cross-Platform Contrast (`v5.6` / `versionCode 37`)
+- **Native Windows DWM Dark/Light Title Bar (`WindowsTitleBarTheme.kt`, `Main.kt`)**:
+  - Added `WindowsTitleBarTheme.apply(awtWindow, darkTheme)` via JNA (`net.java.dev.jna:jna:5.14.0` -> `dwmapi.dll` `DwmSetWindowAttribute`), setting `DWMWA_USE_IMMERSIVE_DARK_MODE`, `DWMWA_CAPTION_COLOR`, `DWMWA_TEXT_COLOR`, and `DWMWA_BORDER_COLOR` live whenever Dark or Light theme is toggled, while matching AWT window background colors to avoid startup glare.
+- **Toned-Down Contrast Across Dark & Light Themes (`FinMngrTheme.kt`, `FinMngrComponents.kt`)**:
+  - Softened `ObsidianDarkPalette` from stark pitch-black (`#05070B` -> `#0E1219` slate canvas, `#151B26` cards, `#DCE3F0` softer primary text, calmer cyan/mint/rose/amber accents) and refined `MistLightPalette` (`#ECEFF5` mist canvas, `#F6F8FC` cards, `#2A3447` text) for comfortable everyday readability on both Windows and Android.
+  - Toned `GlassCard` gradient tint and border accent alphas down (`0.62f` / `0.65f` tint, `0.30f` / `0.26f` borders).
+- **Verification (`v5.6` / `versionCode 37`)**:
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `28` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `18` unit tests passed (`8` `:finance-core` + `3` `:finance-ui` + `7` `finance-windows`; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,960,441` bytes), Release R8 APK `app-release-unsigned.apk` (`4,818,299` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.5] - 2026-12-02
 
 ### Tagged Credit Card Rule Gating (`Loan = CREDIT CARD` Only) (`v5.5` / `versionCode 36`)

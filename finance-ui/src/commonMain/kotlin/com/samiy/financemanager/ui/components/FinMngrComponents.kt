@@ -85,25 +85,27 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
+    val tintAlpha = if (p.isDark) 0.62f else 0.65f
+    val borderAlpha = if (p.isDark) 0.30f else 0.26f
     val (bgBrush, borderColor) = when (tone) {
         CardTone.NEUTRAL -> Brush.verticalGradient(
-            listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.55f else 0.72f))
+            listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.45f else 0.58f))
         ) to p.borderLuminous
         CardTone.EMERALD -> Brush.linearGradient(
-            listOf(p.greenBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
-        ) to p.emerald.copy(alpha = if (p.isDark) 0.42f else 0.35f)
+            listOf(p.greenBg.copy(alpha = tintAlpha), p.bgCard)
+        ) to p.emerald.copy(alpha = borderAlpha)
         CardTone.VIOLET -> Brush.linearGradient(
-            listOf(p.purpleBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
-        ) to p.violet.copy(alpha = if (p.isDark) 0.42f else 0.35f)
+            listOf(p.purpleBg.copy(alpha = tintAlpha), p.bgCard)
+        ) to p.violet.copy(alpha = borderAlpha)
         CardTone.SKY -> Brush.linearGradient(
-            listOf(p.blueBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
-        ) to p.sky.copy(alpha = if (p.isDark) 0.42f else 0.35f)
+            listOf(p.blueBg.copy(alpha = tintAlpha), p.bgCard)
+        ) to p.sky.copy(alpha = borderAlpha)
         CardTone.ROSE -> Brush.linearGradient(
-            listOf(p.redBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
-        ) to p.rose.copy(alpha = if (p.isDark) 0.42f else 0.35f)
+            listOf(p.redBg.copy(alpha = tintAlpha), p.bgCard)
+        ) to p.rose.copy(alpha = borderAlpha)
         CardTone.AMBER -> Brush.linearGradient(
-            listOf(p.amberBg.copy(alpha = if (p.isDark) 0.9f else 0.85f), p.bgCard)
-        ) to p.amber.copy(alpha = if (p.isDark) 0.42f else 0.35f)
+            listOf(p.amberBg.copy(alpha = tintAlpha), p.bgCard)
+        ) to p.amber.copy(alpha = borderAlpha)
     }
 
     Surface(
