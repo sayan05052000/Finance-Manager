@@ -33,6 +33,10 @@ function processTransactionsRows() {
 
   const dateColIdx = 0; // Column A (1-based: 1)
   const creditColIdx = 1; // Column B (1-based: 2)
+  const debitColIdx = 2; // Column C (1-based: 3)
+  const netColIdx = 3; // Column D (1-based: 4)
+  const subCategoryColIdx = 5; // Column F (1-based: 6)
+  const categoryColIdx = 9; // Column J (1-based: 10)
   const yearColIdx = 10; // Column K (1-based: 11)
   const monthColIdx = 11; // Column L (1-based: 12)
   const debitNoSignColIdx = 12; // Column M (1-based: 13)
@@ -40,6 +44,20 @@ function processTransactionsRows() {
 
   const transactions = sheet.getRange(1, 1, lastRow, Math.max(13, markerCol)).getValues();
   const budgetData = budgetSheet.getDataRange().getValues();
+
+  // Build O(1) lookup map of SubCategory -> Category Name from 'Category Tables'
+  const categoryMap = new Map();
+  const categorySheet = ss.getSheetByName('Category Tables');
+  if (categorySheet && categorySheet.getLastRow() >= 2) {
+    const catData = categorySheet.getRange(2, 1, categorySheet.getLastRow() - 1, 2).getValues();
+    for (let c = 0; c < catData.length; c++) {
+      const catName = String(catData[c][0] || '').trim();
+      const subCatName = String(catData[c][1] || '').trim().toLowerCase();
+      if (catName && subCatName && !categoryMap.has(subCatName)) {
+        categoryMap.set(subCatName, catName);
+      }
+    }
+  }
 
   // Build O(1) lookup set of existing Year-Month keys in Budget
   const existingBudgetKeys = new Set();
@@ -55,12 +73,18 @@ function processTransactionsRows() {
   const monthUpdates = [];
   const markerUpdates = [];
   const creditUpdates = [];
+  const debitColUpdates = [];
+  const netUpdates = [];
+  const categoryUpdates = [];
   const debitUpdates = [];
   const newBudgetRows = [];
   const transactionKeys = new Set();
 
   let hasProcessedUpdates = false;
   let hasCreditUpdates = false;
+  let hasDebitColUpdates = false;
+  let hasNetUpdates = false;
+  let hasCategoryUpdates = false;
   let hasDebitUpdates = false;
 
   for (let i = 1; i < transactions.length; i++) {
@@ -117,6 +141,34 @@ function processTransactionsRows() {
       hasDebitUpdates = true;
     }
     debitUpdates.push([debitVal]);
+
+    const numDebit = Number(debitVal);
+    const debitSigned = (debitVal === "" || debitVal === null || isNaN(numDebit))
+      ? ""
+      : (numDebit === 0 ? 0 : -numDebit);
+    if (row[debitColIdx] !== debitSigned) {
+      hasDebitColUpdates = true;
+  }
+    debitColUpdates.push([debitSigned]);
+
+    const netVal = (creditVal === "" && debitSigned === "")
+      ? ""
+      : Math.round((Number(creditVal || 0) + Number(debitSigned || 0)) * 100) / 100;
+    if (row[netColIdx] !== netVal) {
+      hasNetUpdates = true;
+    }
+    netUpdates.push([netVal]);
+
+    const subCatKey = String(row[subCategoryColIdx] || '').trim().toLowerCase();
+    let categoryVal = row[categoryColIdx];
+    if (subCatKey && categoryMap.has(subCatKey)) {
+      const mappedCategory = categoryMap.get(subCatKey);
+      if (categoryVal !== mappedCategory) {
+        categoryVal = mappedCategory;
+        hasCategoryUpdates = true;
+      }
+    }
+    categoryUpdates.push([categoryVal]);
   }
 
   const numDataRows = transactions.length - 1;
@@ -127,6 +179,15 @@ function processTransactionsRows() {
   }
   if (hasCreditUpdates) {
     sheet.getRange(2, 2, numDataRows, 1).setValues(creditUpdates);
+  }
+  if (hasDebitColUpdates) {
+    sheet.getRange(2, 3, numDataRows, 1).setValues(debitColUpdates);
+  }
+  if (hasNetUpdates) {
+    sheet.getRange(2, 4, numDataRows, 1).setValues(netUpdates);
+  }
+  if (hasCategoryUpdates) {
+    sheet.getRange(2, 10, numDataRows, 1).setValues(categoryUpdates);
   }
   if (hasDebitUpdates) {
     sheet.getRange(2, 13, numDataRows, 1).setValues(debitUpdates);
