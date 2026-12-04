@@ -2138,7 +2138,7 @@ function dispatchDoPostAction(ss, action, data) {
 
       const newDate = tx.date || oldValues[cols.colDate - 1];
       const newCredit = (tx.credit !== undefined && tx.credit !== null && tx.credit !== '' && Number(tx.credit) > 0) ? Number(tx.credit) : 0;
-      const newDws = (tx.debitWithoutSign !== undefined && tx.debitWithoutSign !== null && tx.debitWithoutSign !== '' && Number(tx.debitWithoutSign) > 0) ? Number(tx.debitWithoutSign) : 0;
+      const newDws = (tx.debitWithoutSign !== undefined && tx.debitWithoutSign !== null && tx.debitWithoutSign !== '') ? Number(tx.debitWithoutSign) : 0;
       const newSubCat = tx.subCategory !== undefined ? tx.subCategory : (cols.colSubCategory > 0 ? oldValues[cols.colSubCategory - 1] : '');
       const newType = tx.type || (cols.colType > 0 ? oldValues[cols.colType - 1] : 'Expense');
       const newLoans = tx.loans !== undefined ? tx.loans : '';
