@@ -195,30 +195,30 @@ object FinanceCoreMath {
         debitText: String,
         creditText: String
     ): Pair<Double, Double> {
-        fun parseNonNegative(raw: String, fieldName: String): Double {
+        fun parse(raw: String, fieldName: String, negativeCheckShouldBeDone: Boolean): Double {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return 0.0
             val v = trimmed.toDoubleOrNull()
                 ?: throw IllegalArgumentException("Invalid $fieldName amount.")
-            if (v < 0) throw IllegalArgumentException("$fieldName amount cannot be negative.")
+            if (v < 0 && negativeCheckShouldBeDone) throw IllegalArgumentException("$fieldName amount cannot be negative.")
             return v
         }
 
         val normalized = type.trim()
         return when {
             normalized.equals("Expense", ignoreCase = true) -> {
-                val debitVal = parseNonNegative(debitText, "debit")
-                if (debitVal <= 0.0) throw IllegalArgumentException("Please enter a valid positive debit amount.")
+                val debitVal = parse(debitText, "debit",false)
+                if (debitVal == 0.0) throw IllegalArgumentException("Please enter a valid positive debit amount.")
                 debitVal to 0.0
             }
             normalized.equals("Income", ignoreCase = true) -> {
-                val creditVal = parseNonNegative(creditText, "credit")
+                val creditVal = parse(creditText, "credit",true)
                 if (creditVal <= 0.0) throw IllegalArgumentException("Please enter a valid positive credit amount.")
                 0.0 to creditVal
             }
             else -> {
-                val debitVal = parseNonNegative(debitText, "debit")
-                val creditVal = parseNonNegative(creditText, "credit")
+                val debitVal = parse(debitText, "debit",true)
+                val creditVal = parse(creditText, "credit",true)
                 if (debitVal <= 0.0 && creditVal <= 0.0) {
                     throw IllegalArgumentException("Please enter a positive debit amount, credit amount, or both.")
                 }

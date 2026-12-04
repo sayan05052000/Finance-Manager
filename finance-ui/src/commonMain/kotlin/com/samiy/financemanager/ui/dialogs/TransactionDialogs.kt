@@ -356,7 +356,7 @@ fun TransactionFormDialog(
                                     loans = loan,
                                     credit = cVal,
                                     debitWithoutSign = dVal,
-                                    debit = if (dVal > 0) -dVal else 0.0,
+                                    debit = dVal * -1,
                                     net = netVal,
                                     description = description.trim(),
                                     year = yearText.toIntOrNull() ?: defaultCycle.first,
