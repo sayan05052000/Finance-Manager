@@ -5,6 +5,7 @@ import com.samiy.financemanager.core.CoreCreditCardLike
 import com.samiy.financemanager.core.CoreGoalLike
 import com.samiy.financemanager.core.CoreHoldingLike
 import com.samiy.financemanager.core.CoreLoanLike
+import com.samiy.financemanager.core.CoreTransactionLike
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.FinanceCoreRollup
 import com.samiy.financemanager.core.SafeBool
@@ -16,6 +17,7 @@ import com.samiy.financemanager.core.SyncProtocol
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -62,8 +64,10 @@ data class DesktopDatabase(
     @SerialName("categories") val categories: List<DesktopCategory> = emptyList()
 ) {
     fun totalBankBalance(): Double = FinanceCoreRollup.totalBankBalance(accounts)
-    fun creditCardPaymentBalance(): Double = FinanceCoreRollup.creditCardPaymentBalance(loans)
-    fun creditCardDueAmount(): Double = FinanceCoreRollup.creditCardDueAmount(creditCards, loans)
+    fun creditCardPaymentBalance(): Double =
+        FinanceCoreRollup.creditCardPaymentBalance(loans, 0.0, transactions, accounts)
+    fun creditCardDueAmount(): Double =
+        FinanceCoreRollup.creditCardDueAmount(creditCards, loans, 0.0, transactions, accounts)
     fun totalLoanDebt(): Double = FinanceCoreRollup.totalLoanDebt(loans)
     fun totalReceivables(): Double = FinanceCoreRollup.totalReceivables(loans)
     fun totalLedgers(): Double = FinanceCoreRollup.totalLedgers(loans)
@@ -338,9 +342,26 @@ data class DesktopTransaction(
     @SerialName("syncId") val syncId: SafeString = "",
     @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = "",
     @SerialName("syncState") val syncState: SafeString = SyncProtocol.SYNC_STATE_CLEAN
-) {
-    fun formattedDate(): String = FinanceCoreMath.correctCycleDate(date, year, month)
-    fun epochDay(): Long = DesktopDateHelper.epochDay(formattedDate())
+) : CoreTransactionLike {
+    @Transient
+    private val cachedFormattedDate: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        FinanceCoreMath.correctCycleDate(date, year, month)
+    }
+
+    @Transient
+    private val cachedEpochDay: Long by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        DesktopDateHelper.epochDay(formattedDate())
+    }
+
+    override val txId: Long get() = id
+    override val txAccount: String get() = account
+    override val txLoans: String get() = loans
+    override val txRemainder: Double get() = remainder
+    override val txEffectiveAmount: Double get() = effectiveAmount()
+    override val txEpochDay: Long get() = cachedEpochDay
+
+    fun formattedDate(): String = cachedFormattedDate
+    fun epochDay(): Long = cachedEpochDay
     fun displaySource(): String = when {
         loans.isNotBlank() && taggedCreditCard.isNotBlank() -> "$loans ($taggedCreditCard)"
         loans.isNotBlank() -> loans

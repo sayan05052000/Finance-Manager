@@ -20,6 +20,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,10 +54,14 @@ fun CycleBudgetScreen(
     val listState = rememberLazyListState()
 
     val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
-    val sortedTracker = snapshot.expenseTracker.sortedByDescending { it.currentMonthCost }
-    val sortedBudgets = snapshot.budget.sortedWith(
-        compareByDescending<UiBudget> { it.year }.thenByDescending { it.monthNumber }
-    ).take(12)
+    val sortedTracker = remember(snapshot.expenseTracker) {
+        snapshot.expenseTracker.sortedByDescending { it.currentMonthCost }
+    }
+    val sortedBudgets = remember(snapshot.budget) {
+        snapshot.budget.sortedWith(
+            compareByDescending<UiBudget> { it.year }.thenByDescending { it.monthNumber }
+        ).take(12)
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 820.dp

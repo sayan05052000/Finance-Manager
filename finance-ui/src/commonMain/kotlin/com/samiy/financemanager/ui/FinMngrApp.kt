@@ -781,15 +781,6 @@ private fun FinMngrTopBar(
 ) {
     val p = FinMngrThemeTokens.palette
     val cyc = snapshot.currentCycle
-    val rotation by rememberInfiniteTransition(label = "sync_spin").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sync_deg"
-    )
     val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
 
     Surface(
@@ -848,12 +839,7 @@ private fun FinMngrTopBar(
                     }
                     val iconBtnSize = if (compactHeader) 36.dp else 38.dp
                     IconButton(onClick = onSyncClick, modifier = Modifier.size(iconBtnSize)) {
-                        Icon(
-                            imageVector = Icons.Rounded.Sync,
-                            contentDescription = "Sync",
-                            tint = if (isSyncing) p.accentCyan else p.textSecondary,
-                            modifier = Modifier.size(19.dp).rotate(if (isSyncing) rotation else 0f)
-                        )
+                        SyncSpinningIcon(isSyncing = isSyncing, p = p)
                     }
                     IconButton(onClick = onPrivacyClick, modifier = Modifier.size(iconBtnSize)) {
                         Icon(
@@ -925,6 +911,37 @@ private fun FinMngrTopBar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SyncSpinningIcon(
+    isSyncing: Boolean,
+    p: com.samiy.financemanager.ui.theme.FinMngrPalette
+) {
+    if (isSyncing) {
+        val rotation by rememberInfiniteTransition(label = "sync_spin").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "sync_deg"
+        )
+        Icon(
+            imageVector = Icons.Rounded.Sync,
+            contentDescription = "Sync",
+            tint = p.accentCyan,
+            modifier = Modifier.size(19.dp).rotate(rotation)
+        )
+    } else {
+        Icon(
+            imageVector = Icons.Rounded.Sync,
+            contentDescription = "Sync",
+            tint = p.textSecondary,
+            modifier = Modifier.size(19.dp)
+        )
     }
 }
 

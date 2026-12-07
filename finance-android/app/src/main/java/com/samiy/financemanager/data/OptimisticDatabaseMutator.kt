@@ -64,8 +64,10 @@ object OptimisticDatabaseMutator {
     }
 
     /**
-     * Applies optimistic balance delta to both Account and Loan entities referenced by a transaction
+     * Applies optimistic balance delta to Account and Loan entities referenced by a transaction
      * so offline loans (including PAYMENT and CREDIT CARD) stay accurate before Sheets sync.
+     * When both an Account and a Loan are set on the same row (e.g. transfer from Bank to PAYMENT),
+     * Account receives `netDelta` while Loan receives the opposite counterparty delta (`-netDelta`).
      */
     @JvmStatic
     fun applyTransactionEntityBalances(targetDb: FinanceDatabase?, tx: Transaction?, netDelta: Double) {
@@ -76,7 +78,8 @@ object OptimisticDatabaseMutator {
             updateEntityBalance(targetDb, acc, netDelta)
         }
         if (loan.isNotEmpty() && !loan.equals(acc, ignoreCase = true)) {
-            updateEntityBalance(targetDb, loan, netDelta)
+            val loanDelta = if (acc.isNotEmpty()) -netDelta else netDelta
+            updateEntityBalance(targetDb, loan, loanDelta)
         }
     }
 
@@ -303,6 +306,13 @@ object OptimisticDatabaseMutator {
                 }
             } else {
                 newList.add(0, oldTx)
+                if (hasBatchPending) {
+                    applyTransactionEntityBalances(newDb, oldTx, computeTransactionNet(oldTx))
+                    val card = oldTx.taggedCreditCard.orEmpty().trim()
+                    if (card.isNotEmpty()) {
+                        applyCreditCardTransactionEffect(newDb, card, oldTx)
+                    }
+                }
             }
         }
     }

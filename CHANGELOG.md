@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.9] - 2026-12-07
+
+### Unsynced `PAYMENT` Recovery, CC Due Alignment & Frame Lag Elimination (`v5.9` / `versionCode 40`)
+- **Fixed `PAYMENT` Balance & Credit Card Due (`FinanceCoreRollup.kt`, `FinanceDatabase.kt`, `DesktopModels.kt`, `OptimisticDatabaseMutator.kt`, `DesktopRepository.kt`, `AndroidUiAdapter.kt`, `DesktopUiAdapter.kt`, `androidscript.gs`)**:
+  - Added `CoreTransactionLike` and `FinanceCoreRollup.paymentBalanceFromTransactions` fallback so whenever `Current Loan OutStanding` returns `0` for `PAYMENT` (while `PAYMENT`-owned ledger transactions hold a non-zero running balance or unsynced net delta), both `creditCardPaymentBalance`, `creditCardDueAmount`, and the `PAYMENT` card in `Accounts` reflect the real coverage balance without inflating genuinely settled-to-zero accounts.
+  - Fixed counterparty delta direction when a single transaction specifies both a Bank `Account` and a `Loan` (`Account += netDelta`, `Loan -= netDelta`) across Android `OptimisticDatabaseMutator` and Windows `DesktopRepository`, and preserved optimistic pending deltas when `mergeRecentLocalTransactions` merges over remote refreshes.
+  - Added `toCleanNumber_` in `androidscript.gs` for `getAccounts` and `getLoans` to safely parse formatted numeric cells instead of defaulting to `0`.
+- **Eliminated UI Thread Blocking & Compose Frame Lag (`MainActivity.kt`, `Main.kt`, `FinMngrApp.kt`, `Transaction.kt`, `DesktopModels.kt`, `FinMngrComponents.kt`, `AccountsPlanningScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `OverviewScreen.kt`)**:
+  - Moved `AndroidUiMapper.toSnapshot` / `OfflineSyncBridge.getQueuedItems` and Windows `DesktopUiMapper.toSnapshot` onto `Dispatchers.Default` (`LaunchedEffect` + `withContext`), and moved `ReminderNotificationManager.checkAndSendReminders` off the Android main thread onto `Dispatchers.IO`.
+  - Scoped `rememberInfiniteTransition` inside `SyncSpinningIcon` in `FinMngrTopBar` so it only animates while `isSyncing == true`, stopping idle frame invalidations.
+  - Added `@Transient` memoization for `formattedDate` and `epochDay` on `Transaction` and `DesktopTransaction`, skipped redundant `parseFlexibleDate` calls in `AndroidUiMapper`, cached `GlassCard` gradient brushes/borders/shapes, and wrapped `CycleBudgetScreen`, `HoldingsScreen`, and `OverviewScreen` list sorts/slices in `remember(...)`.
+- **Verification (`v5.9` / `versionCode 40`)**:
+  - Added regression tests in `FinanceCoreRollupTest.kt`, `FinanceDatabaseTest.kt`, and `DesktopModelsTest.kt`.
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `29` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `20` unit tests passed (`9` `:finance-core` + `3` `:finance-ui` + `8` `finance-windows`; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,972,729` bytes), Release R8 APK `app-release-unsigned.apk` (`4,896,123` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.8] - 2026-12-07
 
 ### Calendar Date Picker Across All Forms & Unsynced Payment Balance Fix (`v5.8` / `versionCode 39`)

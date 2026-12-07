@@ -26,6 +26,15 @@ interface CoreCreditCardLike {
     val cardUnbilledAmount: Double
 }
 
+interface CoreTransactionLike {
+    val txId: Long
+    val txAccount: String
+    val txLoans: String
+    val txRemainder: Double
+    val txEffectiveAmount: Double
+    val txEpochDay: Long
+}
+
 interface CoreHoldingLike {
     val holdingSchemeName: String
     val holdingSavingsType: String
@@ -115,30 +124,91 @@ object FinanceCoreRollup {
     }
 
     @JvmStatic
+    @JvmOverloads
     fun creditCardPaymentBalance(
         loans: List<CoreLoanLike?>?,
-        fallbackReceivablePayment: Double = 0.0
+        fallbackReceivablePayment: Double = 0.0,
+        transactions: List<CoreTransactionLike?>? = null,
+        accounts: List<CoreAccountLike?>? = null
     ): Double {
         if (!loans.isNullOrEmpty()) {
             for (l in loans) {
                 if (l != null && l.loanName.trim().equals("PAYMENT", ignoreCase = true)) {
-                    return abs(l.loanOutstanding)
+                    if (abs(l.loanOutstanding) > 0.005) {
+                        return abs(l.loanOutstanding)
+                    }
+                    break
                 }
             }
         }
-        return max(0.0, fallbackReceivablePayment)
+        if (!accounts.isNullOrEmpty()) {
+            for (a in accounts) {
+                if (a != null && a.accountName.trim().equals("PAYMENT", ignoreCase = true) && abs(a.accountBalance) > 0.005) {
+                    return abs(a.accountBalance)
+                }
+            }
+        }
+        if (fallbackReceivablePayment > 0.005) {
+            return fallbackReceivablePayment
+        }
+        return paymentBalanceFromTransactions(transactions)
+    }
+
+    /**
+     * Reconstructs the unsynced/stale-sheet PAYMENT pool balance from PAYMENT-owned transactions
+     * when Current Loan OutStanding returns 0. Uses the latest chronological anchor remainder plus
+     * subsequent zero-remainder (unprocessed/local) net deltas, so legitimately settled (0) stays 0.
+     */
+    @JvmStatic
+    fun paymentBalanceFromTransactions(transactions: List<CoreTransactionLike?>?): Double {
+        if (transactions.isNullOrEmpty()) return 0.0
+        val payTxs = ArrayList<CoreTransactionLike>()
+        for (tx in transactions) {
+            if (tx == null) continue
+            val acc = tx.txAccount.trim()
+            val ln = tx.txLoans.trim()
+            val isPaymentLedger = (ln.equals("PAYMENT", ignoreCase = true) && acc.isEmpty()) ||
+                acc.equals("PAYMENT", ignoreCase = true)
+            if (isPaymentLedger) {
+                payTxs.add(tx)
+            }
+        }
+        if (payTxs.isEmpty()) return 0.0
+        payTxs.sortWith(compareBy<CoreTransactionLike> { it.txEpochDay }.thenBy { it.txId })
+
+        val latest = payTxs.last()
+        if (abs(latest.txRemainder) > 0.005) {
+            return abs(latest.txRemainder)
+        }
+        var anchorIdx = -1
+        for (i in payTxs.lastIndex downTo 0) {
+            if (abs(payTxs[i].txRemainder) > 0.005) {
+                anchorIdx = i
+                break
+            }
+        }
+        var bal = if (anchorIdx >= 0) payTxs[anchorIdx].txRemainder else 0.0
+        for (i in (anchorIdx + 1) until payTxs.size) {
+            bal += payTxs[i].txEffectiveAmount
+        }
+        return max(0.0, bal)
     }
 
     @JvmStatic
+    @JvmOverloads
     fun creditCardDueAmount(
         loans: List<CoreLoanLike?>?,
-        fallbackReceivablePayment: Double = 0.0
+        fallbackReceivablePayment: Double = 0.0,
+        transactions: List<CoreTransactionLike?>? = null,
+        accounts: List<CoreAccountLike?>? = null
     ): Double {
-        if (loans.isNullOrEmpty()) return 0.0
-        val paymentBal = creditCardPaymentBalance(loans, fallbackReceivablePayment)
-        for (l in loans) {
-            if (l != null && l.loanName.trim().equals("CREDIT CARD", ignoreCase = true)) {
-                return FinanceCoreMath.creditCardDueAmount(l.loanOutstanding, paymentBal)
+        if (loans.isNullOrEmpty() && transactions.isNullOrEmpty()) return 0.0
+        val paymentBal = creditCardPaymentBalance(loans, fallbackReceivablePayment, transactions, accounts)
+        if (!loans.isNullOrEmpty()) {
+            for (l in loans) {
+                if (l != null && l.loanName.trim().equals("CREDIT CARD", ignoreCase = true)) {
+                    return FinanceCoreMath.creditCardDueAmount(l.loanOutstanding, paymentBal)
+                }
             }
         }
         return 0.0
@@ -150,13 +220,16 @@ object FinanceCoreRollup {
      * when card metadata is absent.
      */
     @JvmStatic
+    @JvmOverloads
     fun creditCardDueAmount(
         creditCards: List<CoreCreditCardLike?>?,
         loans: List<CoreLoanLike?>?,
-        fallbackReceivablePayment: Double = 0.0
+        fallbackReceivablePayment: Double = 0.0,
+        transactions: List<CoreTransactionLike?>? = null,
+        accounts: List<CoreAccountLike?>? = null
     ): Double {
         if (!creditCards.isNullOrEmpty()) {
-            val paymentBal = creditCardPaymentBalance(loans, fallbackReceivablePayment)
+            val paymentBal = creditCardPaymentBalance(loans, fallbackReceivablePayment, transactions, accounts)
             var grossDue = 0.0
             for (c in creditCards) {
                 if (c != null) {
@@ -165,7 +238,7 @@ object FinanceCoreRollup {
             }
             return max(0.0, grossDue - paymentBal)
         }
-        return creditCardDueAmount(loans, fallbackReceivablePayment)
+        return creditCardDueAmount(loans, fallbackReceivablePayment, transactions, accounts)
     }
 
     @JvmStatic

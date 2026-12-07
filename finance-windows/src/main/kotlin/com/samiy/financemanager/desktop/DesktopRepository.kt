@@ -569,9 +569,10 @@ class DesktopRepository(
 
         val loanTarget = tx.loans.trim()
         val newLoans = if (loanTarget.isNotEmpty() && !loanTarget.equals(accTarget, ignoreCase = true)) {
+            val loanDelta = if (accTarget.isNotEmpty()) -netDelta else netDelta
             db.loans.map { ln ->
                 if (ln.name.trim().equals(loanTarget, ignoreCase = true)) {
-                    ln.copy(outstanding = ln.outstanding + netDelta)
+                    ln.copy(outstanding = ln.outstanding + loanDelta)
                 } else ln
             }
         } else db.loans

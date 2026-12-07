@@ -87,11 +87,17 @@ fun HoldingsScreen(
         }
     }
 
-    val displayedVal = if (selectedType == null) snapshot.totalHoldingsCurrent else filteredHoldings.sumOf { it.currentValue }
-    val displayedInv = if (selectedType == null) snapshot.totalHoldingsInvested else filteredHoldings.sumOf { it.investedValue }
+    val displayedVal = remember(selectedType, snapshot.totalHoldingsCurrent, filteredHoldings) {
+        if (selectedType == null) snapshot.totalHoldingsCurrent else filteredHoldings.sumOf { it.currentValue }
+    }
+    val displayedInv = remember(selectedType, snapshot.totalHoldingsInvested, filteredHoldings) {
+        if (selectedType == null) snapshot.totalHoldingsInvested else filteredHoldings.sumOf { it.investedValue }
+    }
     val displayedRet = displayedVal - displayedInv
     val displayedRoi = if (displayedInv > 0) (displayedRet / displayedInv) * 100.0 else 0.0
-    val displayed1D = if (selectedType == null) snapshot.totalHoldingsOneDayChange else filteredHoldings.sumOf { it.oneDayChange }
+    val displayed1D = remember(selectedType, snapshot.totalHoldingsOneDayChange, filteredHoldings) {
+        if (selectedType == null) snapshot.totalHoldingsOneDayChange else filteredHoldings.sumOf { it.oneDayChange }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTwoCol = maxWidth >= 860.dp

@@ -59,8 +59,10 @@ import com.samiy.financemanager.util.ReminderNotificationManager
 import com.samiy.financemanager.util.ThemeManager
 import com.samiy.financemanager.widget.BudgetWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
@@ -213,11 +215,15 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         )
 
         setContent {
-            val queuedItems = remember(dbVersionState, queueVersionState) {
-                OfflineSyncBridge.getQueuedItems(this@MainActivity)
+            var snapshot by remember {
+                mutableStateOf(AndroidUiMapper.toSnapshot(dbState, emptyList(), dbVersionState))
             }
-            val snapshot = remember(dbState, dbVersionState, queuedItems) {
-                AndroidUiMapper.toSnapshot(dbState, queuedItems, dbVersionState)
+            LaunchedEffect(dbState, dbVersionState, queueVersionState) {
+                val next = withContext(Dispatchers.Default) {
+                    val queuedItems = OfflineSyncBridge.getQueuedItems(this@MainActivity)
+                    AndroidUiMapper.toSnapshot(dbState, queuedItems, dbVersionState)
+                }
+                snapshot = next
             }
 
             LaunchedEffect(toastMessageState) {
@@ -400,7 +406,9 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                         dbState = db
                         dbVersionState = ver
                         queueVersionState += 1L
-                        ReminderNotificationManager.checkAndSendReminders(this@MainActivity, db)
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            ReminderNotificationManager.checkAndSendReminders(this@MainActivity, db)
+                        }
                     }
                 }
             }

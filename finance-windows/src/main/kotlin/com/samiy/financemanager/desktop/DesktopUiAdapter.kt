@@ -65,6 +65,18 @@ object DesktopUiMapper {
         val ledgers = db.totalLedgers()
         val ccDue = db.creditCardDueAmount()
         val ccPayBal = db.creditCardPaymentBalance()
+        val uiLoans = db.loans.map {
+            val resolvedOut = if (it.name.trim().equals("PAYMENT", true) && abs(it.outstanding) <= 0.005 && ccPayBal > 0.005) {
+                ccPayBal
+            } else {
+                it.outstanding
+            }
+            UiLoan(it.name, resolvedOut, it.interestRate, it.isDebt)
+        }.let { mapped ->
+            if (ccPayBal > 0.005 && mapped.none { it.name.trim().equals("PAYMENT", true) }) {
+                mapped + UiLoan("PAYMENT", ccPayBal, 0.0, false)
+            } else mapped
+        }
         val netWorth = FinanceCoreRollup.estimatedNetWorth(bankBal, portfolio.currentValuation, loanDebt)
 
         val sortedTxs = db.transactions.sortedWith(DesktopTransaction.DESC_COMPARATOR)
@@ -230,7 +242,7 @@ object DesktopUiMapper {
             insuranceTargetAmount = insTarget,
             currentCycle = currentCycle,
             accounts = db.accounts.map { UiAccount(it.name, it.currentBalance) },
-            loans = db.loans.map { UiLoan(it.name, it.outstanding, it.interestRate, it.isDebt) },
+            loans = uiLoans,
             creditCards = uiCards,
             holdings = db.holdings.map { h ->
                 UiHolding(

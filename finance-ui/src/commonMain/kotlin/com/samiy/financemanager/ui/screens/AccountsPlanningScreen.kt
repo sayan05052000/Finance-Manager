@@ -182,7 +182,7 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(acc.currentBalance, privacyMasked), p.mint, 14.sp)
                         }
                         Spacer(Modifier.height(8.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PillChip("Transactions", p.sky, p.blueBg) { onOpenAccountTx(acc) }
                             PillChip("+ Add Tx", p.accentCyan, p.greenBg) { onAddTxForAccount(acc) }
                         }
@@ -195,7 +195,7 @@ fun AccountsPlanningScreen(
                 itemsIndexed(snapshot.loans, key = { idx, it -> "loan_${idx}_${it.name}" }) { _, ln ->
                     val badge = when {
                         ln.name.equals("CREDIT CARD", true) -> "CC Due: ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
-                        ln.name.equals("PAYMENT", true) -> "Covers CC Due (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
+                        ln.name.equals("PAYMENT", true) -> "Offsets CC Due (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
                         ln.isDebt -> "Debt"
                         ln.outstanding > 0 -> "Receivable"
                         else -> "Ledger"
@@ -209,7 +209,7 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), if (ln.isDebt) p.rose else p.mint, 13.5.sp)
                         }
                         Spacer(Modifier.height(8.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PillChip("Transactions", p.sky, p.blueBg) { onOpenLoanTx(ln) }
                             PillChip("+ Add Tx", p.accentCyan, p.greenBg) { onAddTxForLoan(ln) }
                         }

@@ -135,6 +135,19 @@ object AndroidUiMapper {
         val insTarget = insGoal?.targetAmount ?: 0.0
 
         val curUnits = if (pf.totalUnits > 0) pf.totalUnits else db.holdings.sumOf { it.units }
+        val ccPayBal = db.creditCardPaymentBalance
+        val uiLoans = db.loans.map {
+            val resolvedOut = if (it.name.trim().equals("PAYMENT", true) && kotlin.math.abs(it.outstanding) <= 0.005 && ccPayBal > 0.005) {
+                ccPayBal
+            } else {
+                it.outstanding
+            }
+            UiLoan(it.name, resolvedOut, it.interestRate, it.isDebt)
+        }.let { mapped ->
+            if (ccPayBal > 0.005 && mapped.none { it.name.trim().equals("PAYMENT", true) }) {
+                mapped + UiLoan("PAYMENT", ccPayBal, 0.0, false)
+            } else mapped
+        }
 
         return UiDatabaseSnapshot(
             version = version,
@@ -154,7 +167,7 @@ object AndroidUiMapper {
             totalReceivables = db.totalReceivables,
             totalLedgers = db.totalLedgers,
             creditCardDueAmount = db.creditCardDueAmount,
-            creditCardPaymentBalance = db.creditCardPaymentBalance,
+            creditCardPaymentBalance = ccPayBal,
             totalCardBilled = db.totalCreditCardBilledAmount,
             totalCardUnbilled = db.totalCreditCardUnbilledAmount,
             totalSipMonthly = db.sips.sumOf { it.currentSip },
@@ -177,7 +190,7 @@ object AndroidUiMapper {
                 totalReceivables = db.totalReceivables
             ),
             accounts = db.accounts.map { UiAccount(it.name, it.currentBalance) },
-            loans = db.loans.map { UiLoan(it.name, it.outstanding, it.interestRate, it.isDebt) },
+            loans = uiLoans,
             creditCards = uiCards,
             holdings = db.holdings.map { h ->
                 UiHolding(
@@ -238,7 +251,10 @@ object AndroidUiMapper {
                 },
             transactions = sortedTxs.map { tx ->
                 val fmtDate = tx.formattedDate
-                val fallbackCycle = FinanceCoreMath.parseFlexibleDate(fmtDate)?.let { FinanceCoreMath.cycleForDate(it) }
+                val needsCycleFallback = tx.year <= 1900 || tx.month !in 1..12
+                val fallbackCycle = if (needsCycleFallback) {
+                    FinanceCoreMath.parseFlexibleDate(fmtDate)?.let { FinanceCoreMath.cycleForDate(it) }
+                } else null
                 val cYear = when {
                     tx.year > 1900 -> tx.year
                     fallbackCycle != null -> fallbackCycle.first

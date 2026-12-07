@@ -1,6 +1,7 @@
 package com.samiy.financemanager.data.model
 
 import com.google.gson.annotations.SerializedName
+import com.samiy.financemanager.core.CoreTransactionLike
 import com.samiy.financemanager.core.SafeBool
 import com.samiy.financemanager.core.SafeDouble
 import com.samiy.financemanager.core.SafeInt
@@ -10,11 +11,12 @@ import com.samiy.financemanager.core.SafeString
 import com.samiy.financemanager.util.DateTimeHelper
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.util.Locale
 import java.io.Serializable as JavaSerializable
 
 @Serializable
-class Transaction : JavaSerializable {
+class Transaction : JavaSerializable, CoreTransactionLike {
     @JvmField
     @SerialName("id")
     @SerializedName("id")
@@ -166,42 +168,111 @@ class Transaction : JavaSerializable {
             return 0.0
         }
 
+    @Transient
+    @kotlin.jvm.Transient
+    private var cachedDateKey: String? = null
+
+    @Transient
+    @kotlin.jvm.Transient
+    private var cachedFormattedDateVal: String = ""
+
+    @Transient
+    @kotlin.jvm.Transient
+    private var cachedEpochKey: String? = null
+
+    @Transient
+    @kotlin.jvm.Transient
+    private var cachedEpochDayVal: Long = Long.MIN_VALUE
+
+    override val txId: Long get() = id
+    override val txAccount: String get() = account.orEmpty()
+    override val txLoans: String get() = loans.orEmpty()
+    override val txRemainder: Double get() = remainder
+    override val txEffectiveAmount: Double
+        get() = com.samiy.financemanager.core.FinanceCoreMath.resolveEffectiveTransactionAmount(
+            net,
+            credit,
+            debit,
+            debitWithoutSign
+        )
+    override val txEpochDay: Long get() = epochDay
+
+    private fun isCanonicalDmy(s: String): Boolean {
+        if (s.length != 10 || s[2] != '/' || s[5] != '/') return false
+        return s[0] in '0'..'9' && s[1] in '0'..'9' &&
+            s[3] in '0'..'9' && s[4] in '0'..'9' &&
+            s[6] in '0'..'9' && s[7] in '0'..'9' && s[8] in '0'..'9' && s[9] in '0'..'9'
+    }
+
+    private fun twoDigits(a: Char, b: Char): Int = (a - '0') * 10 + (b - '0')
+
+    private fun fourDigits(a: Char, b: Char, c: Char, d: Char): Int =
+        (a - '0') * 1000 + (b - '0') * 100 + (c - '0') * 10 + (d - '0')
+
     val formattedDate: String
         get() {
-            val formatted = DateTimeHelper.formatDisplayDate(date)
-            if (month > 0 && formatted.contains("/")) {
+            val raw = date.orEmpty()
+            val yVal = year
+            val mVal = month
+            val key = "$raw|$yVal|$mVal"
+            if (cachedDateKey == key) return cachedFormattedDateVal
+            val trimmed = raw.trim()
+            val formatted = if (isCanonicalDmy(trimmed)) trimmed else DateTimeHelper.formatDisplayDate(trimmed)
+            val resolved = if (mVal > 0 && isCanonicalDmy(formatted)) {
+                val d = twoDigits(formatted[0], formatted[1])
+                val m = twoDigits(formatted[3], formatted[4])
+                val y = fourDigits(formatted[6], formatted[7], formatted[8], formatted[9])
+                if (d == 5 && m == mVal && (yVal == 0 || y == yVal)) {
+                    "06${formatted.substring(2)}"
+                } else {
+                    formatted
+                }
+            } else if (mVal > 0 && formatted.contains("/")) {
                 val parts = formatted.split("/")
                 if (parts.size == 3) {
                     val d = parts[0].trim().toIntOrNull()
                     val m = parts[1].trim().toIntOrNull()
                     val y = parts[2].trim().toIntOrNull()
-                    if (d == 5 && m == month && y != null && (year == 0 || y == year)) {
-                        return String.format(Locale.US, "06/%02d/%04d", m, y)
-                    }
-                }
+                    if (d == 5 && m == mVal && y != null && (yVal == 0 || y == yVal)) {
+                        String.format(Locale.US, "06/%02d/%04d", m, y)
+                    } else formatted
+                } else formatted
+            } else {
+                formatted
             }
-            return formatted
+            cachedFormattedDateVal = resolved
+            cachedDateKey = key
+            return resolved
         }
 
     val epochDay: Long
         get() {
+            val raw = date.orEmpty()
+            val key = "$raw|$year|$month"
+            if (cachedEpochKey == key && cachedEpochDayVal != Long.MIN_VALUE) return cachedEpochDayVal
             val clean = formattedDate
-            val parts = when {
-                clean.contains("/") -> clean.split("/")
-                clean.contains("-") -> clean.split("-")
-                else -> return 0L
-            }
-            if (parts.size == 3) {
-                val p0 = parts[0].trim().toIntOrNull() ?: return 0L
-                val p1 = parts[1].trim().toIntOrNull() ?: return 0L
-                val p2 = parts[2].trim().toIntOrNull() ?: return 0L
-                return if (p0 > 1000) {
-                    p0.toLong() * 10000L + p1 * 100L + p2
-                } else {
-                    p2.toLong() * 10000L + p1 * 100L + p0
+            val computed = if (isCanonicalDmy(clean)) {
+                val d = twoDigits(clean[0], clean[1])
+                val m = twoDigits(clean[3], clean[4])
+                val y = fourDigits(clean[6], clean[7], clean[8], clean[9])
+                y.toLong() * 10000L + m * 100L + d
+            } else {
+                val sep = if (clean.contains('/')) '/' else if (clean.contains('-')) '-' else '\u0000'
+                if (sep == '\u0000') 0L else {
+                    val parts = clean.split(sep)
+                    if (parts.size == 3) {
+                        val p0 = parts[0].trim().toIntOrNull()
+                        val p1 = parts[1].trim().toIntOrNull()
+                        val p2 = parts[2].trim().toIntOrNull()
+                        if (p0 == null || p1 == null || p2 == null) 0L
+                        else if (p0 > 1000) p0.toLong() * 10000L + p1 * 100L + p2
+                        else p2.toLong() * 10000L + p1 * 100L + p0
+                    } else 0L
                 }
             }
-            return 0L
+            cachedEpochDayVal = computed
+            cachedEpochKey = key
+            return computed
         }
 
     val cycleMonth: Int

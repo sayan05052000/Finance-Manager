@@ -135,4 +135,27 @@ class DesktopModelsTest {
         assertEquals("Feb 2026", DesktopUiMapper.nextMonthLabel("Jan 2026"))
         assertEquals(1, snap.reminders.size)
     }
+
+    @Test
+    fun unsyncedPaymentFallback_andTransferDelta_updateLoanAndCcDue() {
+        val db = DesktopDatabase(
+            accounts = listOf(DesktopAccount("HDFC", 25000.0)),
+            creditCards = listOf(DesktopCreditCard(cardName = "Cred", billedAmount = 2000.0, unbilledAmount = 8000.0)),
+            loans = listOf(DesktopLoan("PAYMENT", 0.0, isDebt = false)),
+            transactions = listOf(
+                DesktopTransaction(
+                    id = 500L,
+                    date = "07/12/2026",
+                    loans = "PAYMENT",
+                    credit = 4500.0,
+                    net = 4500.0,
+                    remainder = 4500.0
+                )
+            )
+        )
+        val snap = DesktopUiMapper.toSnapshot(db, emptyList(), version = 1L, appVersion = "5.9")
+        assertEquals(4500.0, snap.creditCardPaymentBalance, 0.01)
+        assertEquals(5500.0, snap.creditCardDueAmount, 0.01)
+        assertEquals(4500.0, snap.loans.first { it.name == "PAYMENT" }.outstanding, 0.01)
+    }
 }

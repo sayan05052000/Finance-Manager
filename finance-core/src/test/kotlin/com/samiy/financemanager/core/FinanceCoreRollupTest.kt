@@ -110,4 +110,35 @@ class FinanceCoreRollupTest {
         assertEquals(novEpoch, FinanceCoreMath.parseSortableDateEpoch("2026-11-06"))
         assertNull(FinanceCoreMath.parseSortableDateEpoch("not-a-date"))
     }
+
+    private data class Tx(
+        override val txId: Long,
+        override val txAccount: String,
+        override val txLoans: String,
+        override val txRemainder: Double,
+        override val txEffectiveAmount: Double,
+        override val txEpochDay: Long
+    ) : CoreTransactionLike
+
+    @Test
+    fun `unsynced PAYMENT transaction fallback recovers balance without inflating settled zero`() {
+        val zeroLoans = listOf(Ln("PAYMENT", 0.0, false))
+        val cards = listOf(Card(5000.0, 2000.0))
+
+        // Unsynced/unprocessed transaction after prior anchor 1500
+        val unsyncedTxs = listOf(
+            Tx(10L, "", "PAYMENT", 1500.0, 1500.0, 20261201L),
+            Tx(-1L, "", "PAYMENT", 0.0, 2500.0, 20261207L)
+        )
+        assertEquals(4000.0, FinanceCoreRollup.creditCardPaymentBalance(zeroLoans, 0.0, unsyncedTxs), 0.01)
+        assertEquals(3000.0, FinanceCoreRollup.creditCardDueAmount(cards, zeroLoans, 0.0, unsyncedTxs), 0.01)
+
+        // Genuinely settled back to 0 must remain 0
+        val settledTxs = listOf(
+            Tx(10L, "", "PAYMENT", 1500.0, 1500.0, 20261201L),
+            Tx(11L, "", "PAYMENT", 0.0, -1500.0, 20261207L)
+        )
+        assertEquals(0.0, FinanceCoreRollup.creditCardPaymentBalance(zeroLoans, 0.0, settledTxs), 0.01)
+        assertEquals(7000.0, FinanceCoreRollup.creditCardDueAmount(cards, zeroLoans, 0.0, settledTxs), 0.01)
+    }
 }

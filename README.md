@@ -2,7 +2,7 @@
 
 A cross-platform, offline-capable wealth management suite comprising a shared **Compose Multiplatform UI** (`finance-ui`), a native **Android App** (`finance-android`), a native **Windows Desktop App** (`finance-windows`), a shared pure-JVM **Domain Core Module** (`finance-core`), and a **Google Sheets REST API Backend** powered by Google Apps Script (`google-apps-script/androidscript.gs`).
 
-**Version:** `5.8` (`versionCode 39`)  
+**Version:** `5.9` (`versionCode 40`)  
 **Platforms:**
 - **Shared UI (`finance-ui`):** Compose Multiplatform `1.7.0` (`commonMain` across Android & Windows Desktop) + Deep Obsidian Dark / Mist Light Material 3 + interactive Canvas charts + tabular numerics
 - **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` | `minSdk 26` (Android 8.0+) | **Kotlin `2.0.21` (K2)** (`0` Java source files) + **KSP** (`2.0.21-1.0.28`) + Hilt `2.51.1` + Room `2.6.1` + `kotlinx.serialization` `1.7.3` + **ART Baseline Profile** (`profileinstaller:1.3.1`) + Robolectric `4.13` + R8 Minified Release Verified

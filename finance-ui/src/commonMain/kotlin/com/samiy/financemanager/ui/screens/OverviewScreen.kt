@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -81,6 +82,7 @@ fun OverviewScreen(
     val p = FinMngrThemeTokens.palette
     val cyc = snapshot.currentCycle
     val listState = rememberLazyListState()
+    val recent = remember(snapshot.transactions) { snapshot.transactions.take(7) }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 720.dp
@@ -206,8 +208,6 @@ fun OverviewScreen(
                     }
                 }
             }
-
-            val recent = snapshot.transactions.take(7)
 
             if (isTwoCol) {
                 item("two_col_body") {

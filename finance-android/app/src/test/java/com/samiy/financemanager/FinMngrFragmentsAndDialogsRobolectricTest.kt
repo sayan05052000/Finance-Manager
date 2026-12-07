@@ -9,6 +9,7 @@ import com.samiy.financemanager.auth.GoogleAuthManager
 import com.samiy.financemanager.core.FinanceCoreJson
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.data.FinanceRepository
+import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.model.Account
 import com.samiy.financemanager.data.model.CreditCard
 import com.samiy.financemanager.data.model.FinanceDatabase
@@ -197,5 +198,6 @@ class FinMngrFragmentsAndDialogsRobolectricTest {
         val snap = AndroidUiMapper.toSnapshot(repo.database, emptyList(), repo.databaseVersion, "5.0")
         assertTrue(snap.transactions.any { it.subCategory == "Coffee" && it.description == "Espresso" })
         assertFalse(snap.allSubCategories.isEmpty())
+        OfflineSyncBridge.clearAllQueued(ctx)
     }
 }

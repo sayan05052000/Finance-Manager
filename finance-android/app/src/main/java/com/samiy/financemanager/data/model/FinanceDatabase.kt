@@ -98,10 +98,10 @@ class FinanceDatabase : JavaSerializable {
         get() = FinanceCoreRollup.totalLedgers(loans)
 
     val creditCardDueAmount: Double
-        get() = FinanceCoreRollup.creditCardDueAmount(creditCards, loans, fallbackPaymentReceivable)
+        get() = FinanceCoreRollup.creditCardDueAmount(creditCards, loans, fallbackPaymentReceivable, transactions, accounts)
 
     val creditCardPaymentBalance: Double
-        get() = FinanceCoreRollup.creditCardPaymentBalance(loans, fallbackPaymentReceivable)
+        get() = FinanceCoreRollup.creditCardPaymentBalance(loans, fallbackPaymentReceivable, transactions, accounts)
 
     private val fallbackPaymentReceivable: Double
         get() {

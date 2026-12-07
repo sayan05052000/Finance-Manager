@@ -3179,20 +3179,27 @@ function getTransactions(ss, limit, page) {
   }).reverse();
 }
 
+function toCleanNumber_(val) {
+  if (typeof val === 'number') return isNaN(val) ? 0 : val;
+  if (val === null || val === undefined || val === '') return 0;
+  const n = Number(String(val).replace(/[₹,\s]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+
 function getAccounts(ss) {
   const raw = getSheetValues(ss, 'Current Account Balance');
   return raw.map(a => ({
-    name: a['Accounts'],
-    currentBalance: Number(a['Current Balance']) || 0
+    name: String(a['Accounts'] || '').trim(),
+    currentBalance: toCleanNumber_(a['Current Balance'])
   }));
 }
 
 function getLoans(ss) {
   const raw = getSheetValues(ss, 'Current Loan OutStanding');
   return raw.map(l => ({
-    name: l['Loans'],
-    outstanding: Number(l['Current OutStanding']) || 0,
-    interestRate: Number(l['Interest Rate']) || 0,
+    name: String(l['Loans'] || '').trim(),
+    outstanding: toCleanNumber_(l['Current OutStanding']),
+    interestRate: toCleanNumber_(l['Interest Rate']),
     isDebt: String(l['IsDebt']).toUpperCase() === 'TRUE'
   }));
 }

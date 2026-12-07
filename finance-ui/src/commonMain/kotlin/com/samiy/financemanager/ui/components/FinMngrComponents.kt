@@ -92,39 +92,43 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    val tintAlpha = if (p.isDark) 0.62f else 0.65f
-    val borderAlpha = if (p.isDark) 0.30f else 0.26f
-    val (bgBrush, borderColor) = when (tone) {
-        CardTone.NEUTRAL -> Brush.verticalGradient(
-            listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.45f else 0.58f))
-        ) to p.borderLuminous
-        CardTone.EMERALD -> Brush.linearGradient(
-            listOf(p.greenBg.copy(alpha = tintAlpha), p.bgCard)
-        ) to p.emerald.copy(alpha = borderAlpha)
-        CardTone.VIOLET -> Brush.linearGradient(
-            listOf(p.purpleBg.copy(alpha = tintAlpha), p.bgCard)
-        ) to p.violet.copy(alpha = borderAlpha)
-        CardTone.SKY -> Brush.linearGradient(
-            listOf(p.blueBg.copy(alpha = tintAlpha), p.bgCard)
-        ) to p.sky.copy(alpha = borderAlpha)
-        CardTone.ROSE -> Brush.linearGradient(
-            listOf(p.redBg.copy(alpha = tintAlpha), p.bgCard)
-        ) to p.rose.copy(alpha = borderAlpha)
-        CardTone.AMBER -> Brush.linearGradient(
-            listOf(p.amberBg.copy(alpha = tintAlpha), p.bgCard)
-        ) to p.amber.copy(alpha = borderAlpha)
+    val (bgBrush, borderStroke) = remember(tone, p) {
+        val tintAlpha = if (p.isDark) 0.62f else 0.65f
+        val borderAlpha = if (p.isDark) 0.30f else 0.26f
+        val (brush, borderColor) = when (tone) {
+            CardTone.NEUTRAL -> Brush.verticalGradient(
+                listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.45f else 0.58f))
+            ) to p.borderLuminous
+            CardTone.EMERALD -> Brush.linearGradient(
+                listOf(p.greenBg.copy(alpha = tintAlpha), p.bgCard)
+            ) to p.emerald.copy(alpha = borderAlpha)
+            CardTone.VIOLET -> Brush.linearGradient(
+                listOf(p.purpleBg.copy(alpha = tintAlpha), p.bgCard)
+            ) to p.violet.copy(alpha = borderAlpha)
+            CardTone.SKY -> Brush.linearGradient(
+                listOf(p.blueBg.copy(alpha = tintAlpha), p.bgCard)
+            ) to p.sky.copy(alpha = borderAlpha)
+            CardTone.ROSE -> Brush.linearGradient(
+                listOf(p.redBg.copy(alpha = tintAlpha), p.bgCard)
+            ) to p.rose.copy(alpha = borderAlpha)
+            CardTone.AMBER -> Brush.linearGradient(
+                listOf(p.amberBg.copy(alpha = tintAlpha), p.bgCard)
+            ) to p.amber.copy(alpha = borderAlpha)
+        }
+        brush to BorderStroke(1.dp, borderColor)
     }
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onClick != null) Modifier.clip(RoundedCornerShape(cornerRadius)).clickable(onClick = onClick)
+                if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick)
                 else Modifier
             ),
-        shape = RoundedCornerShape(cornerRadius),
+        shape = shape,
         color = Color.Transparent,
-        border = BorderStroke(1.dp, borderColor),
+        border = borderStroke,
         shadowElevation = if (p.isDark) 0.dp else 1.5.dp
     ) {
         Column(
