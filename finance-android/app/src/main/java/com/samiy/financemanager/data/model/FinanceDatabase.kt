@@ -107,7 +107,7 @@ class FinanceDatabase : JavaSerializable {
         get() {
             val recs = currentCycle?.receivables ?: return 0.0
             for (r in recs) {
-                if (r != null && "PAYMENT".equals(r.source, ignoreCase = true)) {
+                if (r != null && "PAYMENT".equals(r.source?.trim(), ignoreCase = true)) {
                     return r.amount
                 }
             }

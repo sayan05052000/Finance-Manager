@@ -44,6 +44,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
@@ -137,7 +138,7 @@ fun AddMfTransactionDialog(
                         folio = nextFolios.firstOrNull().orEmpty()
                     })
 
-                    ObsidianTextField("Date (dd/MM/yyyy)", dateText, { dateText = it })
+                    ObsidianDateField("Date (dd/MM/yyyy)", dateText, { dateText = it })
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ObsidianTextField("NAV (₹)", navText, { n ->

@@ -558,17 +558,19 @@ class DesktopRepository(
 
     private fun applyBalanceDelta(db: DesktopDatabase, tx: DesktopTransaction, sign: Int): DesktopDatabase {
         val netDelta = sign * tx.effectiveAmount()
-        val newAccounts = if (tx.account.isNotBlank()) {
+        val accTarget = tx.account.trim()
+        val newAccounts = if (accTarget.isNotEmpty()) {
             db.accounts.map { acc ->
-                if (acc.name.equals(tx.account, ignoreCase = true)) {
+                if (acc.name.trim().equals(accTarget, ignoreCase = true)) {
                     acc.copy(currentBalance = acc.currentBalance + netDelta)
                 } else acc
             }
         } else db.accounts
 
-        val newLoans = if (tx.loans.isNotBlank()) {
+        val loanTarget = tx.loans.trim()
+        val newLoans = if (loanTarget.isNotEmpty() && !loanTarget.equals(accTarget, ignoreCase = true)) {
             db.loans.map { ln ->
-                if (ln.name.equals(tx.loans, ignoreCase = true)) {
+                if (ln.name.trim().equals(loanTarget, ignoreCase = true)) {
                     ln.copy(outstanding = ln.outstanding + netDelta)
                 } else ln
             }
@@ -577,7 +579,7 @@ class DesktopRepository(
         val cardTarget = tx.taggedCreditCard.trim()
         val newCards = if (cardTarget.isNotBlank()) {
             db.creditCards.map { cc ->
-                if (cc.cardName.equals(cardTarget, ignoreCase = true)) {
+                if (cc.cardName.trim().equals(cardTarget, ignoreCase = true)) {
                     if (!tx.isEffectingUnbilled && tx.credit > 0) {
                         val updatedBilled = maxOf(0.0, cc.billedAmount - sign * tx.credit)
                         cc.copy(billedAmount = updatedBilled, status = if (updatedBilled <= 0.01) "Paid" else "Unpaid")

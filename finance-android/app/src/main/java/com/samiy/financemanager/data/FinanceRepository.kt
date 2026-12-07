@@ -624,8 +624,8 @@ class FinanceRepository private constructor(context: Context) {
                         }
                     }
                     tx.remainder = round((prevRem + netVal) * 100.0) / 100.0
-                    updateEntityBalance(currentDb, entity, netVal)
                 }
+                OptimisticDatabaseMutator.applyTransactionEntityBalances(currentDb, tx, netVal)
 
                 if (rawCard.isNotEmpty()) {
                     tx.taggedCreditCard = rawCard
@@ -687,11 +687,8 @@ class FinanceRepository private constructor(context: Context) {
                 }
 
                 existing?.let { prev ->
-                    val oldEntity = resolveTransactionEntity(prev)
                     val oldNet = computeTransactionNet(prev)
-                    if (oldEntity.isNotEmpty() && oldNet != 0.0) {
-                        updateEntityBalance(currentDb, oldEntity, -oldNet)
-                    }
+                    OptimisticDatabaseMutator.applyTransactionEntityBalances(currentDb, prev, -oldNet)
                     val oldCard = prev.taggedCreditCard.orEmpty().trim()
                     if (oldCard.isNotEmpty()) {
                         revertCreditCardTransactionEffect(currentDb, oldCard, prev)
@@ -707,10 +704,7 @@ class FinanceRepository private constructor(context: Context) {
                 tx.syncUpdatedAt = SyncProtocol.nowIsoUtc()
                 tx.syncState = SyncProtocol.SYNC_STATE_DIRTY
 
-                val newEntity = resolveTransactionEntity(tx)
-                if (newEntity.isNotEmpty() && netVal != 0.0) {
-                    updateEntityBalance(currentDb, newEntity, netVal)
-                }
+                OptimisticDatabaseMutator.applyTransactionEntityBalances(currentDb, tx, netVal)
                 val newCard = tx.taggedCreditCard.orEmpty().trim()
                 if (newCard.isNotEmpty()) {
                     tx.taggedCreditCard = newCard
@@ -755,11 +749,8 @@ class FinanceRepository private constructor(context: Context) {
                     return@execute
                 }
 
-                val entity = resolveTransactionEntity(toRemove)
                 val oldNet = computeTransactionNet(toRemove)
-                if (entity.isNotEmpty() && oldNet != 0.0) {
-                    updateEntityBalance(currentDb, entity, -oldNet)
-                }
+                OptimisticDatabaseMutator.applyTransactionEntityBalances(currentDb, toRemove, -oldNet)
                 val targetCard = toRemove.taggedCreditCard.orEmpty().trim()
                 if (targetCard.isNotEmpty()) {
                     revertCreditCardTransactionEffect(currentDb, targetCard, toRemove)

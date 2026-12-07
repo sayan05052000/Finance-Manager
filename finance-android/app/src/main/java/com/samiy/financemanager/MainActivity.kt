@@ -467,9 +467,11 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
     override fun onResume() {
         super.onResume()
         if (authManager.isAuthorized) {
-            if (repository.refreshLocalClockIfNeeded()) {
-                dbState = repository.database
-                dbVersionState += 1L
+            if (repository.refreshLocalClockIfNeeded() || dbState == null) {
+                repository.database?.let {
+                    dbState = it
+                    dbVersionState = repository.databaseVersion
+                }
             }
             startAutoSync()
         }

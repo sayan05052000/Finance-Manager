@@ -50,6 +50,7 @@ import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
@@ -200,7 +201,7 @@ fun CardFormDialog(
                 if (!isEdit) {
                     ObsidianTextField("Unbilled Amount (₹)", unbilled, { unbilled = it }, keyboardType = KeyboardType.Decimal)
                 }
-                ObsidianTextField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it })
+                ObsidianDateField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it })
                 if (!isEdit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Unpaid", "Paid").forEach { s ->
@@ -484,7 +485,7 @@ fun PolicyFormDialog(
                     if (!isEdit) {
                         ObsidianTextField("Policy Number", policyNum, { policyNum = it })
                         SearchablePickerField("Provider / Bucket", subCat, providerOpts, allowCustom = true, onSelected = { subCat = it })
-                        ObsidianTextField("Birth Date (dd/MM/yyyy)", birthDate, { birthDate = it })
+                        ObsidianDateField("Birth Date (dd/MM/yyyy)", birthDate, { birthDate = it })
                         ObsidianTextField("Premium Amount (₹)", premium, { premium = it }, keyboardType = KeyboardType.Decimal)
                         ObsidianTextField("Sum Assured (₹)", sumAssured, { sumAssured = it }, keyboardType = KeyboardType.Decimal)
                     } else if (existing?.isMatured == false) {
@@ -506,10 +507,10 @@ fun PolicyFormDialog(
                             Text("Mark Paid Today & shift Due Date +1 Yr", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    ObsidianTextField("Last Paid (dd/MM/yyyy)", lastPaid, { lastPaid = it })
-                    ObsidianTextField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it }, enabled = !markPaidChecked)
+                    ObsidianDateField("Last Paid (dd/MM/yyyy)", lastPaid, { lastPaid = it })
+                    ObsidianDateField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it }, enabled = !markPaidChecked)
                     if (!isEdit) {
-                        ObsidianTextField("Maturity Date (dd/MM/yyyy)", maturityDate, { maturityDate = it })
+                        ObsidianDateField("Maturity Date (dd/MM/yyyy)", maturityDate, { maturityDate = it })
                         ObsidianTextField("Notes", notes, { notes = it })
                     } else {
                         ObsidianTextField("Installments Remaining", remaining, { remaining = it })

@@ -23,11 +23,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -36,6 +41,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -495,4 +502,97 @@ fun ConfirmActionDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ObsidianDateField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: String = "dd/MM/yyyy"
+) {
+    val p = FinMngrThemeTokens.palette
+    var showCalendar by remember { mutableStateOf(false) }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, fontSize = 11.5.sp) },
+        placeholder = { Text(placeholder, color = p.textMuted, fontSize = 12.sp) },
+        singleLine = true,
+        enabled = enabled,
+        trailingIcon = {
+            IconButton(
+                onClick = { if (enabled) showCalendar = true },
+                enabled = enabled
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CalendarMonth,
+                    contentDescription = "Choose $label from calendar",
+                    tint = if (enabled) p.accentCyan else p.textMuted
+                )
+            }
+        },
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = p.accentCyan,
+            unfocusedBorderColor = p.border,
+            focusedContainerColor = p.bgCardSecondary,
+            unfocusedContainerColor = p.bgCardSecondary,
+            focusedTextColor = p.textPrimary,
+            unfocusedTextColor = p.textPrimary,
+            focusedLabelColor = p.accentCyan,
+            unfocusedLabelColor = p.textSecondary
+        ),
+        modifier = modifier.fillMaxWidth()
+    )
+
+    if (showCalendar) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = FinMngrFormat.dateToPickerMillis(value)
+        )
+        val pickerColors = DatePickerDefaults.colors(
+            containerColor = p.bgCard,
+            titleContentColor = p.textSecondary,
+            headlineContentColor = p.textPrimary,
+            weekdayContentColor = p.textMuted,
+            subheadContentColor = p.textSecondary,
+            navigationContentColor = p.textPrimary,
+            yearContentColor = p.textSecondary,
+            currentYearContentColor = p.accentCyan,
+            selectedYearContentColor = if (p.isDark) Color.Black else Color.White,
+            selectedYearContainerColor = p.accentCyan,
+            dayContentColor = p.textPrimary,
+            selectedDayContentColor = if (p.isDark) Color.Black else Color.White,
+            selectedDayContainerColor = p.accentCyan,
+            todayContentColor = p.accentCyan,
+            todayDateBorderColor = p.accentCyan
+        )
+        DatePickerDialog(
+            onDismissRequest = { showCalendar = false },
+            colors = pickerColors,
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            onValueChange(FinMngrFormat.pickerMillisToFormattedDate(millis))
+                        }
+                        showCalendar = false
+                    }
+                ) {
+                    Text("Select", color = p.accentCyan, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCalendar = false }) {
+                    Text("Cancel", color = p.textSecondary)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState, colors = pickerColors)
+        }
+    }
 }

@@ -3,6 +3,10 @@ package com.samiy.financemanager.ui.model
 import androidx.compose.runtime.Immutable
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -456,6 +460,20 @@ object FinMngrFormat {
         }
         if (rem.isNotEmpty()) sb.insert(0, rem)
         return sb.append(",").append(last3).toString()
+    }
+
+    private val pickerDisplayFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US)
+
+    /** Converts a flexible date string to UTC midnight epoch millis expected by Material3 DatePicker. */
+    fun dateToPickerMillis(dateStr: String): Long {
+        val local = FinanceCoreMath.parseFlexibleDate(dateStr.trim()) ?: FinanceCoreMath.currentIstDate()
+        return local.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
+
+    /** Converts UTC epoch millis from Material3 DatePicker back to dd/MM/yyyy without timezone shift. */
+    fun pickerMillisToFormattedDate(millis: Long): String {
+        val local = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+        return local.format(pickerDisplayFmt)
     }
 }
 

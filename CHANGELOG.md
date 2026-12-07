@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v5.8] - 2026-12-07
+
+### Calendar Date Picker Across All Forms & Unsynced Payment Balance Fix (`v5.8` / `versionCode 39`)
+- **Material 3 Calendar Picker (`ObsidianDateField`) Across Shared Compose UI**:
+  - Added `ObsidianDateField` (using `DatePickerDialog` + `rememberDatePickerState`) in `FinMngrComponents.kt` and timezone-safe `dateToPickerMillis` / `pickerMillisToFormattedDate` UTC helpers in `FinMngrFormat` (`FinMngrUiModels.kt`), giving every date input a clickable calendar icon alongside manual `dd/MM/yyyy` input.
+  - Wired `ObsidianDateField` into `TransactionFormDialog` (`TransactionDialogs.kt` — auto-updating billing cycle year/month), `AddMfTransactionDialog` (`MfDialogs.kt`), `CardFormDialog`, and `PolicyFormDialog` (`PlanningDialogs.kt`).
+- **Offline & Unsynced `PAYMENT` Balance Safeguards (`FinanceCoreRollup.kt`, `OptimisticDatabaseMutator.kt`, `FinanceRepository.kt`, `DesktopRepository.kt`, `MainActivity.kt`, `Main.kt`)**:
+  - Added `OptimisticDatabaseMutator.applyTransactionEntityBalances` and updated `FinanceRepository` (`addTransaction`, `editTransaction`, `deleteTransaction`) so offline mutations referencing both an Account and a Loan (`PAYMENT` or `CREDIT CARD`) update both entities immediately before Sheets sync.
+  - Trimmed `PAYMENT` / `CREDIT CARD` names across `FinanceCoreRollup.kt`, `FinanceDatabase.kt`, and `DesktopRepository.applyBalanceDelta`, updated `MainActivity.onResume` to recover `repository.database` cleanly when non-null, and updated `Main.kt` cache hydration to load whenever cached `loans` or `creditCards` are non-empty.
+- **Verification (`v5.8` / `versionCode 39`)**:
+  - Added unit tests for `FinMngrFormat.dateToPickerMillis` / `pickerMillisToFormattedDate` in `FinMngrUiModelsTest.kt` and whitespace-trimmed `PAYMENT` lookup in `FinanceCoreRollupTest.kt`.
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `28` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `18` unit tests passed (`8` `:finance-core` + `3` `:finance-ui` + `7` `finance-windows`; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,964,537` bytes), Release R8 APK `app-release-unsigned.apk` (`4,892,027` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.7] - 2026-12-03
 
 ### Softer Dark-Mode Foreground Text (`#BFC7D6`) (`v5.7` / `versionCode 38`)

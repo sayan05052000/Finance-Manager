@@ -121,7 +121,7 @@ fun main() {
 
         val snapshot = remember(db, dbVersion) {
             val queued = repo.getQueuedItems()
-            DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.7")
+            DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.8")
         }
 
         LaunchedEffect(snapshot.transactions, undoDesktopTx) {
@@ -160,7 +160,7 @@ fun main() {
         // Fast startup from encrypted cache + immediate background sheet sync
         LaunchedEffect(Unit) {
             val cached = withContext(Dispatchers.IO) { repo.loadCache() }
-            if (cached.accounts.isNotEmpty() || cached.transactions.isNotEmpty() || cached.holdings.isNotEmpty()) {
+            if (cached.accounts.isNotEmpty() || cached.transactions.isNotEmpty() || cached.holdings.isNotEmpty() || cached.loans.isNotEmpty() || cached.creditCards.isNotEmpty()) {
                 db = cached
                 dbVersion += 1L
             }
@@ -183,7 +183,7 @@ fun main() {
 
         Window(
             state = windowState,
-            title = "Finance Manager — Desktop v5.7",
+            title = "Finance Manager — Desktop v5.8",
             icon = appIcon,
             onCloseRequest = {
                 val awtPos = windowState.position

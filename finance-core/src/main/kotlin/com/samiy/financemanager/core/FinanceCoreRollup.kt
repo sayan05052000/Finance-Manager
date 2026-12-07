@@ -121,7 +121,7 @@ object FinanceCoreRollup {
     ): Double {
         if (!loans.isNullOrEmpty()) {
             for (l in loans) {
-                if (l != null && l.loanName.equals("PAYMENT", ignoreCase = true)) {
+                if (l != null && l.loanName.trim().equals("PAYMENT", ignoreCase = true)) {
                     return abs(l.loanOutstanding)
                 }
             }
@@ -137,7 +137,7 @@ object FinanceCoreRollup {
         if (loans.isNullOrEmpty()) return 0.0
         val paymentBal = creditCardPaymentBalance(loans, fallbackReceivablePayment)
         for (l in loans) {
-            if (l != null && l.loanName.equals("CREDIT CARD", ignoreCase = true)) {
+            if (l != null && l.loanName.trim().equals("CREDIT CARD", ignoreCase = true)) {
                 return FinanceCoreMath.creditCardDueAmount(l.loanOutstanding, paymentBal)
             }
         }

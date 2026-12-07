@@ -56,6 +56,7 @@ class FinanceCoreRollupTest {
         // Fully covered by payment balance -> 0 due
         val coveredCards = listOf(Card(1000.0, 1000.0))
         assertEquals(0.0, FinanceCoreRollup.creditCardDueAmount(coveredCards, loans), 0.01)
+        assertEquals(2500.0, FinanceCoreRollup.creditCardPaymentBalance(listOf(Ln(" PAYMENT ", -2500.0, false))), 0.01)
         assertEquals(80700.0, FinanceCoreRollup.estimatedNetWorth(75000.0, 17700.0, 12000.0), 0.01)
 
         val rollup = FinanceCoreRollup.summarizePortfolio(holdings)

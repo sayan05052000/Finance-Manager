@@ -78,5 +78,10 @@ class FinMngrUiModelsTest {
         assertEquals(listOf(accTx, cardTx), FinMngrLookups.transactionsForEntity(listOf(accTx, loanTx, cardTx), "HDFC", isLoanEntity = false))
         assertEquals(listOf(loanTx), FinMngrLookups.transactionsForEntity(listOf(accTx, loanTx, cardTx), "friend rahul", isLoanEntity = true))
         assertEquals(listOf(cardTx), FinMngrLookups.transactionsForCreditCard(listOf(accTx, loanTx, cardTx), "Slice Credit Card"))
+
+        val millis = FinMngrFormat.dateToPickerMillis("07/12/2026")
+        assertEquals("07/12/2026", FinMngrFormat.pickerMillisToFormattedDate(millis))
+        val leapMillis = FinMngrFormat.dateToPickerMillis("2024-02-29")
+        assertEquals("29/02/2024", FinMngrFormat.pickerMillisToFormattedDate(leapMillis))
     }
 }
