@@ -37,6 +37,7 @@ import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.model.UiReminderItem
 import com.samiy.financemanager.ui.model.UiSavingsBreakdown
 import com.samiy.financemanager.ui.model.UiSip
+import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.util.DateTimeHelper
 import com.samiy.financemanager.util.SipHelper
@@ -45,11 +46,6 @@ import com.samiy.financemanager.widget.BudgetWidgetProvider
 import kotlin.math.abs
 
 object AndroidUiMapper {
-    private val fullMonthNames = listOf(
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    )
-
     fun toSnapshot(
         db: FinanceDatabase?,
         queuedItems: List<QueuedMutationItem>,
@@ -57,12 +53,7 @@ object AndroidUiMapper {
         appVersion: String = BuildConfig.VERSION_NAME
     ): UiDatabaseSnapshot {
         if (db == null) {
-            return UiDatabaseSnapshot(
-                version = version,
-                appVersion = appVersion,
-                pendingQueueCount = queuedItems.size,
-                pendingQueueItems = queuedItems
-            )
+            return UiSnapshotBuilder.emptySnapshot(version, appVersion, queuedItems)
         }
         val cyc = db.currentCycle
         val pf = db.portfolioSummary
@@ -106,18 +97,7 @@ object AndroidUiMapper {
             )
         }
 
-        val reminders = buildList {
-            uiCards.filter { !it.isPaid && (it.isOverdue || it.isDueSoon) }.forEach { c ->
-                val rem = c.daysRemaining ?: 0
-                val tag = if (c.isOverdue) "OVERDUE (${abs(rem)}d)" else "Due in ${rem}d (${c.dueDate})"
-                add(UiReminderItem("cc_${c.cardName}", c.cardName, "CARD", tag, c.billedAmount, cardRef = c))
-            }
-            uiPolicies.filter { it.isLicOrTataAia && !it.isMatured && (it.isOverdue || it.isDueSoon) }.forEach { p ->
-                val rem = p.daysRemaining ?: 0L
-                val tag = if (p.isOverdue) "OVERDUE (${abs(rem)}d)" else "Due in ${rem}d (${p.formattedDueDate})"
-                add(UiReminderItem("ins_${p.policyNumber}", "${p.subCategory} #${p.policyNumber}", "POLICY", tag, p.premiumAmount, policyRef = p))
-            }
-        }
+        val reminders = UiSnapshotBuilder.buildReminders(uiCards, uiPolicies)
 
         val sortedTxs = db.transactions.sortedWith(
             Comparator<Transaction> { a, b ->
@@ -136,18 +116,10 @@ object AndroidUiMapper {
 
         val curUnits = if (pf.totalUnits > 0) pf.totalUnits else db.holdings.sumOf { it.units }
         val ccPayBal = db.creditCardPaymentBalance
-        val uiLoans = db.loans.map {
-            val resolvedOut = if (it.name.trim().equals("PAYMENT", true) && kotlin.math.abs(it.outstanding) <= 0.005 && ccPayBal > 0.005) {
-                ccPayBal
-            } else {
-                it.outstanding
-            }
-            UiLoan(it.name, resolvedOut, it.interestRate, it.isDebt)
-        }.let { mapped ->
-            if (ccPayBal > 0.005 && mapped.none { it.name.trim().equals("PAYMENT", true) }) {
-                mapped + UiLoan("PAYMENT", ccPayBal, 0.0, false)
-            } else mapped
-        }
+        val uiLoans = UiSnapshotBuilder.injectPaymentBalanceLoan(
+            db.loans.map { UiLoan(it.name, it.outstanding, it.interestRate, it.isDebt) },
+            ccPayBal
+        )
 
         return UiDatabaseSnapshot(
             version = version,
@@ -251,21 +223,13 @@ object AndroidUiMapper {
                 },
             transactions = sortedTxs.map { tx ->
                 val fmtDate = tx.formattedDate
-                val needsCycleFallback = tx.year <= 1900 || tx.month !in 1..12
-                val fallbackCycle = if (needsCycleFallback) {
-                    FinanceCoreMath.parseFlexibleDate(fmtDate)?.let { FinanceCoreMath.cycleForDate(it) }
-                } else null
-                val cYear = when {
-                    tx.year > 1900 -> tx.year
-                    fallbackCycle != null -> fallbackCycle.first
-                    else -> cyc.cycleYear
-                }
-                val cMonth = when {
-                    tx.month in 1..12 -> tx.month
-                    fallbackCycle != null -> fallbackCycle.second
-                    else -> cyc.cycleMonthNumber
-                }
-                val lbl = "${fullMonthNames[(cMonth - 1).coerceIn(0, 11)]} $cYear"
+                val (cYear, cMonth, lbl) = UiSnapshotBuilder.resolveTransactionCycle(
+                    year = tx.year,
+                    month = tx.month,
+                    formattedDate = fmtDate,
+                    fallbackCycleYear = cyc.cycleYear,
+                    fallbackCycleMonth = cyc.cycleMonthNumber
+                )
                 UiTransaction(
                     id = tx.id,
                     syncId = tx.syncId,

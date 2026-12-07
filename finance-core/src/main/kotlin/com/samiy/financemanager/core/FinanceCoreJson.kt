@@ -12,11 +12,17 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Reflection-free kotlinx.serialization JSON engine tailored for Google Sheets / Apps Script payloads,
@@ -39,6 +45,76 @@ object FinanceCoreJson {
     }
 
     inline fun <reified T> encode(value: T): String = LENIENT_JSON.encodeToString(value)
+
+    fun parseElementOrNull(raw: String?): JsonElement? {
+        if (raw.isNullOrBlank()) return null
+        return runCatching { LENIENT_JSON.parseToJsonElement(raw) }.getOrNull()
+    }
+
+    fun parseObjectOrNull(raw: String?): JsonObject? =
+        parseElementOrNull(raw) as? JsonObject
+
+    fun str(obj: JsonObject?, key: String, default: String = ""): String {
+        val el = obj?.get(key) ?: return default
+        if (el is JsonNull) return default
+        return (el as? JsonPrimitive)?.contentOrNull ?: default
+    }
+
+    fun num(obj: JsonObject?, key: String, default: Double = 0.0): Double {
+        val el = obj?.get(key) ?: return default
+        if (el is JsonNull) return default
+        val raw = (el as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) return default
+        return raw.replace(",", "").replace("₹", "").trim().toDoubleOrNull() ?: default
+    }
+
+    fun longVal(obj: JsonObject?, key: String, default: Long = 0L): Long {
+        val el = obj?.get(key) ?: return default
+        if (el is JsonNull) return default
+        val raw = (el as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) return default
+        return raw.replace(",", "").trim().toDoubleOrNull()?.toLong() ?: default
+    }
+
+    fun bool(obj: JsonObject?, key: String, default: Boolean = false): Boolean {
+        val el = obj?.get(key) ?: return default
+        if (el is JsonNull) return default
+        val prim = el as? JsonPrimitive ?: return default
+        prim.booleanOrNull?.let { return it }
+        val s = prim.contentOrNull?.trim()?.lowercase().orEmpty()
+        if (s.isEmpty() || s == "null") return default
+        return s == "true" || s == "1" || s == "yes"
+    }
+
+    fun obj(obj: JsonObject?, key: String): JsonObject? =
+        obj?.get(key) as? JsonObject
+
+    fun arr(obj: JsonObject?, key: String): JsonArray? =
+        obj?.get(key) as? JsonArray
+
+    fun toJsonElement(value: Any?): JsonElement = when (value) {
+        null -> JsonNull
+        is JsonElement -> value
+        is Boolean -> JsonPrimitive(value)
+        is Number -> JsonPrimitive(value)
+        is String -> JsonPrimitive(value)
+        is Map<*, *> -> buildJsonObject {
+            for ((k, v) in value) {
+                if (k != null) put(k.toString(), toJsonElement(v))
+            }
+        }
+        is Iterable<*> -> buildJsonArray {
+            for (item in value) add(toJsonElement(item))
+        }
+        is Array<*> -> buildJsonArray {
+            for (item in value) add(toJsonElement(item))
+        }
+        else -> JsonPrimitive(value.toString())
+    }
+
+    fun toJsonObject(map: Map<*, *>): JsonObject = toJsonElement(map) as JsonObject
+
+    fun encodeMap(map: Map<*, *>): String = toJsonObject(map).toString()
 }
 
 object LenientDoubleSerializer : KSerializer<Double> {

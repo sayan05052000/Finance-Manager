@@ -1,6 +1,5 @@
 package com.samiy.financemanager.data.model
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.FinanceCoreRollup
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -11,72 +10,58 @@ import java.io.Serializable as JavaSerializable
 class FinanceDatabase : JavaSerializable {
     @JvmField
     @SerialName("currentCycle")
-    @SerializedName("currentCycle")
     var currentCycle: CurrentCycle = CurrentCycle()
 
     @JvmField
     @SerialName("portfolioSummary")
-    @SerializedName("portfolioSummary")
     var portfolioSummary: PortfolioSummary = PortfolioSummary()
 
     @JvmField
     @SerialName("accounts")
-    @SerializedName("accounts")
     var accounts: MutableList<Account> = ArrayList()
 
     @JvmField
     @SerialName("loans")
-    @SerializedName("loans")
     var loans: MutableList<Loan> = ArrayList()
 
     @JvmField
     @SerialName("holdings")
-    @SerializedName("holdings")
     var holdings: MutableList<Holding> = ArrayList()
 
     @JvmField
     @SerialName("transactions")
-    @SerializedName("transactions")
     var transactions: MutableList<Transaction> = ArrayList()
 
     @JvmField
     @SerialName("mutualFundTransactions")
-    @SerializedName("mutualFundTransactions")
     var mutualFundTransactions: MutableList<MutualFundTransaction> = ArrayList()
 
     @JvmField
     @SerialName("categories")
-    @SerializedName("categories")
     var categories: MutableList<CategoryItem> = ArrayList()
 
     @JvmField
     @SerialName("budget")
-    @SerializedName("budget")
     var budget: MutableList<BudgetItem> = ArrayList()
 
     @JvmField
     @SerialName("sips")
-    @SerializedName("sips")
     var sips: MutableList<SipItem> = ArrayList()
 
     @JvmField
     @SerialName("expenseTracker")
-    @SerializedName("expenseTracker")
     var expenseTracker: MutableList<ExpenseTrackerItem> = ArrayList()
 
     @JvmField
     @SerialName("goals")
-    @SerializedName("goals")
     var goals: MutableList<GoalItem> = ArrayList()
 
     @JvmField
     @SerialName("insurance")
-    @SerializedName("insurance")
     var insurance: MutableList<InsurancePolicy> = ArrayList()
 
     @JvmField
     @SerialName("creditCards")
-    @SerializedName("creditCards")
     var creditCards: MutableList<CreditCard> = ArrayList()
 
     val totalBankBalance: Double

@@ -1,7 +1,6 @@
 package com.samiy.financemanager.data
 
 import android.content.Context
-import com.google.gson.JsonObject
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.data.local.OfflineSyncBridge
@@ -11,6 +10,9 @@ import com.samiy.financemanager.data.model.Holding
 import com.samiy.financemanager.data.model.MutualFundTransaction
 import com.samiy.financemanager.data.model.Transaction
 import com.samiy.financemanager.util.DateTimeHelper
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -84,52 +86,50 @@ object OptimisticDatabaseMutator {
     }
 
     @JvmStatic
-    fun buildBatchTransactionJson(tx: Transaction, op: String): JsonObject {
-        val txObj = JsonObject()
-        txObj.addProperty("op", op)
-        if (tx.id != 0L) txObj.addProperty("id", tx.id)
-        txObj.addProperty("syncId", tx.syncId ?: "")
-        txObj.addProperty("syncUpdatedAt", tx.syncUpdatedAt ?: "")
-        txObj.addProperty("date", tx.date ?: "")
-        if (tx.credit != 0.0) txObj.addProperty("credit", tx.credit)
-        else if ("edit" == op) txObj.addProperty("credit", 0)
-        else txObj.addProperty("credit", "")
+    fun buildBatchTransactionJson(tx: Transaction, op: String): JsonObject = buildJsonObject {
+        put("op", op)
+        if (tx.id != 0L) put("id", tx.id)
+        put("syncId", tx.syncId ?: "")
+        put("syncUpdatedAt", tx.syncUpdatedAt ?: "")
+        put("date", tx.date ?: "")
+        if (tx.credit != 0.0) put("credit", tx.credit)
+        else if ("edit" == op) put("credit", 0)
+        else put("credit", "")
 
-        if (tx.debitWithoutSign != 0.0) txObj.addProperty("debitWithoutSign", tx.debitWithoutSign)
-        else if ("edit" == op) txObj.addProperty("debitWithoutSign", 0)
-        else txObj.addProperty("debitWithoutSign", "")
+        if (tx.debitWithoutSign != 0.0) put("debitWithoutSign", tx.debitWithoutSign)
+        else if ("edit" == op) put("debitWithoutSign", 0)
+        else put("debitWithoutSign", "")
 
-        if (tx.debit != 0.0) txObj.addProperty("debit", tx.debit)
-        else if (tx.debitWithoutSign != 0.0) txObj.addProperty("debit", -abs(tx.debitWithoutSign))
-        else if ("edit" == op) txObj.addProperty("debit", 0)
-        else txObj.addProperty("debit", "")
+        if (tx.debit != 0.0) put("debit", tx.debit)
+        else if (tx.debitWithoutSign != 0.0) put("debit", -abs(tx.debitWithoutSign))
+        else if ("edit" == op) put("debit", 0)
+        else put("debit", "")
 
-        if (tx.net != 0.0) txObj.addProperty("net", tx.net)
-        else if ("edit" == op) txObj.addProperty("net", 0)
-        else txObj.addProperty("net", "")
+        if (tx.net != 0.0) put("net", tx.net)
+        else if ("edit" == op) put("net", 0)
+        else put("net", "")
 
-        if (tx.remainder != 0.0) txObj.addProperty("remainder", tx.remainder)
-        else if ("edit" != op) txObj.addProperty("remainder", "")
+        if (tx.remainder != 0.0) put("remainder", tx.remainder)
+        else if ("edit" != op) put("remainder", "")
 
-        txObj.addProperty("type", tx.type ?: "")
-        txObj.addProperty("category", "")
-        txObj.addProperty("subCategory", tx.subCategory ?: "")
-        txObj.addProperty("account", tx.account ?: "")
-        txObj.addProperty("loans", tx.loans ?: "")
-        txObj.addProperty("year", tx.year)
-        txObj.addProperty("month", tx.month)
+        put("type", tx.type ?: "")
+        put("category", "")
+        put("subCategory", tx.subCategory ?: "")
+        put("account", tx.account ?: "")
+        put("loans", tx.loans ?: "")
+        put("year", tx.year)
+        put("month", tx.month)
         val tagged = tx.taggedCreditCard?.trim().orEmpty()
         if (tagged.isNotEmpty()) {
-            txObj.addProperty("taggedCreditCard", tagged)
+            put("taggedCreditCard", tagged)
         } else if ("edit" == op) {
-            txObj.addProperty("taggedCreditCard", "")
+            put("taggedCreditCard", "")
         }
-        txObj.addProperty("isEffectingUnbilled", tx.isOffsetUnbilled)
+        put("isEffectingUnbilled", tx.isOffsetUnbilled)
         val offset = tx.ccOffsetTarget?.trim().orEmpty()
         if (offset.isNotEmpty()) {
-            txObj.addProperty("ccOffsetTarget", offset)
+            put("ccOffsetTarget", offset)
         }
-        return txObj
     }
 
     @JvmStatic

@@ -1,6 +1,8 @@
 package com.samiy.financemanager.core
 
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -344,20 +346,20 @@ object FinanceCoreRollup {
             }
         }
         return try {
-            val obj = JsonParser.parseString(raw).asJsonObject
+            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return "Linked Tracking"
             val parts = mutableListOf<String>()
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject) {
-                for ((k, v) in obj.getAsJsonObject("accounts").entrySet()) {
-                    parts.add("$k: ${String.format(Locale.US, "%.0f%%", v.asDouble * 100.0)}")
+            FinanceCoreJson.obj(obj, "accounts")?.let { accs ->
+                for ((k, v) in accs) {
+                    val pct = (v as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 0.0
+                    parts.add("$k: ${String.format(Locale.US, "%.0f%%", pct * 100.0)}")
                 }
             }
-            val mfKey = if (obj.has("mutual_funds")) "mutual_funds" else "mutualFunds"
-            if (obj.has(mfKey) && obj.get(mfKey).isJsonArray) {
-                for (el in obj.getAsJsonArray(mfKey)) {
-                    if (!el.isJsonObject) continue
-                    val r = el.asJsonObject
-                    val v = r.get("value")?.asString ?: ""
-                    val p = (r.get("percentage")?.asDouble ?: 0.0) * 100.0
+            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
+            if (mfArr != null) {
+                for (el in mfArr) {
+                    val r = el as? JsonObject ?: continue
+                    val v = FinanceCoreJson.str(r, "value")
+                    val p = FinanceCoreJson.num(r, "percentage", 0.0) * 100.0
                     parts.add("$v: ${String.format(Locale.US, "%.0f%%", p)}")
                 }
             }
@@ -378,31 +380,30 @@ object FinanceCoreRollup {
         if (raw.isEmpty() || raw == "{}") return goal.goalCurrentAmount
 
         return try {
-            val obj = JsonParser.parseString(raw).asJsonObject
+            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return goal.goalCurrentAmount
             var total = 0.0
 
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject && !accounts.isNullOrEmpty()) {
-                val accs = obj.getAsJsonObject("accounts")
+            val accs = FinanceCoreJson.obj(obj, "accounts")
+            if (accs != null && !accounts.isNullOrEmpty()) {
                 val balMap = HashMap<String, Double>()
                 for (a in accounts) {
                     if (a != null && a.accountName.isNotBlank()) {
                         balMap[a.accountName.trim().uppercase(Locale.US)] = a.accountBalance
                     }
                 }
-                for (accName in accs.keySet()) {
-                    val pct = try { accs.get(accName).asDouble } catch (_: Exception) { 1.0 }
+                for ((accName, pctEl) in accs) {
+                    val pct = (pctEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 1.0
                     val bal = balMap[accName.trim().uppercase(Locale.US)]
                     if (bal != null) total += bal * pct
                 }
             }
 
-            val mfKey = if (obj.has("mutual_funds")) "mutual_funds" else "mutualFunds"
-            if (obj.has(mfKey) && obj.get(mfKey).isJsonArray && !holdings.isNullOrEmpty()) {
-                for (elem in obj.getAsJsonArray(mfKey)) {
-                    if (!elem.isJsonObject) continue
-                    val rule = elem.asJsonObject
-                    val valStr = rule.get("value")?.asString?.trim()?.lowercase(Locale.US) ?: ""
-                    val pct = try { rule.get("percentage")?.asDouble ?: 1.0 } catch (_: Exception) { 1.0 }
+            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
+            if (mfArr != null && !holdings.isNullOrEmpty()) {
+                for (elem in mfArr) {
+                    val rule = elem as? JsonObject ?: continue
+                    val valStr = FinanceCoreJson.str(rule, "value").trim().lowercase(Locale.US)
+                    val pct = FinanceCoreJson.num(rule, "percentage", 1.0)
                     for (h in holdings) {
                         if (h == null) continue
                         val match = h.holdingSavingsCategory.trim().equals(valStr, ignoreCase = true) ||
@@ -435,18 +436,14 @@ object FinanceCoreRollup {
             if (excludeGoalName != null && g.goalName.trim().equals(excludeGoalName.trim(), ignoreCase = true)) {
                 continue
             }
-            try {
-                val obj = JsonParser.parseString(raw).asJsonObject
-                if (obj.has("accounts") && obj.get("accounts").isJsonObject) {
-                    val accs = obj.getAsJsonObject("accounts")
-                    for (key in accs.keySet()) {
-                        if (key.trim().uppercase(Locale.US) == cleanName) {
-                            val pct = accs.get(key).asDouble
-                            totalPct += if (pct <= 1.0) pct * 100.0 else pct
-                        }
-                    }
+            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
+            val accs = FinanceCoreJson.obj(obj, "accounts") ?: continue
+            for ((key, valEl) in accs) {
+                if (key.trim().uppercase(Locale.US) == cleanName) {
+                    val pct = (valEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 0.0
+                    totalPct += if (pct <= 1.0) pct * 100.0 else pct
                 }
-            } catch (_: Exception) {}
+            }
         }
         return round(totalPct * 10.0) / 10.0
     }
@@ -467,24 +464,16 @@ object FinanceCoreRollup {
             if (excludeGoalName != null && g.goalName.trim().equals(excludeGoalName.trim(), ignoreCase = true)) {
                 continue
             }
-            try {
-                val obj = JsonParser.parseString(raw).asJsonObject
-                val mfKey = if (obj.has("mutual_funds")) "mutual_funds" else "mutualFunds"
-                if (obj.has(mfKey) && obj.get(mfKey).isJsonArray) {
-                    for (el in obj.getAsJsonArray(mfKey)) {
-                        if (!el.isJsonObject) continue
-                        val rule = el.asJsonObject
-                        val v = rule.get("value")?.asString?.trim()?.lowercase(Locale.US) ?: ""
-                        if (v == cleanType) {
-                            var pct = 1.0
-                            if (rule.has("percentage")) {
-                                try { pct = rule.get("percentage").asDouble } catch (_: Exception) {}
-                            }
-                            totalPct += if (pct <= 1.0) pct * 100.0 else pct
-                        }
-                    }
+            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
+            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds") ?: continue
+            for (el in mfArr) {
+                val rule = el as? JsonObject ?: continue
+                val v = FinanceCoreJson.str(rule, "value").trim().lowercase(Locale.US)
+                if (v == cleanType) {
+                    val pct = FinanceCoreJson.num(rule, "percentage", 1.0)
+                    totalPct += if (pct <= 1.0) pct * 100.0 else pct
                 }
-            } catch (_: Exception) {}
+            }
         }
         return round(totalPct * 10.0) / 10.0
     }
@@ -498,11 +487,10 @@ object FinanceCoreRollup {
         val raw = newGoal.goalContributionJson.trim()
         if (raw.isEmpty()) return null
         return try {
-            val obj = JsonParser.parseString(raw).asJsonObject
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject) {
-                val accs = obj.getAsJsonObject("accounts")
-                for (key in accs.keySet()) {
-                    var incomingPct = accs.get(key).asDouble
+            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return null
+            FinanceCoreJson.obj(obj, "accounts")?.let { accs ->
+                for ((key, valEl) in accs) {
+                    var incomingPct = (valEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 0.0
                     if (incomingPct <= 1.0) incomingPct *= 100.0
                     val existingPct = getAccountAllocatedPercentage(key, existingGoals, newGoal.goalName)
                     if (existingPct + incomingPct > 100.0001) {
@@ -512,19 +500,13 @@ object FinanceCoreRollup {
                     }
                 }
             }
-            val mfKey = if (obj.has("mutual_funds")) "mutual_funds" else "mutualFunds"
-            if (obj.has(mfKey) && obj.get(mfKey).isJsonArray) {
-                for (el in obj.getAsJsonArray(mfKey)) {
-                    if (!el.isJsonObject) continue
-                    val rule = el.asJsonObject
-                    val v = rule.get("value")?.asString?.trim() ?: ""
-                    var incomingPct = 100.0
-                    if (rule.has("percentage")) {
-                        try {
-                            incomingPct = rule.get("percentage").asDouble
-                            if (incomingPct <= 1.0) incomingPct *= 100.0
-                        } catch (_: Exception) {}
-                    }
+            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
+            if (mfArr != null) {
+                for (el in mfArr) {
+                    val rule = el as? JsonObject ?: continue
+                    val v = FinanceCoreJson.str(rule, "value").trim()
+                    var incomingPct = FinanceCoreJson.num(rule, "percentage", 100.0)
+                    if (incomingPct <= 1.0) incomingPct *= 100.0
                     val existingPct = getMutualFundAllocatedPercentage(v, existingGoals, newGoal.goalName)
                     if (existingPct + incomingPct > 100.0001) {
                         return "Total allocation for mutual fund '$v' would be " +

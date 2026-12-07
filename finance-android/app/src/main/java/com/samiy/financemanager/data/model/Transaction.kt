@@ -1,6 +1,5 @@
 package com.samiy.financemanager.data.model
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.CoreTransactionLike
 import com.samiy.financemanager.core.SafeBool
 import com.samiy.financemanager.core.SafeDouble
@@ -19,117 +18,94 @@ import java.io.Serializable as JavaSerializable
 class Transaction : JavaSerializable, CoreTransactionLike {
     @JvmField
     @SerialName("id")
-    @SerializedName("id")
     var id: SafeLong = 0L
 
     @JvmField
     @SerialName("date")
-    @SerializedName("date")
     var date: SafeString = ""
 
     @JvmField
     @SerialName("credit")
-    @SerializedName("credit")
     var credit: SafeDouble = 0.0
 
     @JvmField
     @SerialName("debit")
-    @SerializedName("debit")
     var debit: SafeDouble = 0.0
 
     @JvmField
     @SerialName("net")
-    @SerializedName("net")
     var net: SafeDouble = 0.0
 
     @JvmField
     @SerialName("remainder")
-    @SerializedName("remainder")
     var remainder: SafeDouble = 0.0
 
     @JvmField
     @SerialName("subCategory")
-    @SerializedName("subCategory")
     var subCategory: SafeString = ""
 
     @JvmField
     @SerialName("type")
-    @SerializedName("type")
     var type: SafeString = "Expense"
 
     @JvmField
     @SerialName("loans")
-    @SerializedName("loans")
     var loans: SafeString = ""
 
     @JvmField
     @SerialName("account")
-    @SerializedName("account")
     var account: SafeString = ""
 
     @JvmField
     @SerialName("category")
-    @SerializedName("category")
     var category: SafeString = ""
 
     @JvmField
     @SerialName("year")
-    @SerializedName("year")
     var year: SafeInt = 0
 
     @JvmField
     @SerialName("month")
-    @SerializedName("month")
     var month: SafeInt = 0
 
     @JvmField
     @SerialName("debitWithoutSign")
-    @SerializedName("debitWithoutSign")
     var debitWithoutSign: SafeDouble = 0.0
 
     @JvmField
     @SerialName("scannedForBudgetAnalysis")
-    @SerializedName("scannedForBudgetAnalysis")
     var scannedForBudgetAnalysis: SafeString = ""
 
     @JvmField
     @SerialName("isProcessed")
-    @SerializedName("isProcessed")
     var isProcessed: SafeBool = false
 
     @JvmField
     @SerialName("description")
-    @SerializedName("description")
     var description: SafeString = ""
 
     @JvmField
     @SerialName("taggedCreditCard")
-    @SerializedName("taggedCreditCard")
     var taggedCreditCard: SafeString = ""
 
     @JvmField
     @SerialName("isEffectingUnbilled")
-    @SerializedName("isEffectingUnbilled")
     var isEffectingUnbilled: SafeNullableBool = true
 
     @JvmField
     @SerialName("ccOffsetTarget")
-    @SerializedName("ccOffsetTarget")
     var ccOffsetTarget: SafeString = "unbilled"
 
     @JvmField
     @SerialName("syncId")
-    @SerializedName("syncId")
     var syncId: SafeString = ""
 
     @JvmField
     @SerialName("syncUpdatedAt")
-    @SerializedName("syncUpdatedAt")
     var syncUpdatedAt: SafeString = ""
 
     @JvmField
     @SerialName("syncState")
-    @SerializedName("syncState")
     var syncState: SafeString = "CLEAN"
 
     @get:JvmName("isOffsetUnbilled")

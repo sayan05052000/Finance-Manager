@@ -1,6 +1,5 @@
 package com.samiy.financemanager.data.model
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.CoreHoldingLike
 import com.samiy.financemanager.core.SafeDouble
 import com.samiy.financemanager.core.SafeString
@@ -14,102 +13,82 @@ import java.io.Serializable as JavaSerializable
 class Holding : JavaSerializable, CoreHoldingLike {
     @JvmField
     @SerialName("schemeName")
-    @SerializedName("schemeName")
     var schemeName: SafeString = ""
 
     @JvmField
     @SerialName("schemeCode")
-    @SerializedName("schemeCode")
     var schemeCode: SafeString = ""
 
     @JvmField
     @SerialName("schemeId")
-    @SerializedName("schemeId")
     var schemeId: SafeString = ""
 
     @JvmField
     @SerialName("category")
-    @SerializedName("category")
     var category: SafeString = ""
 
     @JvmField
     @SerialName("subCategory")
-    @SerializedName("subCategory")
     var subCategory: SafeString = ""
 
     @JvmField
     @SerialName("savingsType")
-    @SerializedName("savingsType")
     var savingsType: SafeString = ""
 
     @JvmField
     @SerialName("savingsCategory")
-    @SerializedName("savingsCategory")
     var savingsCategory: SafeString = ""
 
     @JvmField
     @SerialName("source")
-    @SerializedName("source")
     var source: SafeString = ""
 
     @JvmField
     @SerialName("units")
-    @SerializedName("units")
     var units: SafeDouble = 0.0
 
     @JvmField
     @SerialName("avgBuyingNav")
-    @SerializedName("avgBuyingNav")
     var avgBuyingNav: SafeDouble = 0.0
 
     @JvmField
     @SerialName("investedValue")
-    @SerializedName("investedValue")
     var investedValue: SafeDouble = 0.0
 
     @JvmField
     @SerialName("nav")
-    @SerializedName("nav")
     var nav: SafeDouble = 0.0
 
     @JvmField
     @SerialName("navDate")
-    @SerializedName("navDate")
     var navDate: SafeString = ""
 
     @JvmField
     @SerialName("currentValue")
-    @SerializedName("currentValue")
     var currentValue: SafeDouble = 0.0
 
     @JvmField
     @SerialName("returns")
-    @SerializedName("returns")
     var returns: SafeDouble = 0.0
 
     @JvmField
     @SerialName("absReturn")
-    @SerializedName("absReturn")
     var absReturn: SafeDouble = 0.0
 
     @JvmField
     @SerialName("afterTaxReturn")
-    @SerializedName("afterTaxReturn")
     var afterTaxReturn: SafeDouble = 0.0
 
     @JvmField
     @SerialName("previousValue")
-    @SerializedName("previousValue")
     var previousValue: SafeDouble = 0.0
 
     @JvmField
     @SerialName("oneDayChange")
-    @SerializedName("oneDayChange")
     var oneDayChange: SafeDouble = 0.0
 
     @JvmField
     @SerialName("oneDayChangePercent")
-    @SerializedName("oneDayChangePercent")
     var oneDayChangePercent: SafeDouble = 0.0
 
     val formattedNavDate: String

@@ -120,12 +120,12 @@ fun main() {
         }
 
         var snapshot by remember {
-            mutableStateOf(DesktopUiMapper.toSnapshot(db, emptyList(), dbVersion, appVersion = "5.9"))
+            mutableStateOf(DesktopUiMapper.toSnapshot(db, emptyList(), dbVersion, appVersion = "6.0"))
         }
         LaunchedEffect(db, dbVersion) {
             val next = withContext(Dispatchers.Default) {
                 val queued = repo.getQueuedItems()
-                DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "5.9")
+                DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "6.0")
             }
             snapshot = next
         }
@@ -189,7 +189,7 @@ fun main() {
 
         Window(
             state = windowState,
-            title = "Finance Manager — Desktop v5.9",
+            title = "Finance Manager — Desktop v6.0",
             icon = appIcon,
             onCloseRequest = {
                 val awtPos = windowState.position

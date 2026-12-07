@@ -1,37 +1,42 @@
 package com.samiy.financemanager.core
 
-import com.google.gson.Gson
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 import java.time.Instant
 import java.util.UUID
 
+@Serializable
 data class SyncTombstone(
-    val entityType: String = "transaction",
-    val syncId: String = "",
-    val id: Long = 0L,
-    val name: String = "",
-    val date: String = "",
-    val subCategory: String = "",
-    val taggedCreditCard: String = "",
-    val credit: Double = 0.0,
-    val debitWithoutSign: Double = 0.0,
-    val debit: Double = 0.0,
-    val net: Double = 0.0,
-    val isEffectingUnbilled: Boolean = true,
-    val ccOffsetTarget: String = ""
+    val entityType: SafeString = "transaction",
+    val syncId: SafeString = "",
+    val id: SafeLong = 0L,
+    val name: SafeString = "",
+    val date: SafeString = "",
+    val subCategory: SafeString = "",
+    val taggedCreditCard: SafeString = "",
+    val credit: SafeDouble = 0.0,
+    val debitWithoutSign: SafeDouble = 0.0,
+    val debit: SafeDouble = 0.0,
+    val net: SafeDouble = 0.0,
+    val isEffectingUnbilled: SafeBool = true,
+    val ccOffsetTarget: SafeString = ""
 )
 
+@Serializable
 data class PendingSyncState(
-    val dirtyTransactions: MutableList<String> = mutableListOf(),
+    val dirtyTransactions: MutableList<SafeString> = mutableListOf(),
     val tombstones: MutableList<SyncTombstone> = mutableListOf(),
-    val rawActions: MutableList<String> = mutableListOf()
+    val rawActions: MutableList<SafeString> = mutableListOf()
 ) {
     fun totalPendingCount(): Int = dirtyTransactions.size + tombstones.size + rawActions.size
     fun isEmpty(): Boolean = totalPendingCount() == 0
 }
 
+@Serializable
 data class QueuedMutationItem(
     val category: String,
     val index: Int,
@@ -46,8 +51,6 @@ data class QueuedMutationItem(
 object SyncProtocol {
     const val SYNC_STATE_CLEAN = "CLEAN"
     const val SYNC_STATE_DIRTY = "DIRTY"
-
-    private val gson = Gson()
 
     @JvmStatic
     fun newSyncId(): String = UUID.randomUUID().toString()
@@ -72,55 +75,49 @@ object SyncProtocol {
         force: Boolean,
         sinceYear: Int = 0
     ): String {
-        val root = JsonObject()
-        root.addProperty("action", "batchPushAndPull")
-        root.addProperty("force", force)
-        if (sinceYear > 1900) {
-            root.addProperty("sinceYear", sinceYear)
+        val root = buildJsonObject {
+            put("action", "batchPushAndPull")
+            put("force", force)
+            if (sinceYear > 1900) {
+                put("sinceYear", sinceYear)
+            }
+            if (!ifRevision.isNullOrBlank()) {
+                put("ifRevision", ifRevision.trim())
+            }
+            put("dirtyTransactions", buildJsonArray {
+                for (raw in dirtyTxJsonList) {
+                    FinanceCoreJson.parseElementOrNull(raw)?.let { add(it) }
+                }
+            })
+            put("tombstones", buildJsonArray {
+                for (t in tombstones) {
+                    add(FinanceCoreJson.LENIENT_JSON.encodeToJsonElement(t))
+                }
+            })
+            put("rawActions", buildJsonArray {
+                for (raw in rawActionsJsonList) {
+                    FinanceCoreJson.parseElementOrNull(raw)?.let { add(it) }
+                }
+            })
         }
-        if (!ifRevision.isNullOrBlank()) {
-            root.addProperty("ifRevision", ifRevision.trim())
-        }
-
-        val dirtyArr = JsonArray()
-        for (raw in dirtyTxJsonList) {
-            try {
-                dirtyArr.add(JsonParser.parseString(raw))
-            } catch (_: Exception) {}
-        }
-        root.add("dirtyTransactions", dirtyArr)
-
-        val tombArr = JsonArray()
-        for (t in tombstones) {
-            tombArr.add(JsonParser.parseString(gson.toJson(t)))
-        }
-        root.add("tombstones", tombArr)
-
-        val rawArr = JsonArray()
-        for (raw in rawActionsJsonList) {
-            try {
-                rawArr.add(JsonParser.parseString(raw))
-            } catch (_: Exception) {}
-        }
-        root.add("rawActions", rawArr)
-
-        return gson.toJson(root)
+        return root.toString()
     }
 
     @JvmStatic
     fun describePendingState(state: PendingSyncState): List<QueuedMutationItem> {
         val out = mutableListOf<QueuedMutationItem>()
         state.dirtyTransactions.forEachIndexed { idx, raw ->
-            try {
-                val o = JsonParser.parseString(raw).asJsonObject
-                val op = o.get("op")?.asString?.uppercase() ?: "TX"
-                val type = o.get("type")?.asString ?: "Expense"
-                val sub = o.get("subCategory")?.asString?.ifBlank { "Transaction" } ?: "Transaction"
-                val date = o.get("date")?.asString ?: ""
-                val src = o.get("account")?.asString?.ifBlank { null }
-                    ?: o.get("loans")?.asString?.ifBlank { null } ?: ""
-                val credit = o.get("credit")?.asDouble ?: 0.0
-                val debit = o.get("debitWithoutSign")?.asDouble ?: 0.0
+            val o: JsonObject? = FinanceCoreJson.parseObjectOrNull(raw)
+            if (o != null) {
+                val op = FinanceCoreJson.str(o, "op", "TX").ifBlank { "TX" }.uppercase()
+                val type = FinanceCoreJson.str(o, "type", "Expense").ifBlank { "Expense" }
+                val sub = FinanceCoreJson.str(o, "subCategory", "Transaction").ifBlank { "Transaction" }
+                val date = FinanceCoreJson.str(o, "date")
+                val src = FinanceCoreJson.str(o, "account").ifBlank {
+                    FinanceCoreJson.str(o, "loans")
+                }
+                val credit = FinanceCoreJson.num(o, "credit")
+                val debit = FinanceCoreJson.num(o, "debitWithoutSign")
                 val amtStr = if (credit > 0 && debit > 0) {
                     "+${FinanceCoreMath.formatInrCompact(credit)} / -${FinanceCoreMath.formatInrCompact(debit)}"
                 } else if (credit > 0) {
@@ -134,7 +131,7 @@ object SyncProtocol {
                     summary = "$op $type • $sub ($amtStr)",
                     detail = listOf(date, src).filter { it.isNotBlank() }.joinToString(" • ")
                 )
-            } catch (_: Exception) {
+            } else {
                 out += QueuedMutationItem("tx", idx, "Queued Transaction #${idx + 1}", raw.take(60))
             }
         }
@@ -148,37 +145,43 @@ object SyncProtocol {
             out += QueuedMutationItem("tombstone", idx, summary, detail)
         }
         state.rawActions.forEachIndexed { idx, raw ->
-            try {
-                val o = JsonParser.parseString(raw).asJsonObject
-                val act = o.get("action")?.asString ?: "action"
+            val o: JsonObject? = FinanceCoreJson.parseObjectOrNull(raw)
+            if (o != null) {
+                val act = FinanceCoreJson.str(o, "action", "action").ifBlank { "action" }
                 val label = when (act) {
                     "addMutualFundTransaction", "deleteMutualFundTransaction" -> {
-                        val tx = o.getAsJsonObject("transaction")
-                        val scheme = tx?.get("schemeName")?.asString ?: o.get("schemeName")?.asString ?: "MF Tx"
-                        val units = tx?.get("units")?.asDouble ?: o.get("units")?.asDouble ?: 0.0
+                        val tx = FinanceCoreJson.obj(o, "transaction")
+                        val scheme = FinanceCoreJson.str(tx, "schemeName").ifBlank {
+                            FinanceCoreJson.str(o, "schemeName", "MF Tx").ifBlank { "MF Tx" }
+                        }
+                        val units = tx?.let { FinanceCoreJson.num(it, "units") } ?: FinanceCoreJson.num(o, "units")
                         val kind = if (act.startsWith("delete")) "DELETE MF" else if (units < 0) "REDEEM MF" else "BUY MF"
                         "$kind • $scheme (${FinanceCoreMath.formatUnitsCompact(kotlin.math.abs(units)).ifEmpty { "0u" }})"
                     }
                     "addGoal", "updateGoal", "deleteGoal" -> {
-                        val g = o.getAsJsonObject("goal")
-                        "$act • ${g?.get("name")?.asString ?: o.get("name")?.asString ?: "Goal"}"
+                        val g = FinanceCoreJson.obj(o, "goal")
+                        val gName = FinanceCoreJson.str(g, "name").ifBlank { FinanceCoreJson.str(o, "name", "Goal").ifBlank { "Goal" } }
+                        "$act • $gName"
                     }
                     "addCreditCard", "updateCreditCard", "markCreditCardPaid", "markCreditCardBillGenerated" -> {
-                        val c = o.getAsJsonObject("card")
-                        "$act • ${c?.get("cardName")?.asString ?: o.get("cardName")?.asString ?: "Card"}"
+                        val c = FinanceCoreJson.obj(o, "card")
+                        val cName = FinanceCoreJson.str(c, "cardName").ifBlank { FinanceCoreJson.str(o, "cardName", "Card").ifBlank { "Card" } }
+                        "$act • $cName"
                     }
                     "addSip", "updateSip", "updateSipStatus", "deleteSip" -> {
-                        val s = o.getAsJsonObject("sip")
-                        "$act • ${s?.get("fundName")?.asString ?: o.get("fundName")?.asString ?: "SIP"}"
+                        val s = FinanceCoreJson.obj(o, "sip")
+                        val fName = FinanceCoreJson.str(s, "fundName").ifBlank { FinanceCoreJson.str(o, "fundName", "SIP").ifBlank { "SIP" } }
+                        "$act • $fName"
                     }
                     "addPolicy", "updatePolicy" -> {
-                        val p = o.getAsJsonObject("policy")
-                        "$act • ${p?.get("policyNumber")?.asString ?: o.get("policyNumber")?.asString ?: "Policy"}"
+                        val p = FinanceCoreJson.obj(o, "policy")
+                        val pNum = FinanceCoreJson.str(p, "policyNumber").ifBlank { FinanceCoreJson.str(o, "policyNumber", "Policy").ifBlank { "Policy" } }
+                        "$act • $pNum"
                     }
                     else -> act
                 }
                 out += QueuedMutationItem("raw", idx, label, "Queued action ($act)")
-            } catch (_: Exception) {
+            } else {
                 out += QueuedMutationItem("raw", idx, "Queued Action #${idx + 1}", raw.take(60))
             }
         }

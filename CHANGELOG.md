@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v6.0] - 2026-12-07
+
+### Zero-Gson Modernization, Room Batch Queue, Shared Snapshot Engine & Incremental GAS Append (`v6.0` / `versionCode 41`)
+- **Removed Gson Entirely Across `:finance-core`, `:finance-windows`, and `:finance-android`**:
+  - Replaced all `Gson`, `GsonBuilder`, `JsonParser`, `@SerializedName`, and `gson:2.11.0` dependencies with compile-time reflection-free `FinanceCoreJson` / `kotlinx.serialization.json` (`1.7.3`) across `SyncProtocol.kt`, `FinanceCoreMath.kt`, `FinanceCoreRollup.kt`, `DesktopRepository.kt`, `OfflineSyncBridge.kt`, `OkHttpGasClient.kt`, `OptimisticDatabaseMutator.kt`, `PlanningRepositoryDelegate.kt`, `CalculationEngine.kt`, `FinanceRepository.kt`, and all `data/model/*.kt` classes.
+  - Added `toJsonElement` / `toJsonObject` / `encodeMap` and typed `JsonObject` helpers in `FinanceCoreJson.kt` and removed legacy Gson ProGuard rules.
+- **Trimmed Unused Android View Dependencies & Added Jetpack Credential Manager Auth (`libs.versions.toml`, `app/build.gradle.kts`, `GoogleAuthManager.kt`, `MainActivity.kt`)**:
+  - Removed unused XML View dependencies (`androidx-recyclerview`, `androidx-cardview`, `androidx-coordinatorlayout`, `androidx-swiperefreshlayout`), while preserving `appcompat`, `material` (`Theme.Material3.DayNight.NoActionBar`), `BiometricPrompt`, and `RELEASE_STORE_*` signing configuration.
+  - Added Jetpack Credential Manager (`credentials:1.3.0`, `credentials-play-services-auth:1.3.0`, `googleid:1.1.1`) and optional `GOOGLE_WEB_CLIENT_ID` BuildConfig integration in `GoogleAuthManager` and `MainActivity` (using Credential Manager when `GOOGLE_WEB_CLIENT_ID` is configured and falling back to legacy `GoogleSignIn` otherwise).
+- **Consolidated Offline Batch Queue into Room v3 (`FinMngrRoomDatabase.kt`, `BatchSyncStateEntity.kt`, `BatchSyncStateDao.kt`, `OfflineSyncBridge.kt`)**:
+  - Migrated `PendingSyncState` storage into Room (`FinMngrRoomDatabase` version `3` with application-scoped instance isolation) on a dedicated single-thread `FinMngr-Room-IO` executor (`runOnRoomThread`), with automatic one-time migration from legacy `EncryptedCacheHelper.readPendingSyncJson`.
+- **Shared Cross-Platform Snapshot Builder & Debounced Off-Thread Ledger Search (`UiSnapshotBuilder.kt`, `AndroidUiAdapter.kt`, `DesktopUiAdapter.kt`, `LedgerScreen.kt`)**:
+  - Extracted `UiSnapshotBuilder` in `:finance-ui` (`commonMain`) so Android and Windows share `PAYMENT` balance injection, reminder building, cycle resolution, subcategory indexing, and ledger filtering/totals.
+  - Added `130ms` search debouncing and background `Dispatchers.Default` filtering/totaling in `LedgerScreen.kt` for smooth typing across 2,700+ transactions.
+- **Incremental Chronological Append Fast-Path & Dual-Entity Remainders (`google-apps-script/androidscript.gs`)**:
+  - Added `tryPrepareIncrementalAppendRow_` in `addTransaction` for chronological bottom appends outside batch deferrals, populating Debit, NET, Remainder, Category, 6th-to-5th Year/Month, Scanned (`Done`), and Budget row checks in one append without batch-rewriting all rows.
+  - Updated `calculateRemainders()` so dual-entity rows (`Account` + `Loans`) maintain counterparty `runningBalances[loan]` alongside primary `runningBalances[account]`.
+- **Verification (`v6.0` / `versionCode 41`)**:
+  - Added new tests in `SyncProtocolTest.kt`, `UiSnapshotBuilderTest.kt`, and `OfflineSyncBridgeRoomTest.kt`.
+  - Android (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `31` `:app` + `5` `:finance-ui` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, `GSON_REFS=0`, `SRC_JAVA_COUNT=0`.
+  - Windows (`package-windows.ps1`): `24` unit tests passed (`11` `:finance-core` + `5` `:finance-ui` + `8` `finance-windows`; `0` failures, `0` skipped).
+  - Google Apps Script (`androidscript.gs`): `GAS_SYNTAX_OK`.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,116,780` bytes), Release R8 APK `app-release-unsigned.apk` (`4,904,916` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v5.9] - 2026-12-07
 
 ### Unsynced `PAYMENT` Recovery, CC Due Alignment & Frame Lag Elimination (`v5.9` / `versionCode 40`)

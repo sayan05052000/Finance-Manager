@@ -6,26 +6,44 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [TransactionEntity::class, PendingMutationEntity::class],
-    version = 2,
+    entities = [TransactionEntity::class, PendingMutationEntity::class, BatchSyncStateEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class FinMngrRoomDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun pendingMutationDao(): PendingMutationDao
+    abstract fun batchSyncStateDao(): BatchSyncStateDao
 
     companion object {
         @Volatile
         private var INSTANCE: FinMngrRoomDatabase? = null
 
+        @Volatile
+        private var instanceAppContext: Context? = null
+
         @JvmStatic
         fun getInstance(context: Context): FinMngrRoomDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    FinMngrRoomDatabase::class.java,
-                    "finmngr_room.db"
-                ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
+            val appCtx = context.applicationContext
+            val existing = INSTANCE
+            if (existing != null && instanceAppContext === appCtx) {
+                return existing
+            }
+            return synchronized(this) {
+                val locked = INSTANCE
+                if (locked != null && instanceAppContext === appCtx) {
+                    locked
+                } else {
+                    runCatching { locked?.close() }
+                    Room.databaseBuilder(
+                        appCtx,
+                        FinMngrRoomDatabase::class.java,
+                        "finmngr_room.db"
+                    ).fallbackToDestructiveMigration().build().also {
+                        INSTANCE = it
+                        instanceAppContext = appCtx
+                    }
+                }
             }
         }
     }

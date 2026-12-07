@@ -1,6 +1,5 @@
 package com.samiy.financemanager.data.model
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.SafeDouble
 import com.samiy.financemanager.core.SafeInt
 import com.samiy.financemanager.core.SafeString
@@ -14,52 +13,42 @@ import java.io.Serializable as JavaSerializable
 class ExpenseTrackerItem() : JavaSerializable {
     @JvmField
     @SerialName("expenseType")
-    @SerializedName("expenseType")
     var expenseType: SafeString = ""
 
     @JvmField
     @SerialName("subCategory")
-    @SerializedName("subCategory")
     var subCategory: SafeString = ""
 
     @JvmField
     @SerialName("amountToBePaid")
-    @SerializedName("amountToBePaid")
     var amountToBePaid: SafeDouble = 0.0
 
     @JvmField
     @SerialName("amount")
-    @SerializedName("amount")
     var amount: SafeDouble = 0.0
 
     @JvmField
     @SerialName("year")
-    @SerializedName("year")
     var year: SafeInt = 0
 
     @JvmField
     @SerialName("month")
-    @SerializedName("month")
     var month: SafeInt = 0
 
     @JvmField
     @SerialName("percent")
-    @SerializedName("percent")
     var percent: SafeDouble = 0.0
 
     @JvmField
     @SerialName("previousMonthCost")
-    @SerializedName("previousMonthCost")
     var previousMonthCost: SafeDouble = 0.0
 
     @JvmField
     @SerialName("deviation")
-    @SerializedName("deviation")
     var deviation: SafeDouble = 0.0
 
     @JvmField
     @SerialName("currentMonthCost")
-    @SerializedName("currentMonthCost")
     var currentMonthCost: SafeDouble = 0.0
 
     constructor(

@@ -308,6 +308,16 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                             { biometricUnlockedState = true },
                             ::finish
                         )
+                    } else if (authManager.isCredentialManagerConfigured()) {
+                        if (authManager.isSignedIn) {
+                            authManager.switchAccount(this@MainActivity)
+                        } else {
+                            authManager.signInWithCredentialManager(this@MainActivity) { res ->
+                                if (res.isFailure) {
+                                    signInLauncher.launch(authManager.signInIntent)
+                                }
+                            }
+                        }
                     } else if (authManager.isSignedIn) {
                         authManager.signOutAndPrepareSignIn { signInLauncher.launch(it) }
                     } else {
@@ -370,7 +380,11 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                             Button(
                                 onClick = {
                                     showAccountModalState = false
-                                    authManager.signOutAndPrepareSignIn { signInLauncher.launch(it) }
+                                    if (authManager.isCredentialManagerConfigured()) {
+                                        authManager.switchAccount(this@MainActivity)
+                                    } else {
+                                        authManager.signOutAndPrepareSignIn { signInLauncher.launch(it) }
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22D3EE))
@@ -507,13 +521,14 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
     }
 
     override fun onAuthStateChanged(account: GoogleSignInAccount?) {
-        currentAccountEmailState = account?.email
-        currentAccountNameState = account?.displayName
-        authLabelState = if (account != null) {
-            val name = account.displayName
+        val resolvedEmail = account?.email ?: authManager.currentEmail
+        val resolvedName = account?.displayName ?: authManager.currentDisplayName
+        currentAccountEmailState = resolvedEmail
+        currentAccountNameState = resolvedName
+        authLabelState = if (resolvedEmail != null || resolvedName != null) {
             when {
-                !name.isNullOrBlank() -> name.trim().substringBefore(" ")
-                account.email != null -> account.email!!.substringBefore("@")
+                !resolvedName.isNullOrBlank() -> resolvedName.trim().substringBefore(" ")
+                !resolvedEmail.isNullOrBlank() -> resolvedEmail.substringBefore("@")
                 else -> "Active"
             }
         } else {

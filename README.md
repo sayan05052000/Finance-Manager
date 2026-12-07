@@ -2,15 +2,15 @@
 
 A cross-platform, offline-capable wealth management suite comprising a shared **Compose Multiplatform UI** (`finance-ui`), a native **Android App** (`finance-android`), a native **Windows Desktop App** (`finance-windows`), a shared pure-JVM **Domain Core Module** (`finance-core`), and a **Google Sheets REST API Backend** powered by Google Apps Script (`google-apps-script/androidscript.gs`).
 
-**Version:** `5.9` (`versionCode 40`)  
+**Version:** `6.0` (`versionCode 41`)  
 **Platforms:**
-- **Shared UI (`finance-ui`):** Compose Multiplatform `1.7.0` (`commonMain` across Android & Windows Desktop) + Deep Obsidian Dark / Mist Light Material 3 + interactive Canvas charts + tabular numerics
-- **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` | `minSdk 26` (Android 8.0+) | **Kotlin `2.0.21` (K2)** (`0` Java source files) + **KSP** (`2.0.21-1.0.28`) + Hilt `2.51.1` + Room `2.6.1` + `kotlinx.serialization` `1.7.3` + **ART Baseline Profile** (`profileinstaller:1.3.1`) + Robolectric `4.13` + R8 Minified Release Verified
-- **Windows Desktop (`finance-windows`):** JVM `17` | Kotlin `2.0.21` (K2) + Compose Desktop (Skiko) + `kotlinx.serialization` `1.7.3` + AES-256-GCM Offline Cache/Queue + `jpackage` Native `.exe`
-- **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, `kotlinx.serialization` `FinanceCoreJson`, Gson) domain math, privacy masking, `FinanceCoreRollup` & `SyncProtocol` shared across Android & Windows
+- **Shared UI (`finance-ui`):** Compose Multiplatform `1.7.0` (`commonMain` across Android & Windows Desktop) + `UiSnapshotBuilder` shared engine + Deep Obsidian Dark / Mist Light Material 3 + interactive Canvas charts + tabular numerics
+- **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` | `minSdk 26` (Android 8.0+) | **Kotlin `2.0.21` (K2)** (`0` Java source files) + **KSP** (`2.0.21-1.0.28`) + Hilt `2.51.1` + Room `2.6.1` (`version 3` consolidated batch queue) + `kotlinx.serialization` `1.7.3` (zero Gson) + Jetpack **Credential Manager `1.3.0`** + **ART Baseline Profile** (`profileinstaller:1.3.1`) + Robolectric `4.13` + R8 Minified Release Verified
+- **Windows Desktop (`finance-windows`):** JVM `17` | Kotlin `2.0.21` (K2) + Compose Desktop (Skiko) + `kotlinx.serialization` `1.7.3` (zero Gson) + AES-256-GCM Offline Cache/Queue + `jpackage` Native `.exe`
+- **Shared Core (`finance-core`):** Pure-JVM Kotlin (`java.time`, reflection-free `kotlinx.serialization` `FinanceCoreJson`, zero Gson) domain math, privacy masking, `FinanceCoreRollup` & `SyncProtocol` shared across Android & Windows
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`22,964,537` bytes debug signed / `4,892,027` bytes R8 + ART Baseline Profile release build verified)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`23,116,780` bytes debug signed / `4,904,916` bytes R8 + ART Baseline Profile release build verified)
 - **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes)
 
 > [!TIP]

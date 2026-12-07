@@ -1,6 +1,5 @@
 package com.samiy.financemanager.data.model
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.SafeDouble
 import com.samiy.financemanager.core.SafeString
 import com.samiy.financemanager.util.DateTimeHelper
@@ -13,77 +12,62 @@ import java.io.Serializable as JavaSerializable
 class InsurancePolicy() : JavaSerializable {
     @JvmField
     @SerialName("policyNumber")
-    @SerializedName("policyNumber")
     var policyNumber: SafeString = ""
 
     @JvmField
     @SerialName("birthDate")
-    @SerializedName("birthDate")
     var birthDate: SafeString = ""
 
     @JvmField
     @SerialName("premiumAmount")
-    @SerializedName("premiumAmount")
     var premiumAmount: SafeDouble = 0.0
 
     @JvmField
     @SerialName("lastPaid")
-    @SerializedName("lastPaid")
     var lastPaid: SafeString = ""
 
     @JvmField
     @SerialName("dueDate")
-    @SerializedName("dueDate")
     var dueDate: SafeString = ""
 
     @JvmField
     @SerialName("lastDate")
-    @SerializedName("lastDate")
     var lastDate: SafeString = ""
 
     @JvmField
     @SerialName("installmentsRemaining")
-    @SerializedName("installmentsRemaining")
     var installmentsRemaining: SafeString = ""
 
     @JvmField
     @SerialName("subCategory")
-    @SerializedName("subCategory")
     var subCategory: SafeString = ""
 
     @JvmField
     @SerialName("category")
-    @SerializedName("category")
     var category: SafeString = ""
 
     @JvmField
     @SerialName("id")
-    @SerializedName("id")
     var id: SafeString = ""
 
     @JvmField
     @SerialName("password")
-    @SerializedName("password")
     var password: SafeString = ""
 
     @JvmField
     @SerialName("sumAssured")
-    @SerializedName("sumAssured")
     var sumAssured: SafeDouble = 0.0
 
     @JvmField
     @SerialName("notes")
-    @SerializedName("notes")
     var notes: SafeString = ""
 
     @JvmField
     @SerialName("syncId")
-    @SerializedName("syncId")
     var syncId: SafeString = ""
 
     @JvmField
     @SerialName("syncUpdatedAt")
-    @SerializedName("syncUpdatedAt")
     var syncUpdatedAt: SafeString = ""
 
     constructor(

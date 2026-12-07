@@ -4,12 +4,23 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.samiy.financemanager.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.function.Consumer
 
@@ -21,9 +32,19 @@ class GoogleAuthManager private constructor(context: Context) {
 
     private val appContext: Context = context.applicationContext
     private val googleSignInClient: GoogleSignInClient
+    private val credentialManager: CredentialManager by lazy { CredentialManager.create(appContext) }
+    private val authScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     @Volatile
     var currentAccount: GoogleSignInAccount? = null
         private set
+
+    @Volatile
+    private var credentialEmail: String? = null
+
+    @Volatile
+    private var credentialDisplayName: String? = null
+
     private val listeners = CopyOnWriteArrayList<AuthListener>()
 
     init {
@@ -33,6 +54,9 @@ class GoogleAuthManager private constructor(context: Context) {
             .build()
         googleSignInClient = GoogleSignIn.getClient(appContext, gso)
         currentAccount = GoogleSignIn.getLastSignedInAccount(appContext)
+        val prefs = appContext.getSharedPreferences(PREF_CREDENTIAL_AUTH, Context.MODE_PRIVATE)
+        credentialEmail = prefs.getString(KEY_CRED_EMAIL, null)?.takeIf { it.isNotBlank() }
+        credentialDisplayName = prefs.getString(KEY_CRED_NAME, null)?.takeIf { it.isNotBlank() }
     }
 
     fun addListener(listener: AuthListener) {
@@ -46,11 +70,19 @@ class GoogleAuthManager private constructor(context: Context) {
         listeners.remove(listener)
     }
 
+    val currentEmail: String?
+        get() = currentAccount?.email ?: credentialEmail
+
+    val currentDisplayName: String?
+        get() = currentAccount?.displayName ?: credentialDisplayName
+
     val isSignedIn: Boolean
-        get() = currentAccount != null
+        get() = currentEmail != null
 
     val isAuthorized: Boolean
-        get() = currentAccount != null && isAuthorizedEmail(currentAccount?.email)
+        get() = isAuthorizedEmail(currentEmail)
+
+    fun isCredentialManagerConfigured(): Boolean = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
 
     val signInIntent: Intent
         get() = googleSignInClient.signInIntent
@@ -60,7 +92,66 @@ class GoogleAuthManager private constructor(context: Context) {
         activity.startActivityForResult(signInIntent, RC_SIGN_IN)
     }
 
+    fun signInWithCredentialManager(
+        activity: Activity,
+        forceAccountPicker: Boolean = false,
+        onFinished: ((Result<String>) -> Unit)? = null
+    ) {
+        val webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim()
+        if (webClientId.isEmpty()) {
+            signIn(activity)
+            onFinished?.invoke(Result.failure(IllegalStateException("GOOGLE_WEB_CLIENT_ID not configured")))
+            return
+        }
+        val option = if (forceAccountPicker) {
+            GetSignInWithGoogleOption.Builder(webClientId).build()
+        } else {
+            GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(webClientId)
+                .setAutoSelectEnabled(true)
+                .build()
+        }
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(option)
+            .build()
+
+        authScope.launch {
+            try {
+                val result = credentialManager.getCredential(activity, request)
+                val cred = result.credential
+                if (cred is CustomCredential &&
+                    cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    val tokenCred = GoogleIdTokenCredential.createFrom(cred.data)
+                    saveCredentialSession(tokenCred.id, tokenCred.displayName ?: tokenCred.givenName)
+                    notifyListeners()
+                    onFinished?.invoke(Result.success(tokenCred.id))
+                } else {
+                    onFinished?.invoke(Result.failure(IllegalStateException("Unsupported credential type")))
+                }
+            } catch (e: Exception) {
+                Log.w("GoogleAuthManager", "Credential Manager sign-in failed/cancelled: ${e.message}")
+                onFinished?.invoke(Result.failure(e))
+            }
+        }
+    }
+
+    private fun saveCredentialSession(email: String?, displayName: String?) {
+        credentialEmail = email?.takeIf { it.isNotBlank() }
+        credentialDisplayName = displayName?.takeIf { it.isNotBlank() }
+        appContext.getSharedPreferences(PREF_CREDENTIAL_AUTH, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CRED_EMAIL, credentialEmail ?: "")
+            .putString(KEY_CRED_NAME, credentialDisplayName ?: "")
+            .apply()
+    }
+
     fun signOutAndPrepareSignIn(onIntentReady: Consumer<Intent>?) {
+        saveCredentialSession(null, null)
+        authScope.launch {
+            runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+        }
         googleSignInClient.signOut().addOnCompleteListener {
             currentAccount = null
             notifyListeners()
@@ -69,6 +160,12 @@ class GoogleAuthManager private constructor(context: Context) {
     }
 
     fun switchAccount(activity: Activity) {
+        if (isCredentialManagerConfigured()) {
+            signOutAndPrepareSignIn {
+                signInWithCredentialManager(activity, forceAccountPicker = true)
+            }
+            return
+        }
         signOutAndPrepareSignIn { intent ->
             @Suppress("DEPRECATION")
             activity.startActivityForResult(intent, RC_SIGN_IN)
@@ -79,6 +176,10 @@ class GoogleAuthManager private constructor(context: Context) {
         handleActivityResult(RC_SIGN_IN, Activity.RESULT_OK, data)
 
     fun signOut(onComplete: Runnable?) {
+        saveCredentialSession(null, null)
+        authScope.launch {
+            runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+        }
         googleSignInClient.signOut().addOnCompleteListener {
             currentAccount = null
             notifyListeners()
@@ -118,6 +219,10 @@ class GoogleAuthManager private constructor(context: Context) {
 
     companion object {
         const val RC_SIGN_IN = 9001
+        private const val PREF_CREDENTIAL_AUTH = "finmngr_cred_auth"
+        private const val KEY_CRED_EMAIL = "credential_email"
+        private const val KEY_CRED_NAME = "credential_name"
+
         @JvmField
         val AUTHORIZED_EMAIL: String = BuildConfig.AUTHORIZED_EMAIL
 

@@ -4,13 +4,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
-import com.google.gson.JsonDeserializer
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
-import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
 import com.samiy.financemanager.BuildConfig
 import com.samiy.financemanager.auth.GoogleAuthManager
 import com.samiy.financemanager.core.FinanceCoreJson
@@ -20,6 +13,8 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject as KxJsonObject
 import kotlinx.serialization.json.JsonPrimitive as KxJsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.samiy.financemanager.data.local.EncryptedCacheHelper
 import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.model.CategoryItem
@@ -79,36 +74,6 @@ class FinanceRepository private constructor(context: Context) {
     }
 
     private val appContext: Context = context.applicationContext
-
-    private val gson: Gson = GsonBuilder()
-        .setLenient()
-        .registerTypeAdapter(Int::class.javaPrimitiveType, SAFE_INT_DESERIALIZER)
-        .registerTypeAdapter(Int::class.javaObjectType, SAFE_INT_DESERIALIZER)
-        .registerTypeAdapter(Double::class.javaPrimitiveType, SAFE_DOUBLE_DESERIALIZER)
-        .registerTypeAdapter(Double::class.javaObjectType, SAFE_DOUBLE_DESERIALIZER)
-        .registerTypeAdapter(Long::class.javaPrimitiveType, SAFE_LONG_DESERIALIZER)
-        .registerTypeAdapter(Long::class.javaObjectType, SAFE_LONG_DESERIALIZER)
-        .registerTypeAdapter(
-            CategoryItem::class.java,
-            JsonDeserializer { json, _, _ ->
-                CategoryItem().apply {
-                    if (json.isJsonPrimitive) {
-                        name = json.asString
-                    } else if (json.isJsonObject) {
-                        val obj = json.asJsonObject
-                        if (obj.has("name") && !obj.get("name").isJsonNull) {
-                            name = obj.get("name").asString
-                        }
-                        if (obj.has("subCategories") && obj.get("subCategories").isJsonArray) {
-                            for (e in obj.getAsJsonArray("subCategories")) {
-                                if (!e.isJsonNull) subCategories.add(e.asString)
-                            }
-                        }
-                    }
-                }
-            }
-        )
-        .create()
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -175,7 +140,6 @@ class FinanceRepository private constructor(context: Context) {
             if (!cachedJson.isNullOrBlank()) {
                 try {
                     loaded = FinanceCoreJson.decodeOrNull<FinanceDatabase>(cachedJson)
-                        ?: gson.fromJson(cachedJson, FinanceDatabase::class.java)
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed parsing encrypted cache", e)
                 }
@@ -476,20 +440,20 @@ class FinanceRepository private constructor(context: Context) {
                 val url = "$GAS_URL${if (GAS_URL.contains("?")) "&" else "?"}action=sips&_t=$ts&_nonce=$nonce"
                 val resultJson = executeHttpGetWithRedirect(url)
                 if (!resultJson.isNullOrEmpty()) {
-                    val root = JsonParser.parseString(resultJson).asJsonObject
-                    if (root.has("data") && root.get("data").isJsonArray) {
-                        val sipListType = object : TypeToken<MutableList<SipItem>>() {}.type
-                        val freshSips: MutableList<SipItem>? = gson.fromJson(root.get("data"), sipListType)
-                        if (freshSips != null) {
-                            val target = ensureInMemoryDatabase()
-                            target.sips = freshSips
-                            CalculationEngine.recalculate(target)
-                            saveLocalCache()
-                            notifySyncListeners()
-                            notifySyncFinished("SIPs synced successfully!", false)
-                            mainHandler.post { callback?.onLoaded(target) }
-                            return@execute
-                        }
+                    val root = FinanceCoreJson.parseObjectOrNull(resultJson)
+                    val dataArr = FinanceCoreJson.arr(root, "data")
+                    if (dataArr != null) {
+                        val freshSips = FinanceCoreJson.LENIENT_JSON
+                            .decodeFromJsonElement(ListSerializer(SipItem.serializer()), dataArr)
+                            .toMutableList()
+                        val target = ensureInMemoryDatabase()
+                        target.sips = freshSips
+                        CalculationEngine.recalculate(target)
+                        saveLocalCache()
+                        notifySyncListeners()
+                        notifySyncFinished("SIPs synced successfully!", false)
+                        mainHandler.post { callback?.onLoaded(target) }
+                        return@execute
                     }
                 }
                 val fresh = performSyncInternal()
@@ -541,7 +505,7 @@ class FinanceRepository private constructor(context: Context) {
     private fun resolveTransactionEntity(tx: Transaction?): String =
         OptimisticDatabaseMutator.resolveTransactionEntity(tx)
 
-    private fun buildBatchTransactionJson(tx: Transaction, op: String): JsonObject =
+    private fun buildBatchTransactionJson(tx: Transaction, op: String): KxJsonObject =
         OptimisticDatabaseMutator.buildBatchTransactionJson(tx, op)
 
     private fun commitLocalTransactionState(targetDb: FinanceDatabase?) {
@@ -641,7 +605,7 @@ class FinanceRepository private constructor(context: Context) {
                 currentDb.transactions.add(0, tx)
 
                 val txObj = buildBatchTransactionJson(tx, "add")
-                OfflineSyncBridge.stageAddTransaction(appContext, gson.toJson(txObj), tx.syncId)
+                OfflineSyncBridge.stageAddTransaction(appContext, txObj.toString(), tx.syncId)
                 commitLocalTransactionState(currentDb)
 
                 val finalDb = _database
@@ -720,7 +684,7 @@ class FinanceRepository private constructor(context: Context) {
 
                 val op = if (tx.id > 1L) "edit" else "add"
                 val txObj = buildBatchTransactionJson(tx, op)
-                OfflineSyncBridge.stageEditTransaction(appContext, gson.toJson(txObj), tx.syncId)
+                OfflineSyncBridge.stageEditTransaction(appContext, txObj.toString(), tx.syncId)
                 commitLocalTransactionState(currentDb)
 
                 val finalDb = _database
@@ -777,7 +741,7 @@ class FinanceRepository private constructor(context: Context) {
                 override val actionName: String = "sort transactions by date"
                 override fun revalidate(currentDb: FinanceDatabase?): String? = null
                 override fun execute(currentDb: FinanceDatabase?): FinanceDatabase? {
-                    val payload = JsonObject().apply { addProperty("action", "sortByDateASC") }
+                    val payload = buildJsonObject { put("action", "sortByDateASC") }
                     return executePostAndSync(payload.toString())
                 }
                 override fun onSuccess(syncedDb: FinanceDatabase?) { callback?.onLoaded(syncedDb) }
@@ -857,38 +821,38 @@ class FinanceRepository private constructor(context: Context) {
                     db.mutualFundTransactions.add(0, tx)
                     applyMfTxEffectToHoldings(db, tx, false)
 
-                    val payload = JsonObject().apply {
-                        addProperty("action", "addMutualFundTransaction")
-                        add("transaction", JsonObject().apply {
-                            addProperty("schemeName", tx.schemeName.orEmpty())
-                            addProperty("schemeId", tx.schemeId.orEmpty())
-                            addProperty("schemeCode", tx.schemeCode.orEmpty())
-                            addProperty("date", tx.date)
-                            addProperty("fundCategory", tx.fundCategory.orEmpty().ifEmpty { "Equity" })
-                            addProperty("fundSubCategory", tx.fundSubCategory.orEmpty().ifEmpty { "Small Cap" })
-                            addProperty("platform", tx.platform.orEmpty().ifEmpty { "Groww" })
-                            addProperty("subCategory", tx.subCategory.orEmpty().ifEmpty { "Mutual Fund" })
-                            addProperty("folioNumber", tx.folioNumber.orEmpty())
-                            addProperty("isRedeem", isRedeem)
+                    val payload = buildJsonObject {
+                        put("action", "addMutualFundTransaction")
+                        put("transaction", buildJsonObject {
+                            put("schemeName", tx.schemeName.orEmpty())
+                            put("schemeId", tx.schemeId.orEmpty())
+                            put("schemeCode", tx.schemeCode.orEmpty())
+                            put("date", tx.date)
+                            put("fundCategory", tx.fundCategory.orEmpty().ifEmpty { "Equity" })
+                            put("fundSubCategory", tx.fundSubCategory.orEmpty().ifEmpty { "Small Cap" })
+                            put("platform", tx.platform.orEmpty().ifEmpty { "Groww" })
+                            put("subCategory", tx.subCategory.orEmpty().ifEmpty { "Mutual Fund" })
+                            put("folioNumber", tx.folioNumber.orEmpty())
+                            put("isRedeem", isRedeem)
                             if (isRedeem) {
-                                addProperty("amount", "")
-                                addProperty("actualInvested", "")
+                                put("amount", "")
+                                put("actualInvested", "")
                             } else {
-                                if (tx.amount != 0.0) addProperty("amount", tx.amount) else addProperty("amount", "")
+                                if (tx.amount != 0.0) put("amount", tx.amount) else put("amount", "")
                                 when {
-                                    tx.actualInvested != 0.0 -> addProperty("actualInvested", tx.actualInvested)
-                                    tx.amount != 0.0 -> addProperty("actualInvested", tx.amount)
-                                    else -> addProperty("actualInvested", "")
+                                    tx.actualInvested != 0.0 -> put("actualInvested", tx.actualInvested)
+                                    tx.amount != 0.0 -> put("actualInvested", tx.amount)
+                                    else -> put("actualInvested", "")
                                 }
                             }
-                            addProperty("units", tx.units)
-                            addProperty("nav", tx.nav)
-                            addProperty("investedRedeemedAmount", "")
-                            addProperty("syncId", tx.syncId)
-                            addProperty("syncUpdatedAt", tx.syncUpdatedAt)
+                            put("units", tx.units)
+                            put("nav", tx.nav)
+                            put("investedRedeemedAmount", "")
+                            put("syncId", tx.syncId)
+                            put("syncUpdatedAt", tx.syncUpdatedAt)
                         })
                     }
-                    return gson.toJson(payload)
+                    return payload.toString()
                 }
             }
         )
@@ -939,26 +903,26 @@ class FinanceRepository private constructor(context: Context) {
                         applyMfTxEffectToHoldings(db, tx, true)
                     }
 
-                    val payload = JsonObject().apply {
-                        addProperty("action", "deleteMutualFundTransaction")
-                        val trimmedSyncId = tx.syncId.orEmpty().trim()
-                        if (trimmedSyncId.isNotEmpty()) addProperty("syncId", trimmedSyncId)
-                        addProperty("id", tx.id)
-                        add("transaction", JsonObject().apply {
-                            addProperty("id", tx.id)
-                            addProperty("syncId", trimmedSyncId)
-                            addProperty("schemeName", tx.schemeName.orEmpty())
-                            addProperty("schemeId", tx.schemeId.orEmpty())
-                            addProperty("schemeCode", tx.schemeCode.orEmpty())
-                            addProperty("date", tx.date.orEmpty())
-                            addProperty("folioNumber", tx.folioNumber.orEmpty())
-                            addProperty("units", tx.units)
-                            addProperty("nav", tx.nav)
-                            addProperty("amount", tx.amount)
-                            addProperty("actualInvested", tx.actualInvested)
+                    val trimmedSyncId = tx.syncId.orEmpty().trim()
+                    val payload = buildJsonObject {
+                        put("action", "deleteMutualFundTransaction")
+                        if (trimmedSyncId.isNotEmpty()) put("syncId", trimmedSyncId)
+                        put("id", tx.id)
+                        put("transaction", buildJsonObject {
+                            put("id", tx.id)
+                            put("syncId", trimmedSyncId)
+                            put("schemeName", tx.schemeName.orEmpty())
+                            put("schemeId", tx.schemeId.orEmpty())
+                            put("schemeCode", tx.schemeCode.orEmpty())
+                            put("date", tx.date.orEmpty())
+                            put("folioNumber", tx.folioNumber.orEmpty())
+                            put("units", tx.units)
+                            put("nav", tx.nav)
+                            put("amount", tx.amount)
+                            put("actualInvested", tx.actualInvested)
                         })
                     }
-                    OfflineSyncBridge.stageDeleteMfTransaction(appContext, tx.syncId, gson.toJson(payload))
+                    OfflineSyncBridge.stageDeleteMfTransaction(appContext, tx.syncId, payload.toString())
                     return null
                 }
             }
@@ -995,16 +959,11 @@ class FinanceRepository private constructor(context: Context) {
     @Throws(Exception::class)
     private fun checkJsonResponseForError(jsonStr: String?) {
         if (jsonStr.isNullOrBlank()) return
-        try {
-            val el = JsonParser.parseString(jsonStr)
-            if (el != null && el.isJsonObject) {
-                val obj = el.asJsonObject
-                if (obj.has("status") && "error".equals(obj.get("status").asString, ignoreCase = true)) {
-                    val msg = if (obj.has("message")) obj.get("message").asString else "Error from Google Sheets"
-                    throw Exception(msg)
-                }
-            }
-        } catch (_: JsonSyntaxException) {}
+        val obj = FinanceCoreJson.parseObjectOrNull(jsonStr) ?: return
+        if ("error".equals(FinanceCoreJson.str(obj, "status"), ignoreCase = true)) {
+            val msg = FinanceCoreJson.str(obj, "message", "Error from Google Sheets").ifBlank { "Error from Google Sheets" }
+            throw Exception(msg)
+        }
     }
 
     private fun mergeRecentLocalTransactions(oldDb: FinanceDatabase, newDb: FinanceDatabase) {
@@ -1037,36 +996,6 @@ class FinanceRepository private constructor(context: Context) {
 
         @Volatile
         private var instance: FinanceRepository? = null
-
-        private val SAFE_INT_DESERIALIZER = JsonDeserializer<Int> { jsonEl, _, _ ->
-            try {
-                if (jsonEl.isJsonPrimitive) {
-                    val s = jsonEl.asString.trim().replace(",", "")
-                    if (s.isNotEmpty()) return@JsonDeserializer s.toDouble().toInt()
-                }
-            } catch (_: Exception) {}
-            0
-        }
-
-        private val SAFE_DOUBLE_DESERIALIZER = JsonDeserializer<Double> { jsonEl, _, _ ->
-            try {
-                if (jsonEl.isJsonPrimitive) {
-                    val s = jsonEl.asString.trim().replace(",", "")
-                    if (s.isNotEmpty()) return@JsonDeserializer s.toDouble()
-                }
-            } catch (_: Exception) {}
-            0.0
-        }
-
-        private val SAFE_LONG_DESERIALIZER = JsonDeserializer<Long> { jsonEl, _, _ ->
-            try {
-                if (jsonEl.isJsonPrimitive) {
-                    val s = jsonEl.asString.trim().replace(",", "")
-                    if (s.isNotEmpty()) return@JsonDeserializer s.toDouble().toLong()
-                }
-            } catch (_: Exception) {}
-            0L
-        }
 
         @JvmStatic
         fun getInstance(context: Context): FinanceRepository {

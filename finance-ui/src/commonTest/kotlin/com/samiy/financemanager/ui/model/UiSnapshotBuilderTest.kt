@@ -1,0 +1,133 @@
+package com.samiy.financemanager.ui.model
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class UiSnapshotBuilderTest {
+
+    private fun makeTx(
+        id: Long,
+        date: String,
+        type: String,
+        subCategory: String,
+        account: String,
+        cycleYear: Int,
+        cycleMonth: Int,
+        cycleLabel: String,
+        credit: Double = 0.0,
+        debit: Double = 0.0,
+        debitWithoutSign: Double = 0.0,
+        net: Double = credit + debit
+    ) = UiTransaction(
+        id = id,
+        syncId = "",
+        date = date,
+        formattedDate = date,
+        epochDay = 0L,
+        credit = credit,
+        debit = debit,
+        net = net,
+        remainder = 0.0,
+        debitWithoutSign = debitWithoutSign,
+        category = "",
+        subCategory = subCategory,
+        type = type,
+        account = account,
+        loans = "",
+        year = cycleYear,
+        month = cycleMonth,
+        cycleYear = cycleYear,
+        cycleMonth = cycleMonth,
+        cycleLabel = cycleLabel,
+        description = "",
+        taggedCreditCard = "",
+        isEffectingUnbilled = false,
+        ccOffsetTarget = "",
+        syncState = "CLEAN"
+    )
+
+    @Test
+    fun `filterLedgerTransactions computes spend, credits, and search filters accurately`() {
+        val txs = listOf(
+            makeTx(
+                id = 1L,
+                date = "07/12/2026",
+                type = "Expense",
+                subCategory = "Groceries",
+                account = "PNB",
+                cycleYear = 2026,
+                cycleMonth = 12,
+                cycleLabel = "December 2026",
+                debit = -500.0,
+                debitWithoutSign = 500.0,
+                net = -500.0
+            ),
+            makeTx(
+                id = 2L,
+                date = "08/12/2026",
+                type = "Income",
+                subCategory = "Salary",
+                account = "PNB",
+                cycleYear = 2026,
+                cycleMonth = 12,
+                cycleLabel = "December 2026",
+                credit = 2000.0,
+                net = 2000.0
+            ),
+            makeTx(
+                id = 3L,
+                date = "01/11/2026",
+                type = "Expense",
+                subCategory = "Snacks",
+                account = "SBI",
+                cycleYear = 2026,
+                cycleMonth = 10,
+                cycleLabel = "October 2026",
+                debit = -300.0,
+                debitWithoutSign = 300.0,
+                net = -300.0
+            )
+        )
+
+        val activeCycle = UiSnapshotBuilder.filterLedgerTransactions(
+            transactions = txs,
+            query = "",
+            cycleFilter = "Active Cycle",
+            typeFilter = "All Types",
+            sourceFilter = "All Sources",
+            subCatFilter = "All Categories",
+            cycYear = 2026,
+            cycMonth = 12
+        )
+        assertEquals(2, activeCycle.transactions.size)
+        assertEquals(500.0, activeCycle.totalSpend, 0.01)
+        assertEquals(2000.0, activeCycle.totalCredits, 0.01)
+
+        val queryMatch = UiSnapshotBuilder.filterLedgerTransactions(
+            transactions = txs,
+            query = "snacks",
+            cycleFilter = "All Cycles",
+            typeFilter = "All Types",
+            sourceFilter = "All Sources",
+            subCatFilter = "All Categories",
+            cycYear = 2026,
+            cycMonth = 12
+        )
+        assertEquals(1, queryMatch.transactions.size)
+        assertEquals(3L, queryMatch.transactions[0].id)
+        assertEquals(300.0, queryMatch.totalSpend, 0.01)
+    }
+
+    @Test
+    fun `injectPaymentBalanceLoan populates or appends PAYMENT loan cleanly`() {
+        val existingZero = listOf(UiLoan("PAYMENT", 0.0, 0.0, false), UiLoan("CREDIT CARD", -4500.0, 0.0, true))
+        val updated = UiSnapshotBuilder.injectPaymentBalanceLoan(existingZero, 1800.0)
+        assertEquals(2, updated.size)
+        assertEquals(1800.0, updated.first { it.name == "PAYMENT" }.outstanding, 0.01)
+
+        val appended = UiSnapshotBuilder.injectPaymentBalanceLoan(listOf(UiLoan("CREDIT CARD", -2000.0, 0.0, true)), 500.0)
+        assertEquals(2, appended.size)
+        assertTrue(appended.any { it.name == "PAYMENT" && it.outstanding == 500.0 })
+    }
+}

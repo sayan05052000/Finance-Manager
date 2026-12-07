@@ -1858,6 +1858,9 @@ function dispatchDoPostAction(ss, action, data) {
         newRow[cols.colSyncUpdatedAt - 1] = String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp();
       }
 
+      const usedIncrementalFastPath = tryPrepareIncrementalAppendRow_(
+        ss, sheet, cols, newRow, date, credit, debitWithoutSign, subCategory, account, loans
+      );
       sheet.appendRow(newRow);
 
       // If tagged to a credit card, update its Unbilled Amount or Billed Amount in 'Credit Cards' sheet
@@ -1911,7 +1914,15 @@ function dispatchDoPostAction(ss, action, data) {
         }
       }
 
-      runCalculationScriptsAndFlush();
+      if (usedIncrementalFastPath) {
+        if (typeof updateGoalsOccurredTillDate === 'function') {
+          try { updateGoalsOccurredTillDate(); } catch (eGoal) { console.warn('Goal update err: ' + eGoal); }
+        }
+        SpreadsheetApp.flush();
+        invalidateDbCacheAndBumpRevision();
+      } else {
+        runCalculationScriptsAndFlush();
+      }
       return jsonResponse({
         status: 'success',
         message: 'Transaction added successfully',
@@ -3459,6 +3470,7 @@ function calculateRemainders() {
       debit = -Math.abs(dws);
     }
 
+    const netEffect = credit + debit;
     const entityKey = account !== '' ? account : loan;
     let currentBalance = 0;
 
@@ -3471,8 +3483,15 @@ function calculateRemainders() {
         }
       }
 
-      runningBalances[entityKey] += (credit + debit);
+      runningBalances[entityKey] += netEffect;
       currentBalance = Math.round(runningBalances[entityKey] * 100) / 100;
+    }
+
+    if (account !== '' && loan !== '' && loan.toLowerCase() !== account.toLowerCase()) {
+      if (!(loan in runningBalances)) {
+        runningBalances[loan] = (loan in loanBalances) ? loanBalances[loan] : 0;
+      }
+      runningBalances[loan] += (-netEffect);
     }
 
     remainderOutput[i] = [currentBalance];
@@ -3482,6 +3501,151 @@ function calculateRemainders() {
     transSheet.getRange(2, cols.colRemainder, remainderOutput.length, 1).setValues(remainderOutput);
   }
   SpreadsheetApp.flush();
+}
+
+function parseSheetDateValue_(val) {
+  if (!val) return null;
+  if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+  const s = String(val).trim();
+  const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(s);
+  if (dmy) {
+    return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+  }
+  const ymd = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/.exec(s);
+  if (ymd) {
+    return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+  }
+  const parsed = new Date(s);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/**
+ * Populates Debit, NET, Remainder, Category, Year, Month, and Scanned on a chronological
+ * single-row append before calling sheet.appendRow(newRow), avoiding full-sheet batch rewrites.
+ */
+function tryPrepareIncrementalAppendRow_(ss, sheet, cols, newRow, dateVal, credit, debitWithoutSign, subCategory, account, loans) {
+  if (_BATCH_DEFER_FLUSH) return false;
+  try {
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2 || cols.colDate < 1) return false;
+    const prevDateRaw = sheet.getRange(lastRow, cols.colDate).getValue();
+    const prevDate = parseSheetDateValue_(prevDateRaw);
+    const txDate = parseSheetDateValue_(dateVal);
+    if (!prevDate || !txDate || txDate.getTime() < prevDate.getTime()) return false;
+
+    const debitSigned = debitWithoutSign > 0 ? -Math.abs(debitWithoutSign) : 0;
+    const netVal = Math.round((Number(credit || 0) + debitSigned) * 100) / 100;
+
+    let monthFinal = txDate.getMonth() + 1;
+    let yearFinal = txDate.getFullYear();
+    if (txDate.getDate() <= 5) {
+      if (monthFinal === 1) {
+        monthFinal = 12;
+        yearFinal -= 1;
+      } else {
+        monthFinal -= 1;
+      }
+    }
+
+    let resolvedCategory = '';
+    const subKey = String(subCategory || '').trim().toLowerCase();
+    const categorySheet = ss.getSheetByName('Category Tables');
+    if (subKey && categorySheet && categorySheet.getLastRow() >= 2) {
+      const catData = categorySheet.getRange(2, 1, categorySheet.getLastRow() - 1, 2).getValues();
+      for (let i = 0; i < catData.length; i++) {
+        if (String(catData[i][1] || '').trim().toLowerCase() === subKey) {
+          resolvedCategory = String(catData[i][0] || '').trim();
+          break;
+        }
+      }
+    }
+
+    const budgetSheet = ss.getSheetByName('Budget');
+    if (budgetSheet && budgetSheet.getLastRow() >= 1) {
+      const bRows = budgetSheet.getRange(1, 1, budgetSheet.getLastRow(), 3).getValues();
+      let hasBudgetRow = false;
+      for (let i = 1; i < bRows.length; i++) {
+        if (Number(bRows[i][0]) === yearFinal && Number(bRows[i][2]) === monthFinal) {
+          hasBudgetRow = true;
+          break;
+        }
+      }
+      if (!hasBudgetRow) {
+        budgetSheet.appendRow([yearFinal, getMonthName(monthFinal), monthFinal, 51400]);
+      }
+    }
+
+    const accStr = String(account || '').trim();
+    const loanStr = String(loans || '').trim();
+    const entityKey = accStr !== '' ? accStr : loanStr;
+    let newRemainder = 0;
+
+    if (entityKey !== '') {
+      let priorBal = null;
+      let trailingCounterpartyDelta = 0;
+      const readCols = Math.max(cols.colRemainder, cols.colAccount, cols.colLoans, cols.colCredit, cols.colDebit, cols.colDebitWithoutSign);
+      const existing = sheet.getRange(2, 1, lastRow - 1, readCols).getValues();
+      for (let i = existing.length - 1; i >= 0; i--) {
+        const r = existing[i];
+        const rAcc = cols.colAccount > 0 ? String(r[cols.colAccount - 1] || '').trim() : '';
+        const rLoan = cols.colLoans > 0 ? String(r[cols.colLoans - 1] || '').trim() : '';
+        const primary = rAcc !== '' ? rAcc : rLoan;
+        if (primary.toLowerCase() === entityKey.toLowerCase()) {
+          priorBal = (cols.colRemainder > 0 ? (Number(r[cols.colRemainder - 1]) || 0) : 0) + trailingCounterpartyDelta;
+          break;
+        }
+        if (rAcc !== '' && rLoan !== '' && rLoan.toLowerCase() === entityKey.toLowerCase() && rAcc.toLowerCase() !== rLoan.toLowerCase()) {
+          const rCred = cols.colCredit > 0 ? (Number(r[cols.colCredit - 1]) || 0) : 0;
+          let rDeb = cols.colDebit > 0 ? (Number(r[cols.colDebit - 1]) || 0) : 0;
+          const rDws = cols.colDebitWithoutSign > 0 ? (Number(r[cols.colDebitWithoutSign - 1]) || 0) : 0;
+          if (rDeb === 0 && rDws !== 0) rDeb = -Math.abs(rDws);
+          trailingCounterpartyDelta += -(rCred + rDeb);
+        }
+      }
+      if (priorBal === null) {
+        let openBal = 0;
+        if (accStr !== '') {
+          const accSheet = ss.getSheetByName('Account Opening Balance');
+          if (accSheet && accSheet.getLastRow() >= 2) {
+            const accRows = accSheet.getRange(2, 1, accSheet.getLastRow() - 1, 2).getValues();
+            for (let i = 0; i < accRows.length; i++) {
+              if (String(accRows[i][0] || '').trim().toLowerCase() === accStr.toLowerCase()) {
+                openBal = Number(accRows[i][1]) || 0;
+                break;
+              }
+            }
+          }
+        } else {
+          const loanSheet = ss.getSheetByName('Loans Opening Balance');
+          if (loanSheet && loanSheet.getLastRow() >= 2) {
+            const loanRows = loanSheet.getRange(2, 1, loanSheet.getLastRow() - 1, 2).getValues();
+            for (let i = 0; i < loanRows.length; i++) {
+              if (String(loanRows[i][0] || '').trim().toLowerCase() === loanStr.toLowerCase()) {
+                openBal = Number(loanRows[i][1]) || 0;
+                break;
+              }
+            }
+          }
+        }
+        priorBal = openBal + trailingCounterpartyDelta;
+      }
+      newRemainder = Math.round((priorBal + netVal) * 100) / 100;
+    }
+
+    if (cols.colCredit > 0) newRow[cols.colCredit - 1] = Number(credit || 0);
+    if (cols.colDebit > 0) newRow[cols.colDebit - 1] = debitSigned;
+    if (cols.colNet > 0) newRow[cols.colNet - 1] = netVal;
+    if (cols.colRemainder > 0) newRow[cols.colRemainder - 1] = newRemainder;
+    if (cols.colCategory > 0 && resolvedCategory) newRow[cols.colCategory - 1] = resolvedCategory;
+    if (cols.colYear > 0) newRow[cols.colYear - 1] = yearFinal;
+    if (cols.colMonth > 0) newRow[cols.colMonth - 1] = monthFinal;
+    if (cols.colDebitWithoutSign > 0) newRow[cols.colDebitWithoutSign - 1] = Number(debitWithoutSign || 0);
+    if (cols.colProcessed > 0) newRow[cols.colProcessed - 1] = 'Done';
+    return true;
+  } catch (e) {
+    console.warn('Incremental append fallback triggered: ' + e);
+    return false;
+  }
 }
 
 function applyMarkCreditCardPaid(sheet, cols, rowIndex, values) {

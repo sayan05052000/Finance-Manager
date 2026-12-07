@@ -26,6 +26,7 @@ val gasUrl: String = localProps.getProperty(
 )
 val gasApiSecret: String = localProps.getProperty("GAS_API_SECRET", "")
 val authorizedEmail: String = localProps.getProperty("AUTHORIZED_EMAIL", "samiyasti@gmail.com")
+val googleWebClientId: String = localProps.getProperty("GOOGLE_WEB_CLIENT_ID", "") ?: System.getenv("GOOGLE_WEB_CLIENT_ID") ?: ""
 val configuredSdk: Int = (findProperty("FINMNGR_TARGET_SDK") as? String)?.toIntOrNull() ?: 34
 
 val releaseStoreFile: String? = localProps.getProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE")
@@ -58,12 +59,13 @@ android {
         applicationId = "com.samiy.financemanager"
         minSdk = 26
         targetSdk = configuredSdk
-        versionCode = 40
-        versionName = "5.9"
+        versionCode = 41
+        versionName = "6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GAS_URL", "\"$gasUrl\"")
         buildConfigField("String", "GAS_API_SECRET", "\"$gasApiSecret\"")
         buildConfigField("String", "AUTHORIZED_EMAIL", "\"$authorizedEmail\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildTypes {
@@ -105,12 +107,8 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
     implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.coordinatorlayout)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.material)
-    implementation(libs.androidx.recyclerview)
-    implementation(libs.androidx.cardview)
-    implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.biometric)
 
@@ -122,10 +120,12 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.okhttp)
-    implementation(libs.gson)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.play.services.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

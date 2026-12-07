@@ -1,8 +1,11 @@
 package com.samiy.financemanager.data
 
-import com.google.gson.JsonParser
+import com.samiy.financemanager.core.FinanceCoreJson
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.FinanceCoreRollup
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import com.samiy.financemanager.data.model.BudgetItem
 import com.samiy.financemanager.data.model.CurrentCycle
 import com.samiy.financemanager.data.model.ExpenseTrackerItem
@@ -266,15 +269,15 @@ object CalculationEngine {
         }
 
         try {
-            val obj = JsonParser.parseString(rawJson).asJsonObject
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject && db?.accounts != null) {
-                val accs = obj.getAsJsonObject("accounts")
+            val obj = FinanceCoreJson.parseObjectOrNull(rawJson) ?: return items
+            val accs = FinanceCoreJson.obj(obj, "accounts")
+            if (accs != null && db?.accounts != null) {
                 val accBalances = HashMap<String, Double>(db.accounts.size)
                 for (a in db.accounts) {
                     a?.name?.let { accBalances[it.trim().uppercase(Locale.US)] = a.currentBalance }
                 }
-                for (accName in accs.keySet()) {
-                    val pct = runCatching { accs.get(accName).asDouble }.getOrDefault(1.0)
+                for ((accName, pctEl) in accs) {
+                    val pct = (pctEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 1.0
                     val balanceVal = accBalances[accName.trim().uppercase(Locale.US)] ?: 0.0
                     val pctPoints = if (pct <= 1.0) pct * 100.0 else pct
                     val contributed = balanceVal * (pctPoints / 100.0)
@@ -288,15 +291,14 @@ object CalculationEngine {
                 }
             }
 
-            if (obj.has("mutual_funds") && obj.get("mutual_funds").isJsonArray && db?.holdings != null) {
-                val mfs = obj.getAsJsonArray("mutual_funds")
+            val mfs = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
+            if (mfs != null && db?.holdings != null) {
                 for (elem in mfs) {
-                    if (!elem.isJsonObject) continue
-                    val rule = elem.asJsonObject
-                    val rawValue = if (rule.has("value")) rule.get("value").asString.trim() else "Mutual Fund"
+                    val rule = elem as? JsonObject ?: continue
+                    val rawValue = FinanceCoreJson.str(rule, "value", "Mutual Fund").trim().ifEmpty { "Mutual Fund" }
                     val valLower = rawValue.lowercase(Locale.US)
-                    val colName = if (rule.has("column")) rule.get("column").asString.trim() else "Type"
-                    val pct = if (rule.has("percentage")) runCatching { rule.get("percentage").asDouble }.getOrDefault(1.0) else 1.0
+                    val colName = FinanceCoreJson.str(rule, "column", "Type").trim().ifEmpty { "Type" }
+                    val pct = FinanceCoreJson.num(rule, "percentage", 1.0)
                     val pctPoints = if (pct <= 1.0) pct * 100.0 else pct
 
                     val item = GoalContributionItem().apply {

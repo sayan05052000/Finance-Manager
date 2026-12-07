@@ -1,7 +1,9 @@
 package com.samiy.financemanager.data.remote
 
-import com.google.gson.JsonParser
 import com.samiy.financemanager.BuildConfig
+import com.samiy.financemanager.core.FinanceCoreJson
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -47,15 +49,12 @@ object OkHttpGasClient {
     private fun appendSecretBody(jsonBody: String): String {
         val secret = BuildConfig.GAS_API_SECRET.trim()
         if (secret.isEmpty()) return jsonBody
-        return try {
-            val obj = JsonParser.parseString(jsonBody).asJsonObject
-            if (!obj.has("apiSecret")) {
-                obj.addProperty("apiSecret", secret)
-            }
-            obj.toString()
-        } catch (_: Exception) {
-            jsonBody
-        }
+        val obj = FinanceCoreJson.parseObjectOrNull(jsonBody) ?: return jsonBody
+        if (obj.containsKey("apiSecret")) return jsonBody
+        return buildJsonObject {
+            obj.forEach { (k, v) -> put(k, v) }
+            put("apiSecret", secret)
+        }.toString()
     }
 
     @JvmStatic

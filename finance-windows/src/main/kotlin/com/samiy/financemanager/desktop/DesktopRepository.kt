@@ -1,11 +1,5 @@
 package com.samiy.financemanager.desktop
 
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
-import com.google.gson.JsonDeserializer
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
-import com.google.gson.reflect.TypeToken
 import com.samiy.financemanager.core.FinanceCoreJson
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.PendingSyncState
@@ -14,6 +8,10 @@ import com.samiy.financemanager.core.SafeString
 import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.core.SyncTombstone
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -57,34 +55,6 @@ class DesktopRepository(
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
-    private val safeDouble = JsonDeserializer { el, _, _ ->
-        try {
-            if (el.isJsonPrimitive) el.asString.trim().replace(",", "").ifEmpty { "0" }.toDouble() else 0.0
-        } catch (_: Exception) { 0.0 }
-    }
-    private val safeInt = JsonDeserializer { el, _, _ ->
-        try {
-            if (el.isJsonPrimitive) el.asString.trim().replace(",", "").ifEmpty { "0" }.toDouble().toInt() else 0
-        } catch (_: Exception) { 0 }
-    }
-    private val safeLong = JsonDeserializer { el, _, _ ->
-        try {
-            if (el.isJsonPrimitive) el.asString.trim().replace(",", "").ifEmpty { "0" }.toDouble().toLong() else 0L
-        } catch (_: Exception) { 0L }
-    }
-
-    private val gson: Gson = GsonBuilder()
-        .setLenient()
-        .registerTypeAdapter(Double::class.java, safeDouble)
-        .registerTypeAdapter(java.lang.Double::class.java, safeDouble)
-        .registerTypeAdapter(Int::class.java, safeInt)
-        .registerTypeAdapter(java.lang.Integer::class.java, safeInt)
-        .registerTypeAdapter(Long::class.java, safeLong)
-        .registerTypeAdapter(java.lang.Long::class.java, safeLong)
-        .create()
-
-    private val legacyQueueType = object : TypeToken<List<DesktopPendingMutation>>() {}.type
-
     fun loadCache(): DesktopDatabase {
         return try {
             val json = DesktopSecurity.readEncryptedCache()
@@ -113,19 +83,19 @@ class DesktopRepository(
         val raw = DesktopSecurity.readPendingMutations()
         if (raw.isNullOrBlank()) return PendingSyncState()
         return try {
-            val el = JsonParser.parseString(raw)
-            if (el.isJsonObject) {
-                gson.fromJson(el, PendingSyncState::class.java) ?: PendingSyncState()
-            } else if (el.isJsonArray) {
-                // Migrate legacy raw mutation array cleanly into rawActions
-                val migrated = PendingSyncState()
-                el.asJsonArray.forEach { item ->
-                    val payload = item.asJsonObject?.get("payloadJson")?.asString
-                    if (!payload.isNullOrBlank()) migrated.rawActions.add(payload)
+            val el = FinanceCoreJson.parseElementOrNull(raw)
+            when (el) {
+                is JsonObject -> FinanceCoreJson.decodeOrNull<PendingSyncState>(raw) ?: PendingSyncState()
+                is JsonArray -> {
+                    // Migrate legacy raw mutation array cleanly into rawActions
+                    val migrated = PendingSyncState()
+                    el.forEach { item ->
+                        val payload = FinanceCoreJson.str(item as? JsonObject, "payloadJson")
+                        if (payload.isNotBlank()) migrated.rawActions.add(payload)
+                    }
+                    migrated
                 }
-                migrated
-            } else {
-                PendingSyncState()
+                else -> PendingSyncState()
             }
         } catch (_: Exception) {
             PendingSyncState()
@@ -133,7 +103,7 @@ class DesktopRepository(
     }
 
     internal fun savePendingState(state: PendingSyncState) {
-        DesktopSecurity.writePendingMutations(gson.toJson(state))
+        DesktopSecurity.writePendingMutations(FinanceCoreJson.encode(state))
     }
 
     fun pendingMutationCount(): Int = loadPendingState().totalPendingCount()
@@ -164,7 +134,7 @@ class DesktopRepository(
         }
 
         val state = loadPendingState()
-        state.dirtyTransactions.add(gson.toJson(fullMap))
+        state.dirtyTransactions.add(FinanceCoreJson.encodeMap(fullMap))
         savePendingState(state)
 
         val dateStr = txInput["date"]?.toString() ?: FinanceCoreMath.todayIstString()
@@ -222,11 +192,9 @@ class DesktopRepository(
         val state = loadPendingState()
         // Replace previous staged entry with the same syncId so we send only the latest edit
         state.dirtyTransactions.removeAll { raw ->
-            try {
-                JsonParser.parseString(raw).asJsonObject.get("syncId")?.asString == syncId
-            } catch (_: Exception) { false }
+            FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == syncId
         }
-        state.dirtyTransactions.add(gson.toJson(fullMap))
+        state.dirtyTransactions.add(FinanceCoreJson.encodeMap(fullMap))
         savePendingState(state)
 
         val creditVal = (txInput["credit"] as? Number)?.toDouble() ?: 0.0
@@ -278,17 +246,13 @@ class DesktopRepository(
     fun stageDeleteTransaction(currentDb: DesktopDatabase, existing: DesktopTransaction): DesktopDatabase {
         val state = loadPendingState()
         val hadLocalUnsyncedAdd = SyncProtocol.isValidSyncId(existing.syncId) && state.dirtyTransactions.removeAll { raw ->
-            try {
-                val obj = JsonParser.parseString(raw).asJsonObject
-                obj.get("syncId")?.asString == existing.syncId && obj.get("op")?.asString == "add"
-            } catch (_: Exception) { false }
+            val obj = FinanceCoreJson.parseObjectOrNull(raw)
+            FinanceCoreJson.str(obj, "syncId") == existing.syncId && FinanceCoreJson.str(obj, "op") == "add"
         }
 
         if (!hadLocalUnsyncedAdd || existing.id > 0) {
             state.dirtyTransactions.removeAll { raw ->
-                try {
-                    JsonParser.parseString(raw).asJsonObject.get("syncId")?.asString == existing.syncId
-                } catch (_: Exception) { false }
+                FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == existing.syncId
             }
             state.tombstones.add(
                 SyncTombstone(
@@ -326,7 +290,7 @@ class DesktopRepository(
     ): DesktopDatabase {
         val enrichedPayload = enrichPayloadWithSyncId(actionPayload)
         val state = loadPendingState()
-        state.rawActions.add(gson.toJson(enrichedPayload))
+        state.rawActions.add(FinanceCoreJson.encodeMap(enrichedPayload))
         savePendingState(state)
 
         val updated = optimisticTransform(currentDb)
@@ -338,7 +302,7 @@ class DesktopRepository(
         val enrichedPayload = enrichPayloadWithSyncId(mapOf("action" to "addMutualFundTransaction", "transaction" to rawTx))
         val txMap = enrichedPayload["transaction"] as? Map<*, *> ?: rawTx
         val state = loadPendingState()
-        state.rawActions.add(gson.toJson(enrichedPayload))
+        state.rawActions.add(FinanceCoreJson.encodeMap(enrichedPayload))
         savePendingState(state)
 
         val units = (txMap["units"] as? Number)?.toDouble() ?: 0.0
@@ -376,19 +340,17 @@ class DesktopRepository(
             val it = state.rawActions.iterator()
             while (it.hasNext()) {
                 val raw = it.next()
-                try {
-                    val obj = JsonParser.parseString(raw).asJsonObject
-                    if (obj.get("action")?.asString.equals("addMutualFundTransaction", ignoreCase = true)) {
-                        val txObj = obj.getAsJsonObject("transaction")
-                        val stagedSyncId = txObj?.get("syncId")?.asString?.trim()
-                            ?: obj.get("syncId")?.asString?.trim()
-                        if (stagedSyncId == cleanSyncId) {
-                            it.remove()
-                            cancelledLocalAdd = true
-                            break
-                        }
+                val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
+                if (FinanceCoreJson.str(obj, "action").equals("addMutualFundTransaction", ignoreCase = true)) {
+                    val txObj = FinanceCoreJson.obj(obj, "transaction")
+                    val stagedSyncId = FinanceCoreJson.str(txObj, "syncId").trim().ifBlank {
+                        FinanceCoreJson.str(obj, "syncId").trim()
                     }
-                } catch (_: Exception) {
+                    if (stagedSyncId == cleanSyncId) {
+                        it.remove()
+                        cancelledLocalAdd = true
+                        break
+                    }
                 }
             }
         }
@@ -411,7 +373,7 @@ class DesktopRepository(
                 )
             )
             if (cleanSyncId.isNotBlank()) payload["syncId"] = cleanSyncId
-            state.rawActions.add(gson.toJson(payload))
+            state.rawActions.add(FinanceCoreJson.encodeMap(payload))
         }
         savePendingState(state)
 
@@ -599,11 +561,13 @@ class DesktopRepository(
 
     private fun executePostRaw(payloadJson: String): String {
         val bodyToSend = if (apiSecret.isNotBlank()) {
-            try {
-                val obj = JsonParser.parseString(payloadJson).asJsonObject
-                if (!obj.has("apiSecret")) obj.addProperty("apiSecret", apiSecret)
-                obj.toString()
-            } catch (_: Exception) {
+            val obj = FinanceCoreJson.parseObjectOrNull(payloadJson)
+            if (obj != null && !obj.containsKey("apiSecret")) {
+                buildJsonObject {
+                    obj.forEach { (k, v) -> put(k, v) }
+                    put("apiSecret", apiSecret)
+                }.toString()
+            } else {
                 payloadJson
             }
         } else {
@@ -618,9 +582,9 @@ class DesktopRepository(
             val body = resp.body?.string() ?: ""
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")
             if (body.isNotBlank()) {
-                val root = JsonParser.parseString(body).asJsonObject
-                if (root.has("status") && root.get("status").asString.equals("error", true)) {
-                    throw IllegalStateException(root.get("message")?.asString ?: "Request failed")
+                val root = FinanceCoreJson.parseObjectOrNull(body)
+                if (FinanceCoreJson.str(root, "status").equals("error", true)) {
+                    throw IllegalStateException(FinanceCoreJson.str(root, "message", "Request failed").ifBlank { "Request failed" })
                 }
             }
             return body
@@ -698,21 +662,22 @@ class DesktopRepository(
                 "id" to tomb.id,
                 "name" to tomb.name
             )
-            executePostRaw(gson.toJson(map))
+            executePostRaw(FinanceCoreJson.encodeMap(map))
         }
         for (rawTx in state.dirtyTransactions) {
-            val txObj = JsonParser.parseString(rawTx).asJsonObject
-            val action = if (txObj.get("op")?.asString == "edit" && (txObj.get("id")?.asLong ?: 0L) > 1L) {
+            val txObj = FinanceCoreJson.parseObjectOrNull(rawTx) ?: continue
+            val txId = FinanceCoreJson.longVal(txObj, "id", 0L)
+            val action = if (FinanceCoreJson.str(txObj, "op") == "edit" && txId > 1L) {
                 "editTransaction"
             } else {
                 "addTransaction"
             }
-            val wrap = JsonObject().apply {
-                addProperty("action", action)
-                if (action == "editTransaction") addProperty("id", txObj.get("id").asLong)
-                add("transaction", txObj)
+            val wrap = buildJsonObject {
+                put("action", action)
+                if (action == "editTransaction") put("id", txId)
+                put("transaction", txObj)
             }
-            executePostRaw(gson.toJson(wrap))
+            executePostRaw(wrap.toString())
         }
         for (raw in state.rawActions) {
             executePostRaw(raw)
@@ -783,7 +748,7 @@ class DesktopRepository(
     fun sortByDateASC(): DesktopDatabase = postAndSyncImmediate(mapOf("action" to "sortByDateASC"))
 
     private fun postAndSyncImmediate(payload: Map<String, Any?>): DesktopDatabase {
-        executePostRaw(gson.toJson(payload))
+        executePostRaw(FinanceCoreJson.encodeMap(payload))
         return syncAll(force = true)
     }
 }

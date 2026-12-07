@@ -43,10 +43,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.samiy.financemanager.ui.model.LedgerFilterResult
+import com.samiy.financemanager.ui.model.UiSnapshotBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -127,37 +133,48 @@ fun LedgerScreen(
         subCatFilter != "All Categories"
     ).count { it }
 
-    val filtered = remember(snapshot.transactions, externalSearchQuery, cycleFilter, typeFilter, sourceFilter, subCatFilter, cycYear, cycMonth) {
-        val q = externalSearchQuery.trim().lowercase()
-        snapshot.transactions.filter { tx ->
-            val cycleOk = when (cycleFilter) {
-                "All Cycles" -> true
-                "Active Cycle" -> tx.cycleYear == cycYear && tx.cycleMonth == cycMonth
-                else -> tx.cycleLabel.equals(cycleFilter, true)
-            }
-            val typeOk = typeFilter == "All Types" || tx.type.equals(typeFilter, true)
-            val sourceOk = sourceFilter == "All Sources" ||
-                tx.account.equals(sourceFilter, true) ||
-                tx.loans.equals(sourceFilter, true)
-            val subOk = subCatFilter == "All Categories" || tx.subCategory.equals(subCatFilter, true)
-            val qOk = q.isEmpty() ||
-                tx.subCategory.lowercase().contains(q) ||
-                tx.description.lowercase().contains(q) ||
-                tx.account.lowercase().contains(q) ||
-                tx.loans.lowercase().contains(q) ||
-                tx.taggedCreditCard.lowercase().contains(q) ||
-                tx.formattedDate.contains(q) ||
-                tx.effectiveAmount.toString().contains(q)
-            cycleOk && typeOk && sourceOk && subOk && qOk
+    var debouncedQuery by remember { mutableStateOf(externalSearchQuery) }
+    LaunchedEffect(externalSearchQuery) {
+        if (externalSearchQuery.isBlank()) {
+            debouncedQuery = ""
+        } else {
+            delay(130)
+            debouncedQuery = externalSearchQuery
         }
     }
 
-    val totalSpend = remember(filtered) {
-        filtered.filter { it.isExpense }.sumOf { if (it.debit != 0.0) -it.debit else it.debitWithoutSign }
+    var filterResult by remember {
+        mutableStateOf(
+            UiSnapshotBuilder.filterLedgerTransactions(
+                transactions = snapshot.transactions,
+                query = externalSearchQuery,
+                cycleFilter = cycleFilter,
+                typeFilter = typeFilter,
+                sourceFilter = sourceFilter,
+                subCatFilter = subCatFilter,
+                cycYear = cycYear,
+                cycMonth = cycMonth
+            )
+        )
     }
-    val totalCredits = remember(filtered) {
-        filtered.filter { !it.isExpense && it.effectiveAmount > 0 }.sumOf { it.effectiveAmount }
+    LaunchedEffect(snapshot.transactions, debouncedQuery, cycleFilter, typeFilter, sourceFilter, subCatFilter, cycYear, cycMonth) {
+        filterResult = withContext(Dispatchers.Default) {
+            UiSnapshotBuilder.filterLedgerTransactions(
+                transactions = snapshot.transactions,
+                query = debouncedQuery,
+                cycleFilter = cycleFilter,
+                typeFilter = typeFilter,
+                sourceFilter = sourceFilter,
+                subCatFilter = subCatFilter,
+                cycYear = cycYear,
+                cycMonth = cycMonth
+            )
+        }
     }
+
+    val filtered = filterResult.transactions
+    val totalSpend = filterResult.totalSpend
+    val totalCredits = filterResult.totalCredits
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isMasterDetail = maxWidth >= 760.dp

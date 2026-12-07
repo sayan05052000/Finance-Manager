@@ -1,6 +1,8 @@
 package com.samiy.financemanager.core
 
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -147,14 +149,15 @@ object FinanceCoreMath {
             return manualCurrent
         }
         return try {
-            val obj = JsonParser.parseString(contributionJson).asJsonObject
+            val obj = FinanceCoreJson.parseObjectOrNull(contributionJson) ?: return manualCurrent
             var total = 0.0
             var matchedAnyRule = false
 
-            if (obj.has("accounts") && obj.get("accounts").isJsonObject) {
+            val accountsObj = FinanceCoreJson.obj(obj, "accounts")
+            if (accountsObj != null) {
                 matchedAnyRule = true
-                for ((accName, pctEl) in obj.getAsJsonObject("accounts").entrySet()) {
-                    val pct = pctEl.asDouble
+                for ((accName, pctEl) in accountsObj) {
+                    val pct = (pctEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 0.0
                     val bal = accountBalances.entries.firstOrNull {
                         it.key.equals(accName, ignoreCase = true)
                     }?.value ?: 0.0
@@ -162,17 +165,13 @@ object FinanceCoreMath {
                 }
             }
 
-            val mfKey = when {
-                obj.has("mutual_funds") -> "mutual_funds"
-                obj.has("mutualFunds") -> "mutualFunds"
-                else -> null
-            }
-            if (mfKey != null && obj.get(mfKey).isJsonArray) {
+            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
+            if (mfArr != null) {
                 matchedAnyRule = true
-                for (el in obj.getAsJsonArray(mfKey)) {
-                    val rule = el.asJsonObject
-                    val valName = rule.get("value")?.asString ?: continue
-                    val pct = rule.get("percentage")?.asDouble ?: 0.0
+                for (el in mfArr) {
+                    val rule = el as? JsonObject ?: continue
+                    val valName = FinanceCoreJson.str(rule, "value").takeIf { it.isNotEmpty() } ?: continue
+                    val pct = FinanceCoreJson.num(rule, "percentage", 0.0)
                     val mfVal = holdingsBySavingsType.entries
                         .filter { it.key.equals(valName, ignoreCase = true) }
                         .sumOf { it.value }

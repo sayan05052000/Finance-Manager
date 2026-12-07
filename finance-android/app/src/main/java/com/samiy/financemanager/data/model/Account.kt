@@ -1,6 +1,5 @@
 package com.samiy.financemanager.data.model
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.CoreAccountLike
 import com.samiy.financemanager.core.SafeDouble
 import com.samiy.financemanager.core.SafeString
@@ -12,12 +11,10 @@ import java.io.Serializable as JavaSerializable
 class Account : JavaSerializable, CoreAccountLike {
     @JvmField
     @SerialName("name")
-    @SerializedName("name")
     var name: SafeString = ""
 
     @JvmField
     @SerialName("currentBalance")
-    @SerializedName("currentBalance")
     var currentBalance: SafeDouble = 0.0
 
     override val accountName: String

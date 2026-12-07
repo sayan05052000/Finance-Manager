@@ -1,6 +1,5 @@
 package com.samiy.financemanager.data.model
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.SafeString
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -53,12 +52,10 @@ object CategoryItemSerializer : KSerializer<CategoryItem> {
 class CategoryItem() : JavaSerializable {
     @JvmField
     @SerialName("name")
-    @SerializedName("name")
     var name: SafeString = ""
 
     @JvmField
     @SerialName("subCategories")
-    @SerializedName("subCategories")
     var subCategories: MutableList<String> = ArrayList()
 
     constructor(name: String?) : this() {

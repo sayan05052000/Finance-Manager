@@ -24,11 +24,6 @@
     *** Companion;
 }
 
-# Gson rules (used by batch SyncProtocol raw JSON envelopes)
--dontwarn sun.misc.**
--keep class com.google.gson.** { *; }
--keep class com.google.gson.stream.** { *; }
-
 # Keep all Finance Manager domain models, core protocol DTOs, and reflection targets
 -keep class com.samiy.financemanager.data.model.** { *; }
 -keep class com.samiy.financemanager.core.** { *; }

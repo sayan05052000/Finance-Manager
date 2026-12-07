@@ -1,6 +1,5 @@
 package com.samiy.financemanager.data.model
 
-import com.google.gson.annotations.SerializedName
 import com.samiy.financemanager.core.CoreCreditCardLike
 import com.samiy.financemanager.core.SafeDouble
 import com.samiy.financemanager.core.SafeInt
@@ -14,47 +13,38 @@ import java.io.Serializable as JavaSerializable
 class CreditCard() : JavaSerializable, CoreCreditCardLike {
     @JvmField
     @SerialName("id")
-    @SerializedName("id")
     var id: SafeInt = 0
 
     @JvmField
     @SerialName("cardName")
-    @SerializedName("cardName")
     var cardName: SafeString = ""
 
     @JvmField
     @SerialName("billedAmount")
-    @SerializedName("billedAmount")
     var billedAmount: SafeDouble = 0.0
 
     @JvmField
     @SerialName("unbilledAmount")
-    @SerializedName("unbilledAmount")
     var unbilledAmount: SafeDouble = 0.0
 
     @JvmField
     @SerialName("dueDate")
-    @SerializedName("dueDate")
     var dueDate: SafeString = ""
 
     @JvmField
     @SerialName("lastPaid")
-    @SerializedName("lastPaid")
     var lastPaid: SafeString = ""
 
     @JvmField
     @SerialName("status")
-    @SerializedName("status")
     var status: SafeString = "Unpaid"
 
     @JvmField
     @SerialName("syncId")
-    @SerializedName("syncId")
     var syncId: SafeString = ""
 
     @JvmField
     @SerialName("syncUpdatedAt")
-    @SerializedName("syncUpdatedAt")
     var syncUpdatedAt: SafeString = ""
 
     constructor(

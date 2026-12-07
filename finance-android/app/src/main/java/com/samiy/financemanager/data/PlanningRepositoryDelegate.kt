@@ -1,7 +1,5 @@
 package com.samiy.financemanager.data
 
-import com.google.gson.Gson
-import com.google.gson.JsonObject
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.data.model.CreditCard
@@ -9,6 +7,9 @@ import com.samiy.financemanager.data.model.FinanceDatabase
 import com.samiy.financemanager.data.model.GoalItem
 import com.samiy.financemanager.data.model.InsurancePolicy
 import com.samiy.financemanager.data.model.SipItem
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.text.SimpleDateFormat
 import java.time.format.DateTimeFormatter
 import java.util.Date
@@ -20,14 +21,12 @@ import java.util.Locale
  */
 object PlanningRepositoryDelegate {
 
-    private val gson = Gson()
-
-    private fun actionPayload(action: String, block: JsonObject.() -> Unit): String {
-        val root = JsonObject().apply {
-            addProperty("action", action)
+    private fun actionPayload(action: String, block: JsonObjectBuilder.() -> Unit): String {
+        val root = buildJsonObject {
+            put("action", action)
             block()
         }
-        return gson.toJson(root)
+        return root.toString()
     }
 
     @JvmStatic
@@ -54,9 +53,9 @@ object PlanningRepositoryDelegate {
                     syncUpdatedAt = SyncProtocol.nowIsoUtc()
                 }
                 return actionPayload("updateSipStatus") {
-                    addProperty("fundName", fundName)
-                    addProperty("targetMonth", targetMonth)
-                    addProperty("status", status)
+                    put("fundName", fundName)
+                    put("targetMonth", targetMonth)
+                    put("status", status)
                 }
             }
         }
@@ -88,16 +87,16 @@ object PlanningRepositoryDelegate {
                 }
                 val target = updatedSip!!
                 return actionPayload("updateSip") {
-                    add("sip", JsonObject().apply {
-                        addProperty("fundName", target.fundName)
-                        addProperty("currentSip", target.currentSip)
-                        addProperty("currentMonth", target.currentMonth)
-                        addProperty("currentStatus", target.currentStatus)
-                        addProperty("nextSip", target.nextSip)
-                        addProperty("nextMonth", target.nextMonth)
-                        addProperty("nextStatus", target.nextStatus)
-                        addProperty("bankAccount", target.bankAccount)
-                        addProperty("platform", target.platform)
+                    put("sip", buildJsonObject {
+                        put("fundName", target.fundName)
+                        put("currentSip", target.currentSip)
+                        put("currentMonth", target.currentMonth)
+                        put("currentStatus", target.currentStatus)
+                        put("nextSip", target.nextSip)
+                        put("nextMonth", target.nextMonth)
+                        put("nextStatus", target.nextStatus)
+                        put("bankAccount", target.bankAccount)
+                        put("platform", target.platform)
                     })
                 }
             }
@@ -123,19 +122,19 @@ object PlanningRepositoryDelegate {
                 if (currentDb.sips == null) currentDb.sips = ArrayList()
                 currentDb.sips.add(target)
                 return actionPayload("addSip") {
-                    add("sip", JsonObject().apply {
-                        addProperty("fundName", target.fundName)
-                        addProperty("role", target.role)
-                        addProperty("currentSip", target.currentSip)
-                        addProperty("currentMonth", target.currentMonth)
-                        addProperty("currentStatus", target.currentStatus)
-                        addProperty("nextSip", target.nextSip)
-                        addProperty("nextMonth", target.nextMonth)
-                        addProperty("nextStatus", target.nextStatus)
-                        addProperty("bankAccount", target.bankAccount)
-                        addProperty("platform", target.platform)
-                        addProperty("syncId", target.syncId)
-                        addProperty("syncUpdatedAt", target.syncUpdatedAt)
+                    put("sip", buildJsonObject {
+                        put("fundName", target.fundName)
+                        put("role", target.role)
+                        put("currentSip", target.currentSip)
+                        put("currentMonth", target.currentMonth)
+                        put("currentStatus", target.currentStatus)
+                        put("nextSip", target.nextSip)
+                        put("nextMonth", target.nextMonth)
+                        put("nextStatus", target.nextStatus)
+                        put("bankAccount", target.bankAccount)
+                        put("platform", target.platform)
+                        put("syncId", target.syncId)
+                        put("syncUpdatedAt", target.syncUpdatedAt)
                     })
                 }
             }
@@ -161,7 +160,7 @@ object PlanningRepositoryDelegate {
                     }
                 }
                 return actionPayload("deleteSip") {
-                    addProperty("fundName", fundName)
+                    put("fundName", fundName)
                 }
             }
         }
@@ -192,12 +191,12 @@ object PlanningRepositoryDelegate {
                     syncUpdatedAt = nowIso
                 }
                 return actionPayload("updatePolicy") {
-                    add("policy", JsonObject().apply {
-                        addProperty("policyNumber", target.policyNumber)
-                        addProperty("lastPaid", target.lastPaid)
-                        addProperty("dueDate", target.dueDate)
+                    put("policy", buildJsonObject {
+                        put("policyNumber", target.policyNumber)
+                        put("lastPaid", target.lastPaid)
+                        put("dueDate", target.dueDate)
                         if ("0" == target.installmentsRemaining?.trim()) {
-                            addProperty("installmentsRemaining", "0")
+                            put("installmentsRemaining", "0")
                         }
                     })
                 }
@@ -222,22 +221,22 @@ object PlanningRepositoryDelegate {
                 if (currentDb.insurance == null) currentDb.insurance = ArrayList()
                 currentDb.insurance.add(target)
                 return actionPayload("addPolicy") {
-                    add("policy", JsonObject().apply {
-                        addProperty("policyNumber", target.policyNumber)
-                        addProperty("birthDate", target.birthDate ?: "05/05/2000")
-                        addProperty("premiumAmount", target.premiumAmount)
-                        addProperty("lastPaid", target.lastPaid)
-                        addProperty("dueDate", target.dueDate)
-                        addProperty("lastDate", target.lastDate ?: "")
-                        addProperty("installmentsRemaining", target.installmentsRemaining ?: "")
-                        addProperty("subCategory", target.subCategory ?: "LIC Policies")
-                        addProperty("category", target.category ?: "Savings")
-                        addProperty("id", target.id ?: "")
-                        addProperty("password", target.password ?: "")
-                        addProperty("sumAssured", target.sumAssured)
-                        addProperty("notes", target.notes ?: "")
-                        addProperty("syncId", target.syncId)
-                        addProperty("syncUpdatedAt", target.syncUpdatedAt)
+                    put("policy", buildJsonObject {
+                        put("policyNumber", target.policyNumber)
+                        put("birthDate", target.birthDate ?: "05/05/2000")
+                        put("premiumAmount", target.premiumAmount)
+                        put("lastPaid", target.lastPaid)
+                        put("dueDate", target.dueDate)
+                        put("lastDate", target.lastDate ?: "")
+                        put("installmentsRemaining", target.installmentsRemaining ?: "")
+                        put("subCategory", target.subCategory ?: "LIC Policies")
+                        put("category", target.category ?: "Savings")
+                        put("id", target.id ?: "")
+                        put("password", target.password ?: "")
+                        put("sumAssured", target.sumAssured)
+                        put("notes", target.notes ?: "")
+                        put("syncId", target.syncId)
+                        put("syncUpdatedAt", target.syncUpdatedAt)
                     })
                 }
             }
@@ -262,12 +261,12 @@ object PlanningRepositoryDelegate {
                 if (currentDb.creditCards == null) currentDb.creditCards = ArrayList()
                 currentDb.creditCards.add(target)
                 return actionPayload("addCreditCard") {
-                    add("card", JsonObject().apply {
-                        addProperty("cardName", target.cardName)
-                        addProperty("dueDate", target.dueDate)
-                        addProperty("billedAmount", target.billedAmount)
-                        addProperty("syncId", target.syncId)
-                        addProperty("syncUpdatedAt", target.syncUpdatedAt)
+                    put("card", buildJsonObject {
+                        put("cardName", target.cardName)
+                        put("dueDate", target.dueDate)
+                        put("billedAmount", target.billedAmount)
+                        put("syncId", target.syncId)
+                        put("syncUpdatedAt", target.syncUpdatedAt)
                     })
                 }
             }
@@ -295,10 +294,10 @@ object PlanningRepositoryDelegate {
                     syncUpdatedAt = nowIso
                 }
                 return actionPayload("updateCreditCard") {
-                    add("card", JsonObject().apply {
-                        addProperty("cardName", target.cardName)
-                        addProperty("dueDate", target.dueDate)
-                        addProperty("billedAmount", target.billedAmount)
+                    put("card", buildJsonObject {
+                        put("cardName", target.cardName)
+                        put("dueDate", target.dueDate)
+                        put("billedAmount", target.billedAmount)
                     })
                 }
             }
@@ -332,9 +331,9 @@ object PlanningRepositoryDelegate {
                     syncUpdatedAt = nowIso
                 }
                 return actionPayload("markCreditCardBillGenerated") {
-                    add("card", JsonObject().apply {
-                        addProperty("cardName", card!!.cardName)
-                        addProperty("unbilledAmount", unbilledToBill)
+                    put("card", buildJsonObject {
+                        put("cardName", card!!.cardName)
+                        put("unbilledAmount", unbilledToBill)
                     })
                 }
             }
@@ -370,8 +369,8 @@ object PlanningRepositoryDelegate {
                     syncUpdatedAt = nowIso
                 }
                 return actionPayload("markCreditCardPaid") {
-                    add("card", JsonObject().apply {
-                        addProperty("cardName", cardToPay!!.cardName)
+                    put("card", buildJsonObject {
+                        put("cardName", cardToPay!!.cardName)
                     })
                 }
             }
@@ -399,13 +398,13 @@ object PlanningRepositoryDelegate {
                 if (currentDb.goals == null) currentDb.goals = ArrayList()
                 currentDb.goals.add(target)
                 return actionPayload("addGoal") {
-                    add("goal", JsonObject().apply {
-                        addProperty("name", target.name)
-                        addProperty("targetAmount", target.targetAmount)
-                        addProperty("currentAmount", target.currentAmount)
-                        addProperty("contributionJson", target.contributionJson ?: "{}")
-                        addProperty("syncId", target.syncId)
-                        addProperty("syncUpdatedAt", target.syncUpdatedAt)
+                    put("goal", buildJsonObject {
+                        put("name", target.name)
+                        put("targetAmount", target.targetAmount)
+                        put("currentAmount", target.currentAmount)
+                        put("contributionJson", target.contributionJson ?: "{}")
+                        put("syncId", target.syncId)
+                        put("syncUpdatedAt", target.syncUpdatedAt)
                     })
                 }
             }
@@ -448,12 +447,12 @@ object PlanningRepositoryDelegate {
                     syncUpdatedAt = nowIso
                 }
                 return actionPayload("updateGoal") {
-                    addProperty("oldName", oldGoalName)
-                    add("goal", JsonObject().apply {
-                        addProperty("name", target.name)
-                        addProperty("targetAmount", target.targetAmount)
-                        addProperty("currentAmount", target.currentAmount)
-                        addProperty("contributionJson", target.contributionJson ?: "{}")
+                    put("oldName", oldGoalName)
+                    put("goal", buildJsonObject {
+                        put("name", target.name)
+                        put("targetAmount", target.targetAmount)
+                        put("currentAmount", target.currentAmount)
+                        put("contributionJson", target.contributionJson ?: "{}")
                     })
                 }
             }
@@ -479,7 +478,7 @@ object PlanningRepositoryDelegate {
                     }
                 }
                 return actionPayload("deleteGoal") {
-                    addProperty("name", goalName)
+                    put("name", goalName)
                 }
             }
         }
