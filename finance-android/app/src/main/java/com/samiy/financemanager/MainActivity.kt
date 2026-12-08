@@ -5,12 +5,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,39 +21,44 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.samiy.financemanager.auth.BiometricLockHelper
 import com.samiy.financemanager.auth.GoogleAuthManager
+import com.samiy.financemanager.core.AppPinSecurity
+import com.samiy.financemanager.core.PeerSyncProtocol
 import com.samiy.financemanager.data.FinanceRepository
+import com.samiy.financemanager.data.local.EncryptedCacheHelper
 import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.model.FinanceDatabase
-import com.samiy.financemanager.data.model.Transaction
 import com.samiy.financemanager.ui.FinMngrApp
+import com.samiy.financemanager.ui.FinMngrMainViewModel
 import com.samiy.financemanager.ui.compose.AndroidUiActions
 import com.samiy.financemanager.ui.compose.AndroidUiMapper
+import com.samiy.financemanager.ui.model.FinMngrHostCallbacks
+import com.samiy.financemanager.ui.model.FinMngrHostState
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.UiTransaction
-import com.samiy.financemanager.util.BackgroundSyncManager
 import com.samiy.financemanager.util.FinMngrToast
 import com.samiy.financemanager.util.HapticHelper
 import com.samiy.financemanager.util.ReminderNotificationManager
@@ -68,36 +74,32 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
     private lateinit var authManager: GoogleAuthManager
-    private lateinit var repository: FinanceRepository
+    private val viewModel: FinMngrMainViewModel by viewModels()
 
-    private var dbState by mutableStateOf<FinanceDatabase?>(null)
-    private var dbVersionState by mutableLongStateOf(0L)
-    private var queueVersionState by mutableLongStateOf(0L)
-    private var darkThemeState by mutableStateOf(true)
-    private var privacyMaskedState by mutableStateOf(false)
-    private var isSyncingState by mutableStateOf(false)
-    private var isAuthorizedState by mutableStateOf(false)
-    private var biometricUnlockedState by mutableStateOf(false)
-    private var authLabelState by mutableStateOf("Sign In")
-    private var currentAccountEmailState by mutableStateOf<String?>(null)
-    private var currentAccountNameState by mutableStateOf<String?>(null)
-    private var activeTabState by mutableStateOf(FinMngrTab.OVERVIEW)
-    private var toastMessageState by mutableStateOf<String?>(null)
-    private var toastIsErrorState by mutableStateOf(false)
-    private var showAccountModalState by mutableStateOf(false)
-    private var addTxTriggerState by mutableIntStateOf(0)
-    private var addMfTriggerState by mutableIntStateOf(0)
-    private var undoAndroidTxState by mutableStateOf<Transaction?>(null)
+    private val repository: FinanceRepository
+        get() = viewModel.repository
 
     private var pendingCsvContent: String? = null
-    private val autoSyncHandler = Handler(Looper.getMainLooper())
-    private var launchSyncTriggered = false
+    private var peerHostServer: PeerSyncProtocol.HostServer? = null
 
     private val signInLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (authManager.handleSignInIntentResult(result.data)) {
-            applyAuthorizationState()
+            viewModel.applyAuthorizationState()
+        }
+    }
+
+    private var retryDriveSyncAfterConsent: (() -> Unit)? = null
+    private val driveConsentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val pending = retryDriveSyncAfterConsent
+        retryDriveSyncAfterConsent = null
+        if (result.resultCode == RESULT_OK) {
+            pending?.invoke()
+        } else {
+            viewModel.showToast("Google Drive permission cancelled", FinMngrToast.Type.INFO)
         }
     }
 
@@ -113,99 +115,119 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         if (uri != null && content != null) {
             runCatching {
                 contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
-                showInAppToast("Exported ledger CSV", FinMngrToast.Type.SUCCESS)
+                viewModel.showToast("Exported ledger CSV", FinMngrToast.Type.SUCCESS)
             }.onFailure { err ->
-                showInAppToast("CSV export failed: ${err.message}", FinMngrToast.Type.ERROR)
+                viewModel.showToast("CSV export failed: ${err.message}", FinMngrToast.Type.ERROR)
             }
-        }
-    }
-
-    private val autoSyncRunnable: Runnable = object : Runnable {
-        override fun run() {
-            performAutoSync(force = false)
-            autoSyncHandler.postDelayed(this, AUTO_SYNC_INTERVAL_MS)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyTheme(this)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        repository = FinanceRepository.getInstance(this)
         authManager = GoogleAuthManager.getInstance(this)
         instance = this
 
-        darkThemeState = !ThemeManager.isLightPastel(this)
-        privacyMaskedState = ThemeManager.isPrivacyMode(this)
-
         if (savedInstanceState != null) {
-            val savedOrdinal = savedInstanceState.getInt("saved_tab_ordinal", 0)
-            activeTabState = FinMngrTab.entries.getOrElse(savedOrdinal) { FinMngrTab.OVERVIEW }
-            biometricUnlockedState = savedInstanceState.getBoolean("biometric_unlocked", false)
-        }
-
-        if (!biometricUnlockedState && authManager.isAuthorized) {
-            BiometricLockHelper.authenticateIfAvailable(
-                this,
-                {
-                    biometricUnlockedState = true
-                    dispatchPendingShortcut(intent?.action)
-                },
-                ::finish
+            viewModel.restoreSavedUiState(
+                tabOrdinal = savedInstanceState.getInt("saved_tab_ordinal", 0),
+                unlocked = savedInstanceState.getBoolean("pin_unlocked", false),
+                loadedEmail = savedInstanceState.getString("pin_loaded_email")
             )
-        } else {
-            biometricUnlockedState = true
         }
 
-        updateSystemBarAppearance()
+        peerHostServer = PeerSyncProtocol.HostServer(
+            pairingCodeProvider = { viewModel.uiState.value.peerPairingCode },
+            lookupPeerKey = { devId -> EncryptedCacheHelper.readPeerKey(this, devId) },
+            savePeerKey = { devId, keyB64 -> EncryptedCacheHelper.savePeerKey(this, devId, keyB64) },
+            onBundleExchange = { remoteBundle ->
+                val activeEmail = viewModel.uiState.value.currentAccountEmail
+                if (!authManager.isSignedIn || activeEmail.isNullOrBlank()) {
+                    throw IllegalStateException("Android device must be signed into Google before syncing.")
+                }
+                val reply = repository.buildPeerBundle(activeEmail)
+                val merge = repository.applyPeerBundle(remoteBundle, activeEmail)
+                val inc = merge.incomingNewPendingState.totalPendingCount()
+                runOnUiThread {
+                    viewModel.applyPeerSyncMergeResult(
+                        mergedPin = merge.resolvedPin,
+                        localHadPin = reply.pinCredential != null,
+                        msg = "Peer synced with ${remoteBundle.deviceName.ifBlank { "Windows" }} ($inc incoming)",
+                        expectedAccountEmail = activeEmail
+                    )
+                }
+                reply
+            }
+        ).apply {
+            setPreviewProvider {
+                val activeEmail = viewModel.uiState.value.currentAccountEmail
+                if (!authManager.isSignedIn || activeEmail.isNullOrBlank()) {
+                    throw IllegalStateException("Android device must be signed into Google first.")
+                }
+                repository.buildPeerBundle(activeEmail)
+            }
+            runCatching {
+                start()
+                viewModel.setPeerHostPort(boundPort)
+            }.onFailure { Log.w("MainActivity", "Peer HostServer start failed: ${it.message}") }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.driveConsentRequests.collect { consentIntent ->
+                    retryDriveSyncAfterConsent = {
+                        lifecycleScope.launch { viewModel.performGoogleDriveSync(silent = false, forceUpload = true) }
+                    }
+                    driveConsentLauncher.launch(consentIntent)
+                }
+            }
+        }
 
         val uiActions = AndroidUiActions(
             context = this,
             repository = repository,
             onSyncRequested = { force ->
-                if (!authManager.isAuthorized) {
-                    showInAppToast("You are not authorized", FinMngrToast.Type.ERROR)
+                if (!authManager.isSheetAuthorized) {
+                    if (viewModel.uiState.value.driveSyncEnabled) {
+                        lifecycleScope.launch {
+                            viewModel.performGoogleDriveSync(silent = false, forceUpload = force)
+                        }
+                    } else {
+                        viewModel.showToast(
+                            "Google Drive sync is off — enable it in Account or Peer Sync settings if needed",
+                            FinMngrToast.Type.INFO
+                        )
+                    }
                 } else {
-                    startAutoSync()
-                    performAutoSync(force = force)
+                    viewModel.startAutoSheetSync()
+                    viewModel.performAutoSheetSync(force = force)
                 }
             },
             onToggleThemeUi = {
-                ThemeManager.toggleTheme(this)
-                darkThemeState = !ThemeManager.isLightPastel(this)
-                updateSystemBarAppearance()
-                showInAppToast(
-                    if (darkThemeState) "Obsidian Dark theme active" else "Mist Light theme active",
-                    FinMngrToast.Type.INFO
-                )
+                val dark = viewModel.toggleTheme()
+                updateSystemBarAppearance(dark)
             },
             onTogglePrivacyUi = {
-                privacyMaskedState = ThemeManager.togglePrivacyMode(this)
-                BudgetWidgetProvider.requestWidgetUpdate(this)
-                showInAppToast(
-                    if (privacyMaskedState) "Privacy Mode ON — Balances hidden" else "Privacy Mode OFF — Balances visible",
-                    FinMngrToast.Type.INFO
-                )
+                viewModel.togglePrivacy()
             },
             onOpenAuthDialogUi = {
                 if (authManager.isSignedIn) {
-                    showAccountModalState = true
+                    viewModel.setShowAccountModal(true)
                 } else {
                     Toast.makeText(this, "Connecting with Google OAuth 2.0...", Toast.LENGTH_SHORT).show()
                     signInLauncher.launch(authManager.signInIntent)
                 }
             },
             onShowToast = { msg, isErr ->
-                showInAppToast(msg, if (isErr) FinMngrToast.Type.ERROR else FinMngrToast.Type.SUCCESS)
+                viewModel.showToast(msg, if (isErr) FinMngrToast.Type.ERROR else FinMngrToast.Type.SUCCESS)
             },
             onDatabaseMutated = { db ->
-                if (db != null) dbState = db
-                dbVersionState = repository.databaseVersion
-                queueVersionState += 1L
+                viewModel.onDatabaseMutatedFromUi(db)
             },
-            onRefreshQueueUi = { queueVersionState += 1L },
-            onStageUndoTx = { tx -> undoAndroidTxState = tx },
+            onRefreshQueueUi = { viewModel.bumpQueueVersion() },
+            onStageUndoTx = { tx -> viewModel.stageUndoTransaction(tx) },
             onRequestHapticTick = { HapticHelper.tick(window?.decorView) },
             onRequestHapticConfirm = { HapticHelper.confirm(window?.decorView) },
             onLaunchCsvSave = { fileName, csv ->
@@ -215,47 +237,83 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         )
 
         setContent {
-            var snapshot by remember {
-                mutableStateOf(AndroidUiMapper.toSnapshot(dbState, emptyList(), dbVersionState))
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(uiState.darkTheme) {
+                updateSystemBarAppearance(uiState.darkTheme)
             }
-            LaunchedEffect(dbState, dbVersionState, queueVersionState) {
+
+            // Shield financial figures from screenshots & Recents previews when privacy mask or PIN lock is configured
+            LaunchedEffect(uiState.privacyMasked, uiState.pinCredential?.isConfigured) {
+                val protectScreen = uiState.privacyMasked || (uiState.pinCredential?.isConfigured == true)
+                if (protectScreen) {
+                    window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
+            var snapshot by remember {
+                mutableStateOf(
+                    AndroidUiMapper.toSnapshot(
+                        db = uiState.db,
+                        queuedItems = emptyList(),
+                        version = uiState.dbVersion,
+                        holdingsEnabled = uiState.isSheetSyncEnabled
+                    )
+                )
+            }
+            LaunchedEffect(uiState.db, uiState.dbVersion, uiState.queueVersion, uiState.isSheetSyncEnabled) {
                 val next = withContext(Dispatchers.Default) {
-                    val queuedItems = OfflineSyncBridge.getQueuedItems(this@MainActivity)
-                    AndroidUiMapper.toSnapshot(dbState, queuedItems, dbVersionState)
+                    val queuedItems = if (uiState.isSheetSyncEnabled) {
+                        OfflineSyncBridge.getQueuedItems(this@MainActivity)
+                    } else {
+                        emptyList()
+                    }
+                    AndroidUiMapper.toSnapshot(
+                        db = uiState.db,
+                        queuedItems = queuedItems,
+                        version = uiState.dbVersion,
+                        holdingsEnabled = uiState.isSheetSyncEnabled
+                    )
                 }
                 snapshot = next
             }
 
-            LaunchedEffect(toastMessageState) {
-                if (!toastMessageState.isNullOrBlank()) {
-                    delay(3200)
-                    toastMessageState = null
-                }
-            }
-            LaunchedEffect(undoAndroidTxState) {
-                if (undoAndroidTxState != null) {
-                    delay(6500)
-                    undoAndroidTxState = null
+            // Auto-prompt fingerprint unlock when locked with an enrolled PIN & fingerprint sensor
+            LaunchedEffect(
+                uiState.isAuthorized,
+                uiState.pinUnlocked,
+                uiState.pinCredential,
+                uiState.fingerprintAvailable
+            ) {
+                if (viewModel.shouldPromptBiometricOnLock()) {
+                    BiometricLockHelper.authenticateFingerprint(
+                        this@MainActivity,
+                        onUnlocked = {
+                            viewModel.unlockViaFingerprint()
+                            viewModel.dispatchPendingShortcut(intent?.action)
+                        }
+                    )
                 }
             }
 
-            val authorizedAndUnlocked = isAuthorizedState && biometricUnlockedState
-            val unauthReason = if (isAuthorizedState && !biometricUnlockedState) {
-                "Waiting for biometric authentication to unlock Finance Manager."
-            } else if (currentAccountEmailState != null) {
-                "Signed in as ${currentAccountEmailState}.\n\nOnly ${GoogleAuthManager.AUTHORIZED_EMAIL} can access financial data."
-            } else {
-                "You are not signed in.\n\nPlease sign in with ${GoogleAuthManager.AUTHORIZED_EMAIL} to view or edit your financial data."
-            }
-            val unauthBtn = if (isAuthorizedState && !biometricUnlockedState) {
-                "Unlock"
-            } else if (currentAccountEmailState != null) {
-                "Switch to ${GoogleAuthManager.AUTHORIZED_EMAIL}"
-            } else {
-                "Sign in with ${GoogleAuthManager.AUTHORIZED_EMAIL}"
+            // Auto-lock after 2 minutes of idle inactivity
+            LaunchedEffect(uiState.pinUnlocked, uiState.pinCredential) {
+                if (uiState.pinUnlocked && uiState.pinCredential?.isConfigured == true) {
+                    while (true) {
+                        delay(5_000L)
+                        viewModel.checkInactivityTimeout()
+                        if (!viewModel.uiState.value.pinUnlocked) break
+                    }
+                }
             }
 
-            val pendingUndo = undoAndroidTxState
+            val unauthReason = "Sign in with any Google account to use Finance Manager.\n\n" +
+                "• ${GoogleAuthManager.AUTHORIZED_EMAIL}: Live Google Sheet sync + Google Drive & LAN sync.\n" +
+                "• Any other Google email: Full offline & multi-device Google Drive / LAN sync + vital tables setup (Google Sheet sync disabled)."
+
+            val pendingUndo = uiState.undoAndroidTx
             val undoUiTx = remember(pendingUndo) {
                 pendingUndo?.let { tx ->
                     UiTransaction(
@@ -289,97 +347,201 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             }
 
             FinMngrApp(
-                snapshot = snapshot,
-                actions = uiActions,
-                darkTheme = darkThemeState,
-                privacyMasked = privacyMaskedState,
-                isSyncing = isSyncingState,
-                toastMessage = toastMessageState,
-                toastIsError = toastIsErrorState,
-                authLabel = authLabelState,
-                isAuthorized = authorizedAndUnlocked,
-                unauthorizedTitle = if (isAuthorizedState && !biometricUnlockedState) "Biometric Lock" else "You are not authorized",
-                unauthorizedReason = unauthReason,
-                unauthorizedButtonText = unauthBtn,
-                onUnauthorizedAction = {
-                    if (isAuthorizedState && !biometricUnlockedState) {
-                        BiometricLockHelper.authenticateIfAvailable(
-                            this@MainActivity,
-                            { biometricUnlockedState = true },
-                            ::finish
-                        )
-                    } else if (authManager.isCredentialManagerConfigured()) {
-                        if (authManager.isSignedIn) {
-                            authManager.switchAccount(this@MainActivity)
-                        } else {
-                            authManager.signInWithCredentialManager(this@MainActivity) { res ->
-                                if (res.isFailure) {
-                                    signInLauncher.launch(authManager.signInIntent)
+                hostState = FinMngrHostState(
+                    snapshot = snapshot,
+                    darkTheme = uiState.darkTheme,
+                    privacyMasked = uiState.privacyMasked,
+                    isSyncing = uiState.isSyncing,
+                    toastMessage = uiState.toastMessage,
+                    toastIsError = uiState.toastIsError,
+                    authLabel = uiState.authLabel,
+                    isAuthorized = uiState.isAuthorized,
+                    unauthorizedTitle = "You are not authorized",
+                    unauthorizedReason = unauthReason,
+                    unauthorizedButtonText = "Sign in with Google",
+                    activeTab = uiState.activeTab,
+                    externalOpenAddTxTrigger = uiState.addTxTrigger,
+                    externalOpenAddMfTrigger = uiState.addMfTrigger,
+                    undoDeletedTx = undoUiTx,
+                    hasPin = uiState.pinCredential?.isConfigured == true,
+                    isPinLocked = !uiState.pinUnlocked,
+                    fingerprintAvailable = uiState.fingerprintAvailable,
+                    peerHostIps = uiState.peerHostIps,
+                    peerHostPort = uiState.peerHostPort,
+                    peerPairingCode = uiState.peerPairingCode,
+                    signedInEmail = uiState.currentAccountEmail.orEmpty(),
+                    sheetSyncEnabled = uiState.isSheetSyncEnabled,
+                    driveSyncEnabled = uiState.driveSyncEnabled
+                ),
+                callbacks = FinMngrHostCallbacks(
+                    onUnauthorizedAction = {
+                        if (authManager.isCredentialManagerConfigured()) {
+                            if (authManager.isSignedIn) {
+                                authManager.switchAccount(this@MainActivity)
+                            } else {
+                                authManager.signInWithCredentialManager(this@MainActivity, forceAccountPicker = true) { res ->
+                                    if (res.isFailure) {
+                                        signInLauncher.launch(authManager.signInIntent)
+                                    }
                                 }
                             }
+                        } else if (authManager.isSignedIn) {
+                            authManager.signOutAndPrepareSignIn { signInLauncher.launch(it) }
+                        } else {
+                            signInLauncher.launch(authManager.signInIntent)
                         }
-                    } else if (authManager.isSignedIn) {
-                        authManager.signOutAndPrepareSignIn { signInLauncher.launch(it) }
-                    } else {
-                        signInLauncher.launch(authManager.signInIntent)
-                    }
-                },
-                activeTab = activeTabState,
-                onSelectTab = { activeTabState = it },
-                externalOpenAddTxTrigger = addTxTriggerState,
-                externalOpenAddMfTrigger = addMfTriggerState,
-                undoDeletedTx = undoUiTx,
-                onUndoDeleteTx = {
-                    val txToRestore = undoAndroidTxState ?: return@FinMngrApp
-                    undoAndroidTxState = null
-                    txToRestore.id = 0L
-                    txToRestore.syncId = ""
-                    repository.addTransaction(txToRestore, object : FinanceRepository.DataCallback {
-                        override fun onLoaded(db: FinanceDatabase?) {
-                            queueVersionState += 1L
-                            BudgetWidgetProvider.requestWidgetUpdate(this@MainActivity)
-                            showInAppToast("Restored ${txToRestore.subCategory.ifBlank { txToRestore.type }}", FinMngrToast.Type.SUCCESS)
-                        }
+                    },
+                    onSelectTab = viewModel::selectTab,
+                    onUndoDeleteTx = {
+                        val txToRestore = uiState.undoAndroidTx ?: return@FinMngrHostCallbacks
+                        viewModel.clearUndoTransaction()
+                        txToRestore.id = 0L
+                        txToRestore.syncId = ""
+                        repository.addTransaction(txToRestore, object : FinanceRepository.DataCallback {
+                            override fun onLoaded(db: FinanceDatabase?) {
+                                viewModel.onDatabaseMutatedFromUi(db)
+                                BudgetWidgetProvider.requestWidgetUpdate(this@MainActivity)
+                                viewModel.showToast("Restored ${txToRestore.subCategory.ifBlank { txToRestore.type }}", FinMngrToast.Type.SUCCESS)
+                            }
 
-                        override fun onError(error: String?) {
-                            showInAppToast(error ?: "Restore failed", FinMngrToast.Type.ERROR)
+                            override fun onError(error: String?) {
+                                viewModel.showToast(error ?: "Restore failed", FinMngrToast.Type.ERROR)
+                            }
+                        })
+                    },
+                    onDismissUndo = viewModel::clearUndoTransaction,
+                    onVerifyPin = { entered ->
+                        val ok = viewModel.unlockWithPin(entered)
+                        if (ok) viewModel.dispatchPendingShortcut(intent?.action)
+                        ok
+                    },
+                    onSetPin = viewModel::setPin,
+                    onRequestFingerprintUnlock = {
+                        if (!authManager.isSignedIn || uiState.currentAccountEmail.isNullOrBlank()) {
+                            viewModel.showToast("Sign in with Google first", FinMngrToast.Type.INFO)
+                        } else {
+                            BiometricLockHelper.authenticateFingerprint(
+                                this@MainActivity,
+                                onUnlocked = {
+                                    viewModel.unlockViaFingerprint()
+                                    viewModel.dispatchPendingShortcut(intent?.action)
+                                }
+                            )
                         }
-                    })
-                },
-                onDismissUndo = { undoAndroidTxState = null }
+                    },
+                    onLockNow = viewModel::lockNow,
+                    onRefreshPairingCode = viewModel::refreshPairingCode,
+                    onDiscoverPeers = {
+                        withContext(Dispatchers.IO) {
+                            val myId = EncryptedCacheHelper.getOrCreateDeviceId(this@MainActivity)
+                            PeerSyncProtocol.discoverPeers().filterNot { it.deviceId == myId }
+                        }
+                    },
+                    onIsPeerPaired = { devId -> EncryptedCacheHelper.readPeerKey(this@MainActivity, devId) != null },
+                    onSyncWithPeer = { hostIp, port, code ->
+                        val expectedAccountEmail = authManager.currentEmail?.trim().orEmpty()
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val localBundle = repository.buildPeerBundle(expectedAccountEmail)
+                                val discovered = PeerSyncProtocol.discoverPeers(timeoutMs = 500)
+                                    .firstOrNull { it.hostIp == hostIp && it.port == port }
+                                val foundKey = discovered?.let { EncryptedCacheHelper.readPeerKey(this@MainActivity, it.deviceId) }
+                                    ?: EncryptedCacheHelper.readPeerKey(this@MainActivity, "addr:$hostIp:$port")
+                                val outcome = PeerSyncProtocol.syncWithPeer(
+                                    hostIp = hostIp,
+                                    port = port,
+                                    localBundle = localBundle,
+                                    pairingCode = code,
+                                    storedSharedKeyBase64 = foundKey
+                                )
+                                outcome.assignedSharedKeyBase64?.let { assigned ->
+                                    if (outcome.remoteBundle.deviceId.isNotBlank()) {
+                                        EncryptedCacheHelper.savePeerKey(this@MainActivity, outcome.remoteBundle.deviceId, assigned)
+                                    }
+                                    EncryptedCacheHelper.savePeerKey(this@MainActivity, "addr:$hostIp:$port", assigned)
+                                }
+                                val merge = repository.applyPeerBundle(outcome.remoteBundle, expectedAccountEmail)
+                                val inc = merge.incomingNewPendingState.totalPendingCount()
+                                val msg = "Synced with ${outcome.remoteBundle.deviceName.ifBlank { hostIp }} ($inc incoming changes)"
+                                runOnUiThread {
+                                    viewModel.applyPeerSyncMergeResult(
+                                        mergedPin = merge.resolvedPin,
+                                        localHadPin = localBundle.pinCredential != null,
+                                        msg = msg,
+                                        expectedAccountEmail = expectedAccountEmail
+                                    )
+                                }
+                                msg
+                            }
+                        }
+                    },
+                    onSyncGoogleDrive = { viewModel.performGoogleDriveSync() },
+                    onOpenGoogleSetup = { viewModel.setShowAccountModal(true) },
+                    onToggleDriveSync = { viewModel.setDriveSyncEnabled(it) }
+                ),
+                actions = uiActions
             )
 
-            if (showAccountModalState) {
+            if (uiState.showAccountModal) {
                 AlertDialog(
-                    onDismissRequest = { showAccountModalState = false },
-                    containerColor = if (darkThemeState) Color(0xFF0B0F17) else Color(0xFFFAFBFD),
+                    onDismissRequest = { viewModel.setShowAccountModal(false) },
+                    containerColor = if (uiState.darkTheme) Color(0xFF0B0F17) else Color(0xFFFAFBFD),
                     title = {
                         Text(
-                            currentAccountNameState ?: "Google Account",
-                            color = if (darkThemeState) Color(0xFFECF0F8) else Color(0xFF1E293B),
+                            uiState.currentAccountName ?: "Google Account",
+                            color = if (uiState.darkTheme) Color(0xFFECF0F8) else Color(0xFF1E293B),
                             fontWeight = FontWeight.Bold
                         )
                     },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                currentAccountEmailState ?: "Not signed in",
-                                color = if (darkThemeState) Color(0xFF99A6C4) else Color(0xFF546278),
+                                uiState.currentAccountEmail ?: "Not signed in",
+                                color = if (uiState.darkTheme) Color(0xFF99A6C4) else Color(0xFF546278),
                                 fontSize = 13.sp
                             )
                             Text(
-                                if (isAuthorizedState) "Authorized • Google Sheets Sync Enabled" else "Unauthorized account",
-                                color = if (isAuthorizedState) Color(0xFF4CC9A4) else Color(0xFFE57A8C),
+                                if (uiState.isSheetSyncEnabled) {
+                                    "Google Sheet Sync: Active (${GoogleAuthManager.AUTHORIZED_EMAIL})"
+                                } else if (uiState.driveSyncEnabled) {
+                                    "Google Sheet Sync: Disabled for this email\nGoogle Drive (Optional): ON • LAN Peer Sync: Active"
+                                } else {
+                                    "Google Sheet Sync: Disabled for this email\nLocal-only mode • Google Drive: OFF (Optional) • LAN Peer Sync: Active"
+                                },
+                                color = if (uiState.isSheetSyncEnabled || uiState.driveSyncEnabled) Color(0xFF4CC9A4) else Color(0xFFF59E0B),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            if (!uiState.isSheetSyncEnabled) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Google Drive Backup & Sync",
+                                        color = if (uiState.darkTheme) Color(0xFFECF0F8) else Color(0xFF1E293B),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Switch(
+                                        checked = uiState.driveSyncEnabled,
+                                        onCheckedChange = { viewModel.setDriveSyncEnabled(it) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.Black,
+                                            checkedTrackColor = Color(0xFF4CC9A4)
+                                        )
+                                    )
+                                }
+                            }
                         }
                     },
                     confirmButton = {
                         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = {
-                                    showAccountModalState = false
+                                    viewModel.setShowAccountModal(false)
                                     if (authManager.isCredentialManagerConfigured()) {
                                         authManager.switchAccount(this@MainActivity)
                                     } else {
@@ -391,18 +553,31 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                             ) {
                                 Text("Switch Account", color = Color.Black, fontWeight = FontWeight.Bold)
                             }
+                            if (!uiState.isSheetSyncEnabled) {
+                                OutlinedButton(
+                                    onClick = { viewModel.resetWorkspaceAndDrive() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        if (uiState.driveSyncEnabled) "Reset Device & Drive Workspace (Start Fresh)"
+                                        else "Reset Local Workspace (Start Fresh)",
+                                        color = Color(0xFFF59E0B),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 OutlinedButton(
                                     onClick = {
-                                        showAccountModalState = false
+                                        viewModel.setShowAccountModal(false)
                                         authManager.signOut {
-                                            showInAppToast("Signed out of Google", FinMngrToast.Type.INFO)
+                                            viewModel.showToast("Signed out of Google", FinMngrToast.Type.INFO)
                                         }
                                     }
                                 ) {
                                     Text("Sign Out", color = Color(0xFFE57A8C))
                                 }
-                                TextButton(onClick = { showAccountModalState = false }) {
+                                TextButton(onClick = { viewModel.setShowAccountModal(false) }) {
                                     Text("Close")
                                 }
                             }
@@ -412,41 +587,6 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             }
         }
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                repository.databaseVersionFlow.collect { ver ->
-                    val db = repository.database
-                    if (!isFinishing && !isDestroyed && db != null) {
-                        dbState = db
-                        dbVersionState = ver
-                        queueVersionState += 1L
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            ReminderNotificationManager.checkAndSendReminders(this@MainActivity, db)
-                        }
-                    }
-                }
-            }
-        }
-
-        repository.addSyncStatusListener(object : FinanceRepository.SyncStatusListener {
-            override fun onSyncStarted(message: String?) {
-                runOnUiThread {
-                    isSyncingState = true
-                    if (!message.isNullOrBlank()) showInAppToast(message, FinMngrToast.Type.UPDATING)
-                }
-            }
-
-            override fun onSyncFinished(message: String?, isError: Boolean) {
-                runOnUiThread {
-                    isSyncingState = false
-                    queueVersionState += 1L
-                    if (!message.isNullOrBlank()) {
-                        showInAppToast(message, if (isError) FinMngrToast.Type.ERROR else FinMngrToast.Type.SUCCESS)
-                    }
-                }
-            }
-        })
-
         ReminderNotificationManager.createNotificationChannel(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -455,61 +595,59 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        applyAuthorizationState()
+        viewModel.applyAuthorizationState()
         intent?.let {
             authManager.handleDeepLink(it)
-            dispatchPendingShortcut(it.action)
+            viewModel.dispatchPendingShortcut(it.action)
         }
     }
 
-    private fun updateSystemBarAppearance() {
+    private fun updateSystemBarAppearance(darkTheme: Boolean) {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !darkThemeState
-        controller.isAppearanceLightNavigationBars = !darkThemeState
+        controller.isAppearanceLightStatusBars = !darkTheme
+        controller.isAppearanceLightNavigationBars = !darkTheme
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt("saved_tab_ordinal", activeTabState.ordinal)
-        outState.putBoolean("biometric_unlocked", biometricUnlockedState)
+        val st = viewModel.uiState.value
+        outState.putInt("saved_tab_ordinal", st.activeTab.ordinal)
+        outState.putBoolean("pin_unlocked", st.pinUnlocked)
+        outState.putString("pin_loaded_email", viewModel.savedPinLoadedEmail())
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        viewModel.recordUserInteraction()
     }
 
     override fun onStart() {
         super.onStart()
         authManager.addListener(this)
-        applyAuthorizationState()
+        viewModel.applyAuthorizationState()
+        viewModel.onForeground()
     }
 
     override fun onStop() {
         super.onStop()
+        viewModel.onBackground()
         authManager.removeListener(this)
-        stopAutoSync()
     }
 
     override fun onResume() {
         super.onResume()
-        if (authManager.isAuthorized) {
-            if (repository.refreshLocalClockIfNeeded() || dbState == null) {
-                repository.database?.let {
-                    dbState = it
-                    dbVersionState = repository.databaseVersion
-                }
-            }
-            startAutoSync()
-        }
+        viewModel.onResumeSession()
     }
 
     override fun onPause() {
         super.onPause()
-        stopAutoSync()
-        if (authManager.isAuthorized) {
-            BackgroundSyncManager.scheduleNextSync(this)
-        }
+        viewModel.onPauseSession()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        stopAutoSync()
+        peerHostServer?.stop()
+        peerHostServer = null
         if (instance === this) instance = null
     }
 
@@ -517,95 +655,18 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         super.onNewIntent(intent)
         setIntent(intent)
         authManager.handleDeepLink(intent)
-        dispatchPendingShortcut(intent.action)
+        viewModel.dispatchPendingShortcut(intent.action)
     }
 
     override fun onAuthStateChanged(account: GoogleSignInAccount?) {
-        val resolvedEmail = account?.email ?: authManager.currentEmail
-        val resolvedName = account?.displayName ?: authManager.currentDisplayName
-        currentAccountEmailState = resolvedEmail
-        currentAccountNameState = resolvedName
-        authLabelState = if (resolvedEmail != null || resolvedName != null) {
-            when {
-                !resolvedName.isNullOrBlank() -> resolvedName.trim().substringBefore(" ")
-                !resolvedEmail.isNullOrBlank() -> resolvedEmail.substringBefore("@")
-                else -> "Active"
-            }
-        } else {
-            "Sign In"
-        }
-        applyAuthorizationState()
-    }
-
-    private fun applyAuthorizationState() {
-        val authorized = authManager.isAuthorized
-        isAuthorizedState = authorized
-        if (authorized) {
-            dbState = repository.database
-            dbVersionState = repository.databaseVersion
-            startAutoSync()
-            BackgroundSyncManager.scheduleNextSync(this)
-            if (!launchSyncTriggered) {
-                launchSyncTriggered = true
-                performAutoSync(force = false)
-            }
-        } else {
-            stopAutoSync()
-            BackgroundSyncManager.cancelSync(this)
-        }
-    }
-
-    private fun performAutoSync(force: Boolean) {
-        if (!authManager.isAuthorized || isSyncingState || isFinishing || isDestroyed) return
-        isSyncingState = true
-        repository.syncWithGoogleSheets(force, object : FinanceRepository.DataCallback {
-            override fun onLoaded(db: FinanceDatabase?) {
-                isSyncingState = false
-                if (!isFinishing && !isDestroyed && db != null) {
-                    dbState = db
-                    dbVersionState = repository.databaseVersion
-                    queueVersionState += 1L
-                }
-            }
-
-            override fun onError(error: String?) {
-                isSyncingState = false
-                Log.w("MainActivity", "Auto-resync error: $error")
-            }
-        })
-    }
-
-    private fun startAutoSync() {
-        autoSyncHandler.removeCallbacks(autoSyncRunnable)
-        if (authManager.isAuthorized) {
-            autoSyncHandler.postDelayed(autoSyncRunnable, AUTO_SYNC_INTERVAL_MS)
-        }
-    }
-
-    private fun stopAutoSync() {
-        autoSyncHandler.removeCallbacks(autoSyncRunnable)
-    }
-
-    private fun dispatchPendingShortcut(action: String?) {
-        if (!authManager.isAuthorized || !biometricUnlockedState || action.isNullOrBlank()) return
-        when (action) {
-            ACTION_ADD_TX -> addTxTriggerState += 1
-            ACTION_ADD_MF -> addMfTriggerState += 1
-            ACTION_OPEN_LEDGER -> activeTabState = FinMngrTab.LEDGER
-        }
+        viewModel.onAuthStateChanged(account)
     }
 
     fun showInAppToast(message: String, type: FinMngrToast.Type) {
-        runOnUiThread {
-            if (!isFinishing && !isDestroyed) {
-                toastIsErrorState = (type == FinMngrToast.Type.ERROR)
-                toastMessageState = message
-            }
-        }
+        viewModel.showToast(message, type)
     }
 
     companion object {
-        private const val AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000L
         const val ACTION_ADD_TX = "com.samiy.financemanager.ACTION_ADD_TX"
         const val ACTION_ADD_MF = "com.samiy.financemanager.ACTION_ADD_MF"
         const val ACTION_OPEN_LEDGER = "com.samiy.financemanager.ACTION_OPEN_LEDGER"

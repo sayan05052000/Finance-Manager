@@ -1,3 +1,7 @@
+param(
+    [ValidateSet("app-image", "msi", "exe")]
+    [string]$PackageType = "app-image"
+)
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $BuildRoot = if ($PSScriptRoot -like "*OneDrive*") { "C:\build\FinanceManagerWindows" } else { $PSScriptRoot }
@@ -5,7 +9,7 @@ $WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "roo
 $DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "6.0"
+$Version = "7.5"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 $GradleArgs = @("-p", $PSScriptRoot, "check", "installDist", "--no-daemon")
@@ -25,9 +29,9 @@ if ($running) {
 $AppImage = Join-Path $JPackageOut "Finance Manager"
 if (Test-Path $AppImage) { Remove-Item $AppImage -Recurse -Force }
 
-Write-Host "Packaging Windows app-image v$Version via jpackage..." -ForegroundColor Cyan
+Write-Host "Packaging Windows $PackageType v$Version via jpackage..." -ForegroundColor Cyan
 jpackage `
-    --type app-image `
+    --type $PackageType `
     --name "Finance Manager" `
     --app-version $Version `
     --input $DistDir `
@@ -37,8 +41,12 @@ jpackage `
     --dest $JPackageOut
 if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }
 
-New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Copy-Item (Join-Path $AppImage "*") -Destination $InstallDir -Recurse -Force
+if ($PackageType -eq "app-image") {
+    New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+    Copy-Item (Join-Path $AppImage "*") -Destination $InstallDir -Recurse -Force
+} else {
+    Write-Host "Created Windows $PackageType installer in $JPackageOut" -ForegroundColor Green
+}
 
 # Refresh Start Menu shortcut and Windows Explorer icon cache so taskbar updates immediately
 $startShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Finance Manager.lnk"

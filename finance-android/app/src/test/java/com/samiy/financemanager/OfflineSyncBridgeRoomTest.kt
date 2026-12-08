@@ -72,4 +72,59 @@ class OfflineSyncBridgeRoomTest {
         val mgr = GoogleAuthManager.getInstance(context)
         assertEquals(BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank(), mgr.isCredentialManagerConfigured())
     }
+
+    @Test
+    fun `batch response from previous account does not clear pending state`() {
+        OfflineSyncBridge.stageAddTransaction(
+            context,
+            """{"op":"add","syncId":"account-switch-1","type":"Expense","subCategory":"Coffee","debitWithoutSign":12.0,"account":"SBI","date":"07/12/2026"}""",
+            "account-switch-1"
+        )
+        var accountChecks = 0
+        var requestCount = 0
+
+        val result = OfflineSyncBridge.flushBatchSync(
+            context = context,
+            ifRevision = null,
+            force = false,
+            executor = {
+                requestCount += 1
+                """{"status":"ok"}"""
+            },
+            isCurrentAccount = {
+                accountChecks += 1
+                accountChecks == 1
+            }
+        )
+
+        assertEquals(1, requestCount)
+        assertEquals(null, result)
+        assertTrue(OfflineSyncBridge.hasBatchPending(context))
+    }
+
+    @Test
+    fun `batch flush preserves mutations staged while request is in flight`() {
+        OfflineSyncBridge.stageAddTransaction(
+            context,
+            """{"op":"add","syncId":"in-flight-1","type":"Expense","subCategory":"Coffee","debitWithoutSign":12.0,"account":"SBI","date":"07/12/2026"}""",
+            "in-flight-1"
+        )
+
+        OfflineSyncBridge.flushBatchSync(
+            context = context,
+            ifRevision = null,
+            force = false,
+            executor = {
+                OfflineSyncBridge.stageAddTransaction(
+                    context,
+                    """{"op":"add","syncId":"in-flight-2","type":"Expense","subCategory":"Taxi","debitWithoutSign":40.0,"account":"SBI","date":"07/12/2026"}""",
+                    "in-flight-2"
+                )
+                """{"status":"ok"}"""
+            },
+            isCurrentAccount = { true }
+        )
+
+        assertEquals(2, OfflineSyncBridge.getPendingStateSnapshot(context).dirtyTransactions.size)
+    }
 }

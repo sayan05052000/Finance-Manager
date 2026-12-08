@@ -1,10 +1,19 @@
 package com.samiy.financemanager.desktop
 
+import com.samiy.financemanager.core.FinanceCoreJson
+import com.samiy.financemanager.core.GoogleDriveSyncClient
+import com.samiy.financemanager.core.PinCredential
+import com.samiy.financemanager.core.SafeLong
+import com.samiy.financemanager.core.SafeString
+import com.samiy.financemanager.core.SyncProtocol
+import com.sun.jna.platform.win32.Crypt32Util
+import kotlinx.serialization.Serializable
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.Properties
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -21,8 +30,139 @@ object DesktopSecurity {
     private val encCacheFile = File(appDir, "cache.enc")
     private val legacyPlainFile = File(appDir, "cache.json")
     private val encQueueFile = File(appDir, "pending_mutations.enc")
+    private val encPinFile = File(appDir, "pin.enc")
+    private val encPeerKeysFile = File(appDir, "peer_keys.enc")
+    private val encGoogleAuthFile = File(appDir, "google_auth.enc")
     private val prefsFile = File(appDir, "prefs.properties")
     private val configFile = File(appDir, "config.properties")
+
+    @Serializable
+    data class DesktopGoogleSession(
+        val email: SafeString = "",
+        val displayName: SafeString = "",
+        val accessToken: SafeString = "",
+        val refreshToken: SafeString = "",
+        val expiresAtMs: SafeLong = 0L
+    )
+
+    fun saveConfigProperty(key: String, value: String) {
+        appDir.mkdirs()
+        val p = Properties()
+        if (configFile.exists()) {
+            try { configFile.inputStream().use { p.load(it) } } catch (_: Exception) {}
+        }
+        p.setProperty(key, value.trim())
+        configFile.outputStream().use { p.store(it, "Finance Manager Desktop Config") }
+    }
+
+    private val embeddedOAuthDefaults: Properties by lazy {
+        Properties().apply {
+            runCatching {
+                DesktopSecurity::class.java.getResourceAsStream("/finmngr-oauth-defaults.properties")?.use {
+                    load(it)
+                }
+            }
+        }
+    }
+
+    fun readGoogleOAuthClientId(): String =
+        System.getenv("FINMNGR_GOOGLE_CLIENT_ID")?.takeIf { it.isNotBlank() }
+            ?: readConfigProperty("googleClientId", "")
+                .takeIf { it.isNotBlank() }
+            ?: embeddedOAuthDefaults.getProperty("googleClientId", "").trim()
+
+    fun readGoogleOAuthClientSecret(): String =
+        System.getenv("FINMNGR_GOOGLE_CLIENT_SECRET")?.takeIf { it.isNotBlank() }
+            ?: readConfigProperty("googleClientSecret", "")
+                .takeIf { it.isNotBlank() }
+            ?: embeddedOAuthDefaults.getProperty("googleClientSecret", "").trim()
+
+    fun isSheetSyncAllowed(email: String? = readGoogleSession()?.email): Boolean =
+        email != null && email.trim().equals("samiyasti@gmail.com", ignoreCase = true)
+
+    fun readGoogleSession(): DesktopGoogleSession? {
+        val raw = decryptFromFile(encGoogleAuthFile) ?: return null
+        return FinanceCoreJson.decodeOrNull<DesktopGoogleSession>(raw)?.takeIf { it.email.isNotBlank() }
+    }
+
+    fun writeGoogleSession(session: DesktopGoogleSession?) {
+        if (session == null || session.email.isBlank()) {
+            if (encGoogleAuthFile.exists()) encGoogleAuthFile.delete()
+            return
+        }
+        encryptToFile(encGoogleAuthFile, FinanceCoreJson.encode(session))
+    }
+
+    fun cacheFileForAccount(accountEmail: String?): File? {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        return File(appDir, "cache_${SyncProtocol.sha256Hex(clean).take(24)}.enc")
+    }
+
+    fun queueFileForAccount(accountEmail: String?): File? {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        return File(appDir, "pending_mutations_${SyncProtocol.sha256Hex(clean).take(24)}.enc")
+    }
+
+    fun resetAccountCacheIfEmailChanged(newEmail: String?): Boolean {
+        val cleanNew = newEmail?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        val props = loadProps()
+        val prev = props.getProperty("lastAuthEmail")?.trim()?.takeIf { it.isNotEmpty() }
+        val changed = (prev != null && !prev.equals(cleanNew, ignoreCase = true)) ||
+            (prev == null && !isSheetSyncAllowed(cleanNew))
+        if (changed) {
+            prev?.let { readPinCredential(it) }
+            if (encCacheFile.exists()) encCacheFile.delete()
+            if (legacyPlainFile.exists()) legacyPlainFile.delete()
+            if (encQueueFile.exists()) encQueueFile.delete()
+            if (encPinFile.exists()) encPinFile.delete()
+            props.remove("dbRevision")
+            props.remove("lastSheetSyncAtMs")
+            props.remove("flushedSyncIds")
+        }
+        props.setProperty("lastAuthEmail", cleanNew)
+        saveProps(props)
+        return changed
+    }
+
+    fun readWorkspaceResetAtMs(accountEmail: String?): Long {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return 0L
+        val key = "workspaceReset_${SyncProtocol.sha256Hex(clean).take(24)}"
+        return loadProps().getProperty(key, "0").toLongOrNull() ?: 0L
+    }
+
+    fun writeWorkspaceResetAtMs(accountEmail: String?, timestampMs: Long) {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+        if (timestampMs <= 0L) return
+        val key = "workspaceReset_${SyncProtocol.sha256Hex(clean).take(24)}"
+        val props = loadProps()
+        props.setProperty(key, timestampMs.toString())
+        saveProps(props)
+    }
+
+    fun clearWorkspaceForAccount(accountEmail: String?): Long {
+        val clean = accountEmail?.trim()?.takeIf { it.isNotEmpty() }
+        cacheFileForAccount(clean)?.let { if (it.exists()) it.delete() }
+        queueFileForAccount(clean)?.let { if (it.exists()) it.delete() }
+        if (encCacheFile.exists()) encCacheFile.delete()
+        if (legacyPlainFile.exists()) legacyPlainFile.delete()
+        if (encQueueFile.exists()) encQueueFile.delete()
+        val props = loadProps()
+        props.remove(scopedPropKey("dbRevision", clean))
+        props.remove(scopedPropKey("lastSheetSyncAtMs", clean))
+        props.remove(scopedPropKey("lastCompactedAtMs", clean))
+        props.remove(scopedPropKey("flushedSyncIds", clean))
+        props.remove("dbRevision")
+        props.remove("lastSheetSyncAtMs")
+        props.remove("flushedSyncIds")
+        val prevReset = readWorkspaceResetAtMs(clean)
+        val nextReset = maxOf(System.currentTimeMillis(), prevReset + 1L)
+        if (clean != null) {
+            val key = "workspaceReset_${SyncProtocol.sha256Hex(clean.lowercase()).take(24)}"
+            props.setProperty(key, nextReset.toString())
+        }
+        saveProps(props)
+        return nextReset
+    }
 
     fun readConfigProperty(key: String, default: String = ""): String {
         System.getProperty("finmngr.$key")?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
@@ -36,15 +176,35 @@ object DesktopSecurity {
         return loadProps().getProperty(key)?.trim()?.takeIf { it.isNotEmpty() } ?: default
     }
 
+    private fun isWindowsOs(): Boolean =
+        System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)
+
     private fun getOrCreateKey(): SecretKey {
         appDir.mkdirs()
         if (keyFile.exists()) {
-            val raw = Base64.getDecoder().decode(keyFile.readText().trim())
-            return SecretKeySpec(raw, "AES")
+            val stored = keyFile.readText(StandardCharsets.UTF_8).trim()
+            if (stored.startsWith("dpapi:")) {
+                val protectedBytes = Base64.getDecoder().decode(stored.removePrefix("dpapi:"))
+                val rawKey = Crypt32Util.cryptUnprotectData(protectedBytes)
+                return SecretKeySpec(rawKey, "AES")
+            }
+            val rawLegacy = Base64.getDecoder().decode(stored)
+            if (isWindowsOs()) {
+                runCatching {
+                    val protectedBytes = Crypt32Util.cryptProtectData(rawLegacy)
+                    keyFile.writeText("dpapi:" + Base64.getEncoder().encodeToString(protectedBytes), StandardCharsets.UTF_8)
+                }
+            }
+            return SecretKeySpec(rawLegacy, "AES")
         }
         val gen = KeyGenerator.getInstance("AES").apply { init(256) }
         val key = gen.generateKey()
-        keyFile.writeText(Base64.getEncoder().encodeToString(key.encoded))
+        if (isWindowsOs()) {
+            val protectedBytes = Crypt32Util.cryptProtectData(key.encoded)
+            keyFile.writeText("dpapi:" + Base64.getEncoder().encodeToString(protectedBytes), StandardCharsets.UTF_8)
+        } else {
+            keyFile.writeText(Base64.getEncoder().encodeToString(key.encoded), StandardCharsets.UTF_8)
+        }
         return key
     }
 
@@ -76,28 +236,60 @@ object DesktopSecurity {
         }
     }
 
-    fun writeEncryptedCache(json: String) {
-        encryptToFile(encCacheFile, json)
+    fun writeEncryptedCache(json: String, accountEmail: String? = readGoogleSession()?.email) {
+        val target = cacheFileForAccount(accountEmail) ?: return
+        encryptToFile(target, json)
         if (legacyPlainFile.exists()) legacyPlainFile.delete()
     }
 
-    fun readEncryptedCache(): String? {
-        decryptFromFile(encCacheFile)?.let { return it }
-        if (legacyPlainFile.exists()) {
-            return try {
-                val json = legacyPlainFile.readText(StandardCharsets.UTF_8)
-                writeEncryptedCache(json)
-                json
-            } catch (_: Exception) { null }
+    fun readEncryptedCache(accountEmail: String? = readGoogleSession()?.email): String? {
+        val target = cacheFileForAccount(accountEmail) ?: return null
+        decryptFromFile(target)?.let { return it }
+
+        val lastAuthEmail = loadProps().getProperty("lastAuthEmail")?.trim()?.takeIf { it.isNotEmpty() }
+        val allowLegacy = accountEmail != null && (
+            (lastAuthEmail != null && lastAuthEmail.equals(accountEmail.trim(), ignoreCase = true)) ||
+                (lastAuthEmail == null && isSheetSyncAllowed(accountEmail))
+            )
+        if (allowLegacy) {
+            decryptFromFile(encCacheFile)?.let {
+                encryptToFile(target, it)
+                runCatching { encCacheFile.delete() }
+                return it
+            }
+            if (legacyPlainFile.exists()) {
+                return try {
+                    val json = legacyPlainFile.readText(StandardCharsets.UTF_8)
+                    writeEncryptedCache(json, accountEmail)
+                    json
+                } catch (_: Exception) { null }
+            }
         }
         return null
     }
 
-    fun writePendingMutations(json: String) {
-        encryptToFile(encQueueFile, json)
+    fun writePendingMutations(json: String, accountEmail: String? = readGoogleSession()?.email) {
+        val target = queueFileForAccount(accountEmail) ?: return
+        encryptToFile(target, json)
     }
 
-    fun readPendingMutations(): String? = decryptFromFile(encQueueFile)
+    fun readPendingMutations(accountEmail: String? = readGoogleSession()?.email): String? {
+        val target = queueFileForAccount(accountEmail) ?: return null
+        decryptFromFile(target)?.let { return it }
+        val lastAuthEmail = loadProps().getProperty("lastAuthEmail")?.trim()?.takeIf { it.isNotEmpty() }
+        val allowLegacy = accountEmail != null && (
+            (lastAuthEmail != null && lastAuthEmail.equals(accountEmail.trim(), ignoreCase = true)) ||
+                (lastAuthEmail == null && isSheetSyncAllowed(accountEmail))
+            )
+        if (allowLegacy) {
+            decryptFromFile(encQueueFile)?.let {
+                encryptToFile(target, it)
+                runCatching { encQueueFile.delete() }
+                return it
+            }
+        }
+        return null
+    }
 
     private fun loadProps(): Properties {
         val props = Properties()
@@ -160,12 +352,155 @@ object DesktopSecurity {
         saveProps(props)
     }
 
-    fun readDbRevision(): String? = loadProps().getProperty("dbRevision")?.takeIf { it.isNotBlank() }
+    private fun scopedPropKey(base: String, accountEmail: String? = readGoogleSession()?.email): String {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return base
+        return "${base}_${SyncProtocol.sha256Hex(clean).take(24)}"
+    }
 
-    fun writeDbRevision(revision: String?) {
+    fun readDbRevision(accountEmail: String? = readGoogleSession()?.email): String? {
+        val props = loadProps()
+        val scopedKey = scopedPropKey("dbRevision", accountEmail)
+        props.getProperty(scopedKey)?.takeIf { it.isNotBlank() }?.let { return it }
+        val lastAuthEmail = props.getProperty("lastAuthEmail")?.trim()?.takeIf { it.isNotEmpty() }
+        val allowLegacy = accountEmail != null && lastAuthEmail != null && lastAuthEmail.equals(accountEmail.trim(), ignoreCase = true)
+        return if (allowLegacy) props.getProperty("dbRevision")?.takeIf { it.isNotBlank() } else null
+    }
+
+    fun writeDbRevision(revision: String?, accountEmail: String? = readGoogleSession()?.email) {
         if (revision.isNullOrBlank()) return
         val props = loadProps()
-        props.setProperty("dbRevision", revision.trim())
+        props.setProperty(scopedPropKey("dbRevision", accountEmail), revision.trim())
         saveProps(props)
+    }
+
+    fun pinFileForAccount(accountEmail: String?): File? {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        return File(appDir, "pin_${SyncProtocol.sha256Hex(clean).take(24)}.enc")
+    }
+
+    fun readPinCredential(accountEmail: String?): PinCredential? {
+        val scoped = pinFileForAccount(accountEmail) ?: return null
+        decryptFromFile(scoped)?.let { raw ->
+            FinanceCoreJson.decodeOrNull<PinCredential>(raw)?.takeIf { it.isConfigured }?.let { return it }
+        }
+        val lastAuthEmail = loadProps().getProperty("lastAuthEmail")?.trim()?.takeIf { it.isNotEmpty() }
+        if (encPinFile.exists() && lastAuthEmail != null && lastAuthEmail.equals(accountEmail?.trim(), ignoreCase = true)) {
+            val rawLegacy = decryptFromFile(encPinFile)
+            val parsedLegacy = rawLegacy?.let { FinanceCoreJson.decodeOrNull<PinCredential>(it) }?.takeIf { it.isConfigured }
+            if (parsedLegacy != null) {
+                encryptToFile(scoped, FinanceCoreJson.encode(parsedLegacy))
+                runCatching { encPinFile.delete() }
+                return parsedLegacy
+            }
+        }
+        return null
+    }
+
+    fun writePinCredential(accountEmail: String?, credential: PinCredential?) {
+        val scoped = pinFileForAccount(accountEmail) ?: return
+        if (credential == null || !credential.isConfigured) {
+            if (scoped.exists()) scoped.delete()
+            return
+        }
+        encryptToFile(scoped, FinanceCoreJson.encode(credential))
+    }
+
+    fun getOrCreateDeviceId(): String {
+        val props = loadProps()
+        val existing = props.getProperty("deviceId")?.trim().orEmpty()
+        if (existing.isNotEmpty()) return existing
+        val created = "win-" + UUID.randomUUID().toString()
+        props.setProperty("deviceId", created)
+        saveProps(props)
+        return created
+    }
+
+    fun readLastSheetSyncAtMs(accountEmail: String? = readGoogleSession()?.email): Long {
+        val props = loadProps()
+        val scoped = scopedPropKey("lastSheetSyncAtMs", accountEmail)
+        props.getProperty(scoped)?.toLongOrNull()?.let { return it }
+        val lastAuthEmail = props.getProperty("lastAuthEmail")?.trim()?.takeIf { it.isNotEmpty() }
+        val allowLegacy = accountEmail != null && lastAuthEmail != null && lastAuthEmail.equals(accountEmail.trim(), ignoreCase = true)
+        return if (allowLegacy) props.getProperty("lastSheetSyncAtMs", "0").toLongOrNull() ?: 0L else 0L
+    }
+
+    fun writeLastSheetSyncAtMs(ms: Long, accountEmail: String? = readGoogleSession()?.email) {
+        val props = loadProps()
+        props.setProperty(scopedPropKey("lastSheetSyncAtMs", accountEmail), ms.toString())
+        saveProps(props)
+    }
+
+    fun readLastCompactedAtMs(accountEmail: String? = readGoogleSession()?.email): Long {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return 0L
+        return loadProps().getProperty(scopedPropKey("lastCompactedAtMs", clean), "0").toLongOrNull() ?: 0L
+    }
+
+    fun writeLastCompactedAtMs(ms: Long, accountEmail: String? = readGoogleSession()?.email) {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+        if (ms <= 0L) return
+        val props = loadProps()
+        props.setProperty(scopedPropKey("lastCompactedAtMs", clean), ms.toString())
+        saveProps(props)
+    }
+
+    fun isDriveSyncEnabled(accountEmail: String? = readGoogleSession()?.email): Boolean {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
+        if (isSheetSyncAllowed(clean)) return true
+        return loadProps().getProperty(scopedPropKey("driveSyncEnabled", clean), "false").toBoolean()
+    }
+
+    fun setDriveSyncEnabled(enabled: Boolean, accountEmail: String? = readGoogleSession()?.email) {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+        val props = loadProps()
+        props.setProperty(scopedPropKey("driveSyncEnabled", clean), enabled.toString())
+        saveProps(props)
+    }
+
+    fun readFlushedSyncIds(accountEmail: String? = readGoogleSession()?.email): List<String> {
+        val props = loadProps()
+        val scoped = scopedPropKey("flushedSyncIds", accountEmail)
+        val raw = props.getProperty(scoped)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: run {
+                val lastAuthEmail = props.getProperty("lastAuthEmail")?.trim()?.takeIf { it.isNotEmpty() }
+                val allowLegacy = accountEmail != null && lastAuthEmail != null && lastAuthEmail.equals(accountEmail.trim(), ignoreCase = true)
+                if (allowLegacy) props.getProperty("flushedSyncIds", "").trim() else ""
+            }
+        if (raw.isEmpty()) return emptyList()
+        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    fun writeFlushedSyncIds(ids: List<String>, accountEmail: String? = readGoogleSession()?.email) {
+        val props = loadProps()
+        val trimmed = ids.distinct().takeLast(250)
+        props.setProperty(scopedPropKey("flushedSyncIds", accountEmail), trimmed.joinToString(","))
+        saveProps(props)
+    }
+
+    fun appendFlushedSyncIds(newIds: Collection<String>) {
+        if (newIds.isEmpty()) return
+        writeFlushedSyncIds(readFlushedSyncIds() + newIds)
+    }
+
+    private fun readPeerKeysMap(): MutableMap<String, String> {
+        val raw = decryptFromFile(encPeerKeysFile) ?: return mutableMapOf()
+        val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return mutableMapOf()
+        val out = mutableMapOf<String, String>()
+        obj.forEach { (k, _) ->
+            val v = FinanceCoreJson.str(obj, k)
+            if (v.isNotBlank()) out[k] = v
+        }
+        return out
+    }
+
+    fun readPeerKey(deviceId: String): String? {
+        if (deviceId.isBlank()) return null
+        return readPeerKeysMap()[deviceId.trim()]
+    }
+
+    fun savePeerKey(deviceId: String, keyBase64: String) {
+        if (deviceId.isBlank() || keyBase64.isBlank()) return
+        val map = readPeerKeysMap()
+        map[deviceId.trim()] = keyBase64.trim()
+        encryptToFile(encPeerKeysFile, FinanceCoreJson.encodeMap(map))
     }
 }

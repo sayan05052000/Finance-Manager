@@ -1,6 +1,8 @@
 package com.samiy.financemanager.data.model
 
+import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.FinanceCoreRollup
+import com.samiy.financemanager.core.SafeInt
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.Locale
@@ -63,6 +65,10 @@ class FinanceDatabase : JavaSerializable {
     @JvmField
     @SerialName("creditCards")
     var creditCards: MutableList<CreditCard> = ArrayList()
+
+    @JvmField
+    @SerialName("cycleStartDay")
+    var cycleStartDay: SafeInt = FinanceCoreMath.DEFAULT_CYCLE_START_DAY
 
     val totalBankBalance: Double
         get() = FinanceCoreRollup.totalBankBalance(accounts)

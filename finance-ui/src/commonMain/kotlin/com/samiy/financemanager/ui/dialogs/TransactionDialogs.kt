@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -101,6 +102,10 @@ fun TransactionFormDialog(
     initialAccount: String = "",
     initialLoan: String = "",
     initialTaggedCard: String = "",
+    allowVitalTableManagement: Boolean = false,
+    onOpenCategories: () -> Unit = {},
+    onOpenAddAccount: () -> Unit = {},
+    onOpenAddLoan: () -> Unit = {},
     onSubmit: (TxDraft) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -111,7 +116,8 @@ fun TransactionFormDialog(
         FinanceCoreMath.currentIstDate().minusDays(1)
             .format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US))
     }
-    val defaultCycle = FinanceCoreMath.cycleForDate(FinanceCoreMath.currentIstDate())
+    val cycleStartDay = FinanceCoreMath.sanitizeCycleStartDay(snapshot.currentCycle.cycleStartDay)
+    val defaultCycle = FinanceCoreMath.cycleForDate(FinanceCoreMath.currentIstDate(), cycleStartDay)
 
     var dateText by remember { mutableStateOf(existing?.formattedDate?.ifBlank { today } ?: today) }
     var txType by remember {
@@ -192,11 +198,11 @@ fun TransactionFormDialog(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).imePadding()
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(if (isEdit) "Edit Transaction" else "Log Transaction", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("6th-to-5th IST billing cycle • Optimistic instant save", color = p.textMuted, fontSize = 11.sp)
+                Text("${FinanceCoreMath.formatCycleWindowLabel(cycleStartDay)} IST billing cycle • Optimistic instant save", color = p.textMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
 
                 Column(
@@ -209,7 +215,7 @@ fun TransactionFormDialog(
                             PillChip(
                                 label = if (t == "Do not Consider") "Transfer / DNC" else t,
                                 textColor = if (active) p.accentCyan else p.textSecondary,
-                                containerColor = if (active) p.greenBg else p.bgPill,
+                                containerColor = if (active) p.accentBg else p.bgPill,
                                 borderColor = if (active) p.accentCyan else p.border,
                                 onClick = {
                                     txType = t
@@ -226,7 +232,7 @@ fun TransactionFormDialog(
                     ObsidianDateField("Date (dd/MM/yyyy)", dateText, {
                         dateText = it
                         FinanceCoreMath.parseFlexibleDate(it)?.let { parsed ->
-                            val (cy, cm) = FinanceCoreMath.cycleForDate(parsed)
+                            val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
                             yearText = cy.toString()
                             monthText = cm.toString()
                         }
@@ -235,7 +241,7 @@ fun TransactionFormDialog(
                         PillChip("Today", p.accentCyan, p.greenBg, onClick = {
                             dateText = today
                             FinanceCoreMath.parseFlexibleDate(today)?.let { parsed ->
-                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed)
+                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
                                 yearText = cy.toString()
                                 monthText = cm.toString()
                             }
@@ -243,7 +249,7 @@ fun TransactionFormDialog(
                         PillChip("Yesterday", p.textSecondary, p.bgPill, onClick = {
                             dateText = yesterday
                             FinanceCoreMath.parseFlexibleDate(yesterday)?.let { parsed ->
-                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed)
+                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
                                 yearText = cy.toString()
                                 monthText = cm.toString()
                             }
@@ -278,6 +284,30 @@ fun TransactionFormDialog(
                     }
 
                     SearchablePickerField("Sub-Category", subCategory, subCatOpts, allowCustom = true, onSelected = { subCategory = it })
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PillChip(
+                            label = if (snapshot.allSubCategories.isEmpty()) "+ Create Category" else "+ Manage Categories",
+                            textColor = p.accentCyan,
+                            containerColor = p.greenBg,
+                            onClick = onOpenCategories
+                        )
+                        if (allowVitalTableManagement && snapshot.accounts.isEmpty()) {
+                            PillChip(
+                                label = "+ Add Bank Account",
+                                textColor = p.mint,
+                                containerColor = p.greenBg,
+                                onClick = onOpenAddAccount
+                            )
+                        }
+                        if (allowVitalTableManagement && snapshot.loans.isEmpty()) {
+                            PillChip(
+                                label = "+ Add Loan / Pool",
+                                textColor = p.sky,
+                                containerColor = p.blueBg,
+                                onClick = onOpenAddLoan
+                            )
+                        }
+                    }
                     SearchablePickerField("Bank Account", account, accOpts, onSelected = { account = it })
                     SearchablePickerField("Loan / Credit Pool", loan, loanOpts, onSelected = { picked ->
                         loan = picked
@@ -374,7 +404,7 @@ fun TransactionFormDialog(
                     ) {
                         Text(
                             if (isEdit) "Update" else "Save",
-                            color = if (p.isDark) Color.Black else Color.White,
+                            color = p.onAccent,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -402,7 +432,7 @@ fun TransactionDetailsDialog(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f)
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).navigationBarsPadding()
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Transaction Details", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)

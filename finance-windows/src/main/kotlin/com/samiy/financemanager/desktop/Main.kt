@@ -1,5 +1,24 @@
 package com.samiy.financemanager.desktop
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -8,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -16,20 +36,34 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.isTraySupported
+import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
+import com.samiy.financemanager.core.AppPinSecurity
+import com.samiy.financemanager.core.DriveLockBusyException
+import com.samiy.financemanager.core.PeerSyncProtocol
+import com.samiy.financemanager.core.PinCredential
+import java.util.concurrent.atomic.AtomicBoolean
 import com.samiy.financemanager.ui.FinMngrApp
+import com.samiy.financemanager.ui.model.FinMngrHostCallbacks
+import com.samiy.financemanager.ui.model.FinMngrHostState
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.UiTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.awt.AWTEvent
 import java.awt.Frame
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
 import javax.imageio.ImageIO
+import javax.swing.SwingUtilities
 
 fun main() {
     application {
@@ -69,6 +103,29 @@ fun main() {
         var undoDesktopTx by remember { mutableStateOf<DesktopTransaction?>(null) }
         var undoUiTx by remember { mutableStateOf<UiTransaction?>(null) }
         var hasFreshSync by remember { mutableStateOf(false) }
+        var windowVisible by remember { mutableStateOf(true) }
+
+        var googleSession by remember { mutableStateOf(DesktopSecurity.readGoogleSession()) }
+        val oauthClientId = remember { DesktopSecurity.readGoogleOAuthClientId() }
+        val oauthClientSecret = remember { DesktopSecurity.readGoogleOAuthClientSecret() }
+        var showGoogleAccountDialog by remember { mutableStateOf(false) }
+        var googleSignInBusy by remember { mutableStateOf(false) }
+
+        val signedInEmail = googleSession?.email?.trim().orEmpty()
+        val isSignedIn = signedInEmail.isNotBlank()
+        val sheetSyncEnabled = DesktopSecurity.isSheetSyncAllowed(signedInEmail)
+        var driveSyncEnabled by remember(signedInEmail) {
+            mutableStateOf(sheetSyncEnabled || DesktopSecurity.isDriveSyncEnabled(signedInEmail))
+        }
+
+        var pinCredential by remember { mutableStateOf<PinCredential?>(null) }
+        var pinUnlocked by remember { mutableStateOf(false) }
+        var lastActivityMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        var localWriteSeq by remember { mutableLongStateOf(0L) }
+        val driveSyncBusy = remember { AtomicBoolean(false) }
+        var pairingCode by remember { mutableStateOf(AppPinSecurity.generatePairingCode()) }
+        var peerHostPort by remember { mutableIntStateOf(PeerSyncProtocol.DEFAULT_TCP_PORT) }
+        val peerHostIps = remember { PeerSyncProtocol.getLocalLanAddresses() }
 
         val scope = rememberCoroutineScope()
 
@@ -77,7 +134,197 @@ fun main() {
             toastIsError = isError
         }
 
+        fun startGoogleSignIn() {
+            if (googleSignInBusy) return
+            if (oauthClientId.isBlank()) {
+                showToast("Desktop Google Sign-In is not bundled in this build.", true)
+                return
+            }
+            scope.launch {
+                googleSignInBusy = true
+                val res = withContext(Dispatchers.IO) {
+                    runCatching {
+                        DesktopGoogleAuthManager.signInWithBrowserPkce(
+                            oauthClientId,
+                            oauthClientSecret
+                        )
+                    }
+                }
+                googleSignInBusy = false
+                res.onSuccess { session ->
+                    val switched = DesktopSecurity.resetAccountCacheIfEmailChanged(session.email)
+                    googleSession = session
+                    if (switched) {
+                        db = DesktopDatabase()
+                        dbVersion += 1L
+                        hasFreshSync = false
+                        undoDesktopTx = null
+                    }
+                    pinCredential = DesktopSecurity.readPinCredential(session.email)
+                    pinUnlocked = false
+                    showGoogleAccountDialog = false
+                    showToast("Signed in as ${session.email}", false)
+                }.onFailure { err ->
+                    showToast(err.message ?: "Google sign-in failed", true)
+                }
+            }
+        }
+
+        val peerServer = remember(repo) {
+            PeerSyncProtocol.HostServer(
+                pairingCodeProvider = { pairingCode },
+                lookupPeerKey = { devId -> DesktopSecurity.readPeerKey(devId) },
+                savePeerKey = { devId, keyB64 -> DesktopSecurity.savePeerKey(devId, keyB64) },
+                onBundleExchange = { remoteBundle ->
+                    if (googleSession?.email.isNullOrBlank()) {
+                        throw IllegalStateException("Windows app must be signed into Google before syncing.")
+                    }
+                    val currentSnapshotDb = db
+                    val replyBundle = repo.buildPeerBundle(currentSnapshotDb)
+                    val (mergedDb, merge) = repo.applyPeerBundle(currentSnapshotDb, remoteBundle)
+                    SwingUtilities.invokeLater {
+                        db = mergedDb
+                        dbVersion += 1L
+                        merge.resolvedPin?.let {
+                            pinCredential = it
+                            if (!pinUnlocked) pinUnlocked = false
+                        }
+                        val incCount = merge.incomingNewPendingState.totalPendingCount()
+                        showToast(
+                            "Peer synced with ${remoteBundle.deviceName.ifBlank { "Android" }} ($incCount new)",
+                            false
+                        )
+                    }
+                    replyBundle
+                }
+            ).apply {
+                setPreviewProvider {
+                    if (googleSession?.email.isNullOrBlank()) {
+                        throw IllegalStateException("Sign in on Windows first.")
+                    }
+                    repo.buildPeerBundle(db)
+                }
+            }
+        }
+
+        DisposableEffect(peerServer) {
+            runCatching {
+                peerServer.start()
+                peerHostPort = peerServer.boundPort
+            }
+            val awtListener = AWTEventListener { _ ->
+                lastActivityMs = System.currentTimeMillis()
+            }
+            runCatching {
+                Toolkit.getDefaultToolkit().addAWTEventListener(
+                    awtListener,
+                    AWTEvent.MOUSE_EVENT_MASK or AWTEvent.KEY_EVENT_MASK
+                )
+            }
+            onDispose {
+                runCatching { Toolkit.getDefaultToolkit().removeAWTEventListener(awtListener) }
+                peerServer.stop()
+            }
+        }
+
+        // Auto-lock after 2 minutes of inactivity
+        LaunchedEffect(pinUnlocked, pinCredential) {
+            if (pinUnlocked && pinCredential?.isConfigured == true) {
+                while (pinUnlocked) {
+                    delay(5_000L)
+                    if (System.currentTimeMillis() - lastActivityMs >= 120_000L) {
+                        pinUnlocked = false
+                        break
+                    }
+                }
+            }
+        }
+
+        suspend fun syncViaGoogleDrive(
+            silent: Boolean = false,
+            forceUpload: Boolean = !silent,
+            overwriteRemote: Boolean = false
+        ): Result<String> {
+            if (!isSignedIn) {
+                return Result.failure(IllegalStateException("Sign in with a Google account first"))
+            }
+            if (silent && !driveSyncBusy.compareAndSet(false, true)) {
+                return Result.success("Background Drive sync already running")
+            }
+            if (!silent) {
+                while (!driveSyncBusy.compareAndSet(false, true)) {
+                    delay(80L)
+                }
+            }
+            return try {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val (email, token) = DesktopGoogleAuthManager.ensureFreshAccessToken(
+                            clientId = oauthClientId,
+                            clientSecret = oauthClientSecret
+                        )
+                        val snapshotDb = db
+                        val (mergedDb, outcome) = repo.syncWithGoogleDrive(
+                            currentDb = snapshotDb,
+                            accessToken = token,
+                            expectedEmail = email,
+                            forceUpload = forceUpload,
+                            overwriteRemote = overwriteRemote
+                        )
+                        val reloadedPin = DesktopSecurity.readPinCredential(email)
+                        if (outcome.remoteHadChanges || forceUpload || overwriteRemote || reloadedPin != pinCredential) {
+                            SwingUtilities.invokeLater {
+                                if (outcome.remoteHadChanges || overwriteRemote) {
+                                    db = mergedDb
+                                    dbVersion += 1L
+                                }
+                                reloadedPin?.let { pinCredential = it }
+                            }
+                        }
+                        val msg = when {
+                            overwriteRemote -> "Workspace wiped cleanly on device & Google Drive (${outcome.accountEmail})"
+                            outcome.remoteBundle != null -> "Google Drive synced (${outcome.accountEmail})"
+                            else -> "Uploaded local state to Google Drive (${outcome.accountEmail})"
+                        }
+                        if (!silent) {
+                            SwingUtilities.invokeLater { showToast(msg, false) }
+                        } else if (outcome.remoteHadChanges) {
+                            SwingUtilities.invokeLater { showToast("Updated from Google Drive", false) }
+                        }
+                        msg
+                    }.onFailure { err ->
+                        if (!silent) {
+                            val errMsg = if (err is DriveLockBusyException) {
+                                "Another device is syncing via Drive right now; try again shortly"
+                            } else {
+                                err.message ?: "Google Drive sync failed"
+                            }
+                            SwingUtilities.invokeLater { showToast(errMsg, err !is DriveLockBusyException) }
+                        }
+                    }
+                }
+            } finally {
+                driveSyncBusy.set(false)
+            }
+        }
+
         fun triggerSync(force: Boolean) {
+            if (!DesktopSecurity.isSheetSyncAllowed(googleSession?.email)) {
+                if (!driveSyncEnabled) {
+                    showToast("Google Drive sync is off — enable it in Account or Peer Sync settings if needed", false)
+                    return
+                }
+                if (isSyncing) return
+                scope.launch {
+                    isSyncing = true
+                    try {
+                        syncViaGoogleDrive(silent = false, forceUpload = force)
+                    } finally {
+                        isSyncing = false
+                    }
+                }
+                return
+            }
             if (isSyncing) return
             scope.launch {
                 isSyncing = true
@@ -102,6 +349,7 @@ fun main() {
                 applyDb = { nextDb, msg ->
                     db = nextDb
                     dbVersion += 1L
+                    localWriteSeq += 1L
                     showToast(msg, false)
                 },
                 onSyncRequested = { force -> triggerSync(force) },
@@ -113,6 +361,7 @@ fun main() {
                     privacyMasked = !privacyMasked
                     DesktopSecurity.setPrivacyMode(privacyMasked)
                 },
+                onOpenAuthDialogUi = { showGoogleAccountDialog = true },
                 onShowToast = { m, err -> showToast(m, err) },
                 onStageUndoTx = { deleted -> undoDesktopTx = deleted },
                 repo = repo
@@ -120,12 +369,14 @@ fun main() {
         }
 
         var snapshot by remember {
-            mutableStateOf(DesktopUiMapper.toSnapshot(db, emptyList(), dbVersion, appVersion = "6.0"))
+            mutableStateOf(
+                DesktopUiMapper.toSnapshot(db, emptyList(), dbVersion, appVersion = "7.4", holdingsEnabled = sheetSyncEnabled)
+            )
         }
-        LaunchedEffect(db, dbVersion) {
+        LaunchedEffect(db, dbVersion, sheetSyncEnabled) {
             val next = withContext(Dispatchers.Default) {
-                val queued = repo.getQueuedItems()
-                DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "6.0")
+                val queued = if (sheetSyncEnabled) repo.getQueuedItems() else emptyList()
+                DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "7.4", holdingsEnabled = sheetSyncEnabled)
             }
             snapshot = next
         }
@@ -163,14 +414,63 @@ fun main() {
             } else null
         }
 
-        // Fast startup from encrypted cache + immediate background sheet sync
-        LaunchedEffect(Unit) {
-            val cached = withContext(Dispatchers.IO) { repo.loadCache() }
-            if (cached.accounts.isNotEmpty() || cached.transactions.isNotEmpty() || cached.holdings.isNotEmpty() || cached.loans.isNotEmpty() || cached.creditCards.isNotEmpty()) {
-                db = cached
-                dbVersion += 1L
+        fun toggleDriveSyncOptIn(enabled: Boolean) {
+            if (signedInEmail.isBlank()) return
+            val effective = sheetSyncEnabled || enabled
+            DesktopSecurity.setDriveSyncEnabled(effective, signedInEmail)
+            driveSyncEnabled = effective
+            if (effective) {
+                scope.launch { syncViaGoogleDrive(silent = false, forceUpload = false) }
+            } else {
+                showToast("Google Drive sync turned off (local & LAN mode)", false)
             }
-            triggerSync(false)
+        }
+
+        // Load encrypted cache & PIN only when signed into a Google account; start initial Drive sync only if enabled
+        LaunchedEffect(signedInEmail) {
+            if (signedInEmail.isBlank()) {
+                db = DesktopDatabase()
+                dbVersion += 1L
+                localWriteSeq = 0L
+                pinCredential = null
+                pinUnlocked = false
+                hasFreshSync = false
+                undoDesktopTx = null
+            } else {
+                withContext(Dispatchers.IO) {
+                    DesktopSecurity.resetAccountCacheIfEmailChanged(signedInEmail)
+                }
+                pinCredential = DesktopSecurity.readPinCredential(signedInEmail)
+                val cached = withContext(Dispatchers.IO) { repo.loadCache() }
+                if (cached.accounts.isNotEmpty() || cached.transactions.isNotEmpty() || cached.holdings.isNotEmpty() || cached.loans.isNotEmpty() || cached.creditCards.isNotEmpty()) {
+                    db = cached
+                    dbVersion += 1L
+                }
+                if (DesktopSecurity.isSheetSyncAllowed(signedInEmail)) {
+                    triggerSync(false)
+                }
+                if (driveSyncEnabled) {
+                    syncViaGoogleDrive(silent = true, forceUpload = false)
+                }
+            }
+        }
+
+        // Periodic background Google Drive sync every 45s (only when enabled)
+        LaunchedEffect(isSignedIn, driveSyncEnabled) {
+            if (isSignedIn && driveSyncEnabled) {
+                while (true) {
+                    delay(45_000L)
+                    syncViaGoogleDrive(silent = true, forceUpload = false)
+                }
+            }
+        }
+
+        // Debounced background push whenever local data or PIN changes (only when enabled)
+        LaunchedEffect(localWriteSeq, isSignedIn, driveSyncEnabled) {
+            if (isSignedIn && driveSyncEnabled && localWriteSeq > 0L) {
+                delay(1_500L)
+                syncViaGoogleDrive(silent = true, forceUpload = true)
+            }
         }
 
         // Auto-clear toast & undo banners
@@ -187,9 +487,48 @@ fun main() {
             }
         }
 
+        if (appIcon != null && isTraySupported) {
+            val trayState = rememberTrayState()
+            Tray(
+                icon = appIcon,
+                state = trayState,
+                tooltip = if (signedInEmail.isNotBlank()) "FinMngr ($signedInEmail)" else "FinMngr Desktop",
+                onAction = {
+                    windowVisible = true
+                    windowState.isMinimized = false
+                },
+                menu = {
+                    Item(if (windowVisible) "Hide to Tray" else "Open FinMngr") {
+                        windowVisible = !windowVisible
+                        if (windowVisible) windowState.isMinimized = false
+                    }
+                    if (isSignedIn) {
+                        if (sheetSyncEnabled || driveSyncEnabled) {
+                            Item("Sync Google Drive Now") {
+                                scope.launch { syncViaGoogleDrive(silent = false, forceUpload = false) }
+                            }
+                        }
+                        if (sheetSyncEnabled) {
+                            Item("Refresh Holdings NAV") {
+                                actions.onRefreshHoldingsNav()
+                            }
+                        }
+                        if (pinCredential?.isConfigured == true) {
+                            Item("Lock Workspace") {
+                                pinUnlocked = false
+                            }
+                        }
+                    }
+                    Separator()
+                    Item("Exit") { exitApplication() }
+                }
+            )
+        }
+
         Window(
             state = windowState,
-            title = "Finance Manager — Desktop v6.0",
+            visible = windowVisible,
+            title = "Finance Manager — Desktop",
             icon = appIcon,
             onCloseRequest = {
                 val awtPos = windowState.position
@@ -205,7 +544,7 @@ fun main() {
                 exitApplication()
             },
             onPreviewKeyEvent = { ev ->
-                if (ev.type == KeyEventType.KeyDown) {
+                if (ev.type == KeyEventType.KeyDown && isSignedIn && pinUnlocked) {
                     when {
                         ev.isCtrlPressed && ev.key == Key.K -> {
                             showCommandPalette = !showCommandPalette
@@ -255,57 +594,328 @@ fun main() {
             }
 
             FinMngrApp(
-                snapshot = snapshot,
-                actions = actions,
-                darkTheme = darkTheme,
-                privacyMasked = privacyMasked,
-                isSyncing = isSyncing,
-                toastMessage = toastMessage,
-                toastIsError = toastIsError,
-                authLabel = if (hasFreshSync) "Live Sheet" else "Offline Cache",
-                isAuthorized = true,
-                activeTab = activeTab,
-                onSelectTab = { tab ->
-                    activeTab = tab
-                    DesktopSecurity.saveLastTab(tab.label)
-                },
-                showCommandPalette = showCommandPalette,
-                onOpenCommandPalette = { showCommandPalette = true },
-                onDismissCommandPalette = { showCommandPalette = false },
-                showShortcutsHelp = showShortcutsHelp,
-                onDismissShortcutsHelp = { showShortcutsHelp = false },
-                externalOpenAddTxTrigger = addTxTrigger,
-                externalLedgerSearchFocusTrigger = ledgerSearchTrigger,
-                undoDeletedTx = undoUiTx,
-                onUndoDeleteTx = {
-                    val del = undoDesktopTx ?: return@FinMngrApp
-                    undoDesktopTx = null
-                    val restored = repo.stageAddTransaction(
-                        db,
-                        mapOf(
-                            "date" to del.formattedDate(),
-                            "type" to del.type,
-                            "subCategory" to del.subCategory,
-                            "account" to del.account,
-                            "loans" to del.loans,
-                            "credit" to del.credit,
-                            "debitWithoutSign" to del.debitWithoutSign,
-                            "debit" to del.debit,
-                            "net" to del.net,
-                            "description" to del.description,
-                            "year" to del.year,
-                            "month" to del.month,
-                            "taggedCreditCard" to del.taggedCreditCard,
-                            "isEffectingUnbilled" to del.isEffectingUnbilled,
-                            "ccOffsetTarget" to del.ccOffsetTarget
+                hostState = FinMngrHostState(
+                    snapshot = snapshot,
+                    darkTheme = darkTheme,
+                    privacyMasked = privacyMasked,
+                    isSyncing = isSyncing,
+                    toastMessage = toastMessage,
+                    toastIsError = toastIsError,
+                    authLabel = when {
+                        signedInEmail.isNotBlank() -> googleSession?.displayName?.trim()?.substringBefore(" ")
+                            ?.takeIf { it.isNotEmpty() } ?: signedInEmail.substringBefore("@")
+                        else -> "Sign In"
+                    },
+                    isAuthorized = isSignedIn,
+                    unauthorizedTitle = "Sign In Required",
+                    unauthorizedReason = "Sign in with a Google account to access your financial data, manage your account PIN, or sync across devices.\n\n" +
+                        "• samiyasti@gmail.com: Live Google Sheet sync + Google Drive & LAN sync.\n" +
+                        "• Any other Google email: Full offline & multi-device Google Drive / LAN sync + vital tables setup (Google Sheet sync disabled).",
+                    unauthorizedButtonText = if (googleSignInBusy) "Waiting for browser login…" else "Sign In with Google",
+                    activeTab = activeTab,
+                    showCommandPalette = showCommandPalette,
+                    showShortcutsHelp = showShortcutsHelp,
+                    externalOpenAddTxTrigger = addTxTrigger,
+                    externalLedgerSearchFocusTrigger = ledgerSearchTrigger,
+                    undoDeletedTx = undoUiTx,
+                    hasPin = pinCredential?.isConfigured == true,
+                    isPinLocked = !pinUnlocked,
+                    fingerprintAvailable = false,
+                    peerHostIps = peerHostIps,
+                    peerHostPort = peerHostPort,
+                    peerPairingCode = pairingCode,
+                    signedInEmail = signedInEmail,
+                    sheetSyncEnabled = sheetSyncEnabled,
+                    driveSyncEnabled = driveSyncEnabled
+                ),
+                callbacks = FinMngrHostCallbacks(
+                    onUnauthorizedAction = { startGoogleSignIn() },
+                    onSelectTab = { tab ->
+                        activeTab = tab
+                        DesktopSecurity.saveLastTab(tab.label)
+                    },
+                    onOpenCommandPalette = { showCommandPalette = true },
+                    onDismissCommandPalette = { showCommandPalette = false },
+                    onDismissShortcutsHelp = { showShortcutsHelp = false },
+                    onUndoDeleteTx = {
+                        val del = undoDesktopTx ?: return@FinMngrHostCallbacks
+                        undoDesktopTx = null
+                        val restored = repo.stageAddTransaction(
+                            db,
+                            mapOf(
+                                "date" to del.formattedDate(),
+                                "type" to del.type,
+                                "subCategory" to del.subCategory,
+                                "account" to del.account,
+                                "loans" to del.loans,
+                                "credit" to del.credit,
+                                "debitWithoutSign" to del.debitWithoutSign,
+                                "debit" to del.debit,
+                                "net" to del.net,
+                                "description" to del.description,
+                                "year" to del.year,
+                                "month" to del.month,
+                                "taggedCreditCard" to del.taggedCreditCard,
+                                "isEffectingUnbilled" to del.isEffectingUnbilled,
+                                "ccOffsetTarget" to del.ccOffsetTarget
+                            )
                         )
-                    )
-                    db = restored
-                    dbVersion += 1L
-                    showToast("Restored ${del.subCategory.ifBlank { del.type }}", false)
-                },
-                onDismissUndo = { undoDesktopTx = null }
+                        db = restored
+                        dbVersion += 1L
+                        localWriteSeq += 1L
+                        showToast("Restored ${del.subCategory.ifBlank { del.type }}", false)
+                    },
+                    onDismissUndo = { undoDesktopTx = null },
+                    onVerifyPin = { entered ->
+                        if (!isSignedIn) {
+                            false
+                        } else {
+                            val ok = AppPinSecurity.verifyPin(entered, pinCredential)
+                            if (ok) {
+                                pinUnlocked = true
+                                lastActivityMs = System.currentTimeMillis()
+                            }
+                            ok
+                        }
+                    },
+                    onSetPin = { currentPin, newPin ->
+                        val existing = pinCredential
+                        if (!isSignedIn) {
+                            "Sign in with a Google account before changing your PIN"
+                        } else if (existing != null && existing.isConfigured && !AppPinSecurity.verifyPin(currentPin.orEmpty(), existing)) {
+                            "Current PIN is incorrect"
+                        } else if (!AppPinSecurity.isValidPinFormat(newPin)) {
+                            "PIN must be 4 to 8 digits"
+                        } else {
+                            val cred = AppPinSecurity.createCredential(newPin)
+                            DesktopSecurity.writePinCredential(signedInEmail, cred)
+                            pinCredential = cred
+                            pinUnlocked = true
+                            localWriteSeq += 1L
+                            lastActivityMs = System.currentTimeMillis()
+                            showToast("Account Security PIN saved", false)
+                            null
+                        }
+                    },
+                    onLockNow = {
+                        if (pinCredential?.isConfigured == true) {
+                            pinUnlocked = false
+                        }
+                    },
+                    onRefreshPairingCode = { pairingCode = AppPinSecurity.generatePairingCode() },
+                    onDiscoverPeers = {
+                        withContext(Dispatchers.IO) {
+                            val myId = DesktopSecurity.getOrCreateDeviceId()
+                            PeerSyncProtocol.discoverPeers().filterNot { it.deviceId == myId }
+                        }
+                    },
+                    onIsPeerPaired = { devId -> DesktopSecurity.readPeerKey(devId) != null },
+                    onSyncWithPeer = { hostIp, port, code ->
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val localBundle = repo.buildPeerBundle(db)
+                                val foundKey = PeerSyncProtocol.discoverPeers(timeoutMs = 500)
+                                    .firstOrNull { it.hostIp == hostIp && it.port == port }
+                                    ?.let { DesktopSecurity.readPeerKey(it.deviceId) }
+                                    ?: DesktopSecurity.readPeerKey("addr:$hostIp:$port")
+                                val outcome = PeerSyncProtocol.syncWithPeer(
+                                    hostIp = hostIp,
+                                    port = port,
+                                    localBundle = localBundle,
+                                    pairingCode = code,
+                                    storedSharedKeyBase64 = foundKey
+                                )
+                                outcome.assignedSharedKeyBase64?.let { assigned ->
+                                    if (outcome.remoteBundle.deviceId.isNotBlank()) {
+                                        DesktopSecurity.savePeerKey(outcome.remoteBundle.deviceId, assigned)
+                                    }
+                                    DesktopSecurity.savePeerKey("addr:$hostIp:$port", assigned)
+                                }
+                                val (mergedDb, merge) = repo.applyPeerBundle(db, outcome.remoteBundle)
+                                SwingUtilities.invokeLater {
+                                    db = mergedDb
+                                    dbVersion += 1L
+                                    merge.resolvedPin?.let {
+                                        pinCredential = it
+                                        if (!pinUnlocked && localBundle.pinCredential == null) {
+                                            pinUnlocked = true
+                                            lastActivityMs = System.currentTimeMillis()
+                                        }
+                                    }
+                                }
+                                val inc = merge.incomingNewPendingState.totalPendingCount()
+                                val msg = "Synced with ${outcome.remoteBundle.deviceName.ifBlank { hostIp }} ($inc incoming changes)"
+                                SwingUtilities.invokeLater { showToast(msg, false) }
+                                msg
+                            }
+                        }
+                    },
+                    onSyncGoogleDrive = { syncViaGoogleDrive() },
+                    onOpenGoogleSetup = { showGoogleAccountDialog = true },
+                    onToggleDriveSync = { toggleDriveSyncOptIn(it) }
+                ),
+                actions = actions
             )
+
+            if (showGoogleAccountDialog) {
+                AlertDialog(
+                    onDismissRequest = { if (!googleSignInBusy) showGoogleAccountDialog = false },
+                    containerColor = if (darkTheme) Color(0xFF0B0F17) else Color(0xFFFAFBFD),
+                    title = {
+                        Text(
+                            googleSession?.displayName?.ifBlank { "Google Account" } ?: "Google Account",
+                            color = if (darkTheme) Color(0xFFECF0F8) else Color(0xFF1E293B),
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                if (signedInEmail.isNotBlank()) "Signed in as: $signedInEmail"
+                                else "Sign in with your Google account to sync across Android & Windows via Google Drive.",
+                                color = if (darkTheme) Color(0xFFCBD5E1) else Color(0xFF334155),
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                if (sheetSyncEnabled) {
+                                    "Google Sheet Sync: Active (samiyasti@gmail.com)"
+                                } else if (driveSyncEnabled) {
+                                    "Google Sheet Sync: Disabled for this account.\nGoogle Drive (Optional): ON • LAN Sync + Vital Tables active."
+                                } else {
+                                    "Google Sheet Sync: Disabled for this account.\nLocal-only mode • Google Drive: OFF (Optional) • LAN Sync active."
+                                },
+                                color = if (sheetSyncEnabled || driveSyncEnabled) Color(0xFF4CC9A4) else Color(0xFFF59E0B),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (signedInEmail.isNotBlank() && !sheetSyncEnabled) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Google Drive Backup & Sync",
+                                        color = if (darkTheme) Color(0xFFECF0F8) else Color(0xFF1E293B),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Switch(
+                                        checked = driveSyncEnabled,
+                                        onCheckedChange = { toggleDriveSyncOptIn(it) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.Black,
+                                            checkedTrackColor = Color(0xFF4CC9A4)
+                                        )
+                                    )
+                                }
+                            }
+                            if (oauthClientId.isBlank()) {
+                                Text(
+                                    "Desktop Google Sign-In is not bundled in this build.",
+                                    color = Color(0xFFE57A8C),
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                enabled = !googleSignInBusy && oauthClientId.isNotBlank(),
+                                onClick = { startGoogleSignIn() },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22D3EE))
+                            ) {
+                                Text(
+                                    if (googleSignInBusy) "Waiting for browser login…"
+                                    else if (signedInEmail.isNotBlank()) "Switch Google Account"
+                                    else "Sign In with Google",
+                                    color = Color.Black,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (signedInEmail.isNotBlank()) {
+                                if (sheetSyncEnabled || driveSyncEnabled) {
+                                    OutlinedButton(
+                                        enabled = !googleSignInBusy,
+                                        onClick = {
+                                            scope.launch {
+                                                googleSignInBusy = true
+                                                syncViaGoogleDrive()
+                                                googleSignInBusy = false
+                                                showGoogleAccountDialog = false
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Sync Now via Google Drive", color = Color(0xFF4CC9A4), fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                if (!sheetSyncEnabled) {
+                                    OutlinedButton(
+                                        enabled = !googleSignInBusy,
+                                        onClick = {
+                                            DesktopSecurity.clearWorkspaceForAccount(signedInEmail)
+                                            db = DesktopDatabase()
+                                            dbVersion += 1L
+                                            hasFreshSync = false
+                                            undoDesktopTx = null
+                                            showGoogleAccountDialog = false
+                                            if (driveSyncEnabled) {
+                                                scope.launch {
+                                                    syncViaGoogleDrive(
+                                                        silent = false,
+                                                        forceUpload = true,
+                                                        overwriteRemote = true
+                                                    )
+                                                }
+                                            } else {
+                                                showToast("Workspace reset cleanly on this device", false)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            if (driveSyncEnabled) "Reset Device & Drive Workspace (Start Fresh)"
+                                            else "Reset Local Workspace (Start Fresh)",
+                                            color = Color(0xFFF59E0B),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                if (signedInEmail.isNotBlank()) {
+                                    OutlinedButton(onClick = {
+                                        DesktopSecurity.writeGoogleSession(null)
+                                        googleSession = null
+                                        db = DesktopDatabase()
+                                        dbVersion += 1L
+                                        localWriteSeq = 0L
+                                        pinCredential = null
+                                        pinUnlocked = false
+                                        hasFreshSync = false
+                                        undoDesktopTx = null
+                                        showGoogleAccountDialog = false
+                                        showToast("Signed out of Google", false)
+                                    }) {
+                                        Text("Sign Out", color = Color(0xFFE57A8C))
+                                    }
+                                } else {
+                                    Spacer(Modifier.height(1.dp))
+                                }
+                                TextButton(enabled = !googleSignInBusy, onClick = {
+                                    showGoogleAccountDialog = false
+                                }) {
+                                    Text("Close")
+                                }
+                            }
+                        }
+                    }
+                )
+            }
         }
     }
 }

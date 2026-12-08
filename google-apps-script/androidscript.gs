@@ -2921,6 +2921,75 @@ function dispatchDoPostAction(ss, action, data) {
       });
     }
 
+    if (action === 'addCategory') {
+      const c = data.category || data;
+      const catName = String(c.categoryName || c.name || '').trim();
+      const subName = String(c.subCategory || '').trim();
+      if (!catName || !subName) {
+        throw new Error('Category Name and SubCategory are required');
+      }
+      let catSheet = ss.getSheetByName('Category Tables');
+      if (!catSheet) {
+        catSheet = ss.insertSheet('Category Tables');
+        catSheet.appendRow(['Category Name', 'SubCategory']);
+      }
+      const values = catSheet.getDataRange().getValues();
+      const headers = (values[0] || []).map(h => String(h || '').trim().toLowerCase());
+      const colCat = Math.max(1, headers.indexOf('category name') + 1);
+      const colSub = Math.max(2, headers.indexOf('subcategory') + 1);
+      const catLower = catName.toLowerCase();
+      const subLower = subName.toLowerCase();
+      let exists = false;
+      for (let i = 1; i < values.length; i++) {
+        const rCat = String(values[i][colCat - 1] || '').trim().toLowerCase();
+        const rSub = String(values[i][colSub - 1] || '').trim().toLowerCase();
+        if (rCat === catLower && rSub === subLower) {
+          exists = true;
+          break;
+        }
+      }
+      if (!exists) {
+        const newRow = new Array(Math.max(colCat, colSub)).fill('');
+        newRow[colCat - 1] = catName;
+        newRow[colSub - 1] = subName;
+        catSheet.appendRow(newRow);
+      }
+      runCalculationScriptsAndFlush();
+      return jsonResponse({
+        status: 'success',
+        message: 'Category "' + catName + ' / ' + subName + '" saved',
+        data: getFullDatabase(ss)
+      });
+    }
+
+    if (action === 'deleteCategory') {
+      const c = data.category || data;
+      const catName = String(c.categoryName || c.name || '').trim();
+      const subName = String(c.subCategory || '').trim();
+      const catSheet = ss.getSheetByName('Category Tables');
+      if (catSheet && catName && subName) {
+        const values = catSheet.getDataRange().getValues();
+        const headers = (values[0] || []).map(h => String(h || '').trim().toLowerCase());
+        const colCat = Math.max(1, headers.indexOf('category name') + 1);
+        const colSub = Math.max(2, headers.indexOf('subcategory') + 1);
+        const catLower = catName.toLowerCase();
+        const subLower = subName.toLowerCase();
+        for (let i = values.length - 1; i >= 1; i--) {
+          const rCat = String(values[i][colCat - 1] || '').trim().toLowerCase();
+          const rSub = String(values[i][colSub - 1] || '').trim().toLowerCase();
+          if (rCat === catLower && rSub === subLower) {
+            catSheet.deleteRow(i + 1);
+          }
+        }
+        runCalculationScriptsAndFlush();
+      }
+      return jsonResponse({
+        status: 'success',
+        message: 'Category "' + catName + ' / ' + subName + '" removed',
+        data: getFullDatabase(ss)
+      });
+    }
+
     return jsonResponse({ status: 'error', message: 'Unsupported POST action: ' + action });
 }
 

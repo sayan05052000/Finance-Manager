@@ -53,20 +53,23 @@ object UiSnapshotBuilder {
         month: Int,
         formattedDate: String,
         fallbackCycleYear: Int,
-        fallbackCycleMonth: Int
+        fallbackCycleMonth: Int,
+        cycleStartDay: Int = FinanceCoreMath.DEFAULT_CYCLE_START_DAY
     ): Triple<Int, Int, String> {
-        val needsFallback = year <= 1900 || month !in 1..12
-        val fallback = if (needsFallback) {
-            FinanceCoreMath.parseFlexibleDate(formattedDate)?.let { FinanceCoreMath.cycleForDate(it) }
-        } else null
+        val cleanStartDay = FinanceCoreMath.sanitizeCycleStartDay(cycleStartDay)
+        val parsed = FinanceCoreMath.parseFlexibleDate(formattedDate)
+        val fromDate = parsed?.let { FinanceCoreMath.cycleForDate(it, cleanStartDay) }
+        val needsFallback = year <= 1900 || month !in 1..12 || cleanStartDay != FinanceCoreMath.DEFAULT_CYCLE_START_DAY
         val cYear = when {
+            needsFallback && fromDate != null -> fromDate.first
             year > 1900 -> year
-            fallback != null -> fallback.first
+            fromDate != null -> fromDate.first
             else -> fallbackCycleYear
         }
         val cMonth = when {
+            needsFallback && fromDate != null -> fromDate.second
             month in 1..12 -> month
-            fallback != null -> fallback.second
+            fromDate != null -> fromDate.second
             else -> fallbackCycleMonth
         }
         val label = "${FULL_MONTH_NAMES[(cMonth - 1).coerceIn(0, 11)]} $cYear"
@@ -97,7 +100,7 @@ object UiSnapshotBuilder {
         cycYear: Int,
         cycMonth: Int
     ): LedgerFilterResult {
-        val q = query.trim().lowercase()
+        val q = query.trim()
         val filtered = transactions.filter { tx ->
             val cycleOk = when (cycleFilter) {
                 "All Cycles" -> true
@@ -109,14 +112,7 @@ object UiSnapshotBuilder {
                 tx.account.equals(sourceFilter, true) ||
                 tx.loans.equals(sourceFilter, true)
             val subOk = subCatFilter == "All Categories" || tx.subCategory.equals(subCatFilter, true)
-            val qOk = q.isEmpty() ||
-                tx.subCategory.lowercase().contains(q) ||
-                tx.description.lowercase().contains(q) ||
-                tx.account.lowercase().contains(q) ||
-                tx.loans.lowercase().contains(q) ||
-                tx.taggedCreditCard.lowercase().contains(q) ||
-                tx.formattedDate.contains(q) ||
-                tx.effectiveAmount.toString().contains(q)
+            val qOk = q.isEmpty() || tx.matchesQuery(q)
             cycleOk && typeOk && sourceOk && subOk && qOk
         }
         var totalSpend = 0.0

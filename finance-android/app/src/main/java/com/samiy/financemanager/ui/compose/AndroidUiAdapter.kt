@@ -50,7 +50,8 @@ object AndroidUiMapper {
         db: FinanceDatabase?,
         queuedItems: List<QueuedMutationItem>,
         version: Long,
-        appVersion: String = BuildConfig.VERSION_NAME
+        appVersion: String = BuildConfig.VERSION_NAME,
+        holdingsEnabled: Boolean = true
     ): UiDatabaseSnapshot {
         if (db == null) {
             return UiSnapshotBuilder.emptySnapshot(version, appVersion, queuedItems)
@@ -110,11 +111,19 @@ object AndroidUiMapper {
             }
         )
 
+        val activeHoldings = if (holdingsEnabled) db.holdings else emptyList()
         val insGoal = db.healthAndLifeInsuranceGoal
-        val insFunded = insGoal?.let { FinanceCoreRollup.calculateGoalBalance(it, db.accounts, db.holdings) } ?: 0.0
+        val insFunded = insGoal?.let { FinanceCoreRollup.calculateGoalBalance(it, db.accounts, activeHoldings) } ?: 0.0
         val insTarget = insGoal?.targetAmount ?: 0.0
 
-        val curUnits = if (pf.totalUnits > 0) pf.totalUnits else db.holdings.sumOf { it.units }
+        val curUnits = if (holdingsEnabled) {
+            if (pf.totalUnits > 0) pf.totalUnits else activeHoldings.sumOf { it.units }
+        } else 0.0
+        val effectiveNetWorth = if (holdingsEnabled) {
+            db.estimatedNetWorth
+        } else {
+            FinanceCoreRollup.estimatedNetWorth(db.totalBankBalance, 0.0, db.totalLoanDebt)
+        }
         val ccPayBal = db.creditCardPaymentBalance
         val uiLoans = UiSnapshotBuilder.injectPaymentBalanceLoan(
             db.loans.map { UiLoan(it.name, it.outstanding, it.interestRate, it.isDebt) },
@@ -124,17 +133,17 @@ object AndroidUiMapper {
         return UiDatabaseSnapshot(
             version = version,
             appVersion = appVersion,
-            estimatedNetWorth = db.estimatedNetWorth,
+            estimatedNetWorth = effectiveNetWorth,
             totalBankBalance = db.totalBankBalance,
-            totalHoldingsCurrent = pf.currentValuation,
-            totalHoldingsInvested = pf.totalInvested,
-            totalHoldingsOneDayChange = pf.oneDayGain,
-            totalHoldingsOneDayPct = pf.oneDayGainPercent,
-            totalHoldingsReturns = pf.totalReturns,
-            totalHoldingsRoi = pf.totalReturnsRoi,
-            afterTaxApprox = pf.afterTaxApprox,
+            totalHoldingsCurrent = if (holdingsEnabled) pf.currentValuation else 0.0,
+            totalHoldingsInvested = if (holdingsEnabled) pf.totalInvested else 0.0,
+            totalHoldingsOneDayChange = if (holdingsEnabled) pf.oneDayGain else 0.0,
+            totalHoldingsOneDayPct = if (holdingsEnabled) pf.oneDayGainPercent else 0.0,
+            totalHoldingsReturns = if (holdingsEnabled) pf.totalReturns else 0.0,
+            totalHoldingsRoi = if (holdingsEnabled) pf.totalReturnsRoi else 0.0,
+            afterTaxApprox = if (holdingsEnabled) pf.afterTaxApprox else 0.0,
             totalUnits = curUnits,
-            latestNavDate = DateTimeHelper.formatDisplayDate(pf.latestNavDate),
+            latestNavDate = if (holdingsEnabled) DateTimeHelper.formatDisplayDate(pf.latestNavDate) else "",
             totalLoanDebt = db.totalLoanDebt,
             totalReceivables = db.totalReceivables,
             totalLedgers = db.totalLedgers,
@@ -151,6 +160,7 @@ object AndroidUiMapper {
                 cycleMonth = cyc.cycleMonth,
                 cycleYear = cyc.cycleYear,
                 cycleMonthNumber = cyc.cycleMonthNumber,
+                cycleStartDay = FinanceCoreMath.sanitizeCycleStartDay(db.cycleStartDay),
                 cycleStart = DateTimeHelper.formatDisplayDate(cyc.cycleStart),
                 cycleEnd = DateTimeHelper.formatDisplayDate(cyc.cycleEnd),
                 daysLeft = cyc.daysLeft,
@@ -164,7 +174,7 @@ object AndroidUiMapper {
             accounts = db.accounts.map { UiAccount(it.name, it.currentBalance) },
             loans = uiLoans,
             creditCards = uiCards,
-            holdings = db.holdings.map { h ->
+            holdings = activeHoldings.map { h ->
                 UiHolding(
                     schemeName = h.schemeName,
                     schemeCode = h.schemeCode,
@@ -185,7 +195,7 @@ object AndroidUiMapper {
                     oneDayChangePercent = h.oneDayChangePercent
                 )
             },
-            savingsBreakdown = pf.savingsTypeBreakdown.map { s ->
+            savingsBreakdown = if (!holdingsEnabled) emptyList() else pf.savingsTypeBreakdown.map { s ->
                 UiSavingsBreakdown(
                     name = s.name,
                     holdingsCount = s.holdingsCount,
@@ -195,12 +205,12 @@ object AndroidUiMapper {
                     oneDayChangePercent = s.oneDayChangePercent
                 )
             },
-            mutualFundTransactions = db.mutualFundTransactions
-                .sortedByDescending {
-                    val f = it.formattedDate
-                    FinanceCoreMath.parseFlexibleDate(f)?.toEpochDay() ?: 0L
-                }
+            mutualFundTransactions = if (!holdingsEnabled) emptyList() else db.mutualFundTransactions
                 .map { m ->
+                    m to (FinanceCoreMath.parseFlexibleDate(m.formattedDate)?.toEpochDay() ?: 0L)
+                }
+                .sortedByDescending { it.second }
+                .map { (m, _) ->
                     UiMfTransaction(
                         id = m.id,
                         syncId = m.syncId,
@@ -228,7 +238,8 @@ object AndroidUiMapper {
                     month = tx.month,
                     formattedDate = fmtDate,
                     fallbackCycleYear = cyc.cycleYear,
-                    fallbackCycleMonth = cyc.cycleMonthNumber
+                    fallbackCycleMonth = cyc.cycleMonthNumber,
+                    cycleStartDay = FinanceCoreMath.sanitizeCycleStartDay(db.cycleStartDay)
                 )
                 UiTransaction(
                     id = tx.id,
@@ -273,6 +284,9 @@ object AndroidUiMapper {
                 UiGoal(g.name, g.targetAmount, g.currentAmount, resolved, pct, g.savingAllocationPercent, g.contributionJson, g.contributionSummary)
             },
             insurance = uiPolicies,
+            categories = db.categories.orEmpty().filterNotNull().map {
+                com.samiy.financemanager.ui.model.UiCategoryGroup(it.name, it.subCategories.toList())
+            },
             allSubCategories = db.allSubCategories,
             reminders = reminders,
             pendingQueueCount = queuedItems.size,
@@ -336,10 +350,17 @@ class AndroidUiActions(
             ccOffsetTarget = draft.ccOffsetTarget
         }
         val isEdit = draft.existingId != 0L || draft.existingSyncId.isNotBlank()
+        val isSheetUser = com.samiy.financemanager.auth.GoogleAuthManager.getInstance(context).isSheetAuthorized
         if (isEdit) {
-            repository.editTransaction(model, cb("Updated transaction (queued)"))
+            repository.editTransaction(
+                model,
+                cb(if (isSheetUser) "Updated transaction (queued)" else "Updated transaction")
+            )
         } else {
-            repository.addTransaction(model, cb("Added transaction (queued)"))
+            repository.addTransaction(
+                model,
+                cb(if (isSheetUser) "Added transaction (queued)" else "Added transaction")
+            )
         }
     }
 
@@ -357,6 +378,10 @@ class AndroidUiActions(
     }
 
     override fun onAddMfTransaction(draft: MfTxDraft) {
+        if (!com.samiy.financemanager.auth.GoogleAuthManager.getInstance(context).isSheetAuthorized) {
+            onShowToast("Holdings are disabled for this account", true)
+            return
+        }
         val model = MutualFundTransaction().apply {
             schemeName = draft.schemeName
             schemeCode = draft.schemeCode
@@ -377,6 +402,10 @@ class AndroidUiActions(
     }
 
     override fun onDeleteMfTransaction(tx: UiMfTransaction) {
+        if (!com.samiy.financemanager.auth.GoogleAuthManager.getInstance(context).isSheetAuthorized) {
+            onShowToast("Holdings are disabled for this account", true)
+            return
+        }
         val db = repository.database ?: return
         val match = db.mutualFundTransactions.firstOrNull {
             (tx.syncId.isNotBlank() && it.syncId == tx.syncId) ||
@@ -530,5 +559,59 @@ class AndroidUiActions(
             rows.forEach { r -> appendLine(r.joinToString(",") { esc(it) }) }
         }
         onLaunchCsvSave(defaultFileName, csv)
+    }
+
+    override fun onAddCategory(draft: com.samiy.financemanager.ui.model.CategoryDraft) {
+        repository.addCategory(draft.categoryName, draft.subCategory, cb("Added category ${draft.categoryName} / ${draft.subCategory}"))
+    }
+
+    override fun onDeleteCategory(categoryName: String, subCategory: String) {
+        repository.deleteCategory(categoryName, subCategory, cb("Removed $subCategory from $categoryName"))
+    }
+
+    override fun onSaveAccount(draft: com.samiy.financemanager.ui.model.AccountDraft) {
+        repository.saveAccount(draft.oldName, draft.name, draft.openingBalance, cb("Saved account ${draft.name}"))
+    }
+
+    override fun onDeleteAccount(name: String) {
+        repository.deleteAccount(name, cb("Deleted account $name"))
+    }
+
+    override fun onSaveLoan(draft: com.samiy.financemanager.ui.model.LoanDraft) {
+        repository.saveLoan(draft.oldName, draft.name, draft.openingBalance, draft.interestRate, draft.isDebt, cb("Saved loan ${draft.name}"))
+    }
+
+    override fun onDeleteLoan(name: String) {
+        repository.deleteLoan(name, cb("Deleted loan $name"))
+    }
+
+    override fun onSaveCycleBudget(draft: com.samiy.financemanager.ui.model.BudgetDraft) {
+        repository.saveCycleBudget(
+            year = draft.year,
+            monthNumber = draft.monthNumber,
+            monthName = draft.monthName,
+            budgetAmount = draft.budget,
+            cycleStartDay = draft.cycleStartDay,
+            callback = cb("Saved budget for ${draft.monthName} ${draft.year}")
+        )
+    }
+
+    override fun onRefreshHoldingsNav() {
+        if (!com.samiy.financemanager.auth.GoogleAuthManager.getInstance(context).isSheetAuthorized) {
+            onShowToast("Holdings are disabled for this account", true)
+            return
+        }
+        repository.refreshHoldingsNav { res ->
+            res.onSuccess { count ->
+                if (count > 0) {
+                    repository.database?.let { onDatabaseMutated(it) }
+                    onShowToast("Updated live AMFI NAV for $count holding(s)", false)
+                } else {
+                    onShowToast("No matching AMFI NAV quotes found — set Scheme Code in MF Trade", false)
+                }
+            }.onFailure { err ->
+                onShowToast("NAV refresh failed: ${err.message}", true)
+            }
+        }
     }
 }

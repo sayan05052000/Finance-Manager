@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.data.FinanceRepository
+import com.samiy.financemanager.data.local.EncryptedCacheHelper
 import com.samiy.financemanager.data.local.FinMngrRoomDatabase
 import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.local.TransactionEntity
@@ -23,7 +24,9 @@ import com.samiy.financemanager.util.ThemeManager
 import com.samiy.financemanager.widget.BudgetWidgetProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -193,6 +196,7 @@ class FinMngrUiRobolectricTest {
         }
         val repo = FinanceRepository.getInstance(appCtx)
         repo.awaitInitialCache(3000L)
+        OfflineSyncBridge.clearAllQueued(appCtx)
         val beforeVersion = repo.databaseVersion
 
         val fresh = FinanceDatabase().apply {
@@ -241,5 +245,138 @@ class FinMngrUiRobolectricTest {
         assertEquals(20000.0, snap.goals.first().resolvedCurrent, 0.01)
         assertEquals(1, snap.reminders.size)
         assertEquals("₹1.35L", FinMngrFormat.formatCompactInr(snap.estimatedNetWorth, privacyMasked = false))
+    }
+
+    @Test
+    fun `signedOut blocks repository database and scopes pin filenames by account`() {
+        val appCtx = ApplicationProvider.getApplicationContext<Context>()
+        val auth = com.samiy.financemanager.auth.GoogleAuthManager.getInstance(appCtx)
+        com.samiy.financemanager.auth.GoogleAuthManager::class.java.getDeclaredField("currentAccount").apply {
+            isAccessible = true
+            set(auth, null)
+        }
+        val repo = FinanceRepository.getInstance(appCtx)
+        assertNull(repo.database)
+        assertNull(EncryptedCacheHelper.readPinCredential(appCtx, null))
+        assertNull(EncryptedCacheHelper.readPinCredential(appCtx, "   "))
+
+        val aliceLower = EncryptedCacheHelper.pinFileName("alice@gmail.com")
+        val aliceUpper = EncryptedCacheHelper.pinFileName("  ALICE@GMAIL.COM ")
+        val bob = EncryptedCacheHelper.pinFileName("bob@gmail.com")
+        assertNotNull(aliceLower)
+        assertEquals(aliceLower, aliceUpper)
+        assertNotEquals(aliceLower, bob)
+        assertNull(EncryptedCacheHelper.pinFileName(null))
+        assertNull(EncryptedCacheHelper.pinFileName("  "))
+    }
+
+    @Test
+    fun `empty FinanceDatabase has zeroed defaults and account switch resets clean`() {
+        val empty = FinanceDatabase()
+        assertEquals(0.0, empty.portfolioSummary.currentValuation, 0.001)
+        assertEquals(0.0, empty.portfolioSummary.oneDayGain, 0.001)
+        assertEquals(0, empty.portfolioSummary.totalAssetsCount)
+        assertEquals(0.0, empty.currentCycle.budget, 0.001)
+        assertEquals(0.0, empty.currentCycle.totalSpend, 0.001)
+
+        com.samiy.financemanager.data.CalculationEngine.recalculate(empty)
+        assertEquals(0.0, empty.currentCycle.budget, 0.001)
+        assertEquals(0.0, empty.currentCycle.totalSpend, 0.001)
+        assertEquals(0.0, empty.portfolioSummary.currentValuation, 0.001)
+        assertTrue(empty.expenseTracker.isEmpty())
+        assertTrue(empty.goals.isEmpty())
+        assertTrue(empty.insurance.isEmpty())
+        assertTrue(empty.accounts.isEmpty())
+    }
+
+    @Test
+    fun `AndroidUiMapper with holdingsEnabled false hides holdings and excludes valuation`() {
+        val db = FinanceDatabase().apply {
+            accounts.add(com.samiy.financemanager.data.model.Account().apply {
+                name = "HDFC"
+                currentBalance = 30_000.0
+            })
+            holdings.add(com.samiy.financemanager.data.model.Holding().apply {
+                schemeName = "Parag Parikh Flexi Cap"
+                currentValue = 200_000.0
+                investedValue = 150_000.0
+                oneDayChange = 800.0
+            })
+            mutualFundTransactions.add(com.samiy.financemanager.data.model.MutualFundTransaction().apply {
+                schemeName = "Parag Parikh Flexi Cap"
+                units = 100.0
+                nav = 2000.0
+            })
+            com.samiy.financemanager.data.CalculationEngine.recalculate(this)
+        }
+
+        val enabledSnap = com.samiy.financemanager.ui.compose.AndroidUiMapper.toSnapshot(db, emptyList(), 1L, holdingsEnabled = true)
+        assertEquals(1, enabledSnap.holdings.size)
+        assertEquals(230_000.0, enabledSnap.estimatedNetWorth, 0.01)
+
+        val disabledSnap = com.samiy.financemanager.ui.compose.AndroidUiMapper.toSnapshot(db, emptyList(), 1L, holdingsEnabled = false)
+        assertTrue(disabledSnap.holdings.isEmpty())
+        assertTrue(disabledSnap.mutualFundTransactions.isEmpty())
+        assertTrue(disabledSnap.savingsBreakdown.isEmpty())
+        assertEquals(0.0, disabledSnap.totalHoldingsCurrent, 0.01)
+        assertEquals(0.0, disabledSnap.totalHoldingsInvested, 0.01)
+        assertEquals(0.0, disabledSnap.totalUnits, 0.01)
+        assertEquals(30_000.0, disabledSnap.estimatedNetWorth, 0.01)
+    }
+
+    @Test
+    fun `custom cycleStartDay recalculates Android cycle window and re-buckets transactions`() {
+        val today = FinanceCoreMath.currentIstDate()
+        val (cy, cm) = FinanceCoreMath.cycleForDate(today, cycleStartDay = 1)
+        val (expectedStart, expectedEnd) = FinanceCoreMath.cycleBounds(cy, cm, cycleStartDay = 1)
+        val dateOnThird = String.format(Locale.US, "%02d/%02d/%04d", 3, cm, cy)
+
+        val db = FinanceDatabase().apply {
+            cycleStartDay = 1
+            budget.add(com.samiy.financemanager.data.model.BudgetItem().apply {
+                year = cy
+                monthNumber = cm
+                month = "Custom"
+                budget = 30_000.0
+            })
+            transactions.add(com.samiy.financemanager.data.model.Transaction().apply {
+                id = 501L
+                date = dateOnThird
+                type = "Expense"
+                subCategory = "Groceries"
+                debit = -750.0
+                debitWithoutSign = 750.0
+                net = -750.0
+                // Deliberately stored under the old 6th-to-5th prior month tag
+                year = if (cm == 1) cy - 1 else cy
+                month = if (cm == 1) 12 else cm - 1
+            })
+            com.samiy.financemanager.data.CalculationEngine.recalculate(this)
+        }
+
+        assertEquals(cy, db.currentCycle.cycleYear)
+        assertEquals(cm, db.currentCycle.cycleMonthNumber)
+        assertEquals(750.0, db.currentCycle.totalSpend, 0.01)
+
+        val snap = com.samiy.financemanager.ui.compose.AndroidUiMapper.toSnapshot(db, emptyList(), 1L, holdingsEnabled = false)
+        assertEquals(1, snap.currentCycle.cycleStartDay)
+        assertEquals(FinanceCoreMath.formatDisplayDate(expectedStart.toString()), snap.currentCycle.cycleStart)
+        assertEquals(FinanceCoreMath.formatDisplayDate(expectedEnd.toString()), snap.currentCycle.cycleEnd)
+        assertEquals(750.0, snap.currentCycle.totalSpend, 0.01)
+        assertEquals(cy, snap.transactions[0].cycleYear)
+        assertEquals(cm, snap.transactions[0].cycleMonth)
+    }
+
+    @Test
+    fun `driveSyncEnabled defaults off for non-owner accounts and persists toggle`() {
+        val otherEmail = "optional-drive-android@example.com"
+        assertTrue(EncryptedCacheHelper.isDriveSyncEnabled(themedContext, "samiyasti@gmail.com"))
+        assertEquals(false, EncryptedCacheHelper.isDriveSyncEnabled(themedContext, otherEmail))
+
+        EncryptedCacheHelper.setDriveSyncEnabled(themedContext, otherEmail, true)
+        assertTrue(EncryptedCacheHelper.isDriveSyncEnabled(themedContext, otherEmail))
+
+        EncryptedCacheHelper.setDriveSyncEnabled(themedContext, otherEmail, false)
+        assertEquals(false, EncryptedCacheHelper.isDriveSyncEnabled(themedContext, otherEmail))
     }
 }

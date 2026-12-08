@@ -3,15 +3,20 @@ package com.samiy.financemanager.desktop
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.FinanceCoreRollup
 import com.samiy.financemanager.core.QueuedMutationItem
+import com.samiy.financemanager.ui.model.AccountDraft
+import com.samiy.financemanager.ui.model.BudgetDraft
 import com.samiy.financemanager.ui.model.CardDraft
+import com.samiy.financemanager.ui.model.CategoryDraft
 import com.samiy.financemanager.ui.model.FinMngrUiActions
 import com.samiy.financemanager.ui.model.GoalDraft
+import com.samiy.financemanager.ui.model.LoanDraft
 import com.samiy.financemanager.ui.model.MfTxDraft
 import com.samiy.financemanager.ui.model.PolicyDraft
 import com.samiy.financemanager.ui.model.SipDraft
 import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.model.UiAccount
 import com.samiy.financemanager.ui.model.UiBudget
+import com.samiy.financemanager.ui.model.UiCategoryGroup
 import com.samiy.financemanager.ui.model.UiCreditCard
 import com.samiy.financemanager.ui.model.UiCycleSummary
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
@@ -50,16 +55,18 @@ object DesktopUiMapper {
         db: DesktopDatabase,
         queuedItems: List<QueuedMutationItem>,
         version: Long,
-        appVersion: String = "5.8"
+        appVersion: String = "7.4",
+        holdingsEnabled: Boolean = true
     ): UiDatabaseSnapshot {
         val today = FinanceCoreMath.currentIstDate()
-        val (cycYear, cycMonth) = FinanceCoreMath.cycleForDate(today)
+        val cycleDay = FinanceCoreMath.sanitizeCycleStartDay(db.cycleStartDay)
+        val (cycYear, cycMonth) = FinanceCoreMath.cycleForDate(today, cycleDay)
         val prevYm = LocalDate.of(cycYear, cycMonth, 1).minusMonths(1)
-        val startDate = LocalDate.of(cycYear, cycMonth, 6)
-        val endDate = startDate.plusMonths(1).withDayOfMonth(5)
-        val daysLeft = max(1, ChronoUnit.DAYS.between(today, endDate).toInt() + 1)
+        val (startDate, endDate) = FinanceCoreMath.cycleBounds(cycYear, cycMonth, cycleDay)
+        val daysLeft = max(1, FinanceCoreMath.computeCycleDaysLeft(cycYear, cycMonth, today, cycleDay))
 
-        val portfolio = FinanceCoreRollup.summarizePortfolio(db.holdings)
+        val activeHoldings = if (holdingsEnabled) db.holdings else emptyList()
+        val portfolio = FinanceCoreRollup.summarizePortfolio(activeHoldings)
         val bankBal = db.totalBankBalance()
         val loanDebt = db.totalLoanDebt()
         val receivables = db.totalReceivables()
@@ -70,7 +77,7 @@ object DesktopUiMapper {
             db.loans.map { UiLoan(it.name, it.outstanding, it.interestRate, it.isDebt) },
             ccPayBal
         )
-        val netWorth = FinanceCoreRollup.estimatedNetWorth(bankBal, portfolio.currentValuation, loanDebt)
+        val netWorth = FinanceCoreRollup.estimatedNetWorth(bankBal, if (holdingsEnabled) portfolio.currentValuation else 0.0, loanDebt)
 
         val sortedTxs = db.transactions.sortedWith(DesktopTransaction.DESC_COMPARATOR)
         var cycleSpend = 0.0
@@ -81,7 +88,7 @@ object DesktopUiMapper {
         for (tx in sortedTxs) {
             val formatted = tx.formattedDate()
             val effAmt = tx.effectiveAmount()
-            if (FinanceCoreMath.isTransactionInCycle(tx.year, tx.month, formatted, cycYear, cycMonth)) {
+            if (FinanceCoreMath.isTransactionInCycle(tx.year, tx.month, formatted, cycYear, cycMonth, cycleDay)) {
                 if (tx.type.equals("Expense", true)) {
                     val spendAmt = if (tx.debitWithoutSign > 0) tx.debitWithoutSign else -effAmt
                     cycleSpend += spendAmt
@@ -90,7 +97,7 @@ object DesktopUiMapper {
                 } else if (tx.subCategory.contains("Interest", true)) {
                     interestThisCycle += abs(effAmt)
                 }
-            } else if (FinanceCoreMath.isTransactionInCycle(tx.year, tx.month, formatted, prevYm.year, prevYm.monthValue)) {
+            } else if (FinanceCoreMath.isTransactionInCycle(tx.year, tx.month, formatted, prevYm.year, prevYm.monthValue, cycleDay)) {
                 if (tx.type.equals("Expense", true)) {
                     val spendAmt = if (tx.debitWithoutSign > 0) tx.debitWithoutSign else -effAmt
                     val sub = tx.subCategory.ifBlank { tx.category.ifBlank { "General" } }
@@ -111,6 +118,7 @@ object DesktopUiMapper {
             cycleMonth = monthName,
             cycleYear = cycYear,
             cycleMonthNumber = cycMonth,
+            cycleStartDay = cycleDay,
             cycleStart = startDate.format(displayFmt),
             cycleEnd = endDate.format(displayFmt),
             daysLeft = daysLeft,
@@ -195,7 +203,8 @@ object DesktopUiMapper {
                 month = tx.month,
                 formattedDate = fmtDate,
                 fallbackCycleYear = cycYear,
-                fallbackCycleMonth = cycMonth
+                fallbackCycleMonth = cycMonth,
+                cycleStartDay = cycleDay
             )
             UiTransaction(
                 id = tx.id,
@@ -232,7 +241,7 @@ object DesktopUiMapper {
         )
 
         val insGoal = db.healthAndLifeInsuranceGoal()
-        val insFunded = insGoal?.let { db.calculateGoalBalance(it) } ?: 0.0
+        val insFunded = insGoal?.let { FinanceCoreRollup.calculateGoalBalance(it, db.accounts, activeHoldings) } ?: 0.0
         val insTarget = insGoal?.targetAmount ?: 0.0
 
         return UiDatabaseSnapshot(
@@ -240,15 +249,15 @@ object DesktopUiMapper {
             appVersion = appVersion,
             estimatedNetWorth = netWorth,
             totalBankBalance = bankBal,
-            totalHoldingsCurrent = portfolio.currentValuation,
-            totalHoldingsInvested = portfolio.totalInvested,
-            totalHoldingsOneDayChange = portfolio.oneDayGain,
-            totalHoldingsOneDayPct = portfolio.oneDayGainPercent,
-            totalHoldingsReturns = portfolio.totalReturns,
-            totalHoldingsRoi = portfolio.totalReturnsRoi,
-            afterTaxApprox = portfolio.afterTaxApprox,
-            totalUnits = portfolio.totalUnits,
-            latestNavDate = portfolio.latestNavDate,
+            totalHoldingsCurrent = if (holdingsEnabled) portfolio.currentValuation else 0.0,
+            totalHoldingsInvested = if (holdingsEnabled) portfolio.totalInvested else 0.0,
+            totalHoldingsOneDayChange = if (holdingsEnabled) portfolio.oneDayGain else 0.0,
+            totalHoldingsOneDayPct = if (holdingsEnabled) portfolio.oneDayGainPercent else 0.0,
+            totalHoldingsReturns = if (holdingsEnabled) portfolio.totalReturns else 0.0,
+            totalHoldingsRoi = if (holdingsEnabled) portfolio.totalReturnsRoi else 0.0,
+            afterTaxApprox = if (holdingsEnabled) portfolio.afterTaxApprox else 0.0,
+            totalUnits = if (holdingsEnabled) portfolio.totalUnits else 0.0,
+            latestNavDate = if (holdingsEnabled) portfolio.latestNavDate else "",
             totalLoanDebt = loanDebt,
             totalReceivables = receivables,
             totalLedgers = ledgers,
@@ -264,9 +273,10 @@ object DesktopUiMapper {
             accounts = db.accounts.map { UiAccount(it.name, it.currentBalance) },
             loans = uiLoans,
             creditCards = uiCards,
-            holdings = db.holdings.map { h ->
+            holdings = activeHoldings.map { h ->
                 UiHolding(
                     schemeName = h.schemeName,
+                    schemeCode = h.schemeCode,
                     category = h.category,
                     subCategory = h.subCategory,
                     savingsType = h.savingsType,
@@ -283,7 +293,7 @@ object DesktopUiMapper {
                     oneDayChangePercent = h.oneDayChangePercent
                 )
             },
-            savingsBreakdown = portfolio.savingsTypeBreakdown.map { s ->
+            savingsBreakdown = if (!holdingsEnabled) emptyList() else portfolio.savingsTypeBreakdown.map { s ->
                 UiSavingsBreakdown(
                     name = s.name,
                     holdingsCount = s.holdingsCount,
@@ -293,7 +303,7 @@ object DesktopUiMapper {
                     oneDayChangePercent = s.oneDayChangePercent
                 )
             },
-            mutualFundTransactions = db.mutualFundTransactions
+            mutualFundTransactions = if (!holdingsEnabled) emptyList() else db.mutualFundTransactions
                 .sortedByDescending { DesktopDateHelper.epochDay(it.formattedDate()) }
                 .map { m ->
                     UiMfTransaction(
@@ -324,11 +334,12 @@ object DesktopUiMapper {
                 UiSip(s.fundName, s.role, s.currentSip, s.currentMonth, s.currentStatus, s.nextSip, s.nextMonth, s.nextStatus, s.bankAccount, s.platform)
             },
             goals = db.goals.map { g ->
-                val resolved = db.calculateGoalBalance(g)
+                val resolved = FinanceCoreRollup.calculateGoalBalance(g, db.accounts, activeHoldings)
                 val pct = if (g.targetAmount > 0) (resolved / g.targetAmount) * 100.0 else g.achievedPercent
                 UiGoal(g.name, g.targetAmount, g.currentAmount, resolved, pct, g.savingAllocationPercent, g.contributionJson, g.contributionSummary())
             },
             insurance = uiInsurance,
+            categories = db.categories.map { UiCategoryGroup(it.name, it.subCategories.toList()) },
             allSubCategories = subCats,
             reminders = reminders,
             pendingQueueCount = queuedItems.size,
@@ -365,6 +376,7 @@ class DesktopUiActions(
     private val onSyncRequested: (Boolean) -> Unit,
     private val onToggleDark: () -> Unit,
     private val onTogglePrivacy: () -> Unit,
+    private val onOpenAuthDialogUi: () -> Unit = {},
     private val onShowToast: (String, Boolean) -> Unit,
     private val onStageUndoTx: (DesktopTransaction) -> Unit,
     private val repo: DesktopRepository
@@ -374,14 +386,7 @@ class DesktopUiActions(
     override fun onToggleTheme(): Unit = onToggleDark()
     override fun onTogglePrivacy(): Unit { this.onTogglePrivacy.invoke() }
 
-    override fun onOpenAccountDialog() {
-        val pending = repo.pendingMutationCount()
-        onShowToast(
-            if (pending > 0) "Desktop Local-First Cache • $pending queued change(s)"
-            else "Connected to Live Google Sheets (AES-256 encrypted local cache)",
-            false
-        )
-    }
+    override fun onOpenAccountDialog() = onOpenAuthDialogUi()
 
     override fun onSaveTransaction(draft: TxDraft) {
         val db = getDb()
@@ -439,6 +444,10 @@ class DesktopUiActions(
     }
 
     override fun onAddMfTransaction(draft: MfTxDraft) {
+        if (!DesktopSecurity.isSheetSyncAllowed()) {
+            onShowToast("Holdings are disabled for this account", true)
+            return
+        }
         val raw = mapOf<String, Any?>(
             "schemeName" to draft.schemeName,
             "schemeCode" to draft.schemeCode,
@@ -459,6 +468,10 @@ class DesktopUiActions(
     }
 
     override fun onDeleteMfTransaction(tx: UiMfTransaction) {
+        if (!DesktopSecurity.isSheetSyncAllowed()) {
+            onShowToast("Holdings are disabled for this account", true)
+            return
+        }
         val db = getDb()
         val match = db.mutualFundTransactions.firstOrNull {
             (tx.syncId.isNotBlank() && it.syncId == tx.syncId) ||
@@ -776,5 +789,161 @@ class DesktopUiActions(
                 onShowToast("CSV export failed: ${err.message}", true)
             }
         }
+    }
+
+    override fun onAddCategory(draft: CategoryDraft) {
+        val cat = draft.categoryName.trim()
+        val sub = draft.subCategory.trim()
+        if (cat.isBlank() || sub.isBlank()) return
+        val updated = repo.stageRawAction(
+            getDb(),
+            mapOf("action" to "addCategory", "categoryName" to cat, "subCategory" to sub)
+        ) { d ->
+            val existing = d.categories.firstOrNull { it.name.trim().equals(cat, true) }
+            if (existing != null) {
+                if (existing.subCategories.any { it.trim().equals(sub, true) }) d
+                else d.copy(categories = d.categories.map { if (it === existing) it.copy(subCategories = it.subCategories + sub) else it })
+            } else {
+                d.copy(categories = d.categories + DesktopCategory(name = cat, subCategories = listOf(sub)))
+            }
+        }
+        applyDb(updated, "Added category $cat / $sub")
+    }
+
+    override fun onDeleteCategory(categoryName: String, subCategory: String) {
+        val cat = categoryName.trim()
+        val sub = subCategory.trim()
+        val updated = repo.stageRawAction(
+            getDb(),
+            mapOf("action" to "deleteCategory", "categoryName" to cat, "subCategory" to sub)
+        ) { d ->
+            d.copy(categories = d.categories.mapNotNull { g ->
+                if (!g.name.trim().equals(cat, true)) g
+                else {
+                    val rem = g.subCategories.filterNot { it.trim().equals(sub, true) }
+                    if (rem.isEmpty()) null else g.copy(subCategories = rem)
+                }
+            })
+        }
+        applyDb(updated, "Removed $sub from $cat")
+    }
+
+    override fun onSaveAccount(draft: AccountDraft) {
+        val clean = draft.name.trim()
+        if (clean.isBlank()) return
+        val oldClean = draft.oldName?.trim().orEmpty().ifBlank { clean }
+        val db = getDb()
+        val isEdit = !draft.oldName.isNullOrBlank() && db.accounts.any { it.name.trim().equals(oldClean, true) }
+        val updated = repo.stageRawAction(
+            db,
+            mapOf(
+                "action" to if (isEdit) "updateAccount" else "addAccount",
+                "oldName" to oldClean,
+                "account" to mapOf("name" to clean, "openingBalance" to draft.openingBalance)
+            )
+        ) { d ->
+            if (isEdit) {
+                d.copy(accounts = d.accounts.map {
+                    if (it.name.trim().equals(oldClean, true)) it.copy(name = clean, currentBalance = draft.openingBalance) else it
+                })
+            } else {
+                d.copy(accounts = d.accounts + DesktopAccount(name = clean, currentBalance = draft.openingBalance))
+            }
+        }
+        applyDb(updated, "Saved account $clean")
+    }
+
+    override fun onDeleteAccount(name: String) {
+        val clean = name.trim()
+        val updated = repo.stageRawAction(getDb(), mapOf("action" to "deleteAccount", "name" to clean)) { d ->
+            d.copy(accounts = d.accounts.filterNot { it.name.trim().equals(clean, true) })
+        }
+        applyDb(updated, "Deleted account $clean")
+    }
+
+    override fun onSaveLoan(draft: LoanDraft) {
+        val clean = draft.name.trim()
+        if (clean.isBlank()) return
+        val oldClean = draft.oldName?.trim().orEmpty().ifBlank { clean }
+        val db = getDb()
+        val isEdit = !draft.oldName.isNullOrBlank() && db.loans.any { it.name.trim().equals(oldClean, true) }
+        val updated = repo.stageRawAction(
+            db,
+            mapOf(
+                "action" to if (isEdit) "updateLoan" else "addLoan",
+                "oldName" to oldClean,
+                "loan" to mapOf(
+                    "name" to clean,
+                    "openingBalance" to draft.openingBalance,
+                    "interestRate" to draft.interestRate,
+                    "isDebt" to draft.isDebt
+                )
+            )
+        ) { d ->
+            val next = DesktopLoan(clean, draft.openingBalance, draft.interestRate, draft.isDebt)
+            if (isEdit) {
+                d.copy(loans = d.loans.map { if (it.name.trim().equals(oldClean, true)) next else it })
+            } else {
+                d.copy(loans = d.loans + next)
+            }
+        }
+        applyDb(updated, "Saved loan $clean")
+    }
+
+    override fun onDeleteLoan(name: String) {
+        val clean = name.trim()
+        val updated = repo.stageRawAction(getDb(), mapOf("action" to "deleteLoan", "name" to clean)) { d ->
+            d.copy(loans = d.loans.filterNot { it.name.trim().equals(clean, true) })
+        }
+        applyDb(updated, "Deleted loan $clean")
+    }
+
+    override fun onSaveCycleBudget(draft: BudgetDraft) {
+        val cleanDay = if (!DesktopSecurity.isSheetSyncAllowed()) {
+            draft.cycleStartDay?.let { FinanceCoreMath.sanitizeCycleStartDay(it) }
+        } else null
+        val payload = buildMap<String, Any?> {
+            put("action", "upsertBudget")
+            put("year", draft.year)
+            put("monthNumber", draft.monthNumber)
+            put("monthName", draft.monthName)
+            put("budget", draft.budget)
+            if (cleanDay != null) put("cycleStartDay", cleanDay)
+        }
+        val updated = repo.stageRawAction(getDb(), payload) { d ->
+            val exists = d.budget.any { it.year == draft.year && it.monthNumber == draft.monthNumber }
+            d.copy(
+                cycleStartDay = cleanDay ?: d.cycleStartDay,
+                budget = if (exists) {
+                    d.budget.map { b ->
+                        if (b.year == draft.year && b.monthNumber == draft.monthNumber) {
+                            b.copy(month = draft.monthName, budget = draft.budget)
+                        } else b
+                    }
+                } else {
+                    d.budget + DesktopBudget(year = draft.year, month = draft.monthName, monthNumber = draft.monthNumber, budget = draft.budget)
+                }
+            )
+        }
+        applyDb(updated, "Saved budget for ${draft.monthName} ${draft.year}")
+    }
+
+    override fun onRefreshHoldingsNav() {
+        if (!DesktopSecurity.isSheetSyncAllowed()) {
+            onShowToast("Holdings are disabled for this account", true)
+            return
+        }
+        Thread {
+            try {
+                val (updatedDb, count) = repo.refreshHoldingsNav(getDb())
+                if (count > 0) {
+                    applyDb(updatedDb, "Updated live AMFI NAV for $count holding(s)")
+                } else {
+                    onShowToast("No matching AMFI NAV quotes found — set Scheme Code in MF Trade", false)
+                }
+            } catch (e: Exception) {
+                onShowToast("NAV refresh failed: ${e.message}", true)
+            }
+        }.start()
     }
 }

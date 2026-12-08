@@ -26,7 +26,7 @@ object ReminderNotificationManager {
 
     @JvmStatic
     fun createNotificationChannel(context: Context?) {
-        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (context == null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
             "Due Date Reminders",

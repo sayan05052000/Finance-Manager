@@ -1,7 +1,16 @@
 package com.samiy.financemanager.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,10 +18,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +46,8 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -82,6 +95,91 @@ fun formatEditableNumber(v: Double): String {
     else v.toString().trimEnd('0').trimEnd('.')
 }
 
+/**
+ * Generates index-independent stable keys for LazyColumn items while ensuring uniqueness
+ * even when duplicate domain records exist.
+ */
+fun <T> stableUniqueKeys(items: List<T>, baseKey: (T) -> String): List<String> {
+    if (items.isEmpty()) return emptyList()
+    val counts = HashMap<String, Int>(items.size)
+    return items.map { item ->
+        val base = baseKey(item)
+        val count = (counts[base] ?: 0) + 1
+        counts[base] = count
+        if (count == 1) base else "${base}#$count"
+    }
+}
+
+@Composable
+fun AnimatedLinearProgressBar(
+    progress: Float,
+    color: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "progress_bar"
+    )
+    LinearProgressIndicator(
+        progress = { animated },
+        color = color,
+        trackColor = trackColor,
+        modifier = modifier.clip(RoundedCornerShape(100.dp))
+    )
+}
+
+@Composable
+fun ShimmerPlaceholderCard(
+    modifier: Modifier = Modifier,
+    lines: Int = 2,
+    height: Dp = 74.dp
+) {
+    val p = FinMngrThemeTokens.palette
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val shift by transition.animateFloat(
+        initialValue = -300f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmer_x"
+    )
+    val shimmerBrush = Brush.linearGradient(
+        colors = listOf(
+            p.bgCardSecondary.copy(alpha = 0.45f),
+            p.borderLuminous.copy(alpha = 0.55f),
+            p.bgCardSecondary.copy(alpha = 0.45f)
+        ),
+        start = androidx.compose.ui.geometry.Offset(shift - 250f, 0f),
+        end = androidx.compose.ui.geometry.Offset(shift, 120f)
+    )
+    GlassCard(modifier = modifier.heightIn(min = height), contentPadding = 14.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.45f)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(shimmerBrush)
+            )
+            repeat((lines - 1).coerceAtLeast(1)) { idx ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(if (idx % 2 == 0) 0.78f else 0.58f)
+                        .height(11.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(shimmerBrush)
+                )
+            }
+        }
+    }
+}
+
+private val DefaultGlassCardShape = RoundedCornerShape(18.dp)
+
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -91,53 +189,27 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val p = FinMngrThemeTokens.palette
-    val (bgBrush, borderStroke) = remember(tone, p) {
-        val tintAlpha = if (p.isDark) 0.62f else 0.65f
-        val borderAlpha = if (p.isDark) 0.30f else 0.26f
-        val (brush, borderColor) = when (tone) {
-            CardTone.NEUTRAL -> Brush.verticalGradient(
-                listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.45f else 0.58f))
-            ) to p.borderLuminous
-            CardTone.EMERALD -> Brush.linearGradient(
-                listOf(p.greenBg.copy(alpha = tintAlpha), p.bgCard)
-            ) to p.emerald.copy(alpha = borderAlpha)
-            CardTone.VIOLET -> Brush.linearGradient(
-                listOf(p.purpleBg.copy(alpha = tintAlpha), p.bgCard)
-            ) to p.violet.copy(alpha = borderAlpha)
-            CardTone.SKY -> Brush.linearGradient(
-                listOf(p.blueBg.copy(alpha = tintAlpha), p.bgCard)
-            ) to p.sky.copy(alpha = borderAlpha)
-            CardTone.ROSE -> Brush.linearGradient(
-                listOf(p.redBg.copy(alpha = tintAlpha), p.bgCard)
-            ) to p.rose.copy(alpha = borderAlpha)
-            CardTone.AMBER -> Brush.linearGradient(
-                listOf(p.amberBg.copy(alpha = tintAlpha), p.bgCard)
-            ) to p.amber.copy(alpha = borderAlpha)
-        }
-        brush to BorderStroke(1.dp, borderColor)
+    val styles = FinMngrThemeTokens.cardStyles
+    val style = when (tone) {
+        CardTone.NEUTRAL -> styles.neutral
+        CardTone.EMERALD -> styles.emerald
+        CardTone.VIOLET -> styles.violet
+        CardTone.SKY -> styles.sky
+        CardTone.ROSE -> styles.rose
+        CardTone.AMBER -> styles.amber
     }
-    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val shape = if (cornerRadius == 18.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
 
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick)
-                else Modifier
-            ),
-        shape = shape,
-        color = Color.Transparent,
-        border = borderStroke,
-        shadowElevation = if (p.isDark) 0.dp else 1.5.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .background(bgBrush)
-                .padding(contentPadding),
-            content = content
-        )
-    }
+            .clip(shape)
+            .background(style.brush)
+            .border(style.border, shape)
+            .then(if (onClick != null) Modifier.platformHandPointer().clickable(onClick = onClick) else Modifier)
+            .padding(contentPadding),
+        content = content
+    )
 }
 
 @Composable
@@ -187,19 +259,23 @@ fun PillChip(
     modifier: Modifier = Modifier,
     dotColor: Color? = null,
     borderColor: Color? = null,
+    minTouchHeight: Dp? = null,
     onClick: (() -> Unit)? = null
 ) {
+    val shape = RoundedCornerShape(100.dp)
+    val resolvedMinHeight = minTouchHeight ?: if (onClick != null) 32.dp else Dp.Unspecified
     Surface(
-        modifier = modifier.then(
-            if (onClick != null) Modifier.clip(RoundedCornerShape(100.dp)).clickable(onClick = onClick) else Modifier
-        ),
-        shape = RoundedCornerShape(100.dp),
+        modifier = modifier
+            .then(if (resolvedMinHeight != Dp.Unspecified) Modifier.defaultMinSize(minHeight = resolvedMinHeight) else Modifier)
+            .then(if (onClick != null) Modifier.clip(shape).platformHandPointer().clickable(onClick = onClick) else Modifier),
+        shape = shape,
         color = containerColor,
         border = borderColor?.let { BorderStroke(1.dp, it) }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = if (onClick != null) 6.dp else 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
             if (dotColor != null) {
                 Box(
@@ -213,8 +289,7 @@ fun PillChip(
             Text(
                 text = label,
                 color = textColor,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -324,13 +399,13 @@ fun EmptyStatePanel(
                             Text(secondaryLabel, color = p.textPrimary, fontSize = 12.sp)
                         }
                     }
-                    Button(
-                        onClick = onPrimaryClick,
-                        shape = RoundedCornerShape(100.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
-                    ) {
-                        Text(primaryLabel, color = if (p.isDark) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+            Button(
+                onClick = onPrimaryClick,
+                shape = RoundedCornerShape(100.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
+            ) {
+                Text(primaryLabel, color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
                 }
             }
         }
@@ -393,6 +468,9 @@ fun SearchablePickerField(
                 it.label.lowercase().contains(q) || it.key.lowercase().contains(q)
             }
         }
+        val filteredKeys = remember(filtered) {
+            stableUniqueKeys(filtered) { "opt_${it.key}" }
+        }
         Dialog(
             onDismissRequest = { showPicker = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -401,10 +479,10 @@ fun SearchablePickerField(
                 shape = RoundedCornerShape(22.dp),
                 color = p.bgCard,
                 border = BorderStroke(1.dp, p.borderLuminous),
-                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).imePadding()
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Select $label", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Select $label", color = p.textPrimary, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(10.dp))
                     FinMngrSearchField(
                         query = search,
@@ -430,7 +508,7 @@ fun SearchablePickerField(
                                 }
                             }
                         }
-                        itemsIndexed(filtered, key = { idx, opt -> "opt_${idx}_${opt.key}" }) { _, opt ->
+                        itemsIndexed(filtered, key = { idx, _ -> filteredKeys[idx] }) { _, opt ->
                             val isSelected = opt.key.equals(selectedKey, ignoreCase = true)
                             Row(
                                 modifier = Modifier
@@ -495,7 +573,7 @@ fun ConfirmActionDialog(
             ) {
                 Text(
                     confirmLabel,
-                    color = if (isDestructive || !p.isDark) Color.White else Color.Black,
+                    color = if (isDestructive) Color.White else p.onAccent,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -567,10 +645,10 @@ fun ObsidianDateField(
             navigationContentColor = p.textPrimary,
             yearContentColor = p.textSecondary,
             currentYearContentColor = p.accentCyan,
-            selectedYearContentColor = if (p.isDark) Color.Black else Color.White,
+            selectedYearContentColor = p.onAccent,
             selectedYearContainerColor = p.accentCyan,
             dayContentColor = p.textPrimary,
-            selectedDayContentColor = if (p.isDark) Color.Black else Color.White,
+            selectedDayContentColor = p.onAccent,
             selectedDayContainerColor = p.accentCyan,
             todayContentColor = p.accentCyan,
             todayDateBorderColor = p.accentCyan

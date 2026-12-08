@@ -114,6 +114,7 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
+    @Synchronized
     fun stageAddTransaction(context: Context, txObjJson: String, syncId: String) {
         val state = loadPendingState(context)
         state.dirtyTransactions.add(txObjJson)
@@ -122,6 +123,7 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
+    @Synchronized
     fun stageEditTransaction(context: Context, txObjJson: String, syncId: String) {
         val state = loadPendingState(context)
         if (SyncProtocol.isValidSyncId(syncId)) {
@@ -135,6 +137,7 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
+    @Synchronized
     fun stageDeleteTransaction(context: Context, tx: Transaction) {
         val state = loadPendingState(context)
         val hasValidSyncId = SyncProtocol.isValidSyncId(tx.syncId)
@@ -246,6 +249,16 @@ object OfflineSyncBridge {
 
     @JvmStatic
     @Synchronized
+    fun getPendingStateSnapshot(context: Context): PendingSyncState = loadPendingState(context)
+
+    @JvmStatic
+    @Synchronized
+    fun replacePendingState(context: Context, state: PendingSyncState) {
+        savePendingState(context, state)
+    }
+
+    @JvmStatic
+    @Synchronized
     fun clearAllQueued(context: Context) {
         savePendingState(context, PendingSyncState())
         try {
@@ -267,7 +280,8 @@ object OfflineSyncBridge {
         ifRevision: String?,
         force: Boolean,
         executor: PostResponseExecutor,
-        sinceYear: Int = 0
+        sinceYear: Int = 0,
+        isCurrentAccount: () -> Boolean = { true }
     ): String? {
         val state = loadPendingState(context)
         if (state.isEmpty()) return null
@@ -280,10 +294,12 @@ object OfflineSyncBridge {
             force = force,
             sinceYear = sinceYear
         )
+        if (!isCurrentAccount()) return null
         val resp = executor.execute(batchPayload)
         if (resp.contains("Unsupported POST action", ignoreCase = true)) {
             // Backwards-compatible fallback when older androidscript.gs is deployed
             for (t in state.tombstones) {
+                if (!isCurrentAccount()) return null
                 val delObj = buildJsonObject {
                     put("action", if (t.entityType == "goal") "deleteGoal" else "deleteTransaction")
                     put("id", t.id)
@@ -292,6 +308,7 @@ object OfflineSyncBridge {
                 executor.execute(delObj.toString())
             }
             for (rawTx in state.dirtyTransactions) {
+                if (!isCurrentAccount()) return null
                 val txObj = FinanceCoreJson.parseObjectOrNull(rawTx) ?: continue
                 val txId = FinanceCoreJson.longVal(txObj, "id", 0L)
                 val isEdit = "edit".equals(FinanceCoreJson.str(txObj, "op"), ignoreCase = true) && txId > 1L
@@ -303,20 +320,54 @@ object OfflineSyncBridge {
                 executor.execute(wrap.toString())
             }
             for (rawAct in state.rawActions) {
+                if (!isCurrentAccount()) return null
                 executor.execute(rawAct)
             }
-            savePendingState(context, PendingSyncState())
+            if (!commitFlushedState(context, state, isCurrentAccount)) return null
             return null
         }
-        savePendingState(context, PendingSyncState())
+        if (!commitFlushedState(context, state, isCurrentAccount)) return null
         return resp
     }
 
+    private fun commitFlushedState(
+        context: Context,
+        state: PendingSyncState,
+        isCurrentAccount: () -> Boolean
+    ): Boolean = synchronized(this) {
+        if (!isCurrentAccount()) return@synchronized false
+        val currentState = loadPendingState(context)
+        if (FinanceCoreJson.encode(currentState) != FinanceCoreJson.encode(state)) return@synchronized false
+        savePendingState(context, PendingSyncState())
+        EncryptedCacheHelper.appendFlushedSyncIds(context, SyncProtocol.collectPendingIds(state))
+        true
+    }
+
     @JvmStatic
-    fun mirrorTransactionsToRoom(context: Context, transactions: List<Transaction>?) {
-        if (transactions == null) return
+    @Synchronized
+    fun clearAllAccountData(context: Context) {
+        clearAllQueued(context)
         try {
             runOnRoomThread {
+                FinMngrRoomDatabase.getInstance(context).transactionDao().replaceAll(emptyList())
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    @Synchronized
+    fun mirrorTransactionsToRoom(
+        context: Context,
+        transactions: List<Transaction>?,
+        isCurrentAccount: () -> Boolean = { true }
+    ) {
+        if (transactions == null) return
+        try {
+            if (!isCurrentAccount()) return
+            runOnRoomThread {
+                if (!isCurrentAccount()) return@runOnRoomThread
                 val dao = FinMngrRoomDatabase.getInstance(context).transactionDao()
                 val entities = transactions.map { TransactionEntity.fromModel(it) }
                 dao.replaceAll(entities)
@@ -341,9 +392,17 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
-    fun queueOfflineMutation(context: Context, action: String, payloadJson: String) {
+    @Synchronized
+    fun queueOfflineMutation(
+        context: Context,
+        action: String,
+        payloadJson: String,
+        isCurrentAccount: () -> Boolean = { true }
+    ) {
         try {
+            if (!isCurrentAccount()) return
             runOnRoomThread {
+                if (!isCurrentAccount()) return@runOnRoomThread
                 val dao = FinMngrRoomDatabase.getInstance(context).pendingMutationDao()
                 dao.insert(PendingMutationEntity(action = action, payloadJson = payloadJson))
                 Log.d(TAG, "Queued offline mutation for action=$action")
@@ -354,20 +413,37 @@ object OfflineSyncBridge {
     }
 
     @JvmStatic
-    fun flushPendingMutations(context: Context, executor: PostExecutor): Int {
+    fun flushPendingMutations(
+        context: Context,
+        executor: PostExecutor,
+        isCurrentAccount: () -> Boolean = { true }
+    ): Int {
         var flushed = 0
         try {
             val dao = FinMngrRoomDatabase.getInstance(context).pendingMutationDao()
             val pending = dao.getAllSync()
             for (item in pending) {
+                if (!isCurrentAccount()) return flushed
                 try {
                     executor.execute(item.payloadJson)
-                    dao.deleteById(item.localId)
+                    val removed = synchronized(this) {
+                        if (!isCurrentAccount()) false
+                        else {
+                            val stillPending = dao.getAllSync().firstOrNull { it.localId == item.localId }
+                            if (stillPending?.payloadJson != item.payloadJson) false
+                            else {
+                                dao.deleteById(item.localId)
+                                true
+                            }
+                        }
+                    }
+                    if (!removed) return flushed
                     flushed++
                 } catch (io: IOException) {
                     Log.w(TAG, "Still offline while flushing mutation ${item.localId}: ${io.message}")
                     break
                 } catch (e: Exception) {
+                    if (!isCurrentAccount()) return flushed
                     Log.w(TAG, "Dropping failed mutation ${item.localId}: ${e.message}")
                     dao.deleteById(item.localId)
                 }

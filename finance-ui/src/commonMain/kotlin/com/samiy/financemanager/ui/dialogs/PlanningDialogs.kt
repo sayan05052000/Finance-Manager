@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -38,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,6 +58,7 @@ import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.CardDraft
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrLookups
@@ -366,18 +369,20 @@ fun GoalFormDialog(
                                 IconButton(onClick = { accAllocRows.removeAt(idx) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = p.rose) }
                             }
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Linked Mutual Fund Buckets", color = p.sky, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            PillChip("+ Bucket %", p.sky, p.blueBg) {
-                                val firstFree = mfBucketOpts.firstOrNull { it.enabled } ?: mfBucketOpts.firstOrNull()
-                                if (firstFree != null) mfAllocRows.add(AllocRowState(firstFree.key, "50"))
+                        if (snapshot.holdings.isNotEmpty()) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Linked Mutual Fund Buckets", color = p.sky, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                PillChip("+ Bucket %", p.sky, p.blueBg) {
+                                    val firstFree = mfBucketOpts.firstOrNull { it.enabled } ?: mfBucketOpts.firstOrNull()
+                                    if (firstFree != null) mfAllocRows.add(AllocRowState(firstFree.key, "50"))
+                                }
                             }
-                        }
-                        mfAllocRows.forEachIndexed { idx, row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                SearchablePickerField("MF Bucket", row.key, mfBucketOpts, onSelected = { mfAllocRows[idx] = row.copy(key = it) }, modifier = Modifier.weight(1.4f))
-                                ObsidianTextField("%", row.pct, { mfAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
-                                IconButton(onClick = { mfAllocRows.removeAt(idx) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = p.rose) }
+                            mfAllocRows.forEachIndexed { idx, row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    SearchablePickerField("MF Bucket", row.key, mfBucketOpts, onSelected = { mfAllocRows[idx] = row.copy(key = it) }, modifier = Modifier.weight(1.4f))
+                                    ObsidianTextField("%", row.pct, { mfAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
+                                    IconButton(onClick = { mfAllocRows.removeAt(idx) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = p.rose) }
+                                }
                             }
                         }
                     }
@@ -650,12 +655,15 @@ private fun EntityTransactionsDialog(
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
+    val listKeys = remember(list) {
+        stableUniqueKeys(list) { "ent_tx_${it.id}_${it.syncId}" }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f)
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
@@ -681,7 +689,7 @@ private fun EntityTransactionsDialog(
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(list, key = { idx, it -> "ent_tx_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
+                        itemsIndexed(list, key = { idx, _ -> listKeys[idx] }) { _, tx ->
                             val amt = tx.effectiveAmount
                             GlassCard(contentPadding = 10.dp, onClick = {
                                 onDismiss()
@@ -727,19 +735,22 @@ fun QueueInspectorDialog(
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
+    val qKeys = remember(items) {
+        stableUniqueKeys(items) { "q_${it.category}_${it.index}_${it.summary}" }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f)
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).navigationBarsPadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Offline Mutation Queue (${items.size})", color = p.amber, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text("Pending edits synced atomically on next Sync", color = p.textMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(items, key = { idx, item -> "q_${idx}_${item.category}_${item.index}" }) { _, item ->
+                    itemsIndexed(items, key = { idx, _ -> qKeys[idx] }) { _, item ->
                         GlassCard(contentPadding = 10.dp) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -778,6 +789,16 @@ fun CommandPaletteDialog(
     onOpenAddSip: () -> Unit,
     onOpenAddGoal: () -> Unit,
     onSync: () -> Unit,
+    sheetSyncEnabled: Boolean = true,
+    driveSyncEnabled: Boolean = true,
+    allowVitalTableManagement: Boolean = false,
+    onOpenManageCategories: () -> Unit = {},
+    onOpenAddAccount: () -> Unit = {},
+    onOpenAddLoan: () -> Unit = {},
+    onOpenSetBudget: () -> Unit = {},
+    onOpenPeerSync: () -> Unit = {},
+    onOpenChangePin: () -> Unit = {},
+    onLockNow: () -> Unit = {},
     onTogglePrivacy: () -> Unit,
     onToggleTheme: () -> Unit,
     onDismiss: () -> Unit
@@ -785,18 +806,37 @@ fun CommandPaletteDialog(
     val p = FinMngrThemeTokens.palette
     var q by remember { mutableStateOf("") }
     data class Cmd(val title: String, val subtitle: String, val run: () -> Unit)
-    val allCmds = remember(snapshot) {
+    val allCmds = remember(snapshot, sheetSyncEnabled, driveSyncEnabled, allowVitalTableManagement) {
         buildList {
-            FinMngrTab.entries.forEach { t -> add(Cmd("Go to ${t.label}", "Switch tab") { onNavigateTab(t) }) }
+            FinMngrTab.entries
+                .filter { sheetSyncEnabled || it != FinMngrTab.HOLDINGS }
+                .forEach { t -> add(Cmd("Go to ${t.label}", "Switch tab") { onNavigateTab(t) }) }
             add(Cmd("Log Transaction", "Add Expense, Income, or Transfer") { onOpenAddTx() })
-            add(Cmd("Add MF Trade", "Buy, SIP, or Redeem Units") { onOpenAddMf() })
+            if (sheetSyncEnabled) {
+                add(Cmd("Add MF Trade", "Buy, SIP, or Redeem Units") { onOpenAddMf() })
+            }
             add(Cmd("Add SIP", "Add scheme to SIP Tracer") { onOpenAddSip() })
             add(Cmd("Add Goal", "Create Financial Goal") { onOpenAddGoal() })
-            add(Cmd("Sync Live Google Sheets", "Pull/Push latest balances") { onSync() })
+            add(Cmd("Manage Categories", "Add/Remove Category Tables entries") { onOpenManageCategories() })
+            if (allowVitalTableManagement) {
+                add(Cmd("Add Bank Account", "Account Opening Balance entry") { onOpenAddAccount() })
+                add(Cmd("Add Loan / Ledger", "Loans Opening Balance entry") { onOpenAddLoan() })
+                add(Cmd("Set Cycle Budget", "Configure Budget sheet target") { onOpenSetBudget() })
+            }
+            if (sheetSyncEnabled) {
+                add(Cmd("Sync Live Google Sheets", "Pull/Push latest balances") { onSync() })
+            } else if (driveSyncEnabled) {
+                add(Cmd("Sync Google Drive", "Back up & sync data via Google Drive") { onSync() })
+            }
+            add(Cmd("Google Drive & LAN Peer Sync", "Sync Android ↔ Windows without Sheets") { onOpenPeerSync() })
+            add(Cmd("Change Shared Security PIN", "Update 4–8 digit PIN") { onOpenChangePin() })
+            add(Cmd("Lock App Now", "Require PIN / Fingerprint to unlock") { onLockNow() })
             add(Cmd("Toggle Privacy Mode", "Mask or reveal rupee balances") { onTogglePrivacy() })
             add(Cmd("Toggle Dark / Light Theme", "Switch Obsidian Dark / Mist Light") { onToggleTheme() })
             snapshot.creditCards.forEach { c -> add(Cmd("Card: ${c.cardName}", "View credit cards") { onNavigateTab(FinMngrTab.ACCOUNTS) }) }
-            snapshot.holdings.take(12).forEach { h -> add(Cmd("Holding: ${h.schemeName}", h.savingsType) { onNavigateTab(FinMngrTab.HOLDINGS) }) }
+            if (sheetSyncEnabled) {
+                snapshot.holdings.take(12).forEach { h -> add(Cmd("Holding: ${h.schemeName}", h.savingsType) { onNavigateTab(FinMngrTab.HOLDINGS) }) }
+            }
         }
     }
     val matches = remember(q, allCmds) {
@@ -804,12 +844,16 @@ fun CommandPaletteDialog(
         if (term.isEmpty()) allCmds.take(12) else allCmds.filter { it.title.lowercase().contains(term) || it.subtitle.lowercase().contains(term) }.take(15)
     }
 
+    val matchKeys = remember(matches) {
+        stableUniqueKeys(matches) { "cmd_${it.title}" }
+    }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f)
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Quick Command Palette", color = p.accentCyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -817,11 +861,12 @@ fun CommandPaletteDialog(
                 FinMngrSearchField(q, { q = it }, "Jump to tab, action, card, or fund...")
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    itemsIndexed(matches, key = { idx, cmd -> "cmd_${idx}_${cmd.title}" }) { _, cmd ->
+                    itemsIndexed(matches, key = { idx, _ -> matchKeys[idx] }) { _, cmd ->
+                        val cmdShape = RoundedCornerShape(12.dp)
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = cmdShape,
                             color = p.bgCardSecondary,
-                            modifier = Modifier.fillMaxWidth().clickable {
+                            modifier = Modifier.fillMaxWidth().clip(cmdShape).clickable {
                                 onDismiss()
                                 cmd.run()
                             }

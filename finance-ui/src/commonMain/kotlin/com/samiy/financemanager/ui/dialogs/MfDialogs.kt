@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -50,6 +51,7 @@ import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrLookups
 import com.samiy.financemanager.ui.model.MfTxDraft
@@ -75,6 +77,14 @@ fun AddMfTransactionDialog(
     }
 
     var dateText by remember { mutableStateOf(FinanceCoreMath.todayIstString()) }
+    var schemeCodeText by remember {
+        mutableStateOf(
+            matchingHolding?.schemeCode?.takeIf { it.isNotBlank() }
+                ?: snapshot.mutualFundTransactions.firstOrNull {
+                    it.schemeName.trim().equals(scheme.trim(), true) && it.schemeCode.isNotBlank()
+                }?.schemeCode.orEmpty()
+        )
+    }
     var navText by remember { mutableStateOf(matchingHolding?.nav?.takeIf { it > 0 }?.let { formatEditableNumber(it) } ?: "") }
     var amountText by remember { mutableStateOf("") }
     var unitsText by remember { mutableStateOf("") }
@@ -111,7 +121,7 @@ fun AddMfTransactionDialog(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).imePadding()
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Log Mutual Fund Trade", color = p.mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -131,12 +141,26 @@ fun AddMfTransactionDialog(
                         scheme = picked
                         val matched = snapshot.holdings.firstOrNull { it.schemeName.trim().equals(picked.trim(), true) }
                         if (matched != null) {
+                            if (matched.schemeCode.isNotBlank()) schemeCodeText = matched.schemeCode
                             if (matched.nav > 0) navText = formatEditableNumber(matched.nav)
                             if (matched.savingsType.isNotBlank()) subCat = matched.savingsType
+                        }
+                        if (matched?.schemeCode.isNullOrBlank()) {
+                            schemeCodeText = snapshot.mutualFundTransactions.firstOrNull {
+                                it.schemeName.trim().equals(picked.trim(), true) && it.schemeCode.isNotBlank()
+                            }?.schemeCode.orEmpty()
                         }
                         val nextFolios = FinMngrLookups.foliosForFund(snapshot, picked)
                         folio = nextFolios.firstOrNull().orEmpty()
                     })
+
+                    ObsidianTextField(
+                        label = "AMFI Scheme Code (Optional for Live NAV)",
+                        value = schemeCodeText,
+                        onValueChange = { schemeCodeText = it.filter { ch -> ch.isDigit() } },
+                        placeholder = "e.g. 125354 (auto-matched by name if blank)",
+                        keyboardType = KeyboardType.Number
+                    )
 
                     ObsidianDateField("Date (dd/MM/yyyy)", dateText, { dateText = it })
 
@@ -242,7 +266,7 @@ fun AddMfTransactionDialog(
                             onSubmit(
                                 MfTxDraft(
                                     schemeName = scheme.trim(),
-                                    schemeCode = matchingHolding?.schemeCode.orEmpty(),
+                                    schemeCode = schemeCodeText.trim().ifBlank { matchingHolding?.schemeCode.orEmpty() },
                                     schemeId = matchingHolding?.schemeId.orEmpty(),
                                     date = dateText.trim(),
                                     fundCategory = matchingHolding?.category?.ifBlank { "Equity" } ?: "Equity",
@@ -292,6 +316,10 @@ fun MfHistoryDialog(
         }
     }
 
+    val itemKeys = remember(items) {
+        stableUniqueKeys(items) { "mf_${it.id}_${it.syncId}" }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -300,7 +328,7 @@ fun MfHistoryDialog(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.92f)
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -317,7 +345,7 @@ fun MfHistoryDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Buy", "Redeem").forEach { f ->
                         val active = filterType == f
-                        PillChip(f, if (active) p.accentCyan else p.textSecondary, if (active) p.greenBg else p.bgPill, borderColor = if (active) p.accentCyan else p.border) { filterType = f }
+                        PillChip(f, if (active) p.accentCyan else p.textSecondary, if (active) p.accentBg else p.bgPill, borderColor = if (active) p.accentCyan else p.border) { filterType = f }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -325,7 +353,7 @@ fun MfHistoryDialog(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    itemsIndexed(items, key = { idx, it -> "mf_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
+                    itemsIndexed(items, key = { idx, _ -> itemKeys[idx] }) { _, tx ->
                         GlassCard(contentPadding = 10.dp) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {

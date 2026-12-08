@@ -12,51 +12,51 @@ import java.io.Serializable as JavaSerializable
 class CurrentCycle : JavaSerializable {
     @JvmField
     @SerialName("cycleName")
-    var cycleName: SafeString = "November 2026 ★ (Active)"
+    var cycleName: SafeString = ""
 
     @JvmField
     @SerialName("cycleMonth")
-    var cycleMonth: SafeString = "November 2026"
+    var cycleMonth: SafeString = ""
 
     @JvmField
     @SerialName("cycleYear")
-    var cycleYear: SafeInt = 2026
+    var cycleYear: SafeInt = 0
 
     @JvmField
     @SerialName("cycleMonthNumber")
-    var cycleMonthNumber: SafeInt = 11
+    var cycleMonthNumber: SafeInt = 0
 
     @JvmField
     @SerialName("cycleStart")
-    var cycleStart: SafeString = "06/11/2026"
+    var cycleStart: SafeString = ""
 
     @JvmField
     @SerialName("cycleEnd")
-    var cycleEnd: SafeString = "05/12/2026"
+    var cycleEnd: SafeString = ""
 
     @JvmField
     @SerialName("daysLeft")
-    var daysLeft: SafeInt = 30
+    var daysLeft: SafeInt = 0
 
     @JvmField
     @SerialName("budget")
-    var budget: SafeDouble = 54550.0
+    var budget: SafeDouble = 0.0
 
     @JvmField
     @SerialName("totalSpend")
-    var totalSpend: SafeDouble = 24340.28
+    var totalSpend: SafeDouble = 0.0
 
     @JvmField
     @SerialName("remainder")
-    var remainder: SafeDouble = 30209.72
+    var remainder: SafeDouble = 0.0
 
     @JvmField
     @SerialName("canSpendPerDay")
-    var canSpendPerDay: SafeDouble = 1006.99
+    var canSpendPerDay: SafeDouble = 0.0
 
     @JvmField
     @SerialName("interestThisCycle")
-    var interestThisCycle: SafeDouble = 26.37
+    var interestThisCycle: SafeDouble = 0.0
 
     @JvmField
     @SerialName("cashbackRefunds")
@@ -64,7 +64,7 @@ class CurrentCycle : JavaSerializable {
 
     @JvmField
     @SerialName("totalReceivables")
-    var totalReceivables: SafeDouble = 1230294.23
+    var totalReceivables: SafeDouble = 0.0
 
     @JvmField
     @SerialName("subCategories")

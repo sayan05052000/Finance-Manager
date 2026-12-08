@@ -137,4 +137,29 @@ class FinanceCoreMathTest {
         assertEquals("", FinanceCoreMath.resolveTaggedCreditCard("Friend", "Slice Credit Card"))
         assertEquals("", FinanceCoreMath.resolveTaggedCreditCard("", "Slice Credit Card"))
     }
+
+    @Test
+    fun `custom cycleStartDay computes bounds, daysLeft, and dynamically re-buckets transactions`() {
+        // Calendar month (1st to end of month) handles leap/non-leap Feb cleanly
+        assertEquals(2026 to 12, FinanceCoreMath.cycleForDate(LocalDate.of(2026, 12, 1), 1))
+        assertEquals(2026 to 12, FinanceCoreMath.cycleForDate(LocalDate.of(2026, 12, 31), 1))
+        val (calStart, calEnd) = FinanceCoreMath.cycleBounds(2024, 2, 1)
+        assertEquals(LocalDate.of(2024, 2, 1), calStart)
+        assertEquals(LocalDate.of(2024, 2, 29), calEnd)
+        assertEquals(31, FinanceCoreMath.computeCycleDaysLeft(2026, 12, LocalDate.of(2026, 12, 1), 1))
+        assertEquals("1st-to-end of month", FinanceCoreMath.formatCycleWindowLabel(1))
+
+        // Mid-month cycle (15th to 14th)
+        assertEquals(2026 to 11, FinanceCoreMath.cycleForDate(LocalDate.of(2026, 12, 10), 15))
+        assertEquals(2026 to 12, FinanceCoreMath.cycleForDate(LocalDate.of(2026, 12, 15), 15))
+        val (midStart, midEnd) = FinanceCoreMath.cycleBounds(2026, 12, 15)
+        assertEquals(LocalDate.of(2026, 12, 15), midStart)
+        assertEquals(LocalDate.of(2027, 1, 14), midEnd)
+        assertEquals("15th-to-14th", FinanceCoreMath.formatCycleWindowLabel(15))
+
+        // Re-bucket existing transaction originally tagged under 6th-to-5th (2026/11) when switched to 1st
+        assertTrue(FinanceCoreMath.isTransactionInCycle(2026, 11, "02/12/2026", 2026, 11, cycleStartDay = 6))
+        assertFalse(FinanceCoreMath.isTransactionInCycle(2026, 11, "02/12/2026", 2026, 11, cycleStartDay = 1))
+        assertTrue(FinanceCoreMath.isTransactionInCycle(2026, 11, "02/12/2026", 2026, 12, cycleStartDay = 1))
+    }
 }

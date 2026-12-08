@@ -7,6 +7,284 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.5] - 2026-12-09
+
+### Account-Safe Switching & Stale Sync Isolation (`v7.5` / `versionCode 56`)
+- Bound the active Android repository database to its Google account; account changes and sign-out replace or clear the in-memory state, and the budget widget is refreshed to avoid displaying the previous account's values.
+- Added active-account checks around asynchronous cache hydration, Sheet/Drive/peer sync application, local mutation staging, UI callbacks, and Room queue/cache writes so results from a prior account cannot be displayed or persisted for the newly selected account.
+- Protected in-flight batch flushes from clearing mutations staged while the network request was running.
+- **Verification:** Android `assembleDebug` and `assembleRelease`, the focused account-switch queue test, and Windows `check`, `installDist`, and `jpackage` completed successfully.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,069,498` bytes), R8 release APK (`5,083,972` bytes), installed Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v7.4] - 2026-12-08
+
+### Optional Google Drive Sync, Non-Owner Queue UI Cleanup & Drive Delta Compaction (`v7.4` / `versionCode 55`)
+- **Non-Owner Sheet Queue UI Removal (`FinMngrChrome.kt`, `FinMngrApp.kt`, `MainActivity.kt`, `Main.kt`, `AndroidUiAdapter.kt`):**
+  - Hid the amber `"XQ"` queue badge in `FinMngrTopBar` and `QueueInspectorDialog` when `!sheetSyncEnabled`, passed empty displayed queue items for non-Sheet accounts, and updated Android save/update toasts from `"(queued)"` to `"Added transaction"` / `"Updated transaction"`.
+- **Optional Google Drive Sync Toggle for Non-`samiyasti@gmail.com` Users (`EncryptedCacheHelper.kt`, `DesktopSecurity.kt`, `FinMngrMainViewModel.kt`, `MainActivity.kt`, `Main.kt`, `BackgroundSyncWorker.kt`, `AutoSyncReceiver.kt`, `SecurityAndPeerDialogs.kt`, `PlanningDialogs.kt`):**
+  - Added per-account `isDriveSyncEnabled` / `setDriveSyncEnabled` defaulting to **`false` (OFF)** for all non-owner accounts and **`true` (ON)** for `samiyasti@gmail.com`.
+  - Exposed an interactive **Google Drive Backup & Sync** `Switch` inside both the Google Account modal and `PeerSyncDialog`; when OFF, launch, 45s periodic, 1.5s debounced, `BackgroundSyncWorker`, and `AutoSyncReceiver` Drive syncs do not run, tray/command-palette/top-bar Drive Sync triggers stay hidden, and local workspace reset completes offline without contacting Drive. When toggled ON, the top-bar Sync icon & `F5` / `"Sync Google Drive"` trigger Drive Sync with spinner feedback.
+- **Safe Drive Delta Compaction (`SyncProtocol.kt`, `PeerSyncEngine.kt`, `DriveSyncEngine.kt`, `FinanceRepository.kt`, `DesktopRepository.kt`):**
+  - Added `SyncProtocol.compactSyncedPendingState` (redistribution across `dirtyTransactions`, `tombstones`, and `rawActions` above `maxTotalPending = 60`, keeping newest `20` items) and `PeerSyncBundle.lastCompactedAtMs` + `onPrepareUploadBundle` in `GoogleDriveSyncClient.syncWithGoogleDrive` so active non-Sheet Drive sync accounts keep bounded delta logs without losing multi-device merges (`shouldAdoptPeerBaseDb` adopts newer compacted base snapshots while replaying `localOnlyPendingState`).
+- **Verification (`v7.4` / `versionCode 55`):**
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `32` `:finance-core` + `6` `:finance-ui` + `33` `:app` (`71` total, `0` failures, `0` errors, `0` skipped); `lintDebug` reported `0` errors, `28` warnings.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `32` `:finance-core` + `6` `:finance-ui` + `14` `finance-windows` (`52` total, `0` failures, `0` errors, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,065,402` bytes), Release R8 APK `app-release-unsigned.apk` (`5,079,876` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v7.3] - 2026-12-08
+
+### Customizable Budget Cycle Start Date for Non-Owner Accounts (`v7.3` / `versionCode 54`)
+- **Parameterized Core Cycle & Transaction Bucketing (`FinanceCoreMath.kt`, `OptimisticActionReducer.kt`):**
+  - Added `DEFAULT_CYCLE_START_DAY = 6`, `sanitizeCycleStartDay`, `ordinalDay`, `formatCycleWindowLabel`, and `cycleBounds(cycleYear, cycleMonth, cycleStartDay)` supporting custom billing/salary start days `1–28` (`1st` = full calendar month; safely clamped at `28` for February compatibility).
+  - Updated `cycleForDate`, `currentIstCycleYear`, `currentIstCycleMonth`, `correctCycleDate`, `computeCycleDaysLeft`, and `isTransactionInCycle` with optional `@JvmOverloads cycleStartDay` so non-Sheet accounts automatically re-bucket previously logged transactions when their cycle start date changes, while keeping `samiyasti@gmail.com` pinned to the `6th-to-5th` live Google Sheet schedule.
+  - Added `OptimisticActionParser.parseCycleStartDay` for cross-platform queued/Drive/LAN sync replay.
+- **Cross-Platform Budget Cycle Picker & Live Chart/Dialog Sync (`FinMngrUiModels.kt`, `UiSnapshotBuilder.kt`, `VitalTablesDialogs.kt`, `CycleBudgetScreen.kt`, `FinMngrCharts.kt`, `TransactionDialogs.kt`, `FinMngrApp.kt`):**
+  - Extended `UiCycleSummary` (`cycleStartDay: Int = 6`) and `BudgetDraft` (`cycleStartDay: Int? = null`).
+  - Enhanced `BudgetFormDialog` for non-Sheet accounts (`allowCycleDayChange = allowVitalTableManagement`) with quick presets (`1st (Cal)`, `5th`, `6th`, `10th`, `15th`, `20th`, `25th`), a custom numeric `1–28` input, and a live preview of the resolved cycle window and `dd/MM/yyyy` boundaries.
+  - Added an interactive `"Cycle: <day>"` pill chip in `CycleBudgetScreen`, parameterized `DailyTrajectoryChartCard` (`cycleBounds` + window subtitle), and updated `TransactionFormDialog` date auto-tagging to follow `snapshot.currentCycle.cycleStartDay`.
+- **Android & Windows Persistence & Calculation Wiring (`FinanceDatabase.kt`, `Transaction.kt`, `CalculationEngine.kt`, `FinanceRepository.kt`, `AndroidUiAdapter.kt`, `DesktopModels.kt`, `DesktopRepository.kt`, `DesktopUiAdapter.kt`):**
+  - Added `cycleStartDay` to `FinanceDatabase` and `DesktopDatabase` (persisted via per-account encrypted caches, Drive sync, and LAN Peer Sync) and wired `upsertBudget` / `setCycleBudget` to store and replay `cycleStartDay` for non-`samiyasti@gmail.com` accounts while guarding `isSheetAuthorized` / `isSheetSyncAllowed()`.
+  - Updated `CalculationEngine.updateCurrentCycle`, `DesktopUiMapper.toSnapshot`, and Android/Desktop transaction staging to recalculate cycle dates, `daysLeft`, `totalSpend`, `remainder`, and `canSpendPerDay` from `cycleStartDay`.
+- **Verification (`v7.3` / `versionCode 54`):**
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `30` `:finance-core` + `6` `:finance-ui` + `32` `:app` (`68` total, `0` failures, `0` errors, `0` skipped); `lintDebug` reported `0` errors, `28` warnings.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `30` `:finance-core` + `6` `:finance-ui` + `13` `finance-windows` (`49` total, `0` failures, `0` errors, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,053,110` bytes), Release R8 APK `app-release-unsigned.apk` (`5,071,684` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v7.2] - 2026-12-08
+
+### Category Management Enabled for `samiyasti@gmail.com` (`v7.2` / `versionCode 53`)
+- **Unlocked Categories UI Across All Entrypoints (`FinMngrChrome.kt`, `OverviewScreen.kt`, `AccountsPlanningScreen.kt`, `TransactionDialogs.kt`, `PlanningDialogs.kt`):**
+  - Enabled the **Categories** button in `FinMngrTopBar`, `DesktopNavRail`, `OverviewScreen`, `AccountsPlanningScreen` (`Category Tables` quick card), `TransactionFormDialog` (`+ Manage Categories` / `+ Create Category` chip), and `CommandPaletteDialog` for **all** signed-in users including `samiyasti@gmail.com` (keeping `+ Add Bank Account`, `+ Add Loan`, and `Set Cycle Budget` vital table structure creation gated to non-Sheet users).
+- **Google Apps Script `Category Tables` Sync (`google-apps-script/androidscript.gs`):**
+  - Added `addCategory` and `deleteCategory` handlers inside `dispatchDoPostAction(ss, action, data)` writing directly to the `'Category Tables'` sheet (`Category Name`, `SubCategory`) and flushing DB revision state when `samiyasti@gmail.com` syncs queued category changes.
+- **Verification (`v7.2` / `versionCode 53`):**
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `29` `:finance-core` + `6` `:finance-ui` + `31` `:app` (`66` total, `0` failures, `0` skipped); `lintDebug` reported `0` errors, `28` warnings.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `29` `:finance-core` + `6` `:finance-ui` + `12` `finance-windows` (`47` total, `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,044,922` bytes), Release R8 APK `app-release-unsigned.apk` (`5,067,588` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v7.1] - 2026-12-08
+
+### Account-Gated Holdings Removal for Non-Owner Accounts (`v7.1` / `versionCode 52`)
+- **UI & Navigation Gating (`FinMngrChrome.kt`, `FinMngrApp.kt`, `OverviewScreen.kt`, `PlanningDialogs.kt`):**
+  - Removed the `Holdings` tab from `MobileBottomBar` and `DesktopNavRail` whenever `sheetSyncEnabled` is `false` (all accounts other than `samiyasti@gmail.com`), and auto-redirected `FinMngrTab.HOLDINGS` to `OVERVIEW`.
+  - Hid `"Holdings Value"` KPI card and `"MF Trade"` hero button in `OverviewScreen`, `"Add MF Trade"` / `"Holding: ..."` shortcuts in `CommandPaletteDialog`, empty `"Linked Mutual Fund Buckets"` section in `GoalFormDialog`, and guarded `AddMfTransactionDialog` / `MfHistoryDialog` / `ACTION_ADD_MF` triggers.
+- **Snapshot, Repository & Tray Hardening (`AndroidUiAdapter.kt`, `FinanceRepository.kt`, `FinMngrMainViewModel.kt`, `MainActivity.kt`, `DesktopUiAdapter.kt`, `DesktopRepository.kt`, `Main.kt`):**
+  - Added `holdingsEnabled` flag to `AndroidUiMapper.toSnapshot` and `DesktopUiMapper.toSnapshot` (passed from `isSheetSyncEnabled` / `sheetSyncEnabled`) to zero out holdings, mutual fund transactions, and savings breakdowns and exclude holdings valuation from `estimatedNetWorth` and goal balances for non-owner accounts.
+  - Guarded `addMutualFundTransaction`, `deleteMutualFundTransaction`, and `refreshHoldingsNav` on both Android and Windows (`!isSheetAuthorized` / `!isSheetSyncAllowed()`) and hid `"Refresh Holdings NAV"` in the Windows `Tray` menu for non-owner accounts.
+- **Verification (`v7.1` / `versionCode 52`):**
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `29` `:finance-core` + `6` `:finance-ui` + `31` `:app` (`66` total, `0` failures, `0` skipped); `lintDebug` reported `0` errors, `28` warnings.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `29` `:finance-core` + `6` `:finance-ui` + `12` `finance-windows` (`47` total, `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,044,922` bytes), Release R8 APK `app-release-unsigned.apk` (`5,067,588` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v7.0] - 2026-12-08
+
+### Architecture Modernization, Security Hardening, Client-Side AMFI NAV Refresh & Lint Cleanup (`v7.0` / `versionCode 51`)
+- **Direct Client-Side AMFI / `mfapi.in` Live NAV Valuation (`AmfiNavEngine.kt`, `FinanceRepository.kt`, `DesktopRepository.kt`, `HoldingsScreen.kt`, `MfDialogs.kt`):**
+  - Added pure-JVM `AmfiNavEngine` (`NAVOpen.txt` / `NAVAll.txt` parser + `api.mfapi.in` fallback, `recomputeValuation` snapshotting `previousValue` and computing `currentValue`, `returns`, `absReturn`, `oneDayChange`, `oneDayChangePercent`).
+  - Added `schemeCode` & `previousValue` fields on `DesktopHolding`, an optional AMFI Scheme Code field in `AddMfTransactionDialog`, and a **`Refresh NAV`** action button on `HoldingsScreen` (via `OkHttpGasClient.getPublicRaw` on Android and `OkHttp` on Windows) so **holdings NAV valuation updates work for non-Sheet / non-GAS accounts without needing Google Apps Script**.
+- **Shared Reducer & Compose Stability (`OptimisticActionReducer.kt`, `FinMngrApp.kt`, `FinMngrUiModels.kt`, `compose_stability.conf`):**
+  - Extracted `OptimisticActionParser` into `finance-core` to share goal, policy, category, account, loan, budget, SIP, and MF transaction parsing across `FinanceRepository` and `DesktopRepository`, clearing compiler dead-check warnings in `FinanceRepository`.
+  - Bundled `FinMngrApp` props into `@Immutable FinMngrHostState` + `@Stable FinMngrHostCallbacks` and added `compose_stability.conf` in `finance-ui` and `finance-android`.
+- **Android Modernization, ViewModel & Lint Cleanup (`FinMngrMainViewModel.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `res/`):**
+  - Migrated `MainActivity` state, `Handler(Looper)` tickers, biometric prompt checks, inactivity auto-lock, and Google Drive push scheduling into `@HiltViewModel` `FinMngrMainViewModel` with `collectAsStateWithLifecycle()`.
+  - Enabled `enableEdgeToEdge()`, dynamic `WindowManager.LayoutParams.FLAG_SECURE` when privacy mask or PIN lock is configured, `android:enableOnBackInvokedCallback="true"`, `data_extraction_rules.xml` / `backup_rules.xml`, and `<monochrome>` adaptive launcher icon layers.
+  - Cleared 46 lint warnings (from `74` down to `28`, `0` errors) by removing `37` unused resources, fixing `ManifestOrder`, merging `drawable-v24`/`mipmap-anydpi-v26` (`ObsoleteSdkInt`), removing hardcoded text in `widget_budget.xml`, and enabling `org.gradle.parallel=true` + `org.gradle.caching=true` (`-Xmx3072m`).
+- **Windows DPAPI, Metadata Scoping & System Tray (`DesktopSecurity.kt`, `DesktopModels.kt`, `Main.kt`, `package-windows.ps1`):**
+  - Wrapped `~/.financemanager/.key` using Windows DPAPI (`Crypt32Util.cryptProtectData` / `cryptUnprotectData` via `jna-platform:5.14.0`) with transparent migration from legacy keys, and scoped `dbRevision`, `lastSheetSyncAtMs`, and `flushedSyncIds` per normalized Google account email hash.
+  - Removed redundant `@Transient` annotations on `DesktopTransaction` lazy properties, added Compose Desktop `Tray` menu controls (`Hide to Tray`/`Open`, `Sync Google Drive Now`, `Refresh Holdings NAV`, `Lock Workspace`, `Exit`), and added `-PackageType app-image|msi|exe` parameter to `package-windows.ps1`.
+- **Verification (`v7.0` / `versionCode 51`):**
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `29` `:finance-core` + `6` `:finance-ui` + `30` `:app` (`65` total, `0` failures, `0` skipped); `lintDebug` reported `0` errors, `28` warnings.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `29` `:finance-core` + `6` `:finance-ui` + `11` `finance-windows` (`46` total, `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,040,826` bytes), Release R8 APK `app-release-unsigned.apk` (`5,063,492` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.9] - 2026-12-08
+
+### Permanent Cross-Device Reset Propagation & Pre-v6.8 Drive Contamination Fix (`v6.9` / `versionCode 50`)
+- **Reset-Epoch Propagation (`PeerSyncEngine.kt`, `DriveSyncEngine.kt`, `AppPinAndPeerSyncTest.kt`, `DriveSyncEngineTest.kt`)**:
+  - Added `workspaceResetAtMs: SafeLong = 0L` to `PeerSyncBundle` and `resolvedWorkspaceResetAtMs: Long = 0L` to `PeerSyncMergeResult`.
+  - Updated `PeerSyncProtocol.mergeBundles` so a newer `workspaceResetAtMs` on either peer adopts the clean reset state and discards older pre-reset database records and pending mutations rather than re-importing them.
+  - Added `overwriteRemote: Boolean = false` to `GoogleDriveSyncClient.syncWithGoogleDrive` (preserving account ownership validation) so device + Drive workspace resets overwrite `finmngr_sync_v1.json` directly under lock without calling `applyRemoteAndRebuildLocal`, and updated `shouldUploadMergedBundle` to upload when `rebuilt.workspaceResetAtMs > remoteBundle.workspaceResetAtMs`.
+- **Automatic Pre-v6.8 Contamination Sanitizer & Device+Drive Reset (`EncryptedCacheHelper.kt`, `FinanceRepository.kt`, `MainActivity.kt`, `DesktopSecurity.kt`, `DesktopRepository.kt`, `Main.kt`)**:
+  - Persisted per-account reset epoch timestamps via `readWorkspaceResetAtMs` / `writeWorkspaceResetAtMs` on Android and Windows (`clearWorkspaceForAccount` bumps and returns the reset timestamp).
+  - Added `sanitizeContaminatedPreV68IfNeeded` on Android (`FinanceRepository`) and Windows (`DesktopRepository`) for non-Sheet Google accounts (`!isSheetSyncAllowed`): when `accounts`, `transactions`, `holdings`, and `creditCards` are empty, legacy pre-v6.8 fallback data (legacy policy IDs `438739536`, `2856101499307900`, `C321850816`, `403779399`, `403779398`; `"Health And Life Insurance"` goal at `60000.0`; `"Ishita Loan Repayment"`; or contaminated `385139.11`/`24340.28`/`54550.0` summary totals) is automatically scrubbed and `workspaceResetAtMs` is bumped so clean state pushes cleanly to Drive.
+  - Updated `"Reset Device & Drive Workspace (Start Fresh)"` in both Android (`MainActivity.kt`) and Windows (`Main.kt`) account dialogs for non-Sheet users to clear local workspace data and sync with `forceUpload = true, overwriteRemote = true`.
+- **Verification (`v6.9` / `versionCode 50`)**:
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `26` `:finance-core` (including `8` in `AppPinAndPeerSyncTest` and `7` in `DriveSyncEngineTest`) + `6` `:finance-ui` + `30` `:app` (`62` total, `0` failures, `0` skipped); `lintDebug` reported `0` errors, `74` warnings.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `26` `:finance-core` + `6` `:finance-ui` + `10` `finance-windows` (`42` total, `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,995,653` bytes), Release R8 APK `app-release-unsigned.apk` (`5,040,865` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.8] - 2026-12-08
+
+### Clean Zero-State Isolation, Start-From-Scratch Setup UX & UI Modernizations (`v6.8` / `versionCode 49`)
+- **Fixed Legacy Hardcoded Defaults & Cross-Account Cache Bleed (`PortfolioSummary.kt`, `CurrentCycle.kt`, `CalculationEngine.kt`, `EncryptedCacheHelper.kt`, `FinanceRepository.kt`, `OfflineSyncBridge.kt`, `DesktopSecurity.kt`)**:
+  - Removed hardcoded personal defaults from `PortfolioSummary` (`385139.11`, `383027.82`, `7303.16`), `CurrentCycle` (`24340.28`, `54550.0`, `"November 2026"`), and `CalculationEngine` (`24340.28` cycle fallback, `54550.0` default budget, hardcoded `createDefaultExpenseTrackerItems`, `createDefaultGoals`, `createDefaultInsurance`).
+  - Scoped encrypted cache (`finance_cache_<sha256_24>.enc.json` on Android; `cache_<sha256_24>.enc` & `pending_mutations_<sha256_24>.enc` on Windows) strictly per normalized Google email and cleared Room `TransactionDao` + queues on account switch (`OfflineSyncBridge.clearAllAccountData`).
+  - Added `"Reset Local Workspace (Start Fresh)"` in both Android and Windows account dialogs for non-`samiyasti@gmail.com` accounts.
+- **Prominent From-Scratch Categories & Workspace Setup (`OverviewScreen.kt`, `FinMngrChrome.kt`, `AccountsPlanningScreen.kt`, `CycleBudgetScreen.kt`, `TransactionDialogs.kt`)**:
+  - Added `Categories` quick-action icon button in `FinMngrTopBar` and `DesktopNavRail`, **`Categories`** + **`Start From Scratch — Build Your Workspace`** setup card (`Categories`, `+ Bank Account`, `+ Loan`, `Set Budget`) on `OverviewScreen`, **`Categories`** pill on `CycleBudgetScreen`, elevated **`Categories & Vital Tables`** above filter chips on `AccountsPlanningScreen`, and inline **`+ Create Category`** / **`+ Add Bank Account`** / **`+ Add Loan / Pool`** shortcuts inside `TransactionFormDialog`.
+- **UI Optimizations & Modernizations (`finance-ui`)**:
+  - Added `LazyColumn` `contentType` parameters across all 5 screens (`OverviewScreen`, `CycleBudgetScreen`, `HoldingsScreen`, `LedgerScreen`, `AccountsPlanningScreen`).
+  - Extracted chrome into `FinMngrChrome.kt` and added `PlatformInteractions` (`TooltipArea` + `PointerIcon.Hand` on Windows Desktop), `Crossfade` tab transitions, Material 3 `PullToRefreshBox`, grouped date `stickyHeader` rows in `LedgerScreen`, and desktop keyboard triage (`Up`/`Down`/`Enter`/`Delete`).
+- **Verification (`v6.8` / `versionCode 49`)**:
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `23` `:finance-core` + `6` `:finance-ui` + `30` `:app` (`59` total, `0` failures, `0` skipped), `lintDebug` passed.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `23` `:finance-core` + `6` `:finance-ui` + `9` `finance-windows` (`38` total, `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`22,991,557` bytes), Release R8 APK `app-release-unsigned.apk` (`5,040,865` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.7] - 2026-12-08
+
+### Automatic Background Google Drive Sync & Mutual-Exclusion Locking (`v6.7` / `versionCode 48`)
+- **Prevent Simultaneous Read/Write Races Across Devices & Threads (`DriveSyncEngine.kt`, `FinanceRepository.kt`, `DesktopRepository.kt`)**:
+  - Added per-account in-process `ReentrantLock` serialization in `GoogleDriveSyncClient` plus `driveSyncMutex` in both `FinanceRepository` and `DesktopRepository` so background workers, timers, and UI actions cannot read or write Drive concurrently within the same app process.
+  - Implemented cooperative Google Drive `appDataFolder` lease locking (`finmngr_sync_lock_v1.json`, `DriveSyncLock`, `45s` TTL) with deterministic simultaneous creation tie-breaking (`createdTime asc, id asc`), jittered backoff retries, and guaranteed lock cleanup in `finally`, throwing `DriveLockBusyException` if another device still holds an active lock at timeout.
+  - Added `If-Match` ETag compare-and-swap on `finmngr_sync_v1.json` updates (`uploadAppDataFile`, `DriveHttpResponse`) with automatic `HTTP 412 Precondition Failed` re-read and re-merge retry (up to 3 attempts), and skipped redundant `PATCH` uploads during periodic background polls when no pending mutations, PIN changes, or DB revisions differ.
+- **Automatic Background Drive Sync on Android & Windows (`MainActivity.kt`, `BackgroundSyncWorker.kt`, `AutoSyncReceiver.kt`, `Main.kt`)**:
+  - **Android**: Added initial launch silent Drive sync, 60-second foreground polling (`autoDriveSyncHandler`), `1.5s` debounced push after local edits/PIN updates (`databaseVersionFlow` / `onSetPin`), and background WorkManager/AlarmManager sync (`BackgroundSyncWorker`, `AutoSyncReceiver`) for **all signed-in Google accounts** (while keeping Google Sheet sync strictly scoped to `samiyasti@gmail.com`).
+  - **Windows Desktop**: Added initial sign-in silent Drive sync, 45-second background polling (`LaunchedEffect(isSignedIn)`), and `1.5s` debounced background push whenever `localWriteSeq` increments (`applyDb`, `onUndoDeleteTx`, `onSetPin`).
+- **Dead Resource & Workspace Cleanup (`v6.7`)**:
+  - Removed unreferenced legacy pre-Compose View assets (`SearchablePickerHelper.kt` + `SearchablePickerHelperTest.kt`, `40` unused drawables/splash PNGs across `res/drawable*`, `res/color/nav_item_tint.xml`, `res/xml/file_paths.xml`, unused `FileProvider` manifest block, legacy XML view styles, `.vscode/`, and stale in-repo `build/` directories).
+- **Verification (`v6.7` / `versionCode 48`)**:
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `23` `:finance-core` (including `6` tests in `DriveSyncEngineTest`) + `6` `:finance-ui` + `29` `:app` (`58` total, `0` failures, `0` skipped), `lintDebug` passed.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `23` `:finance-core` + `6` `:finance-ui` + `9` `finance-windows` (`38` total, `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,318,797` bytes), Release R8 APK `app-release-unsigned.apk` (`5,020,385` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.6] - 2026-12-08
+
+### Strict Login-Before-Data Gate & Account-Scoped Security PIN (`v6.6` / `versionCode 47`)
+- **Mandatory Google Sign-In Gate on Both Platforms (`finance-windows/.../Main.kt`, `MainActivity.kt`, `FinanceRepository.kt`)**:
+  - Updated Windows `Main.kt` to enforce `isAuthorized = isSignedIn` (`signedInEmail.isNotBlank()`), displaying the `Sign In Required` gate before any `PinLockGate` or financial dashboard renders when signed out.
+  - Cleared in-memory database snapshots, PIN credentials, unlock state, undo buffers, and keyboard shortcuts on sign-out and account switch across both Windows and Android.
+  - Guarded `PeerSyncProtocol.HostServer` (`onBundleExchange` and `setPreviewProvider`) on both platforms so signed-out instances cannot serve or ingest peer sync bundles.
+- **Per-Account Encrypted PIN Storage (`EncryptedCacheHelper.kt`, `DesktopSecurity.kt`, `SyncProtocol.kt`, `DesktopRepository.kt`, `FinanceRepository.kt`)**:
+  - Exposed `SyncProtocol.sha256Hex` in `:finance-core` and scoped encrypted PIN files by normalized lowercase Google email (`pin_<sha256_24>.enc.json` on Android; `pin_<sha256_24>.enc` on Windows).
+  - Blocked `readPinCredential` / `writePinCredential`, `onVerifyPin`, `onSetPin`, and Android `onRequestFingerprintUnlock` when signed out.
+  - Added legacy PIN migration (`pin_cred.enc.json` / `pin.enc`) only when `lastAuthEmail` matches the signed-in email, migrating and removing the unscoped legacy file before clearing cache on account switch.
+- **Verification (`v6.6` / `versionCode 47`)**:
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `20` `:finance-core` + `6` `:finance-ui` + `32` `:app` (`58` total, `0` failures, `0` skipped), `lintDebug` passed.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `20` `:finance-core` + `6` `:finance-ui` + `9` `finance-windows` (`35` total, `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,327,716` bytes), Release R8 APK `app-release-unsigned.apk` (`5,044,208` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.5] - 2026-12-08
+
+### Zero-Config End-User Google Sign-In on Windows (`v6.5` / `versionCode 46`)
+- **Build-Time Desktop OAuth Bundling (`finance-windows/build.gradle.kts`, `DesktopSecurity.kt`)**:
+  - Reads `WINDOWS_GOOGLE_CLIENT_ID` and `WINDOWS_GOOGLE_CLIENT_SECRET` from git-ignored `finance-android/local.properties` (or `FINMNGR_GOOGLE_CLIENT_*` env vars) into a generated classpath resource (`finmngr-oauth-defaults.properties`) packaged inside `FinanceManagerWindows.jar` / `Finance Manager.exe`.
+  - Updated `DesktopSecurity.readGoogleOAuthClientId()` / `readGoogleOAuthClientSecret()` to resolve built-in bundled OAuth defaults seamlessly without requiring end users to configure developer files.
+- **Consumer-Friendly Google Account Dialog (`finance-windows/.../Main.kt`)**:
+  - Removed the `Desktop OAuth Client ID` and `Client Secret` text fields from the Windows UI so end users simply click **Sign In with Google** (or **Switch Google Account** / **Sync Now via Google Drive**) directly via browser PKCE.
+- **Verification (`v6.5` / `versionCode 46`)**:
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `20` `:finance-core` + `6` `:finance-ui` + `31` `:app` (`57` total, `0` failures, `0` skipped), `lintDebug` clean.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `20` `:finance-core` + `6` `:finance-ui` + `8` `finance-windows` (`34` total, `0` failures, `0` skipped); `finmngr-oauth-defaults.properties` verified bundled cleanly.
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,327,720` bytes), Release R8 APK `app-release-unsigned.apk` (`5,044,204` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.4] - 2026-12-08
+
+### Same-Account Google Drive Sync, Multi-Account Sheet Gating & Vital Tables UI (`v6.4` / `versionCode 45`)
+- **Cross-Platform Google Drive `appDataFolder` Sync (`DriveSyncEngine.kt`, `PeerSyncEngine.kt`, `DesktopGoogleAuthManager.kt`, `GoogleAuthManager.kt`, `FinanceRepository.kt`, `DesktopRepository.kt`)**:
+  - Built `GoogleDriveSyncClient` in `finance-core` syncing encrypted `PeerSyncBundle` + `PinCredential` via Google Drive's private `appDataFolder` (`finmngr_sync_v1.json`) without touching Google Sheets.
+  - Enforces strict same-account identity: checks `/oauth2/v3/userinfo` against the signed-in Google email on both devices and validates `DriveSyncEnvelope.accountEmail` and `PeerSyncBundle.googleAccountEmail` before merging any data.
+  - Added browser-based OAuth 2.0 + PKCE loopback login (`127.0.0.1:<port>/callback`) on Windows (`DesktopGoogleAuthManager.kt`, `google_auth.enc`, and `Google Account & Drive Sync` modal in `Main.kt`) and `drive.appdata` OAuth scope / token resolution in Android `GoogleAuthManager.kt`.
+- **Multi-Account Isolation & Strict Google Sheet Gating (`MainActivity.kt`, `Main.kt`, `GoogleAuthManager.kt`, `EncryptedCacheHelper.kt`, `DesktopSecurity.kt`)**:
+  - Unlocked full app functionality (Transactions, MF, SIPs, Cards, Goals, Policies, PIN/Fingerprint security, LAN P2P sync, and same-account Google Drive sync) for **any signed-in Google email**.
+  - Kept Google Sheets sync (`performSyncInternal`, `syncWithGoogleSheets`, `syncSips`, `BackgroundSyncWorker`, `AutoSyncReceiver`, Windows `syncAll`) strictly enabled **only for `samiyasti@gmail.com`**.
+  - Added account-switch cache/queue isolation (`resetAccountDataIfEmailChanged` / `resetAccountCacheIfEmailChanged`) so switching emails clears local cached balances/pending mutations from the prior account.
+- **Vital `Finance Report` Tables Setup for Non-Sheet Accounts (`VitalTablesDialogs.kt`, `AccountsPlanningScreen.kt`, `CycleBudgetScreen.kt`, `PlanningDialogs.kt`, `FinMngrApp.kt`, `FinMngrUiModels.kt`)**:
+  - Kept `samiyasti@gmail.com` limited to its existing Google Sheet operations, while non-`samiyasti@gmail.com` accounts (where Sheet sync is disabled) also gain full CRUD for:
+    - **Category Tables** (`Category Name` → `SubCategory` manager dialog)
+    - **Bank Accounts** (`Account Opening Balance` structure: Add/Edit/Delete Accounts)
+    - **Loans & Receivables** (`Loans Opening Balance` / `Current Loan OutStanding` structure: Name, Opening Balance, Interest Rate %, `IsDebt`)
+    - **Monthly Cycle Budget** (`Budget` structure: Year, Month, Budget INR amount via `"Set Budget"` on `CycleBudgetScreen`)
+- **Verification (`v6.4` / `versionCode 45`)**:
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `20` `:finance-core` (including `3` new tests in `DriveSyncEngineTest`) + `6` `:finance-ui` + `31` `:app` (`57` total, `0` failures, `0` skipped), `lintDebug` clean.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `20` `:finance-core` + `6` `:finance-ui` + `8` `finance-windows` (`34` total, `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,327,720` bytes), Release R8 APK `app-release-unsigned.apk` (`5,044,208` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.3] - 2026-12-08
+
+### Cross-Platform Security (Shared PIN + Fingerprint) & Direct LAN Peer-to-Peer Sync (`v6.3` / `versionCode 44`)
+- **Shared App Security PIN & Android Fingerprint Unlock (`AppPinSecurity.kt`, `SecurityAndPeerDialogs.kt`, `BiometricLockHelper.kt`, `MainActivity.kt`, `finance-windows/Main.kt`, `DesktopSecurity.kt`, `EncryptedCacheHelper.kt`)**:
+  - Added PBKDF2-HMAC-SHA256 (`65,536` iterations, 16-byte random salt) 4–8 digit `PinCredential` synchronized automatically between Android and Windows via `updatedAtMs` timestamps so changing the PIN on either device updates the peer on next sync.
+  - Added a unified fullscreen `PinLockGate` (PIN creation + `"Sync PIN & Data from Peer"` onboarding, keypad + keyboard PIN entry, `"Change PIN"`, manual Lock icon + Command Palette actions) locking both Windows and Android on launch and automatically after **2 minutes** (`120,000 ms`) of inactivity or backgrounding.
+  - Updated `BiometricLockHelper.kt` (`canUseFingerprint`, `authenticateFingerprint` with `BIOMETRIC_STRONG` + `"Use PIN"` negative button) so Android unlocks with either Fingerprint or the shared PIN while Windows requires the shared PIN.
+- **Direct LAN / Wi-Fi Peer-to-Peer Sync Without Google Sheets (`PeerSyncEngine.kt`, `SyncProtocol.kt`, `FinanceRepository.kt`, `DesktopRepository.kt`, `OfflineSyncBridge.kt`)**:
+  - Built `PeerSyncProtocol` (`PeerSyncProtocol.HostServer` over TCP `45890` + UDP LAN broadcast discovery over `45891`) with AES-256-GCM authenticated frames (`FM2P` / `FMP2P1`), 6-digit pairing-code onboarding (`PBKDF2` pairing key), and stored persistent per-device AES-256 shared keys (`peer_keys.enc.json` / `peer_keys.enc`) for 1-click repeat syncs without touching Google Sheets.
+  - Added `PeerSyncProtocol.mergeBundles` to merge offline `dirtyTransactions`, `tombstones`, `rawActions`, `flushedSyncIds` suppression (preventing already-pushed Sheet mutations from re-applying across peers), `PinCredential` updates, and local/remote `databaseJson` snapshots via `lastSheetSyncAtMs` without double-applying pending deltas.
+  - Added `ACCESS_NETWORK_STATE` and `ACCESS_WIFI_STATE` permissions in `AndroidManifest.xml`, exposed `OfflineSyncBridge.getPendingStateSnapshot` / `replacePendingState`, and added `Peer Sync` (`Icons.Rounded.Devices`) toolbar and Command Palette shortcuts.
+- **Clean Hilt DI & Robolectric Sandbox Isolation (`MainActivity.kt`, `FinanceRepository.kt`)**:
+  - Replaced manual `FinanceRepository.getInstance(this)` in `MainActivity.kt` with `@Inject lateinit var repository: FinanceRepository` so Hilt's `ApplicationContextModule` is actively consumed, eliminating `Hilt_FinMngrApplication.java` deprecation notes on both Debug and Release builds.
+  - Bound `FinanceRepository.getInstance(context)` to `context.applicationContext` identity (matching `FinMngrRoomDatabase.getInstance`) to eliminate cross-test Robolectric singleton leakage.
+- **Verification (`v6.3` / `versionCode 44`)**:
+  - Android (`:finance-core:test`, `:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `17` `:finance-core` (including `6` new tests in `AppPinAndPeerSyncTest`) + `6` `:finance-ui` + `31` `:app` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean, zero Hilt deprecation warnings.
+  - Windows (`package-windows.ps1` running `check`, `installDist`, `jpackage`): `17` `:finance-core` + `6` `:finance-ui` + `8` `finance-windows` (`31` total) unit tests passed (`0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,588,941` bytes), Release R8 APK `app-release-unsigned.apk` (`4,974,576` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.2] - 2026-12-08
+
+### 1–144 Hz LTPO/VRR Frame-Budget Optimization & Android Lag Elimination (`v6.2` / `versionCode 43`)
+- **Eliminated Tab-Switch & Scroll Jank (`FinMngrApp.kt`, `FinMngrTheme.kt`, `FinMngrComponents.kt`, `LedgerScreen.kt`, all 5 screens)**:
+  - Removed `Crossfade` double-screen alpha compositing on tab switches and removed `AnimatedVisibility` height resizing inside `FinMngrTopBar` so `Scaffold` never triggers full-screen `LazyColumn` relayouts when switching tabs.
+  - Precomputed and cached `FinMngrCardStyles` (`Brush` + `BorderStroke`) once per theme (`ObsidianDarkCardStyles` / `MistLightCardStyles`), flattened `GlassCard` to a single `Column`, and removed per-card `shadowElevation` RenderNode layers.
+  - Removed per-row `SwipeToDismissBox` (`AnchoredDraggableState` + hidden background trees), mass `Modifier.animateItem()` placement animations, `AnimatedContent` net-worth layout churn, and 1-frame `ShimmerPlaceholderCard` flashes on `LedgerScreen` tab switches so active scrolling stays within the `1–144 Hz` (`<= 6.9 ms/frame`) budget while idle states issue zero frame invalidations (allowing LTPO panels to drop cleanly to `1 Hz`).
+- **Zero-Allocation Search, Chart Caching & Snapshot Mapping (`FinMngrUiModels.kt`, `UiSnapshotBuilder.kt`, `FinMngrCharts.kt`, `AndroidUiAdapter.kt`, `MainActivity.kt`)**:
+  - Replaced per-transaction `by lazy` `searchIndex` wrappers (`2,700+` wrapper allocations per snapshot) with zero-allocation `UiTransaction.matchesQuery(q)` (`String.contains(..., ignoreCase = true)`).
+  - Upgraded `CycleBarChartCard` to `Modifier.drawWithCache` + `onDrawBehind` (caching month `TextLayoutResult`s and eliminating per-drag allocations) and switched `DailyTrajectoryChartCard` to single-pass `remember(...)` aggregation to avoid double-draw flicker.
+  - Precomputed MF transaction epoch days once before sorting in `AndroidUiMapper.toSnapshot` (`O(N)` date parsing instead of `O(N log N)`), guarded redundant `dbState` / `queueVersionState` updates in `MainActivity.kt`, and left native `1–144 Hz` VRR/LTPO display mode selection unrestricted (`preferredDisplayModeId` unpinned).
+- **Deterministic Robolectric Async Test Timing (`FinMngrFragmentsAndDialogsRobolectricTest.kt`)**:
+  - Replaced the fixed `250ms` sleep with a bounded callback-completion wait loop before `OfflineSyncBridge.clearAllQueued` so background Room queue writes never bleed into subsequent tests.
+- **Verification (`v6.2` / `versionCode 43`)**:
+  - Android (`:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `31` `:app` + `6` `:finance-ui` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean.
+  - Windows (`package-windows.ps1`): `25` unit tests passed (`11` `:finance-core` + `6` `:finance-ui` + `8` `finance-windows`; `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,114,704` bytes), Release R8 APK `app-release-unsigned.apk` (`4,921,300` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
+## [v6.1] - 2026-12-07
+
+### Shared Compose UI Optimization & Modernization (`v6.1` / `versionCode 42`)
+- **Compose Performance & Runtime Optimizations (`FinMngrComponents.kt`, `FinMngrCharts.kt`, `FinMngrUiModels.kt`, `UiSnapshotBuilder.kt`, `FinMngrApp.kt`, all 5 screens & dialogs)**:
+  - Replaced index-dependent `LazyColumn` keys with `stableUniqueKeys(...)` (preserving domain identity while safely disambiguating duplicates) and added `Modifier.animateItem()` across `OverviewScreen`, `CycleBudgetScreen`, `HoldingsScreen`, `LedgerScreen`, and `AccountsPlanningScreen`.
+  - Moved `DailyTrajectoryChartCard` transaction aggregation onto `produceState` + `Dispatchers.Default`, and upgraded `DailyTrajectoryChartCard` and `HoldingsGrowthChartCard` to `Modifier.drawWithCache` (with cached `TextStyle`s and static axis measurements in `CycleBarChartCard`) for smooth 60–120Hz chart scrubbing.
+  - Added lazily computed `UiTransaction.searchIndex` for faster `UiSnapshotBuilder.filterLedgerTransactions` matching and removed the redundant initial synchronous filter pass in `LedgerScreen`.
+  - Marked `FinMngrUiActions` `@Stable`, isolated dialog/modal state into `FinMngrModalState` and `FinMngrDialogsHost` in `FinMngrApp.kt`, and removed `IntrinsicSize.Max` around `Canvas` charts in `CycleBudgetScreen.kt`.
+- **UI & UX Modernization (`FinMngrTheme.kt`, `FinMngrApp.kt`, `FinMngrCharts.kt`, `OverviewScreen.kt`, `HoldingsScreen.kt`, `LedgerScreen.kt`, `AccountsPlanningScreen.kt`)**:
+  - Added `accentBg` and `onAccent` semantic tokens to `FinMngrPalette` (`ObsidianDarkPalette` / `MistLightPalette`) and expanded `FinMngrTypography`, resolving light-mode active indicator/chip contrast.
+  - Preserved per-tab scroll and filter state via `rememberSaveableStateHolder()` + `Crossfade` transitions and `rememberSaveable` filters across `HoldingsScreen`, `LedgerScreen`, and `AccountsPlanningScreen`.
+  - Collapsed `FinMngrTopBar`'s cycle card into a slim `AnimatedLinearProgressBar` outside `Overview`/`Cycle` tabs, added a 1-click quick-add `SmallFloatingActionButton` to `DesktopNavRail`, and added `FocusRequester` wiring for `Ctrl+F` Ledger search focus.
+  - Added `HoldingsAllocationCard` stacked portfolio bucket bar in `HoldingsScreen`, `SwipeToDismissBox` edit/delete gestures on mobile `LedgerScreen` rows, `ShimmerPlaceholderCard` first-sync loading skeletons, `AnimatedContent` net worth privacy transitions, `AnimatedLinearProgressBar` fills, clipped rounded ripples, `minTouchHeight` on interactive `PillChip`s, and `navigationBarsPadding()` across overlays and dialogs.
+- **Test Isolation & New Coverage (`FinMngrUiModelsTest.kt`, `FinMngrUiRobolectricTest.kt`)**:
+  - Added `stableUniqueKeysPreservesIdentityAndDisambiguatesDuplicates` in `FinMngrUiModelsTest.kt` and cleared `OfflineSyncBridge` before `applyFreshDatabase` in `FinMngrUiRobolectricTest.kt` to prevent cross-test queue leakage.
+- **Verification (`v6.1` / `versionCode 42`)**:
+  - Android (`:finance-ui:testDebugUnitTest`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`): `31` `:app` + `6` `:finance-ui` unit tests passed (`0` failures, `0` skipped), `lintDebug` clean.
+  - Windows (`package-windows.ps1`): `25` unit tests passed (`11` `:finance-core` + `6` `:finance-ui` + `8` `finance-windows`; `0` failures, `0` skipped).
+  - Artifacts: Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,118,800` bytes), Release R8 APK `app-release-unsigned.apk` (`4,941,780` bytes), Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+
+---
+
 ## [v6.0] - 2026-12-07
 
 ### Zero-Gson Modernization, Room Batch Queue, Shared Snapshot Engine & Incremental GAS Append (`v6.0` / `versionCode 41`)

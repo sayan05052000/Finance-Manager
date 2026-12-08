@@ -11,35 +11,35 @@ import java.io.Serializable as JavaSerializable
 class PortfolioSummary : JavaSerializable {
     @JvmField
     @SerialName("totalInvested")
-    var totalInvested: SafeDouble = 383027.82
+    var totalInvested: SafeDouble = 0.0
 
     @JvmField
     @SerialName("currentValuation")
-    var currentValuation: SafeDouble = 385139.11
+    var currentValuation: SafeDouble = 0.0
 
     @JvmField
     @SerialName("oneDayGain")
-    var oneDayGain: SafeDouble = 7303.16
+    var oneDayGain: SafeDouble = 0.0
 
     @JvmField
     @SerialName("oneDayGainPercent")
-    var oneDayGainPercent: SafeDouble = 1.90
+    var oneDayGainPercent: SafeDouble = 0.0
 
     @JvmField
     @SerialName("totalReturns")
-    var totalReturns: SafeDouble = 2111.29
+    var totalReturns: SafeDouble = 0.0
 
     @JvmField
     @SerialName("totalReturnsRoi")
-    var totalReturnsRoi: SafeDouble = 0.55
+    var totalReturnsRoi: SafeDouble = 0.0
 
     @JvmField
     @SerialName("afterTaxApprox")
-    var afterTaxApprox: SafeDouble = 1583.72
+    var afterTaxApprox: SafeDouble = 0.0
 
     @JvmField
     @SerialName("totalAssetsCount")
-    var totalAssetsCount: SafeInt = 13
+    var totalAssetsCount: SafeInt = 0
 
     @JvmField
     @SerialName("totalUnits")

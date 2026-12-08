@@ -1,15 +1,13 @@
 package com.samiy.financemanager.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,53 +15,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,18 +54,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.core.PeerDiscoveryInfo
+import com.samiy.financemanager.core.PeerSyncProtocol
+import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.ConfirmActionDialog
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.dialogs.AccountFormDialog
 import com.samiy.financemanager.ui.dialogs.AccountTransactionsDialog
 import com.samiy.financemanager.ui.dialogs.AddMfTransactionDialog
+import com.samiy.financemanager.ui.dialogs.BudgetFormDialog
 import com.samiy.financemanager.ui.dialogs.CardFormDialog
 import com.samiy.financemanager.ui.dialogs.CardTransactionsDialog
+import com.samiy.financemanager.ui.dialogs.CategoryManagerDialog
+import com.samiy.financemanager.ui.dialogs.ChangePinDialog
 import com.samiy.financemanager.ui.dialogs.CommandPaletteDialog
 import com.samiy.financemanager.ui.dialogs.GoalContributionsDialog
 import com.samiy.financemanager.ui.dialogs.GoalFormDialog
+import com.samiy.financemanager.ui.dialogs.LoanFormDialog
 import com.samiy.financemanager.ui.dialogs.LoanTransactionsDialog
 import com.samiy.financemanager.ui.dialogs.MfHistoryDialog
+import com.samiy.financemanager.ui.dialogs.PeerSyncDialog
+import com.samiy.financemanager.ui.dialogs.PinLockGate
 import com.samiy.financemanager.ui.dialogs.PolicyFormDialog
 import com.samiy.financemanager.ui.dialogs.QueueInspectorDialog
 import com.samiy.financemanager.ui.dialogs.ShortcutsHelpDialog
@@ -93,6 +83,8 @@ import com.samiy.financemanager.ui.dialogs.SipFormDialog
 import com.samiy.financemanager.ui.dialogs.TransactionDetailsDialog
 import com.samiy.financemanager.ui.dialogs.TransactionFormDialog
 import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.FinMngrHostCallbacks
+import com.samiy.financemanager.ui.model.FinMngrHostState
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.FinMngrUiActions
 import com.samiy.financemanager.ui.model.UiAccount
@@ -113,6 +105,136 @@ import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.theme.FinMngrTheme
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
+@Stable
+private class FinMngrModalState {
+    var ledgerSearch by mutableStateOf("")
+    var accountsSectionReq by mutableStateOf<PlanningSection?>(null)
+    var accountsSectionTrigger by mutableIntStateOf(0)
+
+    var showTxDialog by mutableStateOf(false)
+    var editingTx by mutableStateOf<UiTransaction?>(null)
+    var txInitialAccount by mutableStateOf("")
+    var txInitialLoan by mutableStateOf("")
+    var txInitialTaggedCard by mutableStateOf("")
+    var inspectingTx by mutableStateOf<UiTransaction?>(null)
+    var confirmDeleteTx by mutableStateOf<UiTransaction?>(null)
+
+    var showAddMfDialog by mutableStateOf(false)
+    var mfPreselectScheme by mutableStateOf<String?>(null)
+    var showMfHistoryDialog by mutableStateOf(false)
+    var mfHistoryScheme by mutableStateOf<String?>(null)
+    var confirmDeleteMf by mutableStateOf<UiMfTransaction?>(null)
+
+    var showSipDialog by mutableStateOf(false)
+    var editingSip by mutableStateOf<UiSip?>(null)
+    var confirmDeleteSip by mutableStateOf<UiSip?>(null)
+
+    var showCardDialog by mutableStateOf(false)
+    var editingCard by mutableStateOf<UiCreditCard?>(null)
+
+    var showGoalDialog by mutableStateOf(false)
+    var editingGoal by mutableStateOf<UiGoal?>(null)
+    var inspectingGoal by mutableStateOf<UiGoal?>(null)
+    var confirmDeleteGoal by mutableStateOf<UiGoal?>(null)
+
+    var showPolicyDialog by mutableStateOf(false)
+    var editingPolicy by mutableStateOf<UiInsurance?>(null)
+    var policyAutoMarkPaid by mutableStateOf(false)
+
+    var inspectingAccount by mutableStateOf<UiAccount?>(null)
+    var inspectingLoan by mutableStateOf<UiLoan?>(null)
+    var inspectingCard by mutableStateOf<UiCreditCard?>(null)
+    var showQueueDialog by mutableStateOf(false)
+    var showPeerSyncDialog by mutableStateOf(false)
+    var showChangePinDialog by mutableStateOf(false)
+    var showCategoryManager by mutableStateOf(false)
+    var showAccountDialog by mutableStateOf(false)
+    var editingAccount by mutableStateOf<UiAccount?>(null)
+    var confirmDeleteAccount by mutableStateOf<UiAccount?>(null)
+    var showLoanDialog by mutableStateOf(false)
+    var editingLoan by mutableStateOf<UiLoan?>(null)
+    var confirmDeleteLoan by mutableStateOf<UiLoan?>(null)
+    var showBudgetDialog by mutableStateOf(false)
+
+    fun openAddTx(account: String = "", loan: String = "", taggedCard: String = "") {
+        editingTx = null
+        txInitialAccount = account
+        txInitialLoan = loan
+        txInitialTaggedCard = taggedCard
+        showTxDialog = true
+    }
+
+    fun openEditTx(tx: UiTransaction) {
+        editingTx = tx
+        txInitialAccount = ""
+        txInitialLoan = ""
+        txInitialTaggedCard = ""
+        showTxDialog = true
+    }
+
+    fun openAddMf(preselect: String? = null) {
+        mfPreselectScheme = preselect
+        showAddMfDialog = true
+    }
+}
+
+@Composable
+fun FinMngrApp(
+    hostState: FinMngrHostState,
+    callbacks: FinMngrHostCallbacks,
+    actions: FinMngrUiActions
+) {
+    FinMngrApp(
+        snapshot = hostState.snapshot,
+        actions = actions,
+        darkTheme = hostState.darkTheme,
+        privacyMasked = hostState.privacyMasked,
+        isSyncing = hostState.isSyncing,
+        toastMessage = hostState.toastMessage,
+        toastIsError = hostState.toastIsError,
+        authLabel = hostState.authLabel,
+        isAuthorized = hostState.isAuthorized,
+        unauthorizedTitle = hostState.unauthorizedTitle,
+        unauthorizedReason = hostState.unauthorizedReason,
+        unauthorizedButtonText = hostState.unauthorizedButtonText,
+        onUnauthorizedAction = callbacks.onUnauthorizedAction,
+        activeTab = hostState.activeTab,
+        onSelectTab = callbacks.onSelectTab,
+        showCommandPalette = hostState.showCommandPalette,
+        onOpenCommandPalette = callbacks.onOpenCommandPalette,
+        onDismissCommandPalette = callbacks.onDismissCommandPalette,
+        showShortcutsHelp = hostState.showShortcutsHelp,
+        onDismissShortcutsHelp = callbacks.onDismissShortcutsHelp,
+        externalOpenAddTxTrigger = hostState.externalOpenAddTxTrigger,
+        externalOpenAddMfTrigger = hostState.externalOpenAddMfTrigger,
+        externalLedgerSearchFocusTrigger = hostState.externalLedgerSearchFocusTrigger,
+        undoDeletedTx = hostState.undoDeletedTx,
+        onUndoDeleteTx = callbacks.onUndoDeleteTx,
+        onDismissUndo = callbacks.onDismissUndo,
+        hasPin = hostState.hasPin,
+        isPinLocked = hostState.isPinLocked,
+        fingerprintAvailable = hostState.fingerprintAvailable,
+        onVerifyPin = callbacks.onVerifyPin,
+        onSetPin = callbacks.onSetPin,
+        onRequestFingerprintUnlock = callbacks.onRequestFingerprintUnlock,
+        onLockNow = callbacks.onLockNow,
+        peerHostIps = hostState.peerHostIps,
+        peerHostPort = hostState.peerHostPort,
+        peerPairingCode = hostState.peerPairingCode,
+        onRefreshPairingCode = callbacks.onRefreshPairingCode,
+        onDiscoverPeers = callbacks.onDiscoverPeers,
+        onIsPeerPaired = callbacks.onIsPeerPaired,
+        onSyncWithPeer = callbacks.onSyncWithPeer,
+        signedInEmail = hostState.signedInEmail,
+        sheetSyncEnabled = hostState.sheetSyncEnabled,
+        driveSyncEnabled = hostState.driveSyncEnabled,
+        onToggleDriveSync = callbacks.onToggleDriveSync,
+        onSyncGoogleDrive = callbacks.onSyncGoogleDrive,
+        onOpenGoogleSetup = callbacks.onOpenGoogleSetup
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinMngrApp(
     snapshot: UiDatabaseSnapshot,
@@ -140,63 +262,53 @@ fun FinMngrApp(
     externalLedgerSearchFocusTrigger: Int = 0,
     undoDeletedTx: UiTransaction? = null,
     onUndoDeleteTx: (() -> Unit)? = null,
-    onDismissUndo: () -> Unit = {}
+    onDismissUndo: () -> Unit = {},
+    hasPin: Boolean = false,
+    isPinLocked: Boolean = false,
+    fingerprintAvailable: Boolean = false,
+    onVerifyPin: (String) -> Boolean = { true },
+    onSetPin: (currentPin: String?, newPin: String) -> String? = { _, _ -> null },
+    onRequestFingerprintUnlock: () -> Unit = {},
+    onLockNow: () -> Unit = {},
+    peerHostIps: List<String> = emptyList(),
+    peerHostPort: Int = PeerSyncProtocol.DEFAULT_TCP_PORT,
+    peerPairingCode: String = "",
+    onRefreshPairingCode: () -> Unit = {},
+    onDiscoverPeers: suspend () -> List<PeerDiscoveryInfo> = { emptyList() },
+    onIsPeerPaired: (deviceId: String) -> Boolean = { false },
+    onSyncWithPeer: suspend (hostIp: String, port: Int, pairingCode: String?) -> Result<String> = { _, _, _ -> Result.success("Synced") },
+    signedInEmail: String = "",
+    sheetSyncEnabled: Boolean = true,
+    driveSyncEnabled: Boolean = true,
+    onToggleDriveSync: ((Boolean) -> Unit)? = null,
+    onSyncGoogleDrive: (suspend () -> Result<String>)? = null,
+    onOpenGoogleSetup: (() -> Unit)? = null
 ) {
     FinMngrTheme(darkTheme = darkTheme) {
         val p = FinMngrThemeTokens.palette
+        val modal = remember { FinMngrModalState() }
+        val tabStateHolder = rememberSaveableStateHolder()
+        val appScope = rememberCoroutineScope()
+        var driveSyncingBusy by remember { mutableStateOf(false) }
+        val allowVitalTableManagement = !sheetSyncEnabled
+        val allowHoldings = sheetSyncEnabled
 
-        var ledgerSearch by remember { mutableStateOf("") }
-        var accountsSectionReq by remember { mutableStateOf<PlanningSection?>(null) }
-        var accountsSectionTrigger by remember { mutableIntStateOf(0) }
-
-        var showTxDialog by remember { mutableStateOf(false) }
-        var editingTx by remember { mutableStateOf<UiTransaction?>(null) }
-        var txInitialAccount by remember { mutableStateOf("") }
-        var txInitialLoan by remember { mutableStateOf("") }
-        var txInitialTaggedCard by remember { mutableStateOf("") }
-        var inspectingTx by remember { mutableStateOf<UiTransaction?>(null) }
-        var confirmDeleteTx by remember { mutableStateOf<UiTransaction?>(null) }
-
-        var showAddMfDialog by remember { mutableStateOf(false) }
-        var mfPreselectScheme by remember { mutableStateOf<String?>(null) }
-        var showMfHistoryDialog by remember { mutableStateOf(false) }
-        var mfHistoryScheme by remember { mutableStateOf<String?>(null) }
-        var confirmDeleteMf by remember { mutableStateOf<UiMfTransaction?>(null) }
-
-        var showSipDialog by remember { mutableStateOf(false) }
-        var editingSip by remember { mutableStateOf<UiSip?>(null) }
-        var confirmDeleteSip by remember { mutableStateOf<UiSip?>(null) }
-
-        var showCardDialog by remember { mutableStateOf(false) }
-        var editingCard by remember { mutableStateOf<UiCreditCard?>(null) }
-
-        var showGoalDialog by remember { mutableStateOf(false) }
-        var editingGoal by remember { mutableStateOf<UiGoal?>(null) }
-        var inspectingGoal by remember { mutableStateOf<UiGoal?>(null) }
-        var confirmDeleteGoal by remember { mutableStateOf<UiGoal?>(null) }
-
-        var showPolicyDialog by remember { mutableStateOf(false) }
-        var editingPolicy by remember { mutableStateOf<UiInsurance?>(null) }
-        var policyAutoMarkPaid by remember { mutableStateOf(false) }
-
-        var inspectingAccount by remember { mutableStateOf<UiAccount?>(null) }
-        var inspectingLoan by remember { mutableStateOf<UiLoan?>(null) }
-        var inspectingCard by remember { mutableStateOf<UiCreditCard?>(null) }
-        var showQueueDialog by remember { mutableStateOf(false) }
-
-        LaunchedEffect(externalOpenAddTxTrigger) {
-            if (externalOpenAddTxTrigger > 0 && isAuthorized) {
-                editingTx = null
-                txInitialAccount = ""
-                txInitialLoan = ""
-                txInitialTaggedCard = ""
-                showTxDialog = true
+        LaunchedEffect(allowHoldings, activeTab) {
+            if (!allowHoldings && activeTab == FinMngrTab.HOLDINGS) {
+                onSelectTab(FinMngrTab.OVERVIEW)
+            }
+            if (!sheetSyncEnabled) {
+                modal.showQueueDialog = false
             }
         }
-        LaunchedEffect(externalOpenAddMfTrigger) {
-            if (externalOpenAddMfTrigger > 0 && isAuthorized) {
-                mfPreselectScheme = null
-                showAddMfDialog = true
+        LaunchedEffect(externalOpenAddTxTrigger) {
+            if (externalOpenAddTxTrigger > 0 && isAuthorized) {
+                modal.openAddTx()
+            }
+        }
+        LaunchedEffect(externalOpenAddMfTrigger, allowHoldings) {
+            if (externalOpenAddMfTrigger > 0 && isAuthorized && allowHoldings) {
+                modal.openAddMf()
             }
         }
         LaunchedEffect(externalLedgerSearchFocusTrigger) {
@@ -213,23 +325,80 @@ fun FinMngrApp(
                     buttonText = unauthorizedButtonText,
                     onAction = onUnauthorizedAction
                 )
+            } else if (isPinLocked) {
+                PinLockGate(
+                    hasPin = hasPin,
+                    fingerprintAvailable = fingerprintAvailable,
+                    onVerifyPin = onVerifyPin,
+                    onSetInitialPin = { newPin -> onSetPin(null, newPin) },
+                    onRequestFingerprintUnlock = onRequestFingerprintUnlock,
+                    onOpenInitialPeerSync = { modal.showPeerSyncDialog = true }
+                )
+                if (modal.showPeerSyncDialog) {
+                    PeerSyncDialog(
+                        localIps = peerHostIps,
+                        hostPort = peerHostPort,
+                        pairingCode = peerPairingCode,
+                        hasPin = hasPin,
+                        isAuthenticatedSession = false,
+                        signedInEmail = signedInEmail,
+                        sheetSyncEnabled = sheetSyncEnabled,
+                        driveSyncEnabled = driveSyncEnabled,
+                        onToggleDriveSync = onToggleDriveSync,
+                        onSyncGoogleDrive = onSyncGoogleDrive,
+                        onOpenGoogleSetup = onOpenGoogleSetup,
+                        onRefreshPairingCode = onRefreshPairingCode,
+                        onDiscoverPeers = onDiscoverPeers,
+                        onIsPeerPaired = onIsPeerPaired,
+                        onSyncWithPeer = onSyncWithPeer,
+                        onOpenChangePin = { modal.showChangePinDialog = true },
+                        onLockNow = onLockNow,
+                        onDismiss = { modal.showPeerSyncDialog = false }
+                    )
+                }
             } else {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val containerWidth = maxWidth
                     val useRail = containerWidth >= 720.dp
                     val listBottomPad = if (useRail) 24.dp else 92.dp
+                    val quickAddAction: () -> Unit = remember(activeTab, allowHoldings) {
+                        {
+                            actions.onHapticTick()
+                            if (allowHoldings && activeTab == FinMngrTab.HOLDINGS) modal.openAddMf()
+                            else modal.openAddTx()
+                        }
+                    }
 
                     Row(modifier = Modifier.fillMaxSize()) {
                         if (useRail) {
                             DesktopNavRail(
                                 activeTab = activeTab,
                                 appVersion = snapshot.appVersion,
+                                allowVitalTableManagement = allowVitalTableManagement,
+                                holdingsEnabled = allowHoldings,
                                 onSelectTab = {
                                     actions.onHapticTick()
                                     onSelectTab(it)
                                 },
+                                onQuickAdd = quickAddAction,
+                                onOpenCategories = { modal.showCategoryManager = true },
                                 onOpenCommandPalette = onOpenCommandPalette
                             )
+                        }
+
+                        val triggerManualSync: () -> Unit = {
+                            actions.onHapticTick()
+                            if (sheetSyncEnabled) {
+                                actions.onSync(true)
+                            } else if (driveSyncEnabled && onSyncGoogleDrive != null && !driveSyncingBusy) {
+                                appScope.launch {
+                                    driveSyncingBusy = true
+                                    onSyncGoogleDrive()
+                                    driveSyncingBusy = false
+                                }
+                            } else {
+                                modal.showPeerSyncDialog = true
+                            }
                         }
 
                         Scaffold(
@@ -239,14 +408,27 @@ fun FinMngrApp(
                                 FinMngrTopBar(
                                     snapshot = snapshot,
                                     privacyMasked = privacyMasked,
-                                    isSyncing = isSyncing,
+                                    isSyncing = isSyncing || driveSyncingBusy,
                                     authLabel = authLabel,
                                     compactHeader = containerWidth < 500.dp,
-                                    onSyncClick = {
+                                    hasPin = hasPin,
+                                    sheetSyncEnabled = sheetSyncEnabled,
+                                    driveSyncEnabled = driveSyncEnabled,
+                                    allowVitalTableManagement = allowVitalTableManagement,
+                                    onSyncClick = triggerManualSync,
+                                    onPeerSyncClick = {
                                         actions.onHapticTick()
-                                        actions.onSync(true)
+                                        modal.showPeerSyncDialog = true
                                     },
-                                    onQueueClick = { showQueueDialog = true },
+                                    onCategoriesClick = {
+                                        actions.onHapticTick()
+                                        modal.showCategoryManager = true
+                                    },
+                                    onLockClick = {
+                                        actions.onHapticTick()
+                                        if (hasPin) onLockNow() else modal.showChangePinDialog = true
+                                    },
+                                    onQueueClick = { modal.showQueueDialog = true },
                                     onCyclePillClick = {
                                         actions.onHapticTick()
                                         onSelectTab(FinMngrTab.CYCLE)
@@ -266,6 +448,7 @@ fun FinMngrApp(
                                 if (!useRail) {
                                     MobileBottomBar(
                                         activeTab = activeTab,
+                                        holdingsEnabled = allowHoldings,
                                         onSelectTab = {
                                             actions.onHapticTick()
                                             onSelectTab(it)
@@ -276,21 +459,9 @@ fun FinMngrApp(
                             floatingActionButton = {
                                 if (!useRail) {
                                     FloatingActionButton(
-                                        onClick = {
-                                            actions.onHapticTick()
-                                            if (activeTab == FinMngrTab.HOLDINGS) {
-                                                mfPreselectScheme = null
-                                                showAddMfDialog = true
-                                            } else {
-                                                editingTx = null
-                                                txInitialAccount = ""
-                                                txInitialLoan = ""
-                                                txInitialTaggedCard = ""
-                                                showTxDialog = true
-                                            }
-                                        },
+                                        onClick = quickAddAction,
                                         containerColor = p.accentCyan,
-                                        contentColor = if (p.isDark) Color.Black else Color.White,
+                                        contentColor = p.onAccent,
                                         shape = CircleShape,
                                         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp)
                                     ) {
@@ -299,169 +470,202 @@ fun FinMngrApp(
                                 }
                             }
                         ) { innerPadding ->
-                            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                                when (activeTab) {
-                                    FinMngrTab.OVERVIEW -> OverviewScreen(
-                                        snapshot = snapshot,
-                                        privacyMasked = privacyMasked,
-                                        isSyncing = isSyncing,
-                                        bottomPadding = listBottomPad,
-                                        onNavigateTab = onSelectTab,
-                                        onOpenAddTx = {
-                                            editingTx = null
-                                            txInitialAccount = ""
-                                            txInitialLoan = ""
-                                            txInitialTaggedCard = ""
-                                            showTxDialog = true
-                                        },
-                                        onOpenAddMf = {
-                                            mfPreselectScheme = null
-                                            showAddMfDialog = true
-                                        },
-                                        onOpenSipTracer = {
-                                            accountsSectionReq = PlanningSection.SIPS
-                                            accountsSectionTrigger += 1
-                                            onSelectTab(FinMngrTab.ACCOUNTS)
-                                        },
-                                        onOpenCards = {
-                                            accountsSectionReq = PlanningSection.CARDS
-                                            accountsSectionTrigger += 1
-                                            onSelectTab(FinMngrTab.ACCOUNTS)
-                                        },
-                                        onInspectTx = { tx -> inspectingTx = tx },
-                                        onPayCard = { card -> actions.onMarkCardPaid(card) },
-                                        onMarkPolicyPaid = { pol ->
-                                            editingPolicy = pol
-                                            policyAutoMarkPaid = true
-                                            showPolicyDialog = true
-                                        }
-                                    )
+                            PullToRefreshBox(
+                                isRefreshing = isSyncing || driveSyncingBusy,
+                                onRefresh = triggerManualSync,
+                                modifier = Modifier.fillMaxSize().padding(innerPadding)
+                            ) {
+                                Crossfade(
+                                    targetState = activeTab,
+                                    animationSpec = tween(durationMillis = 160),
+                                    label = "tab_crossfade"
+                                ) { targetTab ->
+                                    tabStateHolder.SaveableStateProvider(key = targetTab) {
+                                        when (targetTab) {
+                                            FinMngrTab.OVERVIEW -> OverviewScreen(
+                                                snapshot = snapshot,
+                                                privacyMasked = privacyMasked,
+                                                isSyncing = isSyncing || driveSyncingBusy,
+                                                allowVitalTableManagement = allowVitalTableManagement,
+                                                sheetSyncEnabled = sheetSyncEnabled,
+                                                bottomPadding = listBottomPad,
+                                                onNavigateTab = onSelectTab,
+                                                onOpenAddTx = { modal.openAddTx() },
+                                                onOpenAddMf = { modal.openAddMf() },
+                                                onOpenSipTracer = {
+                                                    modal.accountsSectionReq = PlanningSection.SIPS
+                                                    modal.accountsSectionTrigger += 1
+                                                    onSelectTab(FinMngrTab.ACCOUNTS)
+                                                },
+                                                onOpenCards = {
+                                                    modal.accountsSectionReq = PlanningSection.CARDS
+                                                    modal.accountsSectionTrigger += 1
+                                                    onSelectTab(FinMngrTab.ACCOUNTS)
+                                                },
+                                                onOpenCategories = { modal.showCategoryManager = true },
+                                                onOpenAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
+                                                onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
+                                                onEditBudget = { modal.showBudgetDialog = true },
+                                                onInspectTx = { tx -> modal.inspectingTx = tx },
+                                                onPayCard = { card -> actions.onMarkCardPaid(card) },
+                                                onMarkPolicyPaid = { pol ->
+                                                    modal.editingPolicy = pol
+                                                    modal.policyAutoMarkPaid = true
+                                                    modal.showPolicyDialog = true
+                                                }
+                                            )
 
-                                    FinMngrTab.CYCLE -> CycleBudgetScreen(
-                                        snapshot = snapshot,
-                                        privacyMasked = privacyMasked,
-                                        bottomPadding = listBottomPad
-                                    )
+                                            FinMngrTab.CYCLE -> CycleBudgetScreen(
+                                                snapshot = snapshot,
+                                                privacyMasked = privacyMasked,
+                                                bottomPadding = listBottomPad,
+                                                allowBudgetEdit = allowVitalTableManagement,
+                                                onEditBudget = { modal.showBudgetDialog = true },
+                                                onOpenCategories = { modal.showCategoryManager = true }
+                                            )
 
-                                    FinMngrTab.HOLDINGS -> HoldingsScreen(
-                                        snapshot = snapshot,
-                                        privacyMasked = privacyMasked,
-                                        bottomPadding = listBottomPad,
-                                        onOpenAddMf = { pre ->
-                                            mfPreselectScheme = pre
-                                            showAddMfDialog = true
-                                        },
-                                        onOpenMfHistory = { filter ->
-                                            mfHistoryScheme = filter
-                                            showMfHistoryDialog = true
-                                        }
-                                    )
+                                            FinMngrTab.HOLDINGS -> if (allowHoldings) {
+                                                HoldingsScreen(
+                                                    snapshot = snapshot,
+                                                    privacyMasked = privacyMasked,
+                                                    isSyncing = isSyncing || driveSyncingBusy,
+                                                    bottomPadding = listBottomPad,
+                                                    onOpenAddMf = { pre -> modal.openAddMf(pre) },
+                                                    onOpenMfHistory = { filter ->
+                                                        modal.mfHistoryScheme = filter
+                                                        modal.showMfHistoryDialog = true
+                                                    },
+                                                    onRefreshNav = actions::onRefreshHoldingsNav
+                                                )
+                                            } else {
+                                                OverviewScreen(
+                                                    snapshot = snapshot,
+                                                    privacyMasked = privacyMasked,
+                                                    isSyncing = isSyncing || driveSyncingBusy,
+                                                    allowVitalTableManagement = allowVitalTableManagement,
+                                                    sheetSyncEnabled = sheetSyncEnabled,
+                                                    bottomPadding = listBottomPad,
+                                                    onNavigateTab = onSelectTab,
+                                                    onOpenAddTx = { modal.openAddTx() },
+                                                    onOpenAddMf = {},
+                                                    onOpenSipTracer = {
+                                                        modal.accountsSectionReq = PlanningSection.SIPS
+                                                        modal.accountsSectionTrigger += 1
+                                                        onSelectTab(FinMngrTab.ACCOUNTS)
+                                                    },
+                                                    onOpenCards = {
+                                                        modal.accountsSectionReq = PlanningSection.CARDS
+                                                        modal.accountsSectionTrigger += 1
+                                                        onSelectTab(FinMngrTab.ACCOUNTS)
+                                                    },
+                                                    onOpenCategories = { modal.showCategoryManager = true },
+                                                    onOpenAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
+                                                    onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
+                                                    onEditBudget = { modal.showBudgetDialog = true },
+                                                    onInspectTx = { tx -> modal.inspectingTx = tx },
+                                                    onPayCard = { card -> actions.onMarkCardPaid(card) },
+                                                    onMarkPolicyPaid = { pol ->
+                                                        modal.editingPolicy = pol
+                                                        modal.policyAutoMarkPaid = true
+                                                        modal.showPolicyDialog = true
+                                                    }
+                                                )
+                                            }
 
-                                    FinMngrTab.LEDGER -> LedgerScreen(
-                                        snapshot = snapshot,
-                                        privacyMasked = privacyMasked,
-                                        externalSearchQuery = ledgerSearch,
-                                        bottomPadding = listBottomPad,
-                                        onExternalSearchChange = { ledgerSearch = it },
-                                        onOpenAddTx = {
-                                            editingTx = null
-                                            txInitialAccount = ""
-                                            txInitialLoan = ""
-                                            txInitialTaggedCard = ""
-                                            showTxDialog = true
-                                        },
-                                        onOpenEditTx = { tx ->
-                                            editingTx = tx
-                                            txInitialAccount = ""
-                                            txInitialLoan = ""
-                                            txInitialTaggedCard = ""
-                                            showTxDialog = true
-                                        },
-                                        onDeleteTxWithUndo = { tx ->
-                                            confirmDeleteTx = tx
-                                        },
-                                        onInspectTx = { tx -> inspectingTx = tx },
-                                        onSortByDate = actions::onSortTransactionsByDate,
-                                        onExportCsv = { headers, rows ->
-                                            actions.onExportCsv("finmngr-ledger.csv", headers, rows)
-                                        }
-                                    )
+                                            FinMngrTab.LEDGER -> LedgerScreen(
+                                                snapshot = snapshot,
+                                                privacyMasked = privacyMasked,
+                                                isSyncing = isSyncing || driveSyncingBusy,
+                                                externalSearchQuery = modal.ledgerSearch,
+                                                searchFocusTrigger = externalLedgerSearchFocusTrigger,
+                                                bottomPadding = listBottomPad,
+                                                onExternalSearchChange = { modal.ledgerSearch = it },
+                                                onOpenAddTx = { modal.openAddTx() },
+                                                onOpenEditTx = { tx -> modal.openEditTx(tx) },
+                                                onDeleteTxWithUndo = { tx -> modal.confirmDeleteTx = tx },
+                                                onInspectTx = { tx -> modal.inspectingTx = tx },
+                                                onSortByDate = actions::onSortTransactionsByDate,
+                                                onExportCsv = { headers, rows ->
+                                                    actions.onExportCsv("finmngr-ledger.csv", headers, rows)
+                                                }
+                                            )
 
-                                    FinMngrTab.ACCOUNTS -> AccountsPlanningScreen(
-                                        snapshot = snapshot,
-                                        privacyMasked = privacyMasked,
-                                        bottomPadding = listBottomPad,
-                                        requestedSection = accountsSectionReq,
-                                        requestedSectionTrigger = accountsSectionTrigger,
-                                        onOpenAccountTx = { acc -> inspectingAccount = acc },
-                                        onOpenLoanTx = { ln -> inspectingLoan = ln },
-                                        onOpenCardTx = { card -> inspectingCard = card },
-                                        onAddTxForAccount = { acc ->
-                                            editingTx = null
-                                            txInitialAccount = acc.name
-                                            txInitialLoan = ""
-                                            txInitialTaggedCard = ""
-                                            showTxDialog = true
-                                        },
-                                        onAddTxForLoan = { ln ->
-                                            editingTx = null
-                                            txInitialAccount = ""
-                                            txInitialLoan = ln.name
-                                            txInitialTaggedCard = ""
-                                            showTxDialog = true
-                                        },
-                                        onAddTxForCard = { card ->
-                                            editingTx = null
-                                            txInitialAccount = ""
-                                            txInitialLoan = snapshot.loans.firstOrNull { it.name.equals("CREDIT CARD", true) }?.name ?: "CREDIT CARD"
-                                            txInitialTaggedCard = card.cardName
-                                            showTxDialog = true
-                                        },
-                                        onAddCard = { editingCard = null; showCardDialog = true },
-                                        onEditCard = { c -> editingCard = c; showCardDialog = true },
-                                        onMarkCardBilled = actions::onMarkCardBilled,
-                                        onMarkCardPaid = actions::onMarkCardPaid,
-                                        onAddSip = { editingSip = null; showSipDialog = true },
-                                        onEditSip = { s -> editingSip = s; showSipDialog = true },
-                                        onDeleteSip = { s -> confirmDeleteSip = s },
-                                        onAdvanceSip = actions::onAdvanceSipCycle,
-                                        onToggleCurrentSip = { s ->
-                                            val cur = if (s.currentStatus.equals("Paid", true)) "Not Paid" else "Paid"
-                                            actions.onUpdateSipStatus(s, "current", cur)
-                                        },
-                                        onToggleNextSip = { s ->
-                                            val next = if (s.nextStatus.equals("Paid", true)) "Not Paid" else "Paid"
-                                            actions.onUpdateSipStatus(s, "next", next)
-                                        },
-                                        onAddGoal = { editingGoal = null; showGoalDialog = true },
-                                        onEditGoal = { g -> editingGoal = g; showGoalDialog = true },
-                                        onDeleteGoal = { g -> confirmDeleteGoal = g },
-                                        onInspectGoal = { g -> inspectingGoal = g },
-                                        onAddPolicy = {
-                                            editingPolicy = null
-                                            policyAutoMarkPaid = false
-                                            showPolicyDialog = true
-                                        },
-                                        onEditPolicy = { pol, autoPay ->
-                                            editingPolicy = pol
-                                            policyAutoMarkPaid = autoPay
-                                            showPolicyDialog = true
+                                            FinMngrTab.ACCOUNTS -> AccountsPlanningScreen(
+                                                snapshot = snapshot,
+                                                privacyMasked = privacyMasked,
+                                                bottomPadding = listBottomPad,
+                                                requestedSection = modal.accountsSectionReq,
+                                                requestedSectionTrigger = modal.accountsSectionTrigger,
+                                                onOpenAccountTx = { acc -> modal.inspectingAccount = acc },
+                                                onOpenLoanTx = { ln -> modal.inspectingLoan = ln },
+                                                onOpenCardTx = { card -> modal.inspectingCard = card },
+                                                onAddTxForAccount = { acc -> modal.openAddTx(account = acc.name) },
+                                                onAddTxForLoan = { ln -> modal.openAddTx(loan = ln.name) },
+                                                onAddTxForCard = { card ->
+                                                    val ccLoan = snapshot.loans.firstOrNull { it.name.equals("CREDIT CARD", true) }?.name ?: "CREDIT CARD"
+                                                    modal.openAddTx(loan = ccLoan, taggedCard = card.cardName)
+                                                },
+                                                onAddCard = { modal.editingCard = null; modal.showCardDialog = true },
+                                                onEditCard = { c -> modal.editingCard = c; modal.showCardDialog = true },
+                                                onMarkCardBilled = actions::onMarkCardBilled,
+                                                onMarkCardPaid = actions::onMarkCardPaid,
+                                                onAddSip = { modal.editingSip = null; modal.showSipDialog = true },
+                                                onEditSip = { s -> modal.editingSip = s; modal.showSipDialog = true },
+                                                onDeleteSip = { s -> modal.confirmDeleteSip = s },
+                                                onAdvanceSip = actions::onAdvanceSipCycle,
+                                                onToggleCurrentSip = { s ->
+                                                    val cur = if (s.currentStatus.equals("Paid", true)) "Not Paid" else "Paid"
+                                                    actions.onUpdateSipStatus(s, "current", cur)
+                                                },
+                                                onToggleNextSip = { s ->
+                                                    val next = if (s.nextStatus.equals("Paid", true)) "Not Paid" else "Paid"
+                                                    actions.onUpdateSipStatus(s, "next", next)
+                                                },
+                                                onAddGoal = { modal.editingGoal = null; modal.showGoalDialog = true },
+                                                onEditGoal = { g -> modal.editingGoal = g; modal.showGoalDialog = true },
+                                                onDeleteGoal = { g -> modal.confirmDeleteGoal = g },
+                                                onInspectGoal = { g -> modal.inspectingGoal = g },
+                                                onAddPolicy = {
+                                                    modal.editingPolicy = null
+                                                    modal.policyAutoMarkPaid = false
+                                                    modal.showPolicyDialog = true
+                                                },
+                                                onEditPolicy = { pol, autoPay ->
+                                                    modal.editingPolicy = pol
+                                                    modal.policyAutoMarkPaid = autoPay
+                                                    modal.showPolicyDialog = true
+                                                },
+                                                allowVitalTableManagement = allowVitalTableManagement,
+                                                onAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
+                                                onEditAccount = { acc -> modal.editingAccount = acc; modal.showAccountDialog = true },
+                                                onDeleteAccount = { acc -> modal.confirmDeleteAccount = acc },
+                                                onAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
+                                                onEditLoan = { ln -> modal.editingLoan = ln; modal.showLoanDialog = true },
+                                                onDeleteLoan = { ln -> modal.confirmDeleteLoan = ln },
+                                                onOpenCategories = { modal.showCategoryManager = true }
+                                            )
                                         }
-                                    )
+                                    }
                                 }
 
                                 Column(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
+                                        .navigationBarsPadding()
                                         .padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    AnimatedVisibility(visible = undoDeletedTx != null && onUndoDeleteTx != null) {
+                                    AnimatedVisibility(
+                                        visible = undoDeletedTx != null && onUndoDeleteTx != null,
+                                        enter = fadeIn() + slideInVertically { it / 2 },
+                                        exit = fadeOut() + slideOutVertically { it / 2 }
+                                    ) {
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
                                             color = p.bgCardSecondary,
-                                            border = BorderStroke(1.dp, p.amber)
+                                            border = BorderStroke(1.dp, p.amber),
+                                            shadowElevation = 6.dp
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -484,11 +688,16 @@ fun FinMngrApp(
                                         }
                                     }
 
-                                    AnimatedVisibility(visible = !toastMessage.isNullOrBlank()) {
+                                    AnimatedVisibility(
+                                        visible = !toastMessage.isNullOrBlank(),
+                                        enter = fadeIn() + slideInVertically { it / 2 },
+                                        exit = fadeOut() + slideOutVertically { it / 2 }
+                                    ) {
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
                                             color = if (toastIsError) p.redBg else p.bgCardSecondary,
-                                            border = BorderStroke(1.dp, if (toastIsError) p.rose else p.accentCyan)
+                                            border = BorderStroke(1.dp, if (toastIsError) p.rose else p.accentCyan),
+                                            shadowElevation = 6.dp
                                         ) {
                                             Text(
                                                 toastMessage.orEmpty(),
@@ -504,409 +713,33 @@ fun FinMngrApp(
                         }
                     }
 
-                    if (showTxDialog) {
-                        TransactionFormDialog(
-                            snapshot = snapshot,
-                            existing = editingTx,
-                            privacyMasked = privacyMasked,
-                            initialAccount = txInitialAccount,
-                            initialLoan = txInitialLoan,
-                            initialTaggedCard = txInitialTaggedCard,
-                            onSubmit = { draft ->
-                                actions.onHapticConfirm()
-                                actions.onSaveTransaction(draft)
-                            },
-                            onDismiss = { showTxDialog = false }
-                        )
-                    }
-
-                    inspectingTx?.let { tx ->
-                        TransactionDetailsDialog(
-                            tx = tx,
-                            privacyMasked = privacyMasked,
-                            onEdit = {
-                                editingTx = tx
-                                txInitialAccount = ""
-                                txInitialLoan = ""
-                                txInitialTaggedCard = ""
-                                showTxDialog = true
-                            },
-                            onDelete = { confirmDeleteTx = tx },
-                            onDismiss = { inspectingTx = null }
-                        )
-                    }
-
-                    confirmDeleteTx?.let { tx ->
-                        ConfirmActionDialog(
-                            title = "Delete Transaction?",
-                            message = "Remove ${tx.subCategory.ifBlank { tx.type }} (${FinMngrFormat.formatInr(tx.effectiveAmount, privacyMasked)}) from ${tx.formattedDate}?",
-                            confirmLabel = "Delete",
-                            isDestructive = true,
-                            onConfirm = {
-                                actions.onHapticConfirm()
-                                actions.onDeleteTransaction(tx)
-                            },
-                            onDismiss = { confirmDeleteTx = null }
-                        )
-                    }
-
-                    if (showAddMfDialog) {
-                        AddMfTransactionDialog(
-                            snapshot = snapshot,
-                            preselectedScheme = mfPreselectScheme,
-                            onSubmit = { draft ->
-                                actions.onHapticConfirm()
-                                actions.onAddMfTransaction(draft)
-                            },
-                            onDismiss = { showAddMfDialog = false }
-                        )
-                    }
-
-                    if (showMfHistoryDialog) {
-                        MfHistoryDialog(
-                            snapshot = snapshot,
-                            schemeFilter = mfHistoryScheme,
-                            privacyMasked = privacyMasked,
-                            onAddTrade = { pre ->
-                                mfPreselectScheme = pre
-                                showAddMfDialog = true
-                            },
-                            onDeleteTrade = { mfTx -> confirmDeleteMf = mfTx },
-                            onDismiss = { showMfHistoryDialog = false }
-                        )
-                    }
-
-                    confirmDeleteMf?.let { mfTx ->
-                        ConfirmActionDialog(
-                            title = "Delete MF Trade?",
-                            message = "Remove ${mfTx.schemeName} (${FinMngrFormat.formatDecimal(mfTx.units, 3)} units) on ${mfTx.formattedDate}?",
-                            confirmLabel = "Delete",
-                            isDestructive = true,
-                            onConfirm = {
-                                actions.onHapticConfirm()
-                                actions.onDeleteMfTransaction(mfTx)
-                            },
-                            onDismiss = { confirmDeleteMf = null }
-                        )
-                    }
-
-                    if (showSipDialog) {
-                        SipFormDialog(
-                            snapshot = snapshot,
-                            existing = editingSip,
-                            onSubmit = { draft, isEdit ->
-                                actions.onHapticConfirm()
-                                actions.onSaveSip(draft, isEdit)
-                            },
-                            onDismiss = { showSipDialog = false }
-                        )
-                    }
-
-                    confirmDeleteSip?.let { sip ->
-                        ConfirmActionDialog(
-                            title = "Remove SIP?",
-                            message = "Remove ${sip.fundName} from SIP Tracer?",
-                            confirmLabel = "Remove",
-                            isDestructive = true,
-                            onConfirm = {
-                                actions.onHapticConfirm()
-                                actions.onDeleteSip(sip.fundName)
-                            },
-                            onDismiss = { confirmDeleteSip = null }
-                        )
-                    }
-
-                    if (showCardDialog) {
-                        CardFormDialog(
-                            existing = editingCard,
-                            onSubmit = { draft ->
-                                actions.onHapticConfirm()
-                                if (editingCard != null) actions.onUpdateCreditCard(draft)
-                                else actions.onAddCreditCard(draft)
-                            },
-                            onDismiss = { showCardDialog = false }
-                        )
-                    }
-
-                    if (showGoalDialog) {
-                        GoalFormDialog(
-                            snapshot = snapshot,
-                            existing = editingGoal,
-                            onSubmit = { draft ->
-                                actions.onHapticConfirm()
-                                actions.onSaveGoal(draft)
-                            },
-                            onDismiss = { showGoalDialog = false }
-                        )
-                    }
-
-                    inspectingGoal?.let { g ->
-                        GoalContributionsDialog(
-                            goal = g,
-                            snapshot = snapshot,
-                            privacyMasked = privacyMasked,
-                            onEdit = {
-                                editingGoal = g
-                                showGoalDialog = true
-                            },
-                            onDismiss = { inspectingGoal = null }
-                        )
-                    }
-
-                    confirmDeleteGoal?.let { g ->
-                        ConfirmActionDialog(
-                            title = "Delete Goal?",
-                            message = "Remove goal \"${g.name}\"?",
-                            confirmLabel = "Delete",
-                            isDestructive = true,
-                            onConfirm = {
-                                actions.onHapticConfirm()
-                                actions.onDeleteGoal(g.name)
-                            },
-                            onDismiss = { confirmDeleteGoal = null }
-                        )
-                    }
-
-                    if (showPolicyDialog) {
-                        PolicyFormDialog(
-                            existing = editingPolicy,
-                            autoMarkPaid = policyAutoMarkPaid,
-                            onSubmit = { draft ->
-                                actions.onHapticConfirm()
-                                if (editingPolicy != null) actions.onUpdatePolicy(draft)
-                                else actions.onAddPolicy(draft)
-                            },
-                            onDismiss = { showPolicyDialog = false }
-                        )
-                    }
-
-                    inspectingAccount?.let { acc ->
-                        AccountTransactionsDialog(
-                            account = acc,
-                            snapshot = snapshot,
-                            privacyMasked = privacyMasked,
-                            onLogTx = { accName ->
-                                editingTx = null
-                                txInitialAccount = accName
-                                txInitialLoan = ""
-                                txInitialTaggedCard = ""
-                                showTxDialog = true
-                            },
-                            onInspectTx = { tx -> inspectingTx = tx },
-                            onDismiss = { inspectingAccount = null }
-                        )
-                    }
-
-                    inspectingLoan?.let { ln ->
-                        LoanTransactionsDialog(
-                            loan = ln,
-                            snapshot = snapshot,
-                            privacyMasked = privacyMasked,
-                            onLogTx = { loanName ->
-                                editingTx = null
-                                txInitialAccount = ""
-                                txInitialLoan = loanName
-                                txInitialTaggedCard = ""
-                                showTxDialog = true
-                            },
-                            onInspectTx = { tx -> inspectingTx = tx },
-                            onDismiss = { inspectingLoan = null }
-                        )
-                    }
-
-                    inspectingCard?.let { card ->
-                        CardTransactionsDialog(
-                            card = card,
-                            snapshot = snapshot,
-                            privacyMasked = privacyMasked,
-                            onLogTx = { cardName ->
-                                editingTx = null
-                                txInitialAccount = ""
-                                txInitialLoan = snapshot.loans.firstOrNull { it.name.equals("CREDIT CARD", true) }?.name ?: "CREDIT CARD"
-                                txInitialTaggedCard = cardName
-                                showTxDialog = true
-                            },
-                            onInspectTx = { tx -> inspectingTx = tx },
-                            onDismiss = { inspectingCard = null }
-                        )
-                    }
-
-                    if (showQueueDialog) {
-                        QueueInspectorDialog(
-                            items = snapshot.pendingQueueItems,
-                            onSyncNow = { actions.onSync(true) },
-                            onDiscard = actions::onDiscardQueueItem,
-                            onClearAll = actions::onClearQueue,
-                            onDismiss = { showQueueDialog = false }
-                        )
-                    }
-
-                    if (showCommandPalette) {
-                        CommandPaletteDialog(
-                            snapshot = snapshot,
-                            onNavigateTab = onSelectTab,
-                            onOpenAddTx = { editingTx = null; txInitialAccount = ""; txInitialLoan = ""; txInitialTaggedCard = ""; showTxDialog = true },
-                            onOpenAddMf = { mfPreselectScheme = null; showAddMfDialog = true },
-                            onOpenAddSip = { editingSip = null; showSipDialog = true },
-                            onOpenAddGoal = { editingGoal = null; showGoalDialog = true },
-                            onSync = { actions.onSync(true) },
-                            onTogglePrivacy = actions::onTogglePrivacy,
-                            onToggleTheme = actions::onToggleTheme,
-                            onDismiss = onDismissCommandPalette
-                        )
-                    }
-
-                    if (showShortcutsHelp) {
-                        ShortcutsHelpDialog(onDismiss = onDismissShortcutsHelp)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FinMngrTopBar(
-    snapshot: UiDatabaseSnapshot,
-    privacyMasked: Boolean,
-    isSyncing: Boolean,
-    authLabel: String,
-    compactHeader: Boolean,
-    onSyncClick: () -> Unit,
-    onQueueClick: () -> Unit,
-    onCyclePillClick: () -> Unit,
-    onPrivacyClick: () -> Unit,
-    onThemeClick: () -> Unit,
-    onAuthClick: () -> Unit
-) {
-    val p = FinMngrThemeTokens.palette
-    val cyc = snapshot.currentCycle
-    val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
-
-    Surface(
-        color = p.headerStart,
-        border = BorderStroke(0.8.dp, p.border)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = if (compactHeader) 12.dp else 18.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(Brush.linearGradient(listOf(p.accentCyan, p.mint))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("₹", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("FinMngr", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text("v${snapshot.appVersion}", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
-                        }
-                        TnumText(
-                            text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0),
-                            color = p.mint,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (snapshot.pendingQueueCount > 0) {
-                        PillChip(
-                            label = "${snapshot.pendingQueueCount}Q",
-                            textColor = p.amber,
-                            containerColor = p.amberBg,
-                            onClick = onQueueClick,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                    }
-                    val iconBtnSize = if (compactHeader) 36.dp else 38.dp
-                    IconButton(onClick = onSyncClick, modifier = Modifier.size(iconBtnSize)) {
-                        SyncSpinningIcon(isSyncing = isSyncing, p = p)
-                    }
-                    IconButton(onClick = onPrivacyClick, modifier = Modifier.size(iconBtnSize)) {
-                        Icon(
-                            imageVector = if (privacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = "Privacy Mask",
-                            tint = if (privacyMasked) p.amber else p.textSecondary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                    IconButton(onClick = onThemeClick, modifier = Modifier.size(iconBtnSize)) {
-                        Icon(
-                            imageVector = Icons.Rounded.Brightness6,
-                            contentDescription = "Toggle Theme",
-                            tint = p.textSecondary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Surface(
-                        shape = RoundedCornerShape(100.dp),
-                        color = p.bgPill,
-                        border = BorderStroke(1.dp, p.mint.copy(alpha = 0.65f)),
-                        modifier = Modifier.clickable(onClick = onAuthClick)
-                    ) {
-                        Text(
-                            text = authLabel.take(if (compactHeader) 6 else 14),
-                            color = p.mint,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = p.bgCard,
-                border = BorderStroke(0.8.dp, p.border),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onCyclePillClick)
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "${cyc.cycleMonth.ifBlank { "Active Cycle" }} • ${cyc.daysLeft}d left",
-                            color = p.amber,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TnumText(
-                            text = "${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/day",
-                            color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    LinearProgressIndicator(
-                        progress = { spendFrac },
-                        color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
-                        trackColor = p.bgPill,
-                        modifier = Modifier.fillMaxWidth().height(3.5.dp).clip(RoundedCornerShape(100.dp))
+                    FinMngrDialogsHost(
+                        modal = modal,
+                        snapshot = snapshot,
+                        actions = actions,
+                        privacyMasked = privacyMasked,
+                        onSelectTab = onSelectTab,
+                        showCommandPalette = showCommandPalette,
+                        onDismissCommandPalette = onDismissCommandPalette,
+                        showShortcutsHelp = showShortcutsHelp,
+                        onDismissShortcutsHelp = onDismissShortcutsHelp,
+                        hasPin = hasPin,
+                        onSetPin = onSetPin,
+                        onLockNow = onLockNow,
+                        peerHostIps = peerHostIps,
+                        peerHostPort = peerHostPort,
+                        peerPairingCode = peerPairingCode,
+                        onRefreshPairingCode = onRefreshPairingCode,
+                        onDiscoverPeers = onDiscoverPeers,
+                        onIsPeerPaired = onIsPeerPaired,
+                        onSyncWithPeer = onSyncWithPeer,
+                        signedInEmail = signedInEmail,
+                        sheetSyncEnabled = sheetSyncEnabled,
+                        driveSyncEnabled = driveSyncEnabled,
+                        allowVitalTableManagement = allowVitalTableManagement,
+                        onToggleDriveSync = onToggleDriveSync,
+                        onSyncGoogleDrive = onSyncGoogleDrive,
+                        onOpenGoogleSetup = onOpenGoogleSetup
                     )
                 }
             }
@@ -915,152 +748,401 @@ private fun FinMngrTopBar(
 }
 
 @Composable
-private fun SyncSpinningIcon(
-    isSyncing: Boolean,
-    p: com.samiy.financemanager.ui.theme.FinMngrPalette
-) {
-    if (isSyncing) {
-        val rotation by rememberInfiniteTransition(label = "sync_spin").animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(900, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "sync_deg"
-        )
-        Icon(
-            imageVector = Icons.Rounded.Sync,
-            contentDescription = "Sync",
-            tint = p.accentCyan,
-            modifier = Modifier.size(19.dp).rotate(rotation)
-        )
-    } else {
-        Icon(
-            imageVector = Icons.Rounded.Sync,
-            contentDescription = "Sync",
-            tint = p.textSecondary,
-            modifier = Modifier.size(19.dp)
-        )
-    }
-}
-
-@Composable
-private fun MobileBottomBar(
-    activeTab: FinMngrTab,
-    onSelectTab: (FinMngrTab) -> Unit
-) {
-    val p = FinMngrThemeTokens.palette
-    NavigationBar(
-        containerColor = p.headerStart,
-        tonalElevation = 0.dp
-    ) {
-        FinMngrTab.entries.forEach { tab ->
-            val selected = tab == activeTab
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                icon = { Icon(tabIcon(tab), contentDescription = tab.label, modifier = Modifier.size(20.dp)) },
-                label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = p.accentCyan,
-                    selectedTextColor = p.accentCyan,
-                    indicatorColor = p.greenBg,
-                    unselectedIconColor = p.textMuted,
-                    unselectedTextColor = p.textMuted
-                )
-            )
-        }
-    }
-}
-
-@Composable
-private fun DesktopNavRail(
-    activeTab: FinMngrTab,
-    appVersion: String,
+private fun FinMngrDialogsHost(
+    modal: FinMngrModalState,
+    snapshot: UiDatabaseSnapshot,
+    actions: FinMngrUiActions,
+    privacyMasked: Boolean,
     onSelectTab: (FinMngrTab) -> Unit,
-    onOpenCommandPalette: () -> Unit
+    showCommandPalette: Boolean,
+    onDismissCommandPalette: () -> Unit,
+    showShortcutsHelp: Boolean,
+    onDismissShortcutsHelp: () -> Unit,
+    hasPin: Boolean,
+    onSetPin: (currentPin: String?, newPin: String) -> String?,
+    onLockNow: () -> Unit,
+    peerHostIps: List<String>,
+    peerHostPort: Int,
+    peerPairingCode: String,
+    onRefreshPairingCode: () -> Unit,
+    onDiscoverPeers: suspend () -> List<PeerDiscoveryInfo>,
+    onIsPeerPaired: (deviceId: String) -> Boolean,
+    onSyncWithPeer: suspend (hostIp: String, port: Int, pairingCode: String?) -> Result<String>,
+    signedInEmail: String,
+    sheetSyncEnabled: Boolean,
+    driveSyncEnabled: Boolean,
+    allowVitalTableManagement: Boolean,
+    onToggleDriveSync: ((Boolean) -> Unit)?,
+    onSyncGoogleDrive: (suspend () -> Result<String>)?,
+    onOpenGoogleSetup: (() -> Unit)?
 ) {
-    val p = FinMngrThemeTokens.palette
-    NavigationRail(
-        containerColor = p.headerStart,
-        modifier = Modifier.fillMaxHeight().width(86.dp),
-        header = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(p.accentCyan, p.mint))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("₹", color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text("v$appVersion", color = p.textMuted, fontSize = 10.sp)
-                Spacer(Modifier.height(8.dp))
-                IconButton(onClick = onOpenCommandPalette) {
-                    Icon(Icons.Rounded.Search, "Command Palette (Ctrl+K)", tint = p.accentCyan)
-                }
-            }
-        }
-    ) {
-        FinMngrTab.entries.forEach { tab ->
-            val selected = tab == activeTab
-            NavigationRailItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                icon = { Icon(tabIcon(tab), contentDescription = tab.label) },
-                label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = p.accentCyan,
-                    selectedTextColor = p.accentCyan,
-                    indicatorColor = p.greenBg,
-                    unselectedIconColor = p.textMuted,
-                    unselectedTextColor = p.textMuted
-                )
+    if (modal.showTxDialog) {
+        TransactionFormDialog(
+            snapshot = snapshot,
+            existing = modal.editingTx,
+            privacyMasked = privacyMasked,
+            initialAccount = modal.txInitialAccount,
+            initialLoan = modal.txInitialLoan,
+            initialTaggedCard = modal.txInitialTaggedCard,
+            allowVitalTableManagement = allowVitalTableManagement,
+            onOpenCategories = {
+                modal.showTxDialog = false
+                modal.showCategoryManager = true
+            },
+            onOpenAddAccount = {
+                modal.showTxDialog = false
+                modal.editingAccount = null
+                modal.showAccountDialog = true
+            },
+            onOpenAddLoan = {
+                modal.showTxDialog = false
+                modal.editingLoan = null
+                modal.showLoanDialog = true
+            },
+            onSubmit = { draft ->
+                actions.onHapticConfirm()
+                actions.onSaveTransaction(draft)
+            },
+            onDismiss = { modal.showTxDialog = false }
+        )
+    }
+
+    modal.inspectingTx?.let { tx ->
+        TransactionDetailsDialog(
+            tx = tx,
+            privacyMasked = privacyMasked,
+            onEdit = { modal.openEditTx(tx) },
+            onDelete = { modal.confirmDeleteTx = tx },
+            onDismiss = { modal.inspectingTx = null }
+        )
+    }
+
+    modal.confirmDeleteTx?.let { tx ->
+        ConfirmActionDialog(
+            title = "Delete Transaction?",
+            message = "Remove ${tx.subCategory.ifBlank { tx.type }} (${FinMngrFormat.formatInr(tx.effectiveAmount, privacyMasked)}) from ${tx.formattedDate}?",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                actions.onHapticConfirm()
+                actions.onDeleteTransaction(tx)
+            },
+            onDismiss = { modal.confirmDeleteTx = null }
+        )
+    }
+
+    if (sheetSyncEnabled && modal.showAddMfDialog) {
+        AddMfTransactionDialog(
+            snapshot = snapshot,
+            preselectedScheme = modal.mfPreselectScheme,
+            onSubmit = { draft ->
+                actions.onHapticConfirm()
+                actions.onAddMfTransaction(draft)
+            },
+            onDismiss = { modal.showAddMfDialog = false }
+        )
+    }
+
+    if (sheetSyncEnabled && modal.showMfHistoryDialog) {
+        MfHistoryDialog(
+            snapshot = snapshot,
+            schemeFilter = modal.mfHistoryScheme,
+            privacyMasked = privacyMasked,
+            onAddTrade = { pre -> modal.openAddMf(pre) },
+            onDeleteTrade = { mfTx -> modal.confirmDeleteMf = mfTx },
+            onDismiss = { modal.showMfHistoryDialog = false }
+        )
+    }
+
+    if (sheetSyncEnabled) {
+        modal.confirmDeleteMf?.let { mfTx ->
+            ConfirmActionDialog(
+                title = "Delete MF Trade?",
+                message = "Remove ${mfTx.schemeName} (${FinMngrFormat.formatDecimal(mfTx.units, 3)} units) on ${mfTx.formattedDate}?",
+                confirmLabel = "Delete",
+                isDestructive = true,
+                onConfirm = {
+                    actions.onHapticConfirm()
+                    actions.onDeleteMfTransaction(mfTx)
+                },
+                onDismiss = { modal.confirmDeleteMf = null }
             )
         }
     }
-}
 
-private fun tabIcon(tab: FinMngrTab) = when (tab) {
-    FinMngrTab.OVERVIEW -> Icons.Rounded.Dashboard
-    FinMngrTab.CYCLE -> Icons.Rounded.Schedule
-    FinMngrTab.HOLDINGS -> Icons.AutoMirrored.Rounded.ShowChart
-    FinMngrTab.LEDGER -> Icons.AutoMirrored.Rounded.ReceiptLong
-    FinMngrTab.ACCOUNTS -> Icons.Rounded.AccountBalance
-}
+    if (modal.showSipDialog) {
+        SipFormDialog(
+            snapshot = snapshot,
+            existing = modal.editingSip,
+            onSubmit = { draft, isEdit ->
+                actions.onHapticConfirm()
+                actions.onSaveSip(draft, isEdit)
+            },
+            onDismiss = { modal.showSipDialog = false }
+        )
+    }
 
-@Composable
-private fun UnauthorizedGate(
-    title: String,
-    reason: String,
-    buttonText: String,
-    onAction: () -> Unit
-) {
-    val p = FinMngrThemeTokens.palette
-    Box(modifier = Modifier.fillMaxSize().background(p.bgCanvas), contentAlignment = Alignment.Center) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.padding(24.dp).fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.Lock, null, tint = p.accentCyan, modifier = Modifier.size(42.dp))
-                Text(title, color = p.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                if (reason.isNotBlank()) {
-                    Text(reason, color = p.textSecondary, fontSize = 13.sp)
-                }
-                Button(
-                    onClick = onAction,
-                    shape = RoundedCornerShape(100.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
-                ) {
-                    Text(buttonText, color = Color.Black, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
+    modal.confirmDeleteSip?.let { sip ->
+        ConfirmActionDialog(
+            title = "Remove SIP?",
+            message = "Remove ${sip.fundName} from SIP Tracer?",
+            confirmLabel = "Remove",
+            isDestructive = true,
+            onConfirm = {
+                actions.onHapticConfirm()
+                actions.onDeleteSip(sip.fundName)
+            },
+            onDismiss = { modal.confirmDeleteSip = null }
+        )
+    }
+
+    if (modal.showCardDialog) {
+        CardFormDialog(
+            existing = modal.editingCard,
+            onSubmit = { draft ->
+                actions.onHapticConfirm()
+                if (modal.editingCard != null) actions.onUpdateCreditCard(draft)
+                else actions.onAddCreditCard(draft)
+            },
+            onDismiss = { modal.showCardDialog = false }
+        )
+    }
+
+    if (modal.showGoalDialog) {
+        GoalFormDialog(
+            snapshot = snapshot,
+            existing = modal.editingGoal,
+            onSubmit = { draft ->
+                actions.onHapticConfirm()
+                actions.onSaveGoal(draft)
+            },
+            onDismiss = { modal.showGoalDialog = false }
+        )
+    }
+
+    modal.inspectingGoal?.let { g ->
+        GoalContributionsDialog(
+            goal = g,
+            snapshot = snapshot,
+            privacyMasked = privacyMasked,
+            onEdit = {
+                modal.editingGoal = g
+                modal.showGoalDialog = true
+            },
+            onDismiss = { modal.inspectingGoal = null }
+        )
+    }
+
+    modal.confirmDeleteGoal?.let { g ->
+        ConfirmActionDialog(
+            title = "Delete Goal?",
+            message = "Remove goal \"${g.name}\"?",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                actions.onHapticConfirm()
+                actions.onDeleteGoal(g.name)
+            },
+            onDismiss = { modal.confirmDeleteGoal = null }
+        )
+    }
+
+    if (modal.showPolicyDialog) {
+        PolicyFormDialog(
+            existing = modal.editingPolicy,
+            autoMarkPaid = modal.policyAutoMarkPaid,
+            onSubmit = { draft ->
+                actions.onHapticConfirm()
+                if (modal.editingPolicy != null) actions.onUpdatePolicy(draft)
+                else actions.onAddPolicy(draft)
+            },
+            onDismiss = { modal.showPolicyDialog = false }
+        )
+    }
+
+    modal.inspectingAccount?.let { acc ->
+        AccountTransactionsDialog(
+            account = acc,
+            snapshot = snapshot,
+            privacyMasked = privacyMasked,
+            onLogTx = { accName -> modal.openAddTx(account = accName) },
+            onInspectTx = { tx -> modal.inspectingTx = tx },
+            onDismiss = { modal.inspectingAccount = null }
+        )
+    }
+
+    modal.inspectingLoan?.let { ln ->
+        LoanTransactionsDialog(
+            loan = ln,
+            snapshot = snapshot,
+            privacyMasked = privacyMasked,
+            onLogTx = { loanName -> modal.openAddTx(loan = loanName) },
+            onInspectTx = { tx -> modal.inspectingTx = tx },
+            onDismiss = { modal.inspectingLoan = null }
+        )
+    }
+
+    modal.inspectingCard?.let { card ->
+        CardTransactionsDialog(
+            card = card,
+            snapshot = snapshot,
+            privacyMasked = privacyMasked,
+            onLogTx = { cardName ->
+                val ccLoan = snapshot.loans.firstOrNull { it.name.equals("CREDIT CARD", true) }?.name ?: "CREDIT CARD"
+                modal.openAddTx(loan = ccLoan, taggedCard = cardName)
+            },
+            onInspectTx = { tx -> modal.inspectingTx = tx },
+            onDismiss = { modal.inspectingCard = null }
+        )
+    }
+
+    if (sheetSyncEnabled && modal.showQueueDialog) {
+        QueueInspectorDialog(
+            items = snapshot.pendingQueueItems,
+            onSyncNow = { actions.onSync(true) },
+            onDiscard = actions::onDiscardQueueItem,
+            onClearAll = actions::onClearQueue,
+            onDismiss = { modal.showQueueDialog = false }
+        )
+    }
+
+    if (showCommandPalette) {
+        CommandPaletteDialog(
+            snapshot = snapshot,
+            onNavigateTab = onSelectTab,
+            onOpenAddTx = { modal.openAddTx() },
+            onOpenAddMf = { modal.openAddMf() },
+            onOpenAddSip = { modal.editingSip = null; modal.showSipDialog = true },
+            onOpenAddGoal = { modal.editingGoal = null; modal.showGoalDialog = true },
+            onSync = { actions.onSync(true) },
+            sheetSyncEnabled = sheetSyncEnabled,
+            driveSyncEnabled = driveSyncEnabled,
+            allowVitalTableManagement = allowVitalTableManagement,
+            onOpenManageCategories = { modal.showCategoryManager = true },
+            onOpenAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
+            onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
+            onOpenSetBudget = { modal.showBudgetDialog = true },
+            onOpenPeerSync = { modal.showPeerSyncDialog = true },
+            onOpenChangePin = { modal.showChangePinDialog = true },
+            onLockNow = onLockNow,
+            onTogglePrivacy = actions::onTogglePrivacy,
+            onToggleTheme = actions::onToggleTheme,
+            onDismiss = onDismissCommandPalette
+        )
+    }
+
+    if (modal.showPeerSyncDialog) {
+        PeerSyncDialog(
+            localIps = peerHostIps,
+            hostPort = peerHostPort,
+            pairingCode = peerPairingCode,
+            hasPin = hasPin,
+            isAuthenticatedSession = true,
+            signedInEmail = signedInEmail,
+            sheetSyncEnabled = sheetSyncEnabled,
+            driveSyncEnabled = driveSyncEnabled,
+            onToggleDriveSync = onToggleDriveSync,
+            onSyncGoogleDrive = onSyncGoogleDrive,
+            onOpenGoogleSetup = onOpenGoogleSetup,
+            onRefreshPairingCode = onRefreshPairingCode,
+            onDiscoverPeers = onDiscoverPeers,
+            onIsPeerPaired = onIsPeerPaired,
+            onSyncWithPeer = onSyncWithPeer,
+            onOpenChangePin = { modal.showChangePinDialog = true },
+            onLockNow = onLockNow,
+            onDismiss = { modal.showPeerSyncDialog = false }
+        )
+    }
+
+    if (modal.showCategoryManager) {
+        CategoryManagerDialog(
+            categories = snapshot.categories,
+            onAddCategory = { draft ->
+                actions.onHapticConfirm()
+                actions.onAddCategory(draft)
+            },
+            onDeleteCategory = { cat, sub ->
+                actions.onHapticConfirm()
+                actions.onDeleteCategory(cat, sub)
+            },
+            onDismiss = { modal.showCategoryManager = false }
+        )
+    }
+
+    if (modal.showAccountDialog) {
+        AccountFormDialog(
+            existing = modal.editingAccount,
+            onSubmit = { draft ->
+                actions.onHapticConfirm()
+                actions.onSaveAccount(draft)
+            },
+            onDismiss = { modal.showAccountDialog = false }
+        )
+    }
+
+    modal.confirmDeleteAccount?.let { acc ->
+        ConfirmActionDialog(
+            title = "Delete Bank Account?",
+            message = "Remove account \"${acc.name}\" from Accounts?",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                actions.onHapticConfirm()
+                actions.onDeleteAccount(acc.name)
+            },
+            onDismiss = { modal.confirmDeleteAccount = null }
+        )
+    }
+
+    if (modal.showLoanDialog) {
+        LoanFormDialog(
+            existing = modal.editingLoan,
+            onSubmit = { draft ->
+                actions.onHapticConfirm()
+                actions.onSaveLoan(draft)
+            },
+            onDismiss = { modal.showLoanDialog = false }
+        )
+    }
+
+    modal.confirmDeleteLoan?.let { ln ->
+        ConfirmActionDialog(
+            title = "Delete Loan / Ledger?",
+            message = "Remove ledger \"${ln.name}\" from Loans?",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                actions.onHapticConfirm()
+                actions.onDeleteLoan(ln.name)
+            },
+            onDismiss = { modal.confirmDeleteLoan = null }
+        )
+    }
+
+    if (modal.showBudgetDialog) {
+        BudgetFormDialog(
+            defaultYear = snapshot.currentCycle.cycleYear,
+            defaultMonthNumber = snapshot.currentCycle.cycleMonthNumber,
+            currentBudget = snapshot.currentCycle.budget,
+            currentCycleStartDay = snapshot.currentCycle.cycleStartDay,
+            allowCycleDayChange = allowVitalTableManagement,
+            onSubmit = { draft ->
+                actions.onHapticConfirm()
+                actions.onSaveCycleBudget(draft)
+            },
+            onDismiss = { modal.showBudgetDialog = false }
+        )
+    }
+
+    if (modal.showChangePinDialog) {
+        ChangePinDialog(
+            hasExistingPin = hasPin,
+            onSubmit = onSetPin,
+            onDismiss = { modal.showChangePinDialog = false }
+        )
+    }
+
+    if (showShortcutsHelp) {
+        ShortcutsHelpDialog(onDismiss = onDismissShortcutsHelp)
     }
 }

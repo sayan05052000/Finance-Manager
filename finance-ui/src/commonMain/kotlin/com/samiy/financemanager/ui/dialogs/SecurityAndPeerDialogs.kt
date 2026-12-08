@@ -1,0 +1,785 @@
+package com.samiy.financemanager.ui.dialogs
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.samiy.financemanager.core.AppPinSecurity
+import com.samiy.financemanager.core.PeerDiscoveryInfo
+import com.samiy.financemanager.core.PeerSyncProtocol
+import com.samiy.financemanager.ui.components.CardTone
+import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import kotlinx.coroutines.launch
+
+@Composable
+fun PinLockGate(
+    hasPin: Boolean,
+    fingerprintAvailable: Boolean,
+    onVerifyPin: (String) -> Boolean,
+    onSetInitialPin: (String) -> String?,
+    onRequestFingerprintUnlock: () -> Unit,
+    onOpenInitialPeerSync: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    var pinInput by remember(hasPin) { mutableStateOf("") }
+    var confirmInput by remember(hasPin) { mutableStateOf("") }
+    var errorMsg by remember(hasPin) { mutableStateOf<String?>(null) }
+
+    fun submitUnlock() {
+        if (!AppPinSecurity.isValidPinFormat(pinInput)) {
+            errorMsg = "Enter your 4–8 digit PIN"
+            return
+        }
+        if (onVerifyPin(pinInput)) {
+            pinInput = ""
+            errorMsg = null
+        } else {
+            errorMsg = "Incorrect PIN. Please try again."
+            pinInput = ""
+        }
+    }
+
+    fun submitCreatePin() {
+        if (!AppPinSecurity.isValidPinFormat(pinInput)) {
+            errorMsg = "PIN must be 4 to 8 digits"
+            return
+        }
+        if (pinInput != confirmInput) {
+            errorMsg = "PINs do not match"
+            return
+        }
+        val err = onSetInitialPin(pinInput)
+        if (err != null) {
+            errorMsg = err
+        } else {
+            pinInput = ""
+            confirmInput = ""
+            errorMsg = null
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(p.bgCanvas)
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(22.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(p.accentBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(24.dp))
+                }
+
+                Text(
+                    if (hasPin) "FinMngr Locked" else "Create Shared Security PIN",
+                    color = p.textPrimary,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    if (hasPin) {
+                        if (fingerprintAvailable) "Unlock with Fingerprint or your shared 4–8 digit PIN"
+                        else "Enter your shared 4–8 digit PIN to continue"
+                    } else {
+                        "Protects both Windows & Android. Set a 4–8 digit PIN or pull your existing PIN from a paired device on Wi-Fi."
+                    },
+                    color = p.textSecondary,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+
+                OutlinedTextField(
+                    value = pinInput,
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(8)
+                        pinInput = digits
+                        errorMsg = null
+                    },
+                    label = { Text(if (hasPin) "Security PIN" else "New PIN (4–8 digits)", fontSize = 12.sp) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.NumberPassword,
+                        imeAction = if (hasPin) ImeAction.Done else ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { if (hasPin) submitUnlock() }),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = p.accentCyan,
+                        unfocusedBorderColor = p.border,
+                        focusedContainerColor = p.bgCardSecondary,
+                        unfocusedContainerColor = p.bgCardSecondary,
+                        focusedTextColor = p.textPrimary,
+                        unfocusedTextColor = p.textPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (!hasPin) {
+                    OutlinedTextField(
+                        value = confirmInput,
+                        onValueChange = { raw ->
+                            confirmInput = raw.filter { it.isDigit() }.take(8)
+                            errorMsg = null
+                        },
+                        label = { Text("Confirm PIN", fontSize = 12.sp) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.NumberPassword,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { submitCreatePin() }),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = p.accentCyan,
+                            unfocusedBorderColor = p.border,
+                            focusedContainerColor = p.bgCardSecondary,
+                            unfocusedContainerColor = p.bgCardSecondary,
+                            focusedTextColor = p.textPrimary,
+                            unfocusedTextColor = p.textPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (hasPin) {
+                    NumericPinPad(
+                        onDigit = { d ->
+                            if (pinInput.length < 8) {
+                                pinInput += d
+                                errorMsg = null
+                            }
+                        },
+                        onBackspace = {
+                            if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1)
+                        },
+                        onClear = { pinInput = ""; errorMsg = null }
+                    )
+                }
+
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                }
+
+                Button(
+                    onClick = { if (hasPin) submitUnlock() else submitCreatePin() },
+                    shape = RoundedCornerShape(100.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (hasPin) "Unlock" else "Save PIN & Unlock",
+                        color = p.onAccent,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (hasPin && fingerprintAvailable) {
+                    OutlinedButton(
+                        onClick = onRequestFingerprintUnlock,
+                        shape = RoundedCornerShape(100.dp),
+                        border = BorderStroke(1.dp, p.mint.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = p.mint, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Unlock with Fingerprint", color = p.mint, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (!hasPin) {
+                    OutlinedButton(
+                        onClick = onOpenInitialPeerSync,
+                        shape = RoundedCornerShape(100.dp),
+                        border = BorderStroke(1.dp, p.sky.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Devices, contentDescription = null, tint = p.sky, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Sync PIN & Data from Peer", color = p.sky, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumericPinPad(
+    onDigit: (Char) -> Unit,
+    onBackspace: () -> Unit,
+    onClear: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val rows = remember {
+        listOf(
+            listOf("1", "2", "3"),
+            listOf("4", "5", "6"),
+            listOf("7", "8", "9"),
+            listOf("CLR", "0", "DEL")
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { key ->
+                    val shape = RoundedCornerShape(12.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(shape)
+                            .background(p.bgCardSecondary)
+                            .border(1.dp, p.border, shape)
+                            .clickable {
+                                when (key) {
+                                    "CLR" -> onClear()
+                                    "DEL" -> onBackspace()
+                                    else -> onDigit(key[0])
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (key == "DEL") {
+                            Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = "Backspace", tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                        } else {
+                            Text(
+                                key,
+                                color = if (key == "CLR") p.textMuted else p.textPrimary,
+                                fontSize = if (key == "CLR") 11.5.sp else 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ChangePinDialog(
+    hasExistingPin: Boolean,
+    onSubmit: (currentPin: String?, newPin: String) -> String?,
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    var currentPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    if (hasExistingPin) "Change Shared Security PIN" else "Set Shared Security PIN",
+                    color = p.accentCyan,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Changes apply locally and propagate automatically on your next LAN Peer Sync.",
+                    color = p.textMuted,
+                    fontSize = 11.sp
+                )
+                if (hasExistingPin) {
+                    OutlinedTextField(
+                        value = currentPin,
+                        onValueChange = { currentPin = it.filter { ch -> ch.isDigit() }.take(8); errorMsg = null },
+                        label = { Text("Current PIN", fontSize = 12.sp) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                OutlinedTextField(
+                    value = newPin,
+                    onValueChange = { newPin = it.filter { ch -> ch.isDigit() }.take(8); errorMsg = null },
+                    label = { Text("New PIN (4–8 digits)", fontSize = 12.sp) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirmPin,
+                    onValueChange = { confirmPin = it.filter { ch -> ch.isDigit() }.take(8); errorMsg = null },
+                    label = { Text("Confirm New PIN", fontSize = 12.sp) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (!AppPinSecurity.isValidPinFormat(newPin)) {
+                                errorMsg = "New PIN must be 4 to 8 digits"
+                                return@Button
+                            }
+                            if (newPin != confirmPin) {
+                                errorMsg = "PINs do not match"
+                                return@Button
+                            }
+                            val err = onSubmit(currentPin.takeIf { hasExistingPin }, newPin)
+                            if (err != null) errorMsg = err else onDismiss()
+                        },
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
+                    ) {
+                        Text("Save PIN", color = p.onAccent, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PeerSyncDialog(
+    localIps: List<String>,
+    hostPort: Int,
+    pairingCode: String,
+    hasPin: Boolean,
+    isAuthenticatedSession: Boolean,
+    signedInEmail: String = "",
+    sheetSyncEnabled: Boolean = true,
+    driveSyncEnabled: Boolean = true,
+    onToggleDriveSync: ((Boolean) -> Unit)? = null,
+    onSyncGoogleDrive: (suspend () -> Result<String>)? = null,
+    onOpenGoogleSetup: (() -> Unit)? = null,
+    onRefreshPairingCode: () -> Unit,
+    onDiscoverPeers: suspend () -> List<PeerDiscoveryInfo>,
+    onIsPeerPaired: (deviceId: String) -> Boolean,
+    onSyncWithPeer: suspend (hostIp: String, port: Int, pairingCode: String?) -> Result<String>,
+    onOpenChangePin: () -> Unit,
+    onLockNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val scope = rememberCoroutineScope()
+    var scanning by remember { mutableStateOf(false) }
+    var syncing by remember { mutableStateOf(false) }
+    var driveSyncing by remember { mutableStateOf(false) }
+    var peers by remember { mutableStateOf<List<PeerDiscoveryInfo>>(emptyList()) }
+    var manualIp by remember { mutableStateOf("") }
+    var manualPort by remember { mutableStateOf(PeerSyncProtocol.DEFAULT_TCP_PORT.toString()) }
+    var codeInput by remember { mutableStateOf("") }
+    var selectedPeer by remember { mutableStateOf<PeerDiscoveryInfo?>(null) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+    var statusIsError by remember { mutableStateOf(false) }
+
+    fun scanLan() {
+        if (scanning) return
+        scope.launch {
+            scanning = true
+            statusText = null
+            val found = runCatching { onDiscoverPeers() }.getOrDefault(emptyList())
+            peers = found
+            if (found.isNotEmpty() && selectedPeer == null) {
+                selectedPeer = found.first()
+                manualIp = found.first().hostIp
+                manualPort = found.first().port.toString()
+            }
+            scanning = false
+        }
+    }
+
+    LaunchedEffect(Unit) { scanLan() }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("LAN Peer Sync & Security", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Syncs Android ↔ Windows over Wi-Fi without updating Google Sheets",
+                            color = p.textMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                    if (isAuthenticatedSession) {
+                        PillChip("Lock", p.amber, p.amberBg, onClick = {
+                            onDismiss()
+                            onLockNow()
+                        })
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GlassCard(tone = CardTone.EMERALD, contentPadding = 12.dp) {
+                        Text(
+                            "Google Drive Sync (Same Account Only)",
+                            color = p.mint,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (signedInEmail.isNotBlank()) "Signed-in account: $signedInEmail"
+                            else "Not signed in to a Google account",
+                            color = p.textPrimary,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            if (sheetSyncEnabled) "Google Sheet Sync: Enabled (samiyasti@gmail.com)"
+                            else if (driveSyncEnabled) "Google Sheet Sync: Disabled — Google Drive Sync is ON (optional)."
+                            else "Google Drive Sync: Off (optional) — data stays local or synced via LAN.",
+                            color = if (sheetSyncEnabled || driveSyncEnabled) p.textMuted else p.amber,
+                            fontSize = 11.sp
+                        )
+                        if (!sheetSyncEnabled && onToggleDriveSync != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Google Drive Backup & Sync",
+                                    color = p.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = driveSyncEnabled,
+                                    onCheckedChange = onToggleDriveSync,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = p.onAccent,
+                                        checkedTrackColor = p.mint
+                                    )
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (onSyncGoogleDrive != null && (sheetSyncEnabled || driveSyncEnabled)) {
+                                Button(
+                                    enabled = !driveSyncing && !syncing,
+                                    onClick = {
+                                        scope.launch {
+                                            driveSyncing = true
+                                            statusText = null
+                                            val res = onSyncGoogleDrive()
+                                            driveSyncing = false
+                                            res.onSuccess { msg ->
+                                                statusIsError = false
+                                                statusText = msg
+                                            }.onFailure { err ->
+                                                statusIsError = true
+                                                statusText = err.message ?: "Google Drive sync failed"
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(100.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = p.mint)
+                                ) {
+                                    if (driveSyncing) {
+                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = p.onAccent)
+                                        Spacer(Modifier.width(6.dp))
+                                    } else {
+                                        Icon(Icons.Rounded.CloudSync, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    Text(if (driveSyncing) "Syncing Drive…" else "Sync via Google Drive", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (onOpenGoogleSetup != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onDismiss()
+                                        onOpenGoogleSetup()
+                                    },
+                                    shape = RoundedCornerShape(100.dp)
+                                ) {
+                                    Text("Account / Drive Setup", color = p.textPrimary, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    if (isAuthenticatedSession) {
+                        GlassCard(tone = CardTone.SKY, contentPadding = 12.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("This Device (Ready for Incoming Sync)", color = p.sky, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = onRefreshPairingCode, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Rounded.Refresh, "New Pairing Code", tint = p.sky, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Address: ${localIps.joinToString(", ").ifBlank { "Connect to Wi-Fi / Hotspot" }} : $hostPort",
+                                color = p.textPrimary,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                "Pairing Code: ${pairingCode.ifBlank { "—" }}",
+                                color = p.mint,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Nearby Devices on Wi-Fi", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        PillChip(
+                            label = if (scanning) "Scanning…" else "Scan LAN",
+                            textColor = p.accentCyan,
+                            containerColor = p.accentBg,
+                            onClick = { scanLan() }
+                        )
+                    }
+
+                    if (peers.isEmpty() && !scanning) {
+                        Text(
+                            "No peers auto-discovered yet. Ensure both devices are on the same Wi-Fi/hotspot or enter the peer IP below.",
+                            color = p.textMuted,
+                            fontSize = 11.5.sp
+                        )
+                    } else {
+                        peers.forEach { peer ->
+                            val isSelected = selectedPeer?.deviceId == peer.deviceId
+                            val isPaired = onIsPeerPaired(peer.deviceId)
+                            GlassCard(
+                                tone = if (isSelected) CardTone.EMERALD else CardTone.NEUTRAL,
+                                contentPadding = 10.dp,
+                                onClick = {
+                                    selectedPeer = peer
+                                    manualIp = peer.hostIp
+                                    manualPort = peer.port.toString()
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(peer.deviceName.ifBlank { "FinMngr Peer" }, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${peer.hostIp}:${peer.port}", color = p.textMuted, fontSize = 11.sp)
+                                    }
+                                    PillChip(
+                                        label = if (isPaired) "Paired ✓" else "Enter Code",
+                                        textColor = if (isPaired) p.mint else p.amber,
+                                        containerColor = if (isPaired) p.greenBg else p.amberBg
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ObsidianTextField("Peer IP Address", manualIp, { manualIp = it }, modifier = Modifier.weight(1.5f), placeholder = "192.168.1.x")
+                        ObsidianTextField("Port", manualPort, { manualPort = it.filter { c -> c.isDigit() } }, modifier = Modifier.weight(0.8f), keyboardType = KeyboardType.Number)
+                    }
+
+                    val selectedPaired = selectedPeer?.let { onIsPeerPaired(it.deviceId) } == true
+                    ObsidianTextField(
+                        label = if (selectedPaired) "Pairing Code (Optional — Already Paired)" else "6-Digit Pairing Code (Shown on Peer)",
+                        value = codeInput,
+                        onValueChange = { codeInput = it.filter { c -> c.isDigit() }.take(6) },
+                        placeholder = if (selectedPaired) "Leave blank for 1-tap sync" else "e.g. 482913",
+                        keyboardType = KeyboardType.Number
+                    )
+
+                    if (!statusText.isNullOrBlank()) {
+                        Text(
+                            statusText!!,
+                            color = if (statusIsError) p.rose else p.mint,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    if (isAuthenticatedSession) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    onDismiss()
+                                    onOpenChangePin()
+                                },
+                                shape = RoundedCornerShape(100.dp)
+                            ) {
+                                Icon(Icons.Rounded.VpnKey, null, tint = p.amber, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (hasPin) "Change Shared PIN" else "Set Shared PIN", color = p.textPrimary, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        enabled = !syncing && manualIp.isNotBlank(),
+                        onClick = {
+                            scope.launch {
+                                syncing = true
+                                statusText = null
+                                val port = manualPort.toIntOrNull() ?: PeerSyncProtocol.DEFAULT_TCP_PORT
+                                val res = onSyncWithPeer(manualIp.trim(), port, codeInput.trim().takeIf { it.isNotEmpty() })
+                                syncing = false
+                                res.onSuccess { msg ->
+                                    statusIsError = false
+                                    statusText = msg
+                                    codeInput = ""
+                                }.onFailure { err ->
+                                    statusIsError = true
+                                    statusText = err.message ?: "Peer sync failed"
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
+                    ) {
+                        if (syncing) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = p.onAccent)
+                            Spacer(Modifier.width(8.dp))
+                        } else {
+                            Icon(Icons.Rounded.Sync, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(if (syncing) "Syncing…" else "Sync With Peer", color = p.onAccent, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}

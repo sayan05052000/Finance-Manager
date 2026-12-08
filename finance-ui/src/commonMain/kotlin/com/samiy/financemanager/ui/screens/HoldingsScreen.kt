@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,15 +36,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.ui.charts.HoldingsAllocationCard
 import com.samiy.financemanager.ui.charts.HoldingsGrowthChartCard
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EmptyStatePanel
@@ -53,7 +55,9 @@ import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.MetricKpiCard
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
+import com.samiy.financemanager.ui.components.ShimmerPlaceholderCard
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiHolding
@@ -64,15 +68,18 @@ import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 fun HoldingsScreen(
     snapshot: UiDatabaseSnapshot,
     privacyMasked: Boolean,
+    isSyncing: Boolean = false,
     bottomPadding: Dp = 24.dp,
     onOpenAddMf: (preselectScheme: String?) -> Unit,
     onOpenMfHistory: (schemeFilter: String?) -> Unit,
+    onRefreshNav: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
-    var selectedType by remember { mutableStateOf<String?>(null) }
-    var search by remember { mutableStateOf("") }
+    var selectedType by rememberSaveable { mutableStateOf<String?>(null) }
+    var search by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val isInitialLoading = isSyncing && snapshot.holdings.isEmpty()
 
     val filteredHoldings = remember(snapshot.holdings, selectedType, search) {
         val q = search.trim().lowercase()
@@ -98,6 +105,13 @@ fun HoldingsScreen(
     val displayed1D = remember(selectedType, snapshot.totalHoldingsOneDayChange, filteredHoldings) {
         if (selectedType == null) snapshot.totalHoldingsOneDayChange else filteredHoldings.sumOf { it.oneDayChange }
     }
+    val holdingKeys = remember(filteredHoldings) {
+        stableUniqueKeys(filteredHoldings) { "h_${it.schemeName}_${it.savingsType}" }
+    }
+    val pairs = remember(filteredHoldings) { filteredHoldings.chunked(2) }
+    val pairKeys = remember(pairs) {
+        stableUniqueKeys(pairs) { "hp_${it.first().schemeName}_${it.first().savingsType}" }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTwoCol = maxWidth >= 860.dp
@@ -108,7 +122,7 @@ fun HoldingsScreen(
             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item("hero") {
+            item("hero", contentType = "hero") {
                 GlassCard(tone = CardTone.EMERALD, contentPadding = 16.dp) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -148,9 +162,9 @@ fun HoldingsScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, null, tint = if (p.isDark) Color.Black else Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Buy / Redeem", color = if (p.isDark) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Buy / Redeem", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { onOpenMfHistory(null) },
@@ -161,12 +175,24 @@ fun HoldingsScreen(
                             Spacer(Modifier.width(4.dp))
                             Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp)
                         }
+                        if (onRefreshNav != null && snapshot.holdings.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = onRefreshNav,
+                                enabled = !isSyncing,
+                                shape = RoundedCornerShape(100.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Rounded.Refresh, null, tint = p.mint, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }
 
             if (snapshot.savingsBreakdown.isNotEmpty()) {
-                item("buckets") {
+                item("buckets", contentType = "chips") {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -174,7 +200,7 @@ fun HoldingsScreen(
                         PillChip(
                             label = "All (${snapshot.holdings.size})",
                             textColor = if (selectedType == null) p.accentCyan else p.textSecondary,
-                            containerColor = if (selectedType == null) p.greenBg else p.bgPill,
+                            containerColor = if (selectedType == null) p.accentBg else p.bgPill,
                             borderColor = if (selectedType == null) p.accentCyan else p.border,
                             onClick = { selectedType = null }
                         )
@@ -192,7 +218,18 @@ fun HoldingsScreen(
                 }
             }
 
-            item("growth_chart") {
+            if (snapshot.savingsBreakdown.isNotEmpty()) {
+                item("allocation_bar", contentType = "chart") {
+                    HoldingsAllocationCard(
+                        breakdown = snapshot.savingsBreakdown,
+                        selectedSavingsType = selectedType,
+                        privacyMasked = privacyMasked,
+                        onSelectBucket = { selectedType = it }
+                    )
+                }
+            }
+
+            item("growth_chart", contentType = "chart") {
                 HoldingsGrowthChartCard(
                     mfTransactions = snapshot.mutualFundTransactions,
                     holdings = snapshot.holdings,
@@ -201,7 +238,7 @@ fun HoldingsScreen(
                 )
             }
 
-            item("search") {
+            item("search", contentType = "search") {
                 FinMngrSearchField(
                     query = search,
                     onQueryChange = { search = it },
@@ -209,8 +246,12 @@ fun HoldingsScreen(
                 )
             }
 
-            if (filteredHoldings.isEmpty()) {
-                item("empty") {
+            if (isInitialLoading) {
+                items(3, key = { "shimmer_h_$it" }, contentType = { "shimmer" }) {
+                    ShimmerPlaceholderCard(height = 86.dp)
+                }
+            } else if (filteredHoldings.isEmpty()) {
+                item("empty", contentType = "empty") {
                     EmptyStatePanel(
                         icon = Icons.AutoMirrored.Rounded.ShowChart,
                         title = "No Matching Holdings",
@@ -225,8 +266,7 @@ fun HoldingsScreen(
                     )
                 }
             } else if (isTwoCol) {
-                val pairs = filteredHoldings.chunked(2)
-                itemsIndexed(pairs, key = { idx, pair -> "hp_${idx}_${pair.first().schemeName}" }) { _, pair ->
+                itemsIndexed(pairs, key = { idx, _ -> pairKeys[idx] }, contentType = { _, _ -> "holding_pair" }) { _, pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -240,14 +280,14 @@ fun HoldingsScreen(
                     }
                 }
             } else {
-                itemsIndexed(filteredHoldings, key = { idx, h -> "h_${idx}_${h.schemeName}_${h.savingsType}" }) { _, h ->
+                itemsIndexed(filteredHoldings, key = { idx, _ -> holdingKeys[idx] }, contentType = { _, _ -> "holding" }) { _, h ->
                     HoldingItemCard(h, privacyMasked) {
                         onOpenMfHistory(h.schemeName)
                     }
                 }
             }
 
-            item("footer") {
+            item("footer", contentType = "footer") {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     Text("FinMngr v${snapshot.appVersion}", color = p.textMuted, fontSize = 11.sp)
                 }

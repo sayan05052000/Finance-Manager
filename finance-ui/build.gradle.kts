@@ -12,6 +12,10 @@ if (includeAndroidTarget) {
     apply(from = "android-config.gradle")
 }
 
+composeCompiler {
+    stabilityConfigurationFile.set(layout.projectDirectory.file("compose_stability.conf"))
+}
+
 kotlin {
     jvm("desktop") {
         compilations.all {

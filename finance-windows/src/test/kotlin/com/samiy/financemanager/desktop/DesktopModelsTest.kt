@@ -3,6 +3,8 @@ package com.samiy.financemanager.desktop
 import com.samiy.financemanager.core.FinanceCoreMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -157,5 +159,146 @@ class DesktopModelsTest {
         assertEquals(4500.0, snap.creditCardPaymentBalance, 0.01)
         assertEquals(5500.0, snap.creditCardDueAmount, 0.01)
         assertEquals(4500.0, snap.loans.first { it.name == "PAYMENT" }.outstanding, 0.01)
+    }
+
+    @Test
+    fun accountScopedPin_isolatesByNormalizedEmailAndBlocksSignedOutAccess() {
+        assertNull(DesktopSecurity.pinFileForAccount(null))
+        assertNull(DesktopSecurity.pinFileForAccount("   "))
+        assertNull(DesktopSecurity.readPinCredential(null))
+        assertNull(DesktopSecurity.readPinCredential("   "))
+
+        val aliceLower = DesktopSecurity.pinFileForAccount("alice@example.com")!!
+        val aliceUpper = DesktopSecurity.pinFileForAccount("  ALICE@Example.COM ")!!
+        val bob = DesktopSecurity.pinFileForAccount("bob@example.com")!!
+
+        assertEquals(aliceLower.name, aliceUpper.name)
+        assertNotEquals(aliceLower.name, bob.name)
+        assertTrue(aliceLower.name.startsWith("pin_"))
+        assertTrue(aliceLower.name.endsWith(".enc"))
+    }
+
+    @Test
+    fun sanitizeContaminatedPreV68IfNeeded_clearsNonSheetLegacyDefaultsOnlyWhenEmpty() {
+        val repo = DesktopRepository(gasUrl = "http://localhost", apiSecret = "")
+        val legacyDb = DesktopDatabase(
+            goals = listOf(DesktopGoal(name = "Health And Life Insurance", targetAmount = 60000.0)),
+            insurance = listOf(DesktopInsurance(policyNumber = "438739536", premiumAmount = 12000.0))
+        )
+
+        // Sheet-authorized owner account is preserved untouched
+        val ownerDb = repo.sanitizeContaminatedPreV68IfNeeded(legacyDb, "samiyasti@gmail.com")
+        assertEquals(1, ownerDb.goals.size)
+        assertEquals(1, ownerDb.insurance.size)
+
+        // Non-Sheet user who already created real accounts is preserved untouched
+        val realNonSheetDb = legacyDb.copy(accounts = listOf(DesktopAccount("HDFC", 5000.0)))
+        val keptDb = repo.sanitizeContaminatedPreV68IfNeeded(realNonSheetDb, "realuser@example.com")
+        assertEquals(1, keptDb.goals.size)
+        assertEquals(1, keptDb.insurance.size)
+
+        // Non-Sheet user with empty core workspace gets legacy hardcoded defaults stripped
+        val tempEmail = "unit-test-sanitizer-v69@example.com"
+        try {
+            val cleaned = repo.sanitizeContaminatedPreV68IfNeeded(legacyDb, tempEmail)
+            assertTrue(cleaned.goals.isEmpty())
+            assertTrue(cleaned.insurance.isEmpty())
+            assertTrue(DesktopSecurity.readWorkspaceResetAtMs(tempEmail) > 0L)
+        } finally {
+            DesktopSecurity.clearWorkspaceForAccount(tempEmail)
+        }
+    }
+
+    @Test
+    fun accountScopedMetadata_isolatesRevisionAndFlushedIdsByEmail() {
+        val emailA = "scope-test-a@example.com"
+        val emailB = "scope-test-b@example.com"
+        try {
+            DesktopSecurity.writeDbRevision("rev-A", emailA)
+            DesktopSecurity.writeLastSheetSyncAtMs(1111L, emailA)
+            DesktopSecurity.writeFlushedSyncIds(listOf("tx:a1"), emailA)
+
+            assertEquals("rev-A", DesktopSecurity.readDbRevision(emailA))
+            assertEquals(1111L, DesktopSecurity.readLastSheetSyncAtMs(emailA))
+            assertEquals(listOf("tx:a1"), DesktopSecurity.readFlushedSyncIds(emailA))
+
+            assertNull(DesktopSecurity.readDbRevision(emailB))
+            assertEquals(0L, DesktopSecurity.readLastSheetSyncAtMs(emailB))
+            assertTrue(DesktopSecurity.readFlushedSyncIds(emailB).isEmpty())
+        } finally {
+            DesktopSecurity.clearWorkspaceForAccount(emailA)
+            DesktopSecurity.clearWorkspaceForAccount(emailB)
+        }
+    }
+
+    @Test
+    fun snapshot_withHoldingsDisabled_stripsHoldingsAndExcludesFromNetWorth() {
+        val db = DesktopDatabase(
+            accounts = listOf(DesktopAccount("HDFC", 20000.0)),
+            holdings = listOf(DesktopHolding(schemeName = "Axis Small Cap", currentValue = 150000.0, investedValue = 100000.0, oneDayChange = 500.0)),
+            mutualFundTransactions = listOf(DesktopMfTransaction(id = 1L, schemeName = "Axis Small Cap", units = 100.0, nav = 150.0))
+        )
+        val snapEnabled = DesktopUiMapper.toSnapshot(db, emptyList(), version = 1L, holdingsEnabled = true)
+        assertEquals(1, snapEnabled.holdings.size)
+        assertEquals(170000.0, snapEnabled.estimatedNetWorth, 0.01)
+
+        val snapDisabled = DesktopUiMapper.toSnapshot(db, emptyList(), version = 1L, holdingsEnabled = false)
+        assertTrue(snapDisabled.holdings.isEmpty())
+        assertTrue(snapDisabled.mutualFundTransactions.isEmpty())
+        assertTrue(snapDisabled.savingsBreakdown.isEmpty())
+        assertEquals(0.0, snapDisabled.totalHoldingsCurrent, 0.01)
+        assertEquals(0.0, snapDisabled.totalHoldingsInvested, 0.01)
+        assertEquals(0.0, snapDisabled.totalHoldingsOneDayChange, 0.01)
+        assertEquals(20000.0, snapDisabled.estimatedNetWorth, 0.01)
+    }
+
+    @Test
+    fun customCycleStartDay_recalculatesBoundsAndRebucketsTransactions() {
+        val today = FinanceCoreMath.currentIstDate()
+        val (calYear, calMonth) = FinanceCoreMath.cycleForDate(today, cycleStartDay = 1)
+        val (calStart, calEnd) = FinanceCoreMath.cycleBounds(calYear, calMonth, cycleStartDay = 1)
+        val txDateOnThird = String.format("%02d/%02d/%04d", 3, calMonth, calYear)
+
+        val db = DesktopDatabase(
+            cycleStartDay = 1,
+            budget = listOf(DesktopBudget(year = calYear, month = "Custom", monthNumber = calMonth, budget = 25000.0)),
+            transactions = listOf(
+                DesktopTransaction(
+                    id = 1L,
+                    date = txDateOnThird,
+                    debit = -1200.0,
+                    debitWithoutSign = 1200.0,
+                    net = -1200.0,
+                    type = "Expense",
+                    subCategory = "Food",
+                    year = calYear,
+                    month = if (calMonth == 1) 12 else calMonth - 1
+                )
+            )
+        )
+        val snap = DesktopUiMapper.toSnapshot(db, emptyList(), version = 1L, holdingsEnabled = false)
+        assertEquals(1, snap.currentCycle.cycleStartDay)
+        assertEquals(FinanceCoreMath.formatDisplayDate(calStart.toString()), snap.currentCycle.cycleStart)
+        assertEquals(FinanceCoreMath.formatDisplayDate(calEnd.toString()), snap.currentCycle.cycleEnd)
+        assertEquals(1200.0, snap.currentCycle.totalSpend, 0.01)
+        assertEquals(calYear, snap.transactions[0].cycleYear)
+        assertEquals(calMonth, snap.transactions[0].cycleMonth)
+    }
+
+    @Test
+    fun driveSyncOptIn_defaultsOffForOtherUsersAndPersistsPerAccount() {
+        val otherEmail = "optional-drive-test@example.com"
+        try {
+            assertTrue(DesktopSecurity.isDriveSyncEnabled("samiyasti@gmail.com"))
+            assertFalse(DesktopSecurity.isDriveSyncEnabled(otherEmail))
+
+            DesktopSecurity.setDriveSyncEnabled(true, otherEmail)
+            assertTrue(DesktopSecurity.isDriveSyncEnabled(otherEmail))
+
+            DesktopSecurity.setDriveSyncEnabled(false, otherEmail)
+            assertFalse(DesktopSecurity.isDriveSyncEnabled(otherEmail))
+        } finally {
+            DesktopSecurity.clearWorkspaceForAccount(otherEmail)
+        }
     }
 }

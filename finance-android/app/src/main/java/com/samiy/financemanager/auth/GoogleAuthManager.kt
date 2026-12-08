@@ -1,5 +1,6 @@
 package com.samiy.financemanager.auth
 
+import android.accounts.Account
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -8,15 +9,19 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.UserRecoverableAuthException
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.samiy.financemanager.BuildConfig
+import com.samiy.financemanager.core.GoogleDriveSyncClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,6 +56,7 @@ class GoogleAuthManager private constructor(context: Context) {
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
             .requestProfile()
+            .requestScopes(Scope(GoogleDriveSyncClient.DRIVE_APPDATA_SCOPE))
             .build()
         googleSignInClient = GoogleSignIn.getClient(appContext, gso)
         currentAccount = GoogleSignIn.getLastSignedInAccount(appContext)
@@ -79,8 +85,34 @@ class GoogleAuthManager private constructor(context: Context) {
     val isSignedIn: Boolean
         get() = currentEmail != null
 
-    val isAuthorized: Boolean
+    /**
+     * Google Sheet sync is enabled ONLY for `AUTHORIZED_EMAIL` (samiyasti@gmail.com).
+     * All other signed-in emails use full local + Google Drive / LAN P2P features.
+     */
+    val isSheetAuthorized: Boolean
         get() = isAuthorizedEmail(currentEmail)
+
+    val isAuthorized: Boolean
+        get() = isSheetAuthorized
+
+    class DriveAuthorizationNeededException(val consentIntent: Intent) :
+        Exception("Google Drive permission consent required")
+
+    @Throws(Exception::class)
+    fun fetchDriveAccessTokenBlocking(): String {
+        val email = currentEmail?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: throw IllegalStateException("Sign in with a Google account first")
+        val account = currentAccount?.account ?: Account(email, "com.google")
+        val scope = "oauth2:${GoogleDriveSyncClient.DRIVE_APPDATA_SCOPE}"
+        return try {
+            GoogleAuthUtil.getToken(appContext, account, scope)
+        } catch (recoverable: UserRecoverableAuthException) {
+            val intent = recoverable.intent
+                ?: throw IllegalStateException("Google Drive consent required")
+            throw DriveAuthorizationNeededException(intent)
+        }
+    }
 
     fun isCredentialManagerConfigured(): Boolean = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
 

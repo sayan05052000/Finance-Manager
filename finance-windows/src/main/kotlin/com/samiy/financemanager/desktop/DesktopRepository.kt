@@ -1,7 +1,14 @@
 package com.samiy.financemanager.desktop
 
+import com.samiy.financemanager.core.AmfiNavEngine
+import com.samiy.financemanager.core.DriveSyncOutcome
 import com.samiy.financemanager.core.FinanceCoreJson
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.core.GoogleDriveSyncClient
+import com.samiy.financemanager.core.OptimisticActionParser
+import com.samiy.financemanager.core.PeerSyncBundle
+import com.samiy.financemanager.core.PeerSyncMergeResult
+import com.samiy.financemanager.core.PeerSyncProtocol
 import com.samiy.financemanager.core.PendingSyncState
 import com.samiy.financemanager.core.SafeLong
 import com.samiy.financemanager.core.SafeString
@@ -18,6 +25,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.net.InetAddress
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -57,15 +65,34 @@ class DesktopRepository(
 
     fun loadCache(): DesktopDatabase {
         return try {
-            val json = DesktopSecurity.readEncryptedCache()
+            val activeEmail = DesktopSecurity.readGoogleSession()?.email
+            val json = DesktopSecurity.readEncryptedCache(activeEmail)
             if (!json.isNullOrBlank()) {
-                FinanceCoreJson.decodeOrNull<DesktopDatabase>(json) ?: DesktopDatabase()
+                val parsed = FinanceCoreJson.decodeOrNull<DesktopDatabase>(json) ?: DesktopDatabase()
+                sanitizeContaminatedPreV68IfNeeded(parsed, activeEmail)
             } else {
                 DesktopDatabase()
             }
         } catch (_: Exception) {
             DesktopDatabase()
         }
+    }
+
+    internal fun sanitizeContaminatedPreV68IfNeeded(db: DesktopDatabase, email: String?): DesktopDatabase {
+        val clean = email?.trim()?.takeIf { it.isNotEmpty() } ?: return db
+        if (DesktopSecurity.isSheetSyncAllowed(clean)) return db
+        if (db.accounts.isNotEmpty() || db.transactions.isNotEmpty() || db.holdings.isNotEmpty() || db.creditCards.isNotEmpty()) {
+            return db
+        }
+        val legacyPolicyIds = setOf("438739536", "2856101499307900", "C321850816", "403779399", "403779398")
+        val hasLegacy = db.insurance.any { it.policyNumber.trim() in legacyPolicyIds } ||
+            db.goals.any { it.name.equals("Health And Life Insurance", true) && kotlin.math.abs(it.targetAmount - 60000.0) < 0.01 }
+        if (!hasLegacy) return db
+        val cleaned = db.copy(goals = emptyList(), insurance = emptyList())
+        val prevReset = DesktopSecurity.readWorkspaceResetAtMs(clean)
+        DesktopSecurity.writeWorkspaceResetAtMs(clean, maxOf(System.currentTimeMillis(), prevReset + 1L))
+        DesktopSecurity.writeEncryptedCache(FinanceCoreJson.encode(cleaned), clean)
+        return cleaned
     }
 
     fun saveCache(db: DesktopDatabase) {
@@ -139,7 +166,7 @@ class DesktopRepository(
 
         val dateStr = txInput["date"]?.toString() ?: FinanceCoreMath.todayIstString()
         val parsed = FinanceCoreMath.parseFlexibleDate(dateStr) ?: FinanceCoreMath.currentIstDate()
-        val (cycY, cycM) = FinanceCoreMath.cycleForDate(parsed)
+        val (cycY, cycM) = FinanceCoreMath.cycleForDate(parsed, FinanceCoreMath.sanitizeCycleStartDay(currentDb.cycleStartDay))
         val creditVal = (txInput["credit"] as? Number)?.toDouble() ?: 0.0
         val dwsVal = (txInput["debitWithoutSign"] as? Number)?.toDouble() ?: 0.0
         val debitVal = (txInput["debit"] as? Number)?.toDouble() ?: -dwsVal
@@ -436,6 +463,7 @@ class DesktopRepository(
                         null
                     } else {
                         h.copy(
+                            schemeCode = mfTx.schemeCode.ifBlank { h.schemeCode },
                             units = delta.units,
                             investedValue = delta.investedValue,
                             avgBuyingNav = delta.avgBuyingNav,
@@ -460,6 +488,7 @@ class DesktopRepository(
             )
             db.holdings + DesktopHolding(
                 schemeName = mfTx.schemeName,
+                schemeCode = mfTx.schemeCode,
                 category = mfTx.fundCategory.ifBlank { "Equity" },
                 subCategory = mfTx.fundCategory.ifBlank { "Mutual Fund" },
                 savingsType = mfTx.subCategory.ifBlank { "Mutual Fund" },
@@ -467,6 +496,7 @@ class DesktopRepository(
                 avgBuyingNav = delta.avgBuyingNav,
                 investedValue = delta.investedValue,
                 nav = mfTx.nav,
+                navDate = mfTx.formattedDate(),
                 currentValue = delta.currentValue,
                 returns = delta.returns,
                 absReturn = delta.absReturn
@@ -557,6 +587,64 @@ class DesktopRepository(
         return db.copy(accounts = newAccounts, loans = newLoans, creditCards = newCards)
     }
 
+    fun refreshHoldingsNav(db: DesktopDatabase): Pair<DesktopDatabase, Int> {
+        if (!DesktopSecurity.isSheetSyncAllowed()) return db to 0
+        if (db.holdings.isEmpty()) return db to 0
+        val httpGet: (String) -> String? = { url ->
+            val req = Request.Builder()
+                .url(url)
+                .header("Cache-Control", "no-cache, no-store, max-age=0")
+                .get()
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string() else null
+            }
+        }
+        val amfiQuotes = AmfiNavEngine.fetchLiveQuotes(httpGet)
+        val nameIndex = AmfiNavEngine.buildNameIndex(amfiQuotes)
+        val codeBySchemeName = db.mutualFundTransactions
+            .filter { it.schemeCode.isNotBlank() }
+            .associate { it.schemeName.trim().lowercase() to it.schemeCode.trim() }
+
+        var updatedCount = 0
+        val nextHoldings = db.holdings.map { h ->
+            val knownCode = h.schemeCode.trim().ifBlank {
+                codeBySchemeName[h.schemeName.trim().lowercase()].orEmpty()
+            }
+            val quote = AmfiNavEngine.findQuote(amfiQuotes, nameIndex, knownCode, h.schemeName)
+                ?: AmfiNavEngine.fetchMfApiFallbackQuote(knownCode, h.schemeName, httpGet)
+            if (quote == null || quote.nav <= 0.0) {
+                if (knownCode.isNotBlank() && h.schemeCode.isBlank()) h.copy(schemeCode = knownCode) else h
+            } else {
+                val valUpd = AmfiNavEngine.recomputeValuation(
+                    units = h.units,
+                    oldNav = h.nav,
+                    newNav = quote.nav,
+                    newNavDate = quote.date.ifBlank { h.navDate },
+                    investedValue = h.investedValue,
+                    existingPreviousValue = h.previousValue,
+                    resolvedSchemeCode = quote.schemeCode.ifBlank { knownCode }
+                )
+                updatedCount += 1
+                h.copy(
+                    schemeCode = valUpd.resolvedSchemeCode,
+                    nav = valUpd.newNav,
+                    navDate = valUpd.newNavDate,
+                    previousValue = valUpd.previousValue,
+                    currentValue = valUpd.currentValue,
+                    returns = valUpd.returns,
+                    absReturn = valUpd.absReturn,
+                    oneDayChange = valUpd.oneDayChange,
+                    oneDayChangePercent = valUpd.oneDayChangePercent
+                )
+            }
+        }
+        if (updatedCount == 0) return db to 0
+        val nextDb = db.copy(holdings = nextHoldings)
+        saveCache(nextDb)
+        return nextDb to updatedCount
+    }
+
     // -------------------- PUSH & PULL SYNC --------------------
 
     private fun executePostRaw(payloadJson: String): String {
@@ -592,6 +680,9 @@ class DesktopRepository(
     }
 
     fun syncAll(force: Boolean = false): DesktopDatabase {
+        if (!DesktopSecurity.isSheetSyncAllowed()) {
+            throw IllegalStateException("Google Sheet sync is enabled only for samiyasti@gmail.com — use Google Drive or LAN Sync")
+        }
         val state = loadPendingState()
         val cached = loadCache()
 
@@ -606,8 +697,11 @@ class DesktopRepository(
                 sinceYear = batchSinceYear
             )
             return try {
+                val flushedIds = SyncProtocol.collectPendingIds(state)
                 val respBody = executePostRaw(batchPayload)
                 savePendingState(PendingSyncState())
+                DesktopSecurity.appendFlushedSyncIds(flushedIds)
+                DesktopSecurity.writeLastSheetSyncAtMs(System.currentTimeMillis())
                 val rootEl = FinanceCoreJson.LENIENT_JSON.parseToJsonElement(respBody)
                 val root = (rootEl as? kotlinx.serialization.json.JsonObject) ?: return fetchGetSync(force = true, cached = cached)
                 (root["revision"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it != "null" }?.let {
@@ -630,8 +724,11 @@ class DesktopRepository(
             } catch (ex: IllegalStateException) {
                 // Graceful fallback if remote Apps Script hasn't been re-deployed with batchPushAndPull yet
                 if (ex.message?.contains("Unsupported POST action", ignoreCase = true) == true) {
+                    val flushedIds = SyncProtocol.collectPendingIds(state)
                     replayLegacyIndividually(state)
                     savePendingState(PendingSyncState())
+                    DesktopSecurity.appendFlushedSyncIds(flushedIds)
+                    DesktopSecurity.writeLastSheetSyncAtMs(System.currentTimeMillis())
                     fetchGetSync(force = true, cached = cached)
                 } else {
                     throw ex
@@ -741,14 +838,465 @@ class DesktopRepository(
                 fresh = fresh.copy(transactions = mergedTx)
             }
             saveCache(fresh)
+            DesktopSecurity.writeLastSheetSyncAtMs(System.currentTimeMillis())
             return fresh
         }
     }
 
-    fun sortByDateASC(): DesktopDatabase = postAndSyncImmediate(mapOf("action" to "sortByDateASC"))
+    fun sortByDateASC(): DesktopDatabase {
+        if (!DesktopSecurity.isSheetSyncAllowed()) {
+            val cached = loadCache()
+            val sorted = cached.copy(
+                transactions = cached.transactions.sortedByDescending { it.epochDay() }
+            )
+            saveCache(sorted)
+            return sorted
+        }
+        return postAndSyncImmediate(mapOf("action" to "sortByDateASC"))
+    }
 
     private fun postAndSyncImmediate(payload: Map<String, Any?>): DesktopDatabase {
         executePostRaw(FinanceCoreJson.encodeMap(payload))
         return syncAll(force = true)
+    }
+
+    // -------------------- LAN PEER-TO-PEER SYNC (NO SHEET WRITE) --------------------
+
+    fun buildPeerBundle(db: DesktopDatabase): PeerSyncBundle {
+        val hostName = runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("PC")
+        val email = DesktopSecurity.readGoogleSession()?.email.orEmpty().trim()
+        return PeerSyncBundle(
+            deviceId = DesktopSecurity.getOrCreateDeviceId(),
+            deviceName = "Windows ($hostName)",
+            googleAccountEmail = email,
+            pinCredential = DesktopSecurity.readPinCredential(email),
+            lastSheetSyncAtMs = DesktopSecurity.readLastSheetSyncAtMs(),
+            dbRevision = DesktopSecurity.readDbRevision().orEmpty(),
+            workspaceResetAtMs = DesktopSecurity.readWorkspaceResetAtMs(email),
+            lastCompactedAtMs = DesktopSecurity.readLastCompactedAtMs(email),
+            flushedSyncIds = DesktopSecurity.readFlushedSyncIds(),
+            pendingState = loadPendingState(),
+            databaseJson = FinanceCoreJson.encode(db)
+        )
+    }
+
+    private val driveSyncMutex = java.util.concurrent.locks.ReentrantLock()
+
+    fun syncWithGoogleDrive(
+        currentDb: DesktopDatabase,
+        accessToken: String,
+        expectedEmail: String,
+        forceUpload: Boolean = true,
+        overwriteRemote: Boolean = false
+    ): Pair<DesktopDatabase, DriveSyncOutcome> {
+        driveSyncMutex.lock()
+        try {
+            var workingDb = currentDb
+            val outcome = GoogleDriveSyncClient.syncWithGoogleDrive(
+                accessToken = accessToken,
+                expectedLocalEmail = expectedEmail,
+                buildLocalBundle = { buildPeerBundle(workingDb) },
+                applyRemoteAndRebuildLocal = { remote ->
+                    if (remote != null) {
+                        val (merged, _) = applyPeerBundle(workingDb, remote)
+                        workingDb = merged
+                    }
+                    buildPeerBundle(workingDb)
+                },
+                forceUpload = forceUpload,
+                overwriteRemote = overwriteRemote,
+                onPrepareUploadBundle = { bundle ->
+                    if (DesktopSecurity.isSheetSyncAllowed(expectedEmail)) {
+                        bundle
+                    } else {
+                        val compacted = SyncProtocol.compactSyncedPendingState(bundle.pendingState)
+                        if (!compacted.didCompact) {
+                            bundle
+                        } else {
+                            savePendingState(compacted.retainedPendingState)
+                            DesktopSecurity.appendFlushedSyncIds(compacted.compactedIds)
+                            val prevCompacted = DesktopSecurity.readLastCompactedAtMs(expectedEmail)
+                            val nextCompacted = maxOf(System.currentTimeMillis(), prevCompacted + 1L)
+                            DesktopSecurity.writeLastCompactedAtMs(nextCompacted, expectedEmail)
+                            bundle.copy(
+                                pendingState = compacted.retainedPendingState,
+                                flushedSyncIds = DesktopSecurity.readFlushedSyncIds(expectedEmail),
+                                lastCompactedAtMs = nextCompacted
+                            )
+                        }
+                    }
+                }
+            )
+            return workingDb to outcome
+        } finally {
+            driveSyncMutex.unlock()
+        }
+    }
+
+    @Synchronized
+    fun applyPeerBundle(
+        currentDb: DesktopDatabase,
+        remote: PeerSyncBundle
+    ): Pair<DesktopDatabase, PeerSyncMergeResult> {
+        val localBundle = buildPeerBundle(currentDb)
+        val merge = PeerSyncProtocol.mergeBundles(localBundle, remote)
+        savePendingState(merge.mergedPendingState)
+        DesktopSecurity.writeFlushedSyncIds(merge.mergedFlushedIds)
+        val activeEmail = DesktopSecurity.readGoogleSession()?.email.orEmpty().trim()
+        if (activeEmail.isNotEmpty()) {
+            merge.resolvedPin?.let { DesktopSecurity.writePinCredential(activeEmail, it) }
+        }
+        if (merge.resolvedLastSheetSyncAtMs > 0L) {
+            DesktopSecurity.writeLastSheetSyncAtMs(merge.resolvedLastSheetSyncAtMs)
+        }
+        if (merge.resolvedDbRevision.isNotBlank()) {
+            DesktopSecurity.writeDbRevision(merge.resolvedDbRevision)
+        }
+        if (activeEmail.isNotEmpty() && merge.resolvedWorkspaceResetAtMs > 0L) {
+            DesktopSecurity.writeWorkspaceResetAtMs(activeEmail, merge.resolvedWorkspaceResetAtMs)
+        }
+        if (activeEmail.isNotEmpty() && merge.resolvedLastCompactedAtMs > 0L) {
+            DesktopSecurity.writeLastCompactedAtMs(merge.resolvedLastCompactedAtMs, activeEmail)
+        }
+
+        val nextDb = if (merge.shouldAdoptPeerBaseDb) {
+            val peerBase = FinanceCoreJson.decodeOrNull<DesktopDatabase>(remote.databaseJson) ?: DesktopDatabase()
+            applyPendingDeltaToDatabase(peerBase, merge.localOnlyPendingState)
+        } else {
+            applyPendingDeltaToDatabase(currentDb, merge.incomingNewPendingState)
+        }
+        val cleanedDb = sanitizeContaminatedPreV68IfNeeded(nextDb, activeEmail)
+        saveCache(cleanedDb)
+        return cleanedDb to merge
+    }
+
+    internal fun applyPendingDeltaToDatabase(baseDb: DesktopDatabase, delta: PendingSyncState): DesktopDatabase {
+        if (delta.isEmpty()) return baseDb
+        var db = baseDb
+
+        // 1. Tombstones
+        for (tomb in delta.tombstones) {
+            if (tomb.entityType.equals("goal", true)) {
+                db = db.copy(goals = db.goals.filterNot { it.name.equals(tomb.name, true) })
+            } else {
+                val target = db.transactions.firstOrNull {
+                    (SyncProtocol.isValidSyncId(tomb.syncId) && it.syncId == tomb.syncId) ||
+                        (tomb.id != 0L && it.id == tomb.id)
+                }
+                if (target != null) {
+                    db = applyBalanceDelta(db, target, sign = -1).copy(
+                        transactions = db.transactions.filterNot { it === target }
+                    )
+                }
+            }
+        }
+
+        // 2. Dirty transactions (add or edit)
+        val cycleDay = FinanceCoreMath.sanitizeCycleStartDay(db.cycleStartDay)
+        for (raw in delta.dirtyTransactions) {
+            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
+            val syncId = FinanceCoreJson.str(obj, "syncId").trim()
+            val txId = FinanceCoreJson.longVal(obj, "id", 0L)
+            val dateStr = FinanceCoreJson.str(obj, "date", FinanceCoreMath.todayIstString())
+            val parsed = FinanceCoreMath.parseFlexibleDate(dateStr) ?: FinanceCoreMath.currentIstDate()
+            val (cycY, cycM) = FinanceCoreMath.cycleForDate(parsed, cycleDay)
+            val creditVal = FinanceCoreJson.num(obj, "credit")
+            val dwsVal = FinanceCoreJson.num(obj, "debitWithoutSign")
+            val debitVal = if (obj.containsKey("debit")) FinanceCoreJson.num(obj, "debit") else -dwsVal
+            val netVal = if (obj.containsKey("net")) FinanceCoreJson.num(obj, "net") else (creditVal - dwsVal)
+            val accVal = FinanceCoreJson.str(obj, "account")
+            val loanVal = FinanceCoreJson.str(obj, "loans")
+            val taggedCard = FinanceCoreJson.str(obj, "taggedCreditCard")
+            val effUnbilled = (obj["isEffectingUnbilled"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: true
+
+            val existing = db.transactions.firstOrNull {
+                (SyncProtocol.isValidSyncId(syncId) && it.syncId == syncId) || (txId != 0L && it.id == txId)
+            }
+            if (existing != null) {
+                val afterReverse = applyBalanceDelta(db, existing, sign = -1)
+                val edited = existing.copy(
+                    date = dateStr,
+                    credit = creditVal,
+                    debit = debitVal,
+                    net = netVal,
+                    remainder = computeOptimisticRemainder(afterReverse, accVal, loanVal, netVal),
+                    subCategory = FinanceCoreJson.str(obj, "subCategory", existing.subCategory),
+                    type = FinanceCoreJson.str(obj, "type", existing.type),
+                    loans = loanVal,
+                    account = accVal,
+                    year = cycY,
+                    month = cycM,
+                    debitWithoutSign = dwsVal,
+                    description = FinanceCoreJson.str(obj, "description"),
+                    taggedCreditCard = taggedCard,
+                    isEffectingUnbilled = effUnbilled,
+                    ccOffsetTarget = FinanceCoreJson.str(obj, "ccOffsetTarget"),
+                    syncId = syncId.ifBlank { existing.syncId },
+                    syncUpdatedAt = FinanceCoreJson.str(obj, "syncUpdatedAt", SyncProtocol.nowIsoUtc()),
+                    syncState = SyncProtocol.SYNC_STATE_DIRTY
+                )
+                val afterApply = applyBalanceDelta(afterReverse, edited, sign = +1)
+                db = afterApply.copy(
+                    transactions = afterApply.transactions.map { if (it === existing) edited else it }
+                )
+            } else {
+                val localTx = DesktopTransaction(
+                    id = if (txId != 0L) txId else -System.currentTimeMillis(),
+                    date = dateStr,
+                    credit = creditVal,
+                    debit = debitVal,
+                    net = netVal,
+                    remainder = computeOptimisticRemainder(db, accVal, loanVal, netVal),
+                    subCategory = FinanceCoreJson.str(obj, "subCategory"),
+                    type = FinanceCoreJson.str(obj, "type", "Expense"),
+                    loans = loanVal,
+                    account = accVal,
+                    year = cycY,
+                    month = cycM,
+                    debitWithoutSign = dwsVal,
+                    description = FinanceCoreJson.str(obj, "description"),
+                    taggedCreditCard = taggedCard,
+                    isEffectingUnbilled = effUnbilled,
+                    ccOffsetTarget = FinanceCoreJson.str(obj, "ccOffsetTarget"),
+                    syncId = syncId,
+                    syncUpdatedAt = FinanceCoreJson.str(obj, "syncUpdatedAt", SyncProtocol.nowIsoUtc()),
+                    syncState = SyncProtocol.SYNC_STATE_DIRTY
+                )
+                db = applyBalanceDelta(db, localTx, sign = +1).copy(
+                    transactions = listOf(localTx) + db.transactions
+                )
+            }
+        }
+
+        // 3. Raw actions (MF, SIP, Card, Goal, Policy)
+        for (raw in delta.rawActions) {
+            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
+            val act = FinanceCoreJson.str(obj, "action")
+            db = applyRawActionToDatabase(db, act, obj)
+        }
+        return db
+    }
+
+    private fun applyRawActionToDatabase(db: DesktopDatabase, action: String, obj: JsonObject): DesktopDatabase {
+        return when (action) {
+            "addMutualFundTransaction" -> {
+                val parsed = OptimisticActionParser.parseMfTransaction(obj) ?: return db
+                if (SyncProtocol.isValidSyncId(parsed.syncId) && db.mutualFundTransactions.any { it.syncId.equals(parsed.syncId, true) }) {
+                    return db
+                }
+                val mfTx = DesktopMfTransaction(
+                    schemeName = parsed.schemeName,
+                    schemeId = parsed.schemeId,
+                    schemeCode = parsed.schemeCode,
+                    date = parsed.date,
+                    fundCategory = parsed.fundCategory,
+                    platform = parsed.platform,
+                    subCategory = parsed.subCategory,
+                    folioNumber = parsed.folioNumber,
+                    amount = parsed.amount,
+                    actualInvested = parsed.actualInvested,
+                    units = parsed.units,
+                    nav = parsed.nav,
+                    currentNav = parsed.nav,
+                    syncId = parsed.syncId,
+                    syncUpdatedAt = parsed.syncUpdatedAt
+                )
+                applyMfTxHoldingDelta(db, mfTx, reverse = false).copy(
+                    mutualFundTransactions = listOf(mfTx) + db.mutualFundTransactions
+                )
+            }
+            "deleteMutualFundTransaction" -> {
+                val txObj = FinanceCoreJson.obj(obj, "transaction")
+                val sid = FinanceCoreJson.str(txObj, "syncId").ifBlank { FinanceCoreJson.str(obj, "syncId") }.trim()
+                val match = db.mutualFundTransactions.firstOrNull {
+                    (SyncProtocol.isValidSyncId(sid) && it.syncId.equals(sid, true))
+                } ?: return db
+                applyMfTxHoldingDelta(db, match, reverse = true).copy(
+                    mutualFundTransactions = db.mutualFundTransactions.filterNot { it === match }
+                )
+            }
+            "addSip", "updateSip" -> {
+                val s = FinanceCoreJson.obj(obj, "sip") ?: obj
+                val name = FinanceCoreJson.str(s, "fundName")
+                if (name.isBlank()) return db
+                val sip = DesktopSip(
+                    fundName = name,
+                    role = FinanceCoreJson.str(s, "role", "Core"),
+                    currentSip = FinanceCoreJson.num(s, "currentSip"),
+                    currentMonth = FinanceCoreJson.str(s, "currentMonth"),
+                    currentStatus = FinanceCoreJson.str(s, "currentStatus", "Not Paid"),
+                    nextSip = FinanceCoreJson.num(s, "nextSip"),
+                    nextMonth = FinanceCoreJson.str(s, "nextMonth"),
+                    nextStatus = FinanceCoreJson.str(s, "nextStatus", "Not Paid"),
+                    bankAccount = FinanceCoreJson.str(s, "bankAccount"),
+                    platform = FinanceCoreJson.str(s, "platform", "Groww")
+                )
+                val exists = db.sips.any { it.fundName.equals(name, true) }
+                db.copy(sips = if (exists) db.sips.map { if (it.fundName.equals(name, true)) sip else it } else db.sips + sip)
+            }
+            "updateSipStatus" -> {
+                val name = FinanceCoreJson.str(obj, "fundName")
+                val cur = FinanceCoreJson.str(obj, "currentStatus")
+                val nxt = FinanceCoreJson.str(obj, "nextStatus")
+                db.copy(sips = db.sips.map {
+                    if (it.fundName.equals(name, true)) {
+                        it.copy(
+                            currentStatus = cur.ifBlank { it.currentStatus },
+                            nextStatus = nxt.ifBlank { it.nextStatus }
+                        )
+                    } else it
+                })
+            }
+            "deleteSip" -> {
+                val name = FinanceCoreJson.str(obj, "fundName")
+                db.copy(sips = db.sips.filterNot { it.fundName.equals(name, true) })
+            }
+            "addCreditCard", "updateCreditCard" -> {
+                val c = FinanceCoreJson.obj(obj, "card") ?: obj
+                val name = FinanceCoreJson.str(c, "cardName")
+                if (name.isBlank()) return db
+                val billed = FinanceCoreJson.num(c, "billedAmount")
+                val unbilled = FinanceCoreJson.num(c, "unbilledAmount")
+                val due = FinanceCoreJson.str(c, "dueDate")
+                val st = FinanceCoreJson.str(c, "status", if (billed <= 0) "Paid" else "Unpaid")
+                val exists = db.creditCards.any { it.cardName.equals(name, true) }
+                if (exists) {
+                    db.copy(creditCards = db.creditCards.map {
+                        if (it.cardName.equals(name, true)) it.copy(billedAmount = billed, dueDate = due.ifBlank { it.dueDate }, status = st)
+                        else it
+                    })
+                } else {
+                    db.copy(creditCards = db.creditCards + DesktopCreditCard(0, name, billed, unbilled, due, "", st))
+                }
+            }
+            "markCreditCardBillGenerated" -> {
+                val c = FinanceCoreJson.obj(obj, "card") ?: obj
+                val name = FinanceCoreJson.str(c, "cardName")
+                db.copy(creditCards = db.creditCards.map {
+                    if (it.cardName.equals(name, true)) {
+                        val nextBilled = it.billedAmount + it.unbilledAmount
+                        it.copy(billedAmount = nextBilled, unbilledAmount = 0.0, status = if (nextBilled <= 0.01) "Paid" else "Unpaid")
+                    } else it
+                })
+            }
+            "markCreditCardPaid" -> {
+                val c = FinanceCoreJson.obj(obj, "card") ?: obj
+                val name = FinanceCoreJson.str(c, "cardName")
+                val nextDue = FinanceCoreJson.str(c, "nextDueDate").ifBlank { FinanceCoreJson.str(obj, "nextDueDate") }
+                db.copy(creditCards = db.creditCards.map {
+                    if (it.cardName.equals(name, true)) {
+                        it.copy(billedAmount = 0.0, dueDate = nextDue.ifBlank { it.dueDate }, status = "Paid")
+                    } else it
+                })
+            }
+            "addGoal", "updateGoal" -> {
+                val parsed = OptimisticActionParser.parseGoal(obj) ?: return db
+                val oldName = FinanceCoreJson.str(obj, "oldName").ifBlank { parsed.name }
+                val goal = DesktopGoal(
+                    name = parsed.name,
+                    targetAmount = parsed.targetAmount,
+                    currentAmount = parsed.currentAmount,
+                    contributionJson = parsed.contributionJson
+                )
+                val exists = db.goals.any { it.name.equals(oldName, true) || it.name.equals(parsed.name, true) }
+                db.copy(goals = if (exists) db.goals.map { if (it.name.equals(oldName, true) || it.name.equals(parsed.name, true)) goal else it } else db.goals + goal)
+            }
+            "deleteGoal" -> {
+                val name = FinanceCoreJson.str(obj, "name")
+                db.copy(goals = db.goals.filterNot { it.name.equals(name, true) })
+            }
+            "addPolicy", "updatePolicy" -> {
+                val parsed = OptimisticActionParser.parsePolicy(obj) ?: return db
+                val pol = DesktopInsurance(
+                    policyNumber = parsed.policyNumber,
+                    birthDate = parsed.birthDate,
+                    premiumAmount = parsed.premiumAmount,
+                    lastPaid = parsed.lastPaid,
+                    dueDate = parsed.dueDate,
+                    lastDate = parsed.lastDate,
+                    installmentsRemaining = parsed.installmentsRemaining,
+                    subCategory = parsed.subCategory,
+                    category = parsed.category,
+                    sumAssured = parsed.sumAssured,
+                    notes = parsed.notes
+                )
+                val exists = db.insurance.any { it.policyNumber.equals(parsed.policyNumber, true) }
+                db.copy(insurance = if (exists) db.insurance.map { if (it.policyNumber.equals(parsed.policyNumber, true)) pol else it } else db.insurance + pol)
+            }
+            "addCategory" -> {
+                val parsed = OptimisticActionParser.parseCategory(obj) ?: return db
+                val existing = db.categories.firstOrNull { it.name.trim().equals(parsed.categoryName, true) }
+                if (existing != null) {
+                    if (existing.subCategories.any { it.trim().equals(parsed.subCategory, true) }) db
+                    else db.copy(categories = db.categories.map {
+                        if (it === existing) it.copy(subCategories = it.subCategories + parsed.subCategory) else it
+                    })
+                } else {
+                    db.copy(categories = db.categories + DesktopCategory(name = parsed.categoryName, subCategories = listOf(parsed.subCategory)))
+                }
+            }
+            "deleteCategory" -> {
+                val parsed = OptimisticActionParser.parseCategory(obj) ?: return db
+                db.copy(categories = db.categories.mapNotNull { g ->
+                    if (!g.name.trim().equals(parsed.categoryName, true)) g
+                    else {
+                        val rem = g.subCategories.filterNot { it.trim().equals(parsed.subCategory, true) }
+                        if (rem.isEmpty()) null else g.copy(subCategories = rem)
+                    }
+                })
+            }
+            "addAccount", "updateAccount" -> {
+                val parsed = OptimisticActionParser.parseAccount(obj) ?: return db
+                val exists = db.accounts.any { it.name.trim().equals(parsed.oldName, true) || it.name.trim().equals(parsed.name, true) }
+                db.copy(accounts = if (exists) {
+                    db.accounts.map {
+                        if (it.name.trim().equals(parsed.oldName, true) || it.name.trim().equals(parsed.name, true)) {
+                            it.copy(name = parsed.name, currentBalance = parsed.balance)
+                        } else it
+                    }
+                } else {
+                    db.accounts + DesktopAccount(name = parsed.name, currentBalance = parsed.balance)
+                })
+            }
+            "deleteAccount" -> {
+                val name = FinanceCoreJson.str(obj, "name").trim()
+                db.copy(accounts = db.accounts.filterNot { it.name.trim().equals(name, true) })
+            }
+            "addLoan", "updateLoan" -> {
+                val parsed = OptimisticActionParser.parseLoan(obj) ?: return db
+                val exists = db.loans.any { it.name.trim().equals(parsed.oldName, true) || it.name.trim().equals(parsed.name, true) }
+                db.copy(loans = if (exists) {
+                    db.loans.map {
+                        if (it.name.trim().equals(parsed.oldName, true) || it.name.trim().equals(parsed.name, true)) {
+                            it.copy(name = parsed.name, outstanding = parsed.balance, interestRate = parsed.interestRate, isDebt = parsed.isDebt)
+                        } else it
+                    }
+                } else {
+                    db.loans + DesktopLoan(name = parsed.name, outstanding = parsed.balance, interestRate = parsed.interestRate, isDebt = parsed.isDebt)
+                })
+            }
+            "deleteLoan" -> {
+                val name = FinanceCoreJson.str(obj, "name").trim()
+                db.copy(loans = db.loans.filterNot { it.name.trim().equals(name, true) })
+            }
+            "upsertBudget", "setCycleBudget" -> {
+                val parsed = OptimisticActionParser.parseBudget(obj) ?: return db
+                val nextCycleDay = OptimisticActionParser.parseCycleStartDay(obj) ?: db.cycleStartDay
+                val exists = db.budget.any { it.year == parsed.year && it.monthNumber == parsed.monthNumber }
+                db.copy(
+                    cycleStartDay = nextCycleDay,
+                    budget = if (exists) {
+                        db.budget.map { b ->
+                            if (b.year == parsed.year && b.monthNumber == parsed.monthNumber) {
+                                b.copy(month = parsed.monthName.ifBlank { b.month }, budget = parsed.budget)
+                            } else b
+                        }
+                    } else {
+                        db.budget + DesktopBudget(year = parsed.year, month = parsed.monthName, monthNumber = parsed.monthNumber, budget = parsed.budget)
+                    }
+                )
+            }
+            else -> db
+        }
     }
 }

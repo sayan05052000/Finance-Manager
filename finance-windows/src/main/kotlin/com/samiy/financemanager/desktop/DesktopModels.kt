@@ -59,6 +59,7 @@ data class DesktopDatabase(
     @SerialName("sips") val sips: List<DesktopSip> = emptyList(),
     @SerialName("creditCards") val creditCards: List<DesktopCreditCard> = emptyList(),
     @SerialName("budget") val budget: List<DesktopBudget> = emptyList(),
+    @SerialName("cycleStartDay") val cycleStartDay: SafeInt = FinanceCoreMath.DEFAULT_CYCLE_START_DAY,
     @SerialName("goals") val goals: List<DesktopGoal> = emptyList(),
     @SerialName("insurance") val insurance: List<DesktopInsurance> = emptyList(),
     @SerialName("categories") val categories: List<DesktopCategory> = emptyList()
@@ -108,6 +109,7 @@ data class DesktopLoan(
 @Serializable
 data class DesktopHolding(
     @SerialName("schemeName") val schemeName: SafeString = "",
+    @SerialName("schemeCode") val schemeCode: SafeString = "",
     @SerialName("category") val category: SafeString = "",
     @SerialName("subCategory") val subCategory: SafeString = "",
     @SerialName("savingsType") val savingsType: SafeString = "",
@@ -120,6 +122,7 @@ data class DesktopHolding(
     @SerialName("currentValue") val currentValue: SafeDouble = 0.0,
     @SerialName("returns") val returns: SafeDouble = 0.0,
     @SerialName("absReturn") val absReturn: SafeDouble = 0.0,
+    @SerialName("previousValue") val previousValue: SafeDouble = 0.0,
     @SerialName("oneDayChange") val oneDayChange: SafeDouble = 0.0,
     @SerialName("oneDayChangePercent") val oneDayChangePercent: SafeDouble = 0.0
 ) : CoreHoldingLike {
@@ -343,12 +346,10 @@ data class DesktopTransaction(
     @SerialName("syncUpdatedAt") val syncUpdatedAt: SafeString = "",
     @SerialName("syncState") val syncState: SafeString = SyncProtocol.SYNC_STATE_CLEAN
 ) : CoreTransactionLike {
-    @Transient
     private val cachedFormattedDate: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
         FinanceCoreMath.correctCycleDate(date, year, month)
     }
 
-    @Transient
     private val cachedEpochDay: Long by lazy(LazyThreadSafetyMode.PUBLICATION) {
         DesktopDateHelper.epochDay(formattedDate())
     }
@@ -370,8 +371,9 @@ data class DesktopTransaction(
     }
     fun effectiveAmount(): Double =
         FinanceCoreMath.resolveEffectiveTransactionAmount(net, credit, debit, debitWithoutSign)
-    fun isInCycle(cycleYear: Int, cycleMonth: Int): Boolean =
-        FinanceCoreMath.isTransactionInCycle(year, month, formattedDate(), cycleYear, cycleMonth)
+    @JvmOverloads
+    fun isInCycle(cycleYear: Int, cycleMonth: Int, cycleStartDay: Int = FinanceCoreMath.DEFAULT_CYCLE_START_DAY): Boolean =
+        FinanceCoreMath.isTransactionInCycle(year, month, formattedDate(), cycleYear, cycleMonth, cycleStartDay)
 
     companion object {
         val DESC_COMPARATOR: Comparator<DesktopTransaction> = Comparator { t1, t2 ->

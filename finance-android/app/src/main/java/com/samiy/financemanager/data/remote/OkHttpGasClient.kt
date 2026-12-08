@@ -87,4 +87,16 @@ object OkHttpGasClient {
             return resp.body?.string() ?: ""
         }
     }
+
+    @JvmStatic
+    fun getPublicRaw(url: String): String? {
+        val req = Request.Builder()
+            .url(url)
+            .header("Cache-Control", "no-cache, no-store, max-age=0")
+            .get()
+            .build()
+        return client.newCall(req).execute().use { resp ->
+            if (resp.isSuccessful) resp.body?.string() else null
+        }
+    }
 }

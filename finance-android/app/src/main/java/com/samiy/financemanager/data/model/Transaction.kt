@@ -1,6 +1,7 @@
 package com.samiy.financemanager.data.model
 
 import com.samiy.financemanager.core.CoreTransactionLike
+import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.SafeBool
 import com.samiy.financemanager.core.SafeDouble
 import com.samiy.financemanager.core.SafeInt
@@ -282,7 +283,9 @@ class Transaction : JavaSerializable, CoreTransactionLike {
             return 0
         }
 
-    fun isInCycle(cYear: Int, cMonth: Int): Boolean = cycleYear == cYear && cycleMonth == cMonth
+    @JvmOverloads
+    fun isInCycle(cYear: Int, cMonth: Int, cycleStartDay: Int = FinanceCoreMath.DEFAULT_CYCLE_START_DAY): Boolean =
+        FinanceCoreMath.isTransactionInCycle(year, month, formattedDate, cYear, cMonth, cycleStartDay)
 
     val resolvedYear: Int
         get() = cycleYear

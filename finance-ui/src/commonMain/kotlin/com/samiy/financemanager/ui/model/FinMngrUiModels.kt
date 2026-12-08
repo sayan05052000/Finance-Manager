@@ -1,6 +1,7 @@
 package com.samiy.financemanager.ui.model
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import java.time.Instant
@@ -24,6 +25,7 @@ data class UiCycleSummary(
     val cycleMonth: String = "",
     val cycleYear: Int = 2026,
     val cycleMonthNumber: Int = 1,
+    val cycleStartDay: Int = 6,
     val cycleStart: String = "",
     val cycleEnd: String = "",
     val daysLeft: Int = 30,
@@ -39,6 +41,12 @@ data class UiCycleSummary(
 data class UiAccount(
     val name: String,
     val currentBalance: Double
+)
+
+@Immutable
+data class UiCategoryGroup(
+    val name: String,
+    val subCategories: List<String> = emptyList()
 )
 
 @Immutable
@@ -163,6 +171,16 @@ data class UiTransaction(
             account.isNotBlank() -> account
             else -> "General"
         }
+
+    /** Zero-allocation case-insensitive search predicate across indexed transaction fields. */
+    fun matchesQuery(q: String): Boolean =
+        subCategory.contains(q, ignoreCase = true) ||
+            description.contains(q, ignoreCase = true) ||
+            account.contains(q, ignoreCase = true) ||
+            loans.contains(q, ignoreCase = true) ||
+            taggedCreditCard.contains(q, ignoreCase = true) ||
+            formattedDate.contains(q, ignoreCase = true) ||
+            effectiveAmount.toString().contains(q)
 }
 
 @Immutable
@@ -251,7 +269,7 @@ data class UiReminderItem(
 @Immutable
 data class UiDatabaseSnapshot(
     val version: Long = 0L,
-    val appVersion: String = "5.0",
+    val appVersion: String = "7.4",
     val estimatedNetWorth: Double = 0.0,
     val totalBankBalance: Double = 0.0,
     val totalHoldingsCurrent: Double = 0.0,
@@ -287,6 +305,7 @@ data class UiDatabaseSnapshot(
     val sips: List<UiSip> = emptyList(),
     val goals: List<UiGoal> = emptyList(),
     val insurance: List<UiInsurance> = emptyList(),
+    val categories: List<UiCategoryGroup> = emptyList(),
     val allSubCategories: List<String> = emptyList(),
     val reminders: List<UiReminderItem> = emptyList(),
     val pendingQueueCount: Int = 0,
@@ -372,6 +391,34 @@ data class PolicyDraft(
     val notes: String
 )
 
+data class CategoryDraft(
+    val categoryName: String,
+    val subCategory: String
+)
+
+data class AccountDraft(
+    val oldName: String? = null,
+    val name: String,
+    val openingBalance: Double
+)
+
+data class LoanDraft(
+    val oldName: String? = null,
+    val name: String,
+    val openingBalance: Double,
+    val interestRate: Double = 0.0,
+    val isDebt: Boolean = true
+)
+
+data class BudgetDraft(
+    val year: Int,
+    val monthNumber: Int,
+    val monthName: String,
+    val budget: Double,
+    val cycleStartDay: Int? = null
+)
+
+@Stable
 interface FinMngrUiActions {
     fun onSync(force: Boolean)
     fun onToggleTheme()
@@ -400,7 +447,68 @@ interface FinMngrUiActions {
     fun onHapticTick()
     fun onHapticConfirm()
     fun onExportCsv(defaultFileName: String, headers: List<String>, rows: List<List<String>>) {}
+    fun onAddCategory(draft: CategoryDraft) {}
+    fun onDeleteCategory(categoryName: String, subCategory: String) {}
+    fun onSaveAccount(draft: AccountDraft) {}
+    fun onDeleteAccount(name: String) {}
+    fun onSaveLoan(draft: LoanDraft) {}
+    fun onDeleteLoan(name: String) {}
+    fun onSaveCycleBudget(draft: BudgetDraft) {}
+    fun onRefreshHoldingsNav() {}
 }
+
+@androidx.compose.runtime.Immutable
+data class FinMngrHostState(
+    val snapshot: UiDatabaseSnapshot,
+    val darkTheme: Boolean,
+    val privacyMasked: Boolean,
+    val isSyncing: Boolean,
+    val toastMessage: String? = null,
+    val toastIsError: Boolean = false,
+    val authLabel: String = "Live Sheet",
+    val isAuthorized: Boolean = true,
+    val unauthorizedTitle: String = "You are not authorized",
+    val unauthorizedReason: String = "",
+    val unauthorizedButtonText: String = "Sign In",
+    val activeTab: FinMngrTab = FinMngrTab.OVERVIEW,
+    val showCommandPalette: Boolean = false,
+    val showShortcutsHelp: Boolean = false,
+    val externalOpenAddTxTrigger: Int = 0,
+    val externalOpenAddMfTrigger: Int = 0,
+    val externalLedgerSearchFocusTrigger: Int = 0,
+    val undoDeletedTx: UiTransaction? = null,
+    val hasPin: Boolean = false,
+    val isPinLocked: Boolean = false,
+    val fingerprintAvailable: Boolean = false,
+    val peerHostIps: List<String> = emptyList(),
+    val peerHostPort: Int = 0,
+    val peerPairingCode: String = "",
+    val signedInEmail: String = "",
+    val sheetSyncEnabled: Boolean = true,
+    val driveSyncEnabled: Boolean = true
+)
+
+@Stable
+data class FinMngrHostCallbacks(
+    val onUnauthorizedAction: () -> Unit = {},
+    val onSelectTab: (FinMngrTab) -> Unit,
+    val onOpenCommandPalette: () -> Unit = {},
+    val onDismissCommandPalette: () -> Unit = {},
+    val onDismissShortcutsHelp: () -> Unit = {},
+    val onUndoDeleteTx: (() -> Unit)? = null,
+    val onDismissUndo: () -> Unit = {},
+    val onVerifyPin: (String) -> Boolean = { true },
+    val onSetPin: (currentPin: String?, newPin: String) -> String? = { _, _ -> null },
+    val onRequestFingerprintUnlock: () -> Unit = {},
+    val onLockNow: () -> Unit = {},
+    val onRefreshPairingCode: () -> Unit = {},
+    val onDiscoverPeers: suspend () -> List<com.samiy.financemanager.core.PeerDiscoveryInfo> = { emptyList() },
+    val onIsPeerPaired: (deviceId: String) -> Boolean = { false },
+    val onSyncWithPeer: suspend (hostIp: String, port: Int, pairingCode: String?) -> Result<String> = { _, _, _ -> Result.success("Synced") },
+    val onSyncGoogleDrive: (suspend () -> Result<String>)? = null,
+    val onOpenGoogleSetup: (() -> Unit)? = null,
+    val onToggleDriveSync: ((Boolean) -> Unit)? = null
+)
 
 object FinMngrFormat {
     fun formatInr(amount: Double, privacyMasked: Boolean, decimals: Int = 2): String {

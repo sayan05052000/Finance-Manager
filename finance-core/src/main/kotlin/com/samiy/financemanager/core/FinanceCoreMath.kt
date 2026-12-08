@@ -17,8 +17,31 @@ import kotlin.math.abs
  * Uses java.time (supported on JVM 17 and Android minSdk 26+).
  */
 object FinanceCoreMath {
+    const val DEFAULT_CYCLE_START_DAY: Int = 6
     private val IST_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
     private val DISPLAY_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US)
+
+    @JvmStatic
+    fun sanitizeCycleStartDay(day: Int): Int = if (day in 1..28) day else DEFAULT_CYCLE_START_DAY
+
+    @JvmStatic
+    fun ordinalDay(day: Int): String {
+        val mod100 = day % 100
+        val suffix = if (mod100 in 11..13) "th" else when (day % 10) {
+            1 -> "st"
+            2 -> "nd"
+            3 -> "rd"
+            else -> "th"
+        }
+        return "$day$suffix"
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    fun formatCycleWindowLabel(cycleStartDay: Int = DEFAULT_CYCLE_START_DAY): String {
+        val d = sanitizeCycleStartDay(cycleStartDay)
+        return if (d == 1) "1st-to-end of month" else "${ordinalDay(d)}-to-${ordinalDay(d - 1)}"
+    }
 
     @JvmStatic
     fun currentIstDate(): LocalDate = LocalDate.now(IST_ZONE)
@@ -27,11 +50,13 @@ object FinanceCoreMath {
     fun todayIstString(): String = currentIstDate().format(DISPLAY_FMT)
 
     /**
-     * Active billing cycle runs from the 6th of month M to the 5th of month M+1.
+     * Resolves `(cycleYear, cycleMonth)` for a calendar date given `cycleStartDay` (`1..28`, default `6`).
      */
     @JvmStatic
-    fun cycleForDate(date: LocalDate): Pair<Int, Int> {
-        return if (date.dayOfMonth < 6) {
+    @JvmOverloads
+    fun cycleForDate(date: LocalDate, cycleStartDay: Int = DEFAULT_CYCLE_START_DAY): Pair<Int, Int> {
+        val start = sanitizeCycleStartDay(cycleStartDay)
+        return if (date.dayOfMonth < start) {
             val prev = date.minusMonths(1)
             prev.year to prev.monthValue
         } else {
@@ -40,10 +65,34 @@ object FinanceCoreMath {
     }
 
     @JvmStatic
-    fun currentIstCycleYear(): Int = cycleForDate(currentIstDate()).first
+    @JvmOverloads
+    fun cycleBounds(
+        cycleYear: Int,
+        cycleMonth: Int,
+        cycleStartDay: Int = DEFAULT_CYCLE_START_DAY
+    ): Pair<LocalDate, LocalDate> {
+        val y = cycleYear.coerceAtLeast(1901)
+        val m = cycleMonth.coerceIn(1, 12)
+        val startDay = sanitizeCycleStartDay(cycleStartDay)
+        val start = LocalDate.of(y, m, startDay)
+        val end = if (startDay == 1) {
+            YearMonth.of(y, m).atEndOfMonth()
+        } else {
+            val next = YearMonth.of(y, m).plusMonths(1)
+            LocalDate.of(next.year, next.monthValue, startDay - 1)
+        }
+        return start to end
+    }
 
     @JvmStatic
-    fun currentIstCycleMonth(): Int = cycleForDate(currentIstDate()).second
+    @JvmOverloads
+    fun currentIstCycleYear(cycleStartDay: Int = DEFAULT_CYCLE_START_DAY): Int =
+        cycleForDate(currentIstDate(), cycleStartDay).first
+
+    @JvmStatic
+    @JvmOverloads
+    fun currentIstCycleMonth(cycleStartDay: Int = DEFAULT_CYCLE_START_DAY): Int =
+        cycleForDate(currentIstDate(), cycleStartDay).second
 
     /**
      * Parses dd/MM/yyyy, yyyy-MM-dd, or ISO-8601 UTC timestamp strings into dd/MM/yyyy (IST).
@@ -80,31 +129,44 @@ object FinanceCoreMath {
     }
 
     @JvmStatic
-    fun correctCycleDate(rawDate: String?, cycleYear: Int, cycleMonth: Int): String {
+    @JvmOverloads
+    fun correctCycleDate(
+        rawDate: String?,
+        cycleYear: Int,
+        cycleMonth: Int,
+        cycleStartDay: Int = DEFAULT_CYCLE_START_DAY
+    ): String {
         val formatted = formatDisplayDate(rawDate)
-        if (cycleMonth > 0 && formatted.contains("/")) {
+        val start = sanitizeCycleStartDay(cycleStartDay)
+        if (start > 1 && cycleMonth > 0 && formatted.contains("/")) {
             val parsed = parseFlexibleDate(formatted)
-            if (parsed != null && parsed.dayOfMonth == 5 && parsed.monthValue == cycleMonth && (cycleYear == 0 || parsed.year == cycleYear)) {
-                return LocalDate.of(parsed.year, parsed.monthValue, 6).format(DISPLAY_FMT)
+            if (parsed != null && parsed.dayOfMonth == (start - 1) && parsed.monthValue == cycleMonth && (cycleYear == 0 || parsed.year == cycleYear)) {
+                return LocalDate.of(parsed.year, parsed.monthValue, start).format(DISPLAY_FMT)
             }
         }
         return formatted
     }
 
     @JvmStatic
+    @JvmOverloads
     fun isTransactionInCycle(
         txYear: Int,
         txMonth: Int,
         formattedDate: String?,
         cycleYear: Int,
-        cycleMonth: Int
+        cycleMonth: Int,
+        cycleStartDay: Int = DEFAULT_CYCLE_START_DAY
     ): Boolean {
-        if (txYear > 0 && txMonth > 0) {
+        val safeDay = sanitizeCycleStartDay(cycleStartDay)
+        if (safeDay == DEFAULT_CYCLE_START_DAY && txYear > 0 && txMonth > 0) {
             return txYear == cycleYear && txMonth == cycleMonth
         }
-        val parsed = parseFlexibleDate(formattedDate) ?: return false
-        val (y, m) = cycleForDate(parsed)
-        return y == cycleYear && m == cycleMonth
+        val parsed = parseFlexibleDate(formattedDate)
+        if (parsed != null) {
+            val (y, m) = cycleForDate(parsed, safeDay)
+            return y == cycleYear && m == cycleMonth
+        }
+        return txYear > 0 && txMonth > 0 && txYear == cycleYear && txMonth == cycleMonth
     }
 
     @JvmStatic
@@ -393,10 +455,15 @@ object FinanceCoreMath {
     }
 
     @JvmStatic
-    fun computeCycleDaysLeft(cycleYear: Int, cycleMonth: Int, today: LocalDate = currentIstDate()): Int {
+    @JvmOverloads
+    fun computeCycleDaysLeft(
+        cycleYear: Int,
+        cycleMonth: Int,
+        today: LocalDate = currentIstDate(),
+        cycleStartDay: Int = DEFAULT_CYCLE_START_DAY
+    ): Int {
         if (cycleYear <= 0 || cycleMonth !in 1..12) return 0
-        val next = YearMonth.of(cycleYear, cycleMonth).plusMonths(1)
-        val cycleEnd = LocalDate.of(next.year, next.monthValue, 5)
+        val (_, cycleEnd) = cycleBounds(cycleYear, cycleMonth, cycleStartDay)
         val between = java.time.temporal.ChronoUnit.DAYS.between(today, cycleEnd) + 1L
         return between.coerceIn(0L, 35L).toInt()
     }

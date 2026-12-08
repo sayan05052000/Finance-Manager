@@ -1,6 +1,7 @@
 package com.samiy.financemanager.ui.model
 
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.stableUniqueKeys
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -83,5 +84,11 @@ class FinMngrUiModelsTest {
         assertEquals("07/12/2026", FinMngrFormat.pickerMillisToFormattedDate(millis))
         val leapMillis = FinMngrFormat.dateToPickerMillis("2024-02-29")
         assertEquals("29/02/2024", FinMngrFormat.pickerMillisToFormattedDate(leapMillis))
+    }
+
+    @Test
+    fun stableUniqueKeysPreservesIdentityAndDisambiguatesDuplicates() {
+        val keys = stableUniqueKeys(listOf("a", "b", "a", "c", "a")) { "k_$it" }
+        assertEquals(listOf("k_a", "k_b", "k_a#2", "k_c", "k_a#3"), keys)
     }
 }

@@ -192,8 +192,11 @@ class FinMngrFragmentsAndDialogsRobolectricTest {
                 ccOffsetTarget = "unbilled"
             )
         )
-        Thread.sleep(250)
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        val deadline = System.currentTimeMillis() + 5000L
+        while (toastMsg == null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(25)
+            ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        }
 
         val snap = AndroidUiMapper.toSnapshot(repo.database, emptyList(), repo.databaseVersion, "5.0")
         assertTrue(snap.transactions.any { it.subCategory == "Coffee" && it.description == "Espresso" })

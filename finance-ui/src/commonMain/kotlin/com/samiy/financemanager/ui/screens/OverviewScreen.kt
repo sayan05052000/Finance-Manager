@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Shield
@@ -52,7 +53,9 @@ import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.MetricKpiCard
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
+import com.samiy.financemanager.ui.components.ShimmerPlaceholderCard
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.UiCreditCard
@@ -68,12 +71,18 @@ fun OverviewScreen(
     snapshot: UiDatabaseSnapshot,
     privacyMasked: Boolean,
     isSyncing: Boolean,
+    allowVitalTableManagement: Boolean = false,
+    sheetSyncEnabled: Boolean = true,
     bottomPadding: Dp = 24.dp,
     onNavigateTab: (FinMngrTab) -> Unit,
     onOpenAddTx: () -> Unit,
     onOpenAddMf: () -> Unit,
     onOpenSipTracer: () -> Unit,
     onOpenCards: () -> Unit = { onNavigateTab(FinMngrTab.ACCOUNTS) },
+    onOpenCategories: () -> Unit = {},
+    onOpenAddAccount: () -> Unit = {},
+    onOpenAddLoan: () -> Unit = {},
+    onEditBudget: () -> Unit = {},
     onInspectTx: (UiTransaction) -> Unit = { onNavigateTab(FinMngrTab.LEDGER) },
     onPayCard: (UiCreditCard) -> Unit,
     onMarkPolicyPaid: (UiInsurance) -> Unit,
@@ -83,6 +92,9 @@ fun OverviewScreen(
     val cyc = snapshot.currentCycle
     val listState = rememberLazyListState()
     val recent = remember(snapshot.transactions) { snapshot.transactions.take(7) }
+    val reminderKeys = remember(snapshot.reminders) { stableUniqueKeys(snapshot.reminders) { "rem_${it.id}" } }
+    val recentKeys = remember(recent) { stableUniqueKeys(recent) { "ov_${it.id}_${it.syncId}" } }
+    val isInitialLoading = isSyncing && snapshot.transactions.isEmpty() && snapshot.accounts.isEmpty() && snapshot.holdings.isEmpty()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 720.dp
@@ -94,7 +106,7 @@ fun OverviewScreen(
             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item("hero") {
+            item("hero", contentType = "hero") {
                 GlassCard(tone = CardTone.VIOLET, contentPadding = 16.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -136,23 +148,25 @@ fun OverviewScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, null, tint = if (p.isDark) Color.Black else Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 "Log Tx",
-                                color = if (p.isDark) Color.Black else Color.White,
+                                color = p.onAccent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        OutlinedButton(
-                            onClick = onOpenAddMf,
-                            shape = RoundedCornerShape(100.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.ShowChart, null, tint = p.mint, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("MF Trade", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        if (sheetSyncEnabled) {
+                            OutlinedButton(
+                                onClick = onOpenAddMf,
+                                shape = RoundedCornerShape(100.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.ShowChart, null, tint = p.mint, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("MF Trade", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                         OutlinedButton(
                             onClick = onOpenSipTracer,
@@ -161,23 +175,85 @@ fun OverviewScreen(
                         ) {
                             Text("SIPs (${snapshot.sips.size})", color = p.amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
+                        val subCount = snapshot.categories.sumOf { it.subCategories.size }
+                        OutlinedButton(
+                            onClick = onOpenCategories,
+                            shape = RoundedCornerShape(100.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Category, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Categories ($subCount)", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
 
-            item("kpis") {
+            if (allowVitalTableManagement && (snapshot.categories.isEmpty() || snapshot.accounts.isEmpty())) {
+                item("workspace_setup", contentType = "setup") {
+                    val subCount = snapshot.categories.sumOf { it.subCategories.size }
+                    GlassCard(tone = CardTone.SKY, contentPadding = 14.dp) {
+                        Text(
+                            "Start From Scratch — Build Your Workspace",
+                            color = p.sky,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Set up categories, bank accounts, loans, and cycle budget locally. Everything syncs across devices automatically via Google Drive.",
+                            color = p.textSecondary,
+                            fontSize = 11.5.sp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PillChip(
+                                label = "1. Categories ($subCount)",
+                                textColor = p.accentCyan,
+                                containerColor = p.greenBg,
+                                onClick = onOpenCategories
+                            )
+                            PillChip(
+                                label = "2. + Bank Account (${snapshot.accounts.size})",
+                                textColor = p.mint,
+                                containerColor = p.greenBg,
+                                onClick = onOpenAddAccount
+                            )
+                            PillChip(
+                                label = "3. + Loan (${snapshot.loans.size})",
+                                textColor = p.sky,
+                                containerColor = p.blueBg,
+                                onClick = onOpenAddLoan
+                            )
+                            PillChip(
+                                label = "4. Set Budget",
+                                textColor = p.amber,
+                                containerColor = p.amberBg,
+                                onClick = onEditBudget
+                            )
+                        }
+                    }
+                }
+            }
+
+            item("kpis", contentType = "kpis") {
                 val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
                 val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
                     "Unb+Bill: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Pay: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
                 } else {
                     "Daily: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/d"
                 }
-                val cards = listOf(
-                    KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.EMERALD) { onNavigateTab(FinMngrTab.ACCOUNTS) },
-                    KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "1D: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.SKY) { onNavigateTab(FinMngrTab.HOLDINGS) },
-                    KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Rem: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", p.rose, CardTone.ROSE) { onNavigateTab(FinMngrTab.CYCLE) },
-                    KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, CardTone.AMBER) { onOpenCards() }
-                )
+                val cards = buildList {
+                    add(KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.EMERALD) { onNavigateTab(FinMngrTab.ACCOUNTS) })
+                    if (sheetSyncEnabled) {
+                        add(KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "1D: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.SKY) { onNavigateTab(FinMngrTab.HOLDINGS) })
+                    }
+                    add(KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Rem: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", p.rose, CardTone.ROSE) { onNavigateTab(FinMngrTab.CYCLE) })
+                    add(KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, CardTone.AMBER) { onOpenCards() })
+                }
                 if (isWide) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
@@ -210,7 +286,7 @@ fun OverviewScreen(
             }
 
             if (isTwoCol) {
-                item("two_col_body") {
+                item("two_col_body", contentType = "two_col") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             RemindersHeaderRow(snapshot.reminders.size)
@@ -228,11 +304,17 @@ fun OverviewScreen(
                         }
                         Column(modifier = Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             RecentActivityHeaderRow { onNavigateTab(FinMngrTab.LEDGER) }
-                            if (recent.isEmpty()) {
+                            if (isInitialLoading) {
+                                repeat(3) { ShimmerPlaceholderCard() }
+                            } else if (recent.isEmpty()) {
                                 EmptyStatePanel(
                                     icon = Icons.Rounded.SwapHoriz,
                                     title = "No Transactions Yet",
-                                    subtitle = "Sync with Google Sheets or log your first transaction.",
+                                    subtitle = if (sheetSyncEnabled) {
+                                        "Sync with Google Sheets or log your first transaction."
+                                    } else {
+                                        "Set up Categories, Bank Accounts & Budget above, then log your first transaction."
+                                    },
                                     primaryLabel = "+ Log Transaction",
                                     onPrimaryClick = onOpenAddTx
                                 )
@@ -245,11 +327,11 @@ fun OverviewScreen(
                     }
                 }
             } else {
-                item("reminders_header") {
+                item("reminders_header", contentType = "hdr") {
                     RemindersHeaderRow(snapshot.reminders.size)
                 }
                 if (snapshot.reminders.isEmpty()) {
-                    item("no_reminders") {
+                    item("no_reminders", contentType = "empty") {
                         EmptyStatePanel(
                             icon = Icons.Rounded.EventAvailable,
                             title = "All Clear for the Next 14 Days",
@@ -257,32 +339,45 @@ fun OverviewScreen(
                         )
                     }
                 } else {
-                    itemsIndexed(snapshot.reminders, key = { idx, rem -> "rem_${idx}_${rem.id}" }) { _, rem ->
-                        ReminderRowCard(rem, privacyMasked, onPayCard, onMarkPolicyPaid)
+                    itemsIndexed(snapshot.reminders, key = { idx, _ -> reminderKeys[idx] }, contentType = { _, _ -> "reminder" }) { _, rem ->
+                        ReminderRowCard(
+                            item = rem,
+                            privacyMasked = privacyMasked,
+                            onPayCard = onPayCard,
+                            onMarkPolicyPaid = onMarkPolicyPaid
+                        )
                     }
                 }
 
-                item("recent_header") {
+                item("recent_header", contentType = "hdr") {
                     RecentActivityHeaderRow { onNavigateTab(FinMngrTab.LEDGER) }
                 }
-                if (recent.isEmpty()) {
-                    item("no_recent") {
+                if (isInitialLoading) {
+                    items(3, key = { "shimmer_ov_$it" }, contentType = { "shimmer" }) {
+                        ShimmerPlaceholderCard()
+                    }
+                } else if (recent.isEmpty()) {
+                    item("no_recent", contentType = "empty") {
                         EmptyStatePanel(
                             icon = Icons.Rounded.SwapHoriz,
                             title = "No Transactions Yet",
-                            subtitle = "Sync with Google Sheets or log your first transaction.",
+                            subtitle = if (sheetSyncEnabled) {
+                                "Sync with Google Sheets or log your first transaction."
+                            } else {
+                                "Set up Categories, Bank Accounts & Budget above, then log your first transaction."
+                            },
                             primaryLabel = "+ Log Transaction",
                             onPrimaryClick = onOpenAddTx
                         )
                     }
                 } else {
-                    itemsIndexed(recent, key = { idx, it -> "ov_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
+                    itemsIndexed(recent, key = { idx, _ -> recentKeys[idx] }, contentType = { _, _ -> "tx" }) { _, tx ->
                         RecentTxCard(tx, privacyMasked) { onInspectTx(tx) }
                     }
                 }
             }
 
-            item("footer") {
+            item("footer", contentType = "footer") {
                 Spacer(Modifier.height(4.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     Text("FinMngr v${snapshot.appVersion}", color = p.textMuted, fontSize = 11.sp)
@@ -321,7 +416,7 @@ private fun RecentActivityHeaderRow(onOpenLedger: () -> Unit) {
 }
 
 @Composable
-private fun RecentTxCard(tx: UiTransaction, privacyMasked: Boolean, onClick: () -> Unit) {
+private fun RecentTxCard(tx: UiTransaction, privacyMasked: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
     val (amtColor, badgeBg, icon) = when {
@@ -329,7 +424,7 @@ private fun RecentTxCard(tx: UiTransaction, privacyMasked: Boolean, onClick: () 
         amt > 0 -> Triple(p.mint, p.greenBg, Icons.Rounded.ArrowDownward)
         else -> Triple(p.rose, p.redBg, Icons.Rounded.ArrowUpward)
     }
-    GlassCard(contentPadding = 12.dp, onClick = onClick) {
+    GlassCard(modifier = modifier, contentPadding = 12.dp, onClick = onClick) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 34.dp)
             Spacer(Modifier.width(10.dp))
@@ -374,11 +469,12 @@ private fun ReminderRowCard(
     item: UiReminderItem,
     privacyMasked: Boolean,
     onPayCard: (UiCreditCard) -> Unit,
-    onMarkPolicyPaid: (UiInsurance) -> Unit
+    onMarkPolicyPaid: (UiInsurance) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
     val icon = if (item.kind == "CARD") Icons.Rounded.CreditCard else Icons.Rounded.Shield
-    GlassCard(tone = CardTone.AMBER, contentPadding = 12.dp) {
+    GlassCard(modifier = modifier, tone = CardTone.AMBER, contentPadding = 12.dp) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             EntityBadgeIcon(icon = icon, tint = p.amber, containerColor = p.amberBg, size = 34.dp)
             Spacer(Modifier.width(10.dp))

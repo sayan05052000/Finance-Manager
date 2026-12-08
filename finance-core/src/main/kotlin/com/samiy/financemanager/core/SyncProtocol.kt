@@ -6,6 +6,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 
@@ -57,6 +58,40 @@ object SyncProtocol {
 
     @JvmStatic
     fun nowIsoUtc(): String = Instant.now().toString()
+
+    @JvmStatic
+    fun transactionItemId(rawJson: String): String {
+        val obj = FinanceCoreJson.parseObjectOrNull(rawJson)
+        val sid = FinanceCoreJson.str(obj, "syncId").trim()
+        return if (isValidSyncId(sid)) "tx:$sid" else "txh:${sha256Hex(rawJson)}"
+    }
+
+    @JvmStatic
+    fun tombstoneItemId(t: SyncTombstone): String =
+        if (isValidSyncId(t.syncId)) "tomb:${t.entityType}:${t.syncId.trim()}"
+        else "tomb:${t.entityType}:${t.id}:${t.name.trim()}"
+
+    @JvmStatic
+    fun rawActionItemId(rawJson: String): String {
+        val obj = FinanceCoreJson.parseObjectOrNull(rawJson)
+        val innerTx = FinanceCoreJson.obj(obj, "transaction")
+        val sid = FinanceCoreJson.str(innerTx, "syncId").trim()
+            .ifBlank { FinanceCoreJson.str(obj, "syncId").trim() }
+        val act = FinanceCoreJson.str(obj, "action").trim()
+        return if (isValidSyncId(sid)) "act:$act:$sid" else "acth:${sha256Hex(rawJson)}"
+    }
+
+    @JvmStatic
+    fun collectPendingIds(state: PendingSyncState): Set<String> = buildSet {
+        state.dirtyTransactions.forEach { add(transactionItemId(it)) }
+        state.tombstones.forEach { add(tombstoneItemId(it)) }
+        state.rawActions.forEach { add(rawActionItemId(it)) }
+    }
+
+    fun sha256Hex(input: String): String {
+        val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        return bytes.take(12).joinToString("") { "%02x".format(it) }
+    }
 
     @JvmStatic
     fun isValidSyncId(raw: String?): Boolean {
@@ -196,6 +231,73 @@ object SyncProtocol {
             "raw" -> if (index in state.rawActions.indices) { state.rawActions.removeAt(index); true } else false
             else -> false
         }
+    }
+
+    data class CompactedPendingState(
+        val retainedPendingState: PendingSyncState,
+        val compactedIds: List<String>,
+        val didCompact: Boolean
+    )
+
+    /**
+     * Bounds replication delta growth for non-Sheet (Drive/LAN-only) accounts once their
+     * consolidated [databaseJson] snapshot is synced to Drive: keeps the newest
+     * [retainNewestCount] total items across buckets and moves older compacted item IDs into
+     * `compactedIds` (stored in `flushedSyncIds`) so PeerSync / Drive sync stays fast without
+     * re-playing years of historical mutations.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun compactSyncedPendingState(
+        state: PendingSyncState,
+        maxTotalPending: Int = 60,
+        retainNewestCount: Int = 20
+    ): CompactedPendingState {
+        val total = state.totalPendingCount()
+        if (total <= maxTotalPending || retainNewestCount < 0) {
+            return CompactedPendingState(state, emptyList(), didCompact = false)
+        }
+        val keepLimit = retainNewestCount.coerceAtLeast(0)
+        // Allocate retained slots across dirtyTransactions, tombstones, rawActions proportionally
+        // while redistributing any unused quota from empty buckets so total retained equals min(total, keepLimit).
+        var txKeep = minOf(state.dirtyTransactions.size, (keepLimit * 6) / 10)
+        var tombKeep = minOf(state.tombstones.size, (keepLimit * 2) / 10)
+        var rawKeep = minOf(state.rawActions.size, keepLimit - txKeep - tombKeep)
+        var leftover = keepLimit - (txKeep + tombKeep + rawKeep)
+        if (leftover > 0) {
+            val addTx = minOf(leftover, state.dirtyTransactions.size - txKeep)
+            txKeep += addTx
+            leftover -= addTx
+        }
+        if (leftover > 0) {
+            val addTomb = minOf(leftover, state.tombstones.size - tombKeep)
+            tombKeep += addTomb
+            leftover -= addTomb
+        }
+        if (leftover > 0) {
+            val addRaw = minOf(leftover, state.rawActions.size - rawKeep)
+            rawKeep += addRaw
+        }
+
+        val dropTxCount = (state.dirtyTransactions.size - txKeep).coerceAtLeast(0)
+        val dropTombCount = (state.tombstones.size - tombKeep).coerceAtLeast(0)
+        val dropRawCount = (state.rawActions.size - rawKeep).coerceAtLeast(0)
+
+        if (dropTxCount + dropTombCount + dropRawCount == 0) {
+            return CompactedPendingState(state, emptyList(), didCompact = false)
+        }
+
+        val compactedIds = buildList {
+            state.dirtyTransactions.take(dropTxCount).forEach { add(transactionItemId(it)) }
+            state.tombstones.take(dropTombCount).forEach { add(tombstoneItemId(it)) }
+            state.rawActions.take(dropRawCount).forEach { add(rawActionItemId(it)) }
+        }
+        val retained = PendingSyncState(
+            dirtyTransactions = state.dirtyTransactions.drop(dropTxCount).toMutableList(),
+            tombstones = state.tombstones.drop(dropTombCount).toMutableList(),
+            rawActions = state.rawActions.drop(dropRawCount).toMutableList()
+        )
+        return CompactedPendingState(retained, compactedIds.distinct(), didCompact = true)
     }
 
     /**

@@ -2,6 +2,8 @@ package com.samiy.financemanager.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,16 +49,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.samiy.financemanager.ui.model.LedgerFilterResult
-import com.samiy.financemanager.ui.model.UiSnapshotBuilder
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -71,18 +76,26 @@ import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.SearchablePickerField
+import com.samiy.financemanager.ui.components.ShimmerPlaceholderCard
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun LedgerScreen(
     snapshot: UiDatabaseSnapshot,
     privacyMasked: Boolean,
+    isSyncing: Boolean = false,
     externalSearchQuery: String,
+    searchFocusTrigger: Int = 0,
     bottomPadding: Dp = 24.dp,
     onExternalSearchChange: (String) -> Unit,
     onOpenAddTx: () -> Unit,
@@ -94,13 +107,20 @@ fun LedgerScreen(
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
-    var filtersExpanded by remember { mutableStateOf(false) }
-    var cycleFilter by remember { mutableStateOf("Active Cycle") }
-    var typeFilter by remember { mutableStateOf("All Types") }
-    var sourceFilter by remember { mutableStateOf("All Sources") }
-    var subCatFilter by remember { mutableStateOf("All Categories") }
+    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+    var cycleFilter by rememberSaveable { mutableStateOf("Active Cycle") }
+    var typeFilter by rememberSaveable { mutableStateOf("All Types") }
+    var sourceFilter by rememberSaveable { mutableStateOf("All Sources") }
+    var subCatFilter by rememberSaveable { mutableStateOf("All Categories") }
     var selectedTx by remember { mutableStateOf<UiTransaction?>(null) }
     val listState = rememberLazyListState()
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(searchFocusTrigger) {
+        if (searchFocusTrigger > 0) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
 
     val cycYear = snapshot.currentCycle.cycleYear
     val cycMonth = snapshot.currentCycle.cycleMonthNumber
@@ -147,7 +167,7 @@ fun LedgerScreen(
         mutableStateOf(
             UiSnapshotBuilder.filterLedgerTransactions(
                 transactions = snapshot.transactions,
-                query = externalSearchQuery,
+                query = debouncedQuery,
                 cycleFilter = cycleFilter,
                 typeFilter = typeFilter,
                 sourceFilter = sourceFilter,
@@ -157,7 +177,15 @@ fun LedgerScreen(
             )
         )
     }
+    var lastFilterKey by remember {
+        mutableStateOf(
+            listOf(snapshot.transactions, debouncedQuery, cycleFilter, typeFilter, sourceFilter, subCatFilter, cycYear, cycMonth)
+        )
+    }
     LaunchedEffect(snapshot.transactions, debouncedQuery, cycleFilter, typeFilter, sourceFilter, subCatFilter, cycYear, cycMonth) {
+        val nextKey = listOf(snapshot.transactions, debouncedQuery, cycleFilter, typeFilter, sourceFilter, subCatFilter, cycYear, cycMonth)
+        if (nextKey == lastFilterKey) return@LaunchedEffect
+        lastFilterKey = nextKey
         filterResult = withContext(Dispatchers.Default) {
             UiSnapshotBuilder.filterLedgerTransactions(
                 transactions = snapshot.transactions,
@@ -173,10 +201,60 @@ fun LedgerScreen(
     }
 
     val filtered = filterResult.transactions
+    val filteredKeys = remember(filtered) {
+        stableUniqueKeys(filtered) { "tx_${it.id}_${it.syncId}" }
+    }
+    val groupedByDate = remember(filtered, filteredKeys) {
+        val map = LinkedHashMap<String, MutableList<Pair<UiTransaction, String>>>()
+        for (i in filtered.indices) {
+            val tx = filtered[i]
+            val key = filteredKeys[i]
+            val dateLabel = tx.formattedDate.ifBlank { "Undated" }
+            map.getOrPut(dateLabel) { ArrayList() }.add(tx to key)
+        }
+        map.entries.toList()
+    }
     val totalSpend = filterResult.totalSpend
     val totalCredits = filterResult.totalCredits
+    val showLoadingSkeleton = isSyncing && snapshot.transactions.isEmpty()
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { ev ->
+                if (ev.type != KeyEventType.KeyDown || filtered.isEmpty()) return@onPreviewKeyEvent false
+                val curIdx = selectedTx?.let { sel ->
+                    filtered.indexOfFirst { it.id == sel.id && it.syncId == sel.syncId }
+                } ?: -1
+                when (ev.key) {
+                    Key.DirectionDown -> {
+                        val nextIdx = (curIdx + 1).coerceIn(0, filtered.lastIndex)
+                        selectedTx = filtered[nextIdx]
+                        true
+                    }
+                    Key.DirectionUp -> {
+                        val prevIdx = if (curIdx <= 0) 0 else curIdx - 1
+                        selectedTx = filtered[prevIdx]
+                        true
+                    }
+                    Key.Enter -> {
+                        val target = selectedTx ?: filtered.firstOrNull()
+                        if (target != null) {
+                            onOpenEditTx(target)
+                            true
+                        } else false
+                    }
+                    Key.Delete -> {
+                        val target = selectedTx ?: filtered.firstOrNull()
+                        if (target != null) {
+                            onDeleteTxWithUndo(target)
+                            true
+                        } else false
+                    }
+                    else -> false
+                }
+            }
+    ) {
         val isMasterDetail = maxWidth >= 760.dp
 
         Column(modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
@@ -185,12 +263,12 @@ fun LedgerScreen(
                     query = externalSearchQuery,
                     onQueryChange = onExternalSearchChange,
                     placeholder = "Search ledger...",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).focusRequester(searchFocusRequester)
                 )
                 PillChip(
                     label = "Filters${if (activeFilterCount > 0) " ($activeFilterCount)" else ""} ▾",
                     textColor = if (filtersExpanded || activeFilterCount > 0) p.accentCyan else p.textSecondary,
-                    containerColor = if (filtersExpanded || activeFilterCount > 0) p.greenBg else p.bgPill,
+                    containerColor = if (filtersExpanded || activeFilterCount > 0) p.accentBg else p.bgPill,
                     borderColor = if (filtersExpanded) p.accentCyan else p.border,
                     onClick = { filtersExpanded = !filtersExpanded }
                 )
@@ -200,7 +278,7 @@ fun LedgerScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Rounded.Add, "Add Transaction", tint = if (p.isDark) Color.Black else Color.White)
+                    Icon(Icons.Rounded.Add, "Add Transaction", tint = p.onAccent)
                 }
             }
 
@@ -301,7 +379,11 @@ fun LedgerScreen(
 
             Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(modifier = Modifier.weight(1.25f).fillMaxHeight()) {
-                    if (filtered.isEmpty()) {
+                    if (showLoadingSkeleton) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(4) { ShimmerPlaceholderCard() }
+                        }
+                    } else if (filtered.isEmpty()) {
                         EmptyStatePanel(
                             icon = Icons.Rounded.FilterList,
                             title = "No Matching Transactions",
@@ -324,19 +406,48 @@ fun LedgerScreen(
                             contentPadding = PaddingValues(bottom = bottomPadding),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            itemsIndexed(filtered, key = { idx, it -> "tx_${idx}_${it.id}_${it.syncId}" }) { _, tx ->
-                                val isSel = isMasterDetail && selectedTx?.id == tx.id && selectedTx?.syncId == tx.syncId
-                                TransactionLedgerRow(
-                                    tx = tx,
-                                    privacyMasked = privacyMasked,
-                                    highlighted = isSel,
-                                    onClick = {
-                                        selectedTx = tx
-                                        if (!isMasterDetail) onInspectTx(tx)
-                                    },
-                                    onEdit = { onOpenEditTx(tx) },
-                                    onDelete = { onDeleteTxWithUndo(tx) }
-                                )
+                            groupedByDate.forEach { (dateLabel, dateEntries) ->
+                                stickyHeader(key = "hdr_$dateLabel", contentType = "date_hdr") {
+                                    val dayNet = dateEntries.sumOf { (tx, _) -> tx.effectiveAmount }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(p.bgCanvas.copy(alpha = 0.94f))
+                                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "$dateLabel • ${dateEntries.size} tx",
+                                            color = p.textSecondary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        TnumText(
+                                            text = (if (dayNet > 0) "+" else "") + FinMngrFormat.formatInr(dayNet, privacyMasked, 0),
+                                            color = if (dayNet > 0) p.mint else if (dayNet < 0) p.rose else p.textMuted,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                                itemsIndexed(
+                                    items = dateEntries,
+                                    key = { _, (_, k) -> k },
+                                    contentType = { _, _ -> "tx_row" }
+                                ) { _, (tx, _) ->
+                                    val isSel = isMasterDetail && selectedTx?.id == tx.id && selectedTx?.syncId == tx.syncId
+                                    TransactionLedgerRow(
+                                        tx = tx,
+                                        privacyMasked = privacyMasked,
+                                        highlighted = isSel,
+                                        onClick = {
+                                            selectedTx = tx
+                                            if (!isMasterDetail) onInspectTx(tx)
+                                        },
+                                        onEdit = { onOpenEditTx(tx) },
+                                        onDelete = { onDeleteTxWithUndo(tx) }
+                                    )
+                                }
                             }
                         }
                         PlatformLazyListScrollbar(listState)
@@ -372,6 +483,7 @@ private fun TransactionLedgerRow(
     tx: UiTransaction,
     privacyMasked: Boolean,
     highlighted: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -385,6 +497,7 @@ private fun TransactionLedgerRow(
         else -> Triple(p.textSecondary, p.bgPill, Icons.Rounded.SwapHoriz)
     }
     GlassCard(
+        modifier = modifier,
         tone = if (highlighted) CardTone.SKY else CardTone.NEUTRAL,
         contentPadding = 12.dp,
         onClick = onClick

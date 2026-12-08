@@ -94,24 +94,24 @@ object CalculationEngine {
         val todayIst = FinanceCoreMath.currentIstDate()
         lastRecalculatedDayKey = todayIst.toString()
 
-        val (cYear, cMonth) = FinanceCoreMath.cycleForDate(todayIst)
-        val nextMonth = if (cMonth == 12) 1 else cMonth + 1
-        val nextYear = if (cMonth == 12) cYear + 1 else cYear
+        val cycleStartDay = FinanceCoreMath.sanitizeCycleStartDay(db.cycleStartDay)
+        val (cYear, cMonth) = FinanceCoreMath.cycleForDate(todayIst, cycleStartDay)
         val pastMonth = if (cMonth == 1) 12 else cMonth - 1
         val pastYear = if (cMonth == 1) cYear - 1 else cYear
 
         val cycleMonthName = "${MONTH_NAMES[cMonth - 1]} $cYear"
-        val daysLeft = maxOf(1, FinanceCoreMath.computeCycleDaysLeft(cYear, cMonth, todayIst))
+        val daysLeft = maxOf(1, FinanceCoreMath.computeCycleDaysLeft(cYear, cMonth, todayIst, cycleStartDay))
+        val (cycStartDate, cycEndDate) = FinanceCoreMath.cycleBounds(cYear, cMonth, cycleStartDay)
 
         cycle.cycleYear = cYear
         cycle.cycleMonthNumber = cMonth
         cycle.cycleMonth = cycleMonthName
         cycle.cycleName = "$cycleMonthName ★ (Active)"
-        cycle.cycleStart = String.format(Locale.US, "06/%02d/%04d", cMonth, cYear)
-        cycle.cycleEnd = String.format(Locale.US, "05/%02d/%04d", nextMonth, nextYear)
+        cycle.cycleStart = FinanceCoreMath.formatDisplayDate(cycStartDate.toString())
+        cycle.cycleEnd = FinanceCoreMath.formatDisplayDate(cycEndDate.toString())
         cycle.daysLeft = daysLeft
 
-        var budgetAmount = 54550.0
+        var budgetAmount = 0.0
         val budgetList = db.budget
         if (!budgetList.isNullOrEmpty()) {
             for (b in budgetList) {
@@ -135,7 +135,7 @@ object CalculationEngine {
         val hasTxList = !txList.isNullOrEmpty()
         if (txList != null) {
             for (t in txList) {
-                if (t.isInCycle(cYear, cMonth)) {
+                if (t.isInCycle(cYear, cMonth, cycleStartDay)) {
                     if (t.isExpense) {
                         val contribution = t.expenseContribution
                         totalSpend += contribution
@@ -159,7 +159,7 @@ object CalculationEngine {
                             interestOccurredAccounts += amt
                         }
                     }
-                } else if (t.isInCycle(pastYear, pastMonth) && t.isExpense) {
+                } else if (t.isInCycle(pastYear, pastMonth, cycleStartDay) && t.isExpense) {
                     val contribution = t.expenseContribution
                     val sc = t.subCategory?.trim()?.takeIf { it.isNotEmpty() } ?: "Other"
                     pastSubCatSpend[sc] = (pastSubCatSpend[sc] ?: 0.0) + contribution
@@ -167,11 +167,7 @@ object CalculationEngine {
             }
         }
 
-        if (hasTxList || totalSpend > 0) {
-            cycle.totalSpend = round2(totalSpend)
-        } else if (cycle.totalSpend <= 0) {
-            cycle.totalSpend = 24340.28
-        }
+        cycle.totalSpend = round2(totalSpend)
 
         cycle.remainder = round2(cycle.budget - cycle.totalSpend)
         cycle.canSpendPerDay = if (daysLeft > 0) round2(cycle.remainder / daysLeft) else 0.0
@@ -181,8 +177,8 @@ object CalculationEngine {
             cycle.interestThisCycle = round2(interestOccurredAccounts)
         }
 
-        if (db.expenseTracker.isNullOrEmpty()) {
-            db.expenseTracker = createDefaultExpenseTrackerItems()
+        if (db.expenseTracker == null) {
+            db.expenseTracker = ArrayList()
         }
 
         val subCatSpendLower = HashMap<String, Double>(subCatSpend.size)
@@ -220,8 +216,8 @@ object CalculationEngine {
             }
         }
 
-        if (db.goals.isNullOrEmpty()) {
-            db.goals = createDefaultGoals()
+        if (db.goals == null) {
+            db.goals = ArrayList()
         } else {
             for (g in db.goals) {
                 if (g == null) continue
@@ -235,8 +231,8 @@ object CalculationEngine {
             }
         }
 
-        if (db.insurance.isNullOrEmpty()) {
-            db.insurance = createDefaultInsurance()
+        if (db.insurance == null) {
+            db.insurance = ArrayList()
         }
 
         if (subCatSpend.isNotEmpty()) {
@@ -359,53 +355,4 @@ object CalculationEngine {
         allocationPercentage = 100.0
         contributedAmount = currentAmount
     }
-
-    private fun createDefaultExpenseTrackerItems(): MutableList<ExpenseTrackerItem> = arrayListOf(
-        ExpenseTrackerItem("Fixed Savings", "Mutual Fund", 11250.0, 17920.0, 1000.0),
-        ExpenseTrackerItem("Fixed Savings", "Emergency Mutual Fund", 2000.0, 2250.0, 0.0),
-        ExpenseTrackerItem("Fixed Savings", "US Stocks", 5000.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Expense", "House Rent", 6000.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Savings", "NPS", 500.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Savings", "PPF", 500.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Savings", "LIC Policies", 0.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Savings", "Tata AIA Policy", 0.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Family Savings", "Brother LIC Policies", 0.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Family Savings", "Sister LIC Policies", 0.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Family Savings", "Family Mutual Fund", 0.0, 4750.0, 0.0),
-        ExpenseTrackerItem("Fixed Savings", "Ishita Loan Repayment", 30000.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Expense", "Savings Account", 1000.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Expense", "Credit Card", 855.0, 0.0, 0.0),
-        ExpenseTrackerItem("Fixed Expense", "Mobile Bill", 899.0, 0.0, 0.0),
-        ExpenseTrackerItem("Variable Family Expense", "Family Mobile Bill", 0.0, 902.0, 0.0),
-        ExpenseTrackerItem("Variable Expense", "Electricity", 4267.75, 4773.0, 4267.75),
-        ExpenseTrackerItem("Variable Expense", "Food", 500.0, 2098.17, 0.0),
-        ExpenseTrackerItem("Variable Expense", "Transit", 900.0, 825.0, 0.0)
-    )
-
-    private fun createDefaultGoals(): MutableList<GoalItem> = arrayListOf(
-        GoalItem(
-            "Health And Life Insurance", 60000.0, 15193.01, 25.3, 0.0,
-            "{\n  \"accounts\": {},\n  \"mutual_funds\": [\n    {\n      \"column\": \"Savings Catgory\",\n      \"value\": \"Family Savings\",\n      \"percentage\": 1.0\n    }\n  ]\n}"
-        ),
-        GoalItem(
-            "Emergency Fund", 200000.0, 29008.74, 14.5, 0.0,
-            "{\n  \"accounts\": {\n    \"HDFC SAVINGS\": 1.0,\n    \"PNB SAVINGS FROM PREVIOUS MONTH\": 1.0,\n    \"PNB\": 1.0,\n    \"SBI\": 1.0\n  },\n  \"mutual_funds\": [\n    {\n      \"column\": \"Savings Type\",\n      \"value\": \"Emergency Mutual Fund\",\n      \"percentage\": 1.0\n    }\n  ]\n}"
-        ),
-        GoalItem(
-            "Bike", 200000.0, 41407.97, 20.7, 0.0,
-            "{\n  \"accounts\": {},\n  \"mutual_funds\": [\n    {\n      \"column\": \"Savings Type\",\n      \"value\": \"Mutual Fund\",\n      \"percentage\": \"0.3\"\n    }\n  ]\n}"
-        )
-    )
-
-    private fun createDefaultInsurance(): MutableList<InsurancePolicy> = arrayListOf(
-        InsurancePolicy("438739536", 5230.0, "15/03/2026", "26/03/2027", "1", "Brother LIC Policies", "Brother Savings", 100000.0, ""),
-        InsurancePolicy("403779399", 4594.0, "14/12/2025", "14/12/2026", "23", "Brother LIC Policies", "Brother Savings", 150000.0, ""),
-        InsurancePolicy("2856101499307900", 9168.0, "17/10/2026", "17/10/2026", "22", "Health Insurance", "Insurance", 500000.0, ""),
-        InsurancePolicy("438739535", 5047.0, "15/03/2026", "26/03/2027", "1", "LIC Policies", "Savings", 100000.0, ""),
-        InsurancePolicy("499966351", 5423.0, "17/03/2026", "17/03/2027", "2", "Sister LIC Policies", "Sister Savings", 100000.0, ""),
-        InsurancePolicy("403779400", 4586.0, "14/12/2025", "14/12/2026", "23", "Sister LIC Policies", "Sister Savings", 150000.0, ""),
-        InsurancePolicy("403779398", 4803.0, "14/12/2025", "14/12/2026", "23", "LIC Policies", "Savings", 150000.0, "Stopped. No further premiums from 14/12/2026."),
-        InsurancePolicy("C202635066", 6545.0, "15/03/2026", "31/03/2027", "1", "Tata AIA Policy", "Savings", 100000.0, ""),
-        InsurancePolicy("C321850816", 8298.0, "04/05/2026", "04/05/2027", "35", "Term Insurance", "Insurance", 10000000.0, "")
-    )
 }

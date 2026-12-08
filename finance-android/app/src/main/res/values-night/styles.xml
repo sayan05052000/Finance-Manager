@@ -19,44 +19,8 @@
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="bottomSheetDialogTheme">@style/FinMngrBottomSheetDialogTheme</item>
-        <item name="autoCompleteTextViewStyle">@style/FinMngrAutoCompleteTextView</item>
-        <item name="android:autoCompleteTextViewStyle">@style/FinMngrAutoCompleteTextView</item>
-    </style>
-
-    <style name="AppTheme.NoActionBar" parent="AppTheme">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="AppTheme">
-    </style>
-
-    <style name="FinMngrBottomSheetDialogTheme" parent="ThemeOverlay.Material3.BottomSheetDialog">
-        <item name="bottomSheetStyle">@style/FinMngrBottomSheetModal</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:colorBackground">@android:color/transparent</item>
-        <item name="colorSurface">@color/bg_card</item>
-        <item name="colorOnSurface">@color/text_primary</item>
-        <item name="autoCompleteTextViewStyle">@style/FinMngrAutoCompleteTextView</item>
-        <item name="android:autoCompleteTextViewStyle">@style/FinMngrAutoCompleteTextView</item>
-        <item name="android:windowIsFloating">false</item>
-    </style>
-
-    <style name="FinMngrBottomSheetModal" parent="Widget.Material3.BottomSheet.Modal">
-        <item name="android:background">@android:color/transparent</item>
-        <item name="backgroundTint">@android:color/transparent</item>
-    </style>
-
-    <style name="CustomDarkDialog" parent="Theme.Material3.Dark.Dialog.Alert">
-        <item name="android:background">@color/bg_card</item>
-        <item name="colorSurface">@color/bg_card</item>
-        <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textColorPrimary">@color/text_primary</item>
-        <item name="android:textColorSecondary">@color/text_secondary</item>
-        <item name="android:textColorAlertDialogListItem">@color/text_primary</item>
-        <item name="textColorAlertDialogListItem">@color/text_primary</item>
-        <item name="colorPrimary">@color/colorPrimary</item>
-        <item name="colorAccent">@color/colorPrimary</item>
     </style>
 </resources>

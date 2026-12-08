@@ -1,0 +1,464 @@
+package com.samiy.financemanager.ui
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
+import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.components.PlatformTooltip
+import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.platformHandPointer
+import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.FinMngrTab
+import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+
+@Composable
+internal fun FinMngrTopBar(
+    snapshot: UiDatabaseSnapshot,
+    privacyMasked: Boolean,
+    isSyncing: Boolean,
+    authLabel: String,
+    compactHeader: Boolean,
+    hasPin: Boolean,
+    sheetSyncEnabled: Boolean,
+    driveSyncEnabled: Boolean = true,
+    allowVitalTableManagement: Boolean,
+    onSyncClick: () -> Unit,
+    onPeerSyncClick: () -> Unit,
+    onCategoriesClick: () -> Unit,
+    onLockClick: () -> Unit,
+    onQueueClick: () -> Unit,
+    onCyclePillClick: () -> Unit,
+    onPrivacyClick: () -> Unit,
+    onThemeClick: () -> Unit,
+    onAuthClick: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val cyc = snapshot.currentCycle
+    val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
+
+    Surface(
+        color = p.headerStart,
+        border = BorderStroke(0.8.dp, p.border)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = if (compactHeader) 12.dp else 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(Brush.linearGradient(listOf(p.accentCyan, p.mint))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("₹", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("FinMngr", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                            Text("v${snapshot.appVersion}", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
+                        }
+                        TnumText(
+                            text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0),
+                            color = p.mint,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (sheetSyncEnabled && snapshot.pendingQueueCount > 0) {
+                        PlatformTooltip("Pending offline mutations (${snapshot.pendingQueueCount})") {
+                            PillChip(
+                                label = "${snapshot.pendingQueueCount}Q",
+                                textColor = p.amber,
+                                containerColor = p.amberBg,
+                                onClick = onQueueClick,
+                                modifier = Modifier.padding(end = 4.dp)
+                            )
+                        }
+                    }
+                    val iconBtnSize = if (compactHeader) 32.dp else 38.dp
+                    PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
+                        IconButton(
+                            onClick = onCategoriesClick,
+                            modifier = Modifier.size(iconBtnSize).platformHandPointer()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Category,
+                                contentDescription = "Manage Categories",
+                                tint = p.accentCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    if (sheetSyncEnabled || driveSyncEnabled) {
+                        PlatformTooltip(if (sheetSyncEnabled) "Sync Sheet & Drive (F5)" else "Sync Google Drive (F5)") {
+                            IconButton(onClick = onSyncClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
+                                SyncSpinningIcon(isSyncing = isSyncing, p = p)
+                            }
+                        }
+                    }
+                    PlatformTooltip("Drive & LAN Peer Sync") {
+                        IconButton(onClick = onPeerSyncClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
+                            Icon(
+                                imageVector = Icons.Rounded.Devices,
+                                contentDescription = "LAN Peer Sync",
+                                tint = p.sky,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    if (!compactHeader) {
+                        PlatformTooltip(if (hasPin) "Lock App" else "Set Security PIN") {
+                            IconButton(onClick = onLockClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = if (hasPin) "Lock App" else "Set Security PIN",
+                                    tint = if (hasPin) p.textSecondary else p.amber,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                    PlatformTooltip(if (privacyMasked) "Show balances (Ctrl+H)" else "Hide balances (Ctrl+H)") {
+                        IconButton(onClick = onPrivacyClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
+                            Icon(
+                                imageVector = if (privacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = "Privacy Mask",
+                                tint = if (privacyMasked) p.amber else p.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    PlatformTooltip("Toggle dark/light theme (Ctrl+T)") {
+                        IconButton(onClick = onThemeClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
+                            Icon(
+                                imageVector = Icons.Rounded.Brightness6,
+                                contentDescription = "Toggle Theme",
+                                tint = p.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    val authShape = RoundedCornerShape(100.dp)
+                    PlatformTooltip("Google Account, Drive Sync & Workspace") {
+                        Surface(
+                            shape = authShape,
+                            color = p.bgPill,
+                            border = BorderStroke(1.dp, p.mint.copy(alpha = 0.65f)),
+                            modifier = Modifier.clip(authShape).platformHandPointer().clickable(onClick = onAuthClick)
+                        ) {
+                            Text(
+                                text = authLabel.take(if (compactHeader) 6 else 14),
+                                color = p.mint,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            val stripShape = RoundedCornerShape(10.dp)
+            Surface(
+                shape = stripShape,
+                color = p.bgCard,
+                border = BorderStroke(0.8.dp, p.border),
+                modifier = Modifier.fillMaxWidth().clip(stripShape).platformHandPointer().clickable(onClick = onCyclePillClick)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${cyc.cycleMonth.ifBlank { "Active Cycle" }} • ${cyc.daysLeft}d left",
+                            color = p.amber,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TnumText(
+                            text = "${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/day",
+                            color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    AnimatedLinearProgressBar(
+                        progress = spendFrac,
+                        color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
+                        trackColor = p.bgPill,
+                        modifier = Modifier.fillMaxWidth().height(3.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncSpinningIcon(
+    isSyncing: Boolean,
+    p: com.samiy.financemanager.ui.theme.FinMngrPalette
+) {
+    if (isSyncing) {
+        val rotation by rememberInfiniteTransition(label = "sync_spin").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "sync_deg"
+        )
+        Icon(
+            imageVector = Icons.Rounded.Sync,
+            contentDescription = "Sync",
+            tint = p.accentCyan,
+            modifier = Modifier.size(19.dp).rotate(rotation)
+        )
+    } else {
+        Icon(
+            imageVector = Icons.Rounded.Sync,
+            contentDescription = "Sync",
+            tint = p.textSecondary,
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+@Composable
+internal fun MobileBottomBar(
+    activeTab: FinMngrTab,
+    holdingsEnabled: Boolean = true,
+    onSelectTab: (FinMngrTab) -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val visibleTabs = remember(holdingsEnabled) {
+        FinMngrTab.entries.filter { holdingsEnabled || it != FinMngrTab.HOLDINGS }
+    }
+    NavigationBar(
+        containerColor = p.headerStart,
+        tonalElevation = 0.dp
+    ) {
+        visibleTabs.forEach { tab ->
+            val selected = tab == activeTab
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                icon = { Icon(tabIcon(tab), contentDescription = tab.label, modifier = Modifier.size(20.dp)) },
+                label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = p.accentCyan,
+                    selectedTextColor = p.accentCyan,
+                    indicatorColor = p.accentBg,
+                    unselectedIconColor = p.textMuted,
+                    unselectedTextColor = p.textMuted
+                )
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DesktopNavRail(
+    activeTab: FinMngrTab,
+    appVersion: String,
+    allowVitalTableManagement: Boolean,
+    holdingsEnabled: Boolean = true,
+    onSelectTab: (FinMngrTab) -> Unit,
+    onQuickAdd: () -> Unit,
+    onOpenCategories: () -> Unit,
+    onOpenCommandPalette: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val visibleTabs = remember(holdingsEnabled) {
+        FinMngrTab.entries.filter { holdingsEnabled || it != FinMngrTab.HOLDINGS }
+    }
+    NavigationRail(
+        containerColor = p.headerStart,
+        modifier = Modifier.fillMaxHeight().width(86.dp),
+        header = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.linearGradient(listOf(p.accentCyan, p.mint))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("₹", color = p.onAccent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text("v$appVersion", color = p.textMuted, fontSize = 10.sp)
+                Spacer(Modifier.height(10.dp))
+                PlatformTooltip("Quick Add (Ctrl+N)") {
+                    SmallFloatingActionButton(
+                        onClick = onQuickAdd,
+                        containerColor = p.accentCyan,
+                        contentColor = p.onAccent,
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
+                        modifier = Modifier.platformHandPointer()
+                    ) {
+                        Icon(Icons.Rounded.Add, "Quick Add")
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                PlatformTooltip("Command Palette (Ctrl+K)") {
+                    IconButton(onClick = onOpenCommandPalette, modifier = Modifier.platformHandPointer()) {
+                        Icon(Icons.Rounded.Search, "Command Palette (Ctrl+K)", tint = p.accentCyan)
+                    }
+                }
+                PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
+                    IconButton(onClick = onOpenCategories, modifier = Modifier.platformHandPointer()) {
+                        Icon(Icons.Rounded.Category, "Manage Categories", tint = p.sky)
+                    }
+                }
+            }
+        }
+    ) {
+        visibleTabs.forEach { tab ->
+            val selected = tab == activeTab
+            NavigationRailItem(
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                icon = { Icon(tabIcon(tab), contentDescription = tab.label) },
+                label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                modifier = Modifier.platformHandPointer(),
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = p.accentCyan,
+                    selectedTextColor = p.accentCyan,
+                    indicatorColor = p.accentBg,
+                    unselectedIconColor = p.textMuted,
+                    unselectedTextColor = p.textMuted
+                )
+            )
+        }
+    }
+}
+
+private fun tabIcon(tab: FinMngrTab) = when (tab) {
+    FinMngrTab.OVERVIEW -> Icons.Rounded.Dashboard
+    FinMngrTab.CYCLE -> Icons.Rounded.Schedule
+    FinMngrTab.HOLDINGS -> Icons.AutoMirrored.Rounded.ShowChart
+    FinMngrTab.LEDGER -> Icons.AutoMirrored.Rounded.ReceiptLong
+    FinMngrTab.ACCOUNTS -> Icons.Rounded.AccountBalance
+}
+
+@Composable
+internal fun UnauthorizedGate(
+    title: String,
+    reason: String,
+    buttonText: String,
+    onAction: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    Box(modifier = Modifier.fillMaxSize().background(p.bgCanvas), contentAlignment = Alignment.Center) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.padding(24.dp).fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Rounded.Lock, null, tint = p.accentCyan, modifier = Modifier.size(42.dp))
+                Text(title, color = p.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                if (reason.isNotBlank()) {
+                    Text(reason, color = p.textSecondary, fontSize = 13.sp)
+                }
+                Button(
+                    onClick = onAction,
+                    shape = RoundedCornerShape(100.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                    modifier = Modifier.platformHandPointer()
+                ) {
+                    Text(buttonText, color = p.onAccent, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
