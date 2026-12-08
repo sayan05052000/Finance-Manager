@@ -133,9 +133,6 @@ class FinanceDatabase : JavaSerializable {
                     }
                 }
             }
-            if (list.isEmpty()) {
-                list.addAll(DEFAULT_SUB_CATEGORIES)
-            }
             return list
         }
 
@@ -146,14 +143,4 @@ class FinanceDatabase : JavaSerializable {
         get() = goals?.firstOrNull {
             it?.name?.lowercase(Locale.ROOT)?.contains("health and life insurance") == true
         }
-
-    companion object {
-        private val DEFAULT_SUB_CATEGORIES = listOf(
-            "Mutual Fund", "Credit Mutual Fund", "Family Mutual Fund", "Emergency Mutual Fund",
-            "Kuvera Surplus(Family)", "Transit", "Food", "Electricity", "Water bill", "Groceries",
-            "Mobile Bill", "Shopping", "House Rent", "CashBack", "Refund", "Salary", "Interest",
-            "Credit Card", "Family Contribution ( Baba )", "Family Contribution ( Maa )",
-            "Escess Spending From Past Month", "Health Insurance", "Term Insurance"
-        )
-    }
 }

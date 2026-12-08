@@ -7,14 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.6] - 2026-12-09
+
+### Category-Bound Transaction Subcategories (`versionCode 57`)
+- Removed the Android-only global subcategory fallback, which exposed Google-Sheet-specific options to accounts without configured categories.
+- The Add Transaction picker now receives subcategories only from actual category groups, preserving each subcategory's parent category; users with no categories can create one instead of seeing orphaned defaults.
+- **Verification:** Focused Android UI and transaction dialog Robolectric tests passed.
+- **Artifact:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,069,494` bytes; Android `7.6`, version code `57`).
+
+---
+
 ## [v7.5] - 2026-12-09
 
 ### Account-Safe Switching & Stale Sync Isolation (`v7.5` / `versionCode 56`)
 - Bound the active Android repository database to its Google account; account changes and sign-out replace or clear the in-memory state, and the budget widget is refreshed to avoid displaying the previous account's values.
 - Added active-account checks around asynchronous cache hydration, Sheet/Drive/peer sync application, local mutation staging, UI callbacks, and Room queue/cache writes so results from a prior account cannot be displayed or persisted for the newly selected account.
 - Protected in-flight batch flushes from clearing mutations staged while the network request was running.
-- **Verification:** Android `assembleDebug` and `assembleRelease`, the focused account-switch queue test, and Windows `check`, `installDist`, and `jpackage` completed successfully.
-- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,069,498` bytes), R8 release APK (`5,083,972` bytes), installed Windows `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes).
+- **Verification:** Android `assembleDebug` and `assembleRelease`, the focused account-switch queue test, and Windows `check`, `installDist`, `jpackage --type app-image`, and `jpackage --type exe` completed successfully.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,069,498` bytes), R8 release APK (`5,083,972` bytes), Windows installer `Finance Manager-7.5.exe` (`127,674,880` bytes), installed launcher (`549,376` bytes).
 
 ---
 

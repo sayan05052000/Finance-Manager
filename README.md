@@ -2,16 +2,20 @@
 
 A cross-platform, offline-capable wealth management suite comprising a shared **Compose Multiplatform UI** (`finance-ui`), a native **Android App** (`finance-android`), a native **Windows Desktop App** (`finance-windows`), a shared pure-JVM **Domain Core Module** (`finance-core`), and a **Google Sheets REST API Backend** powered by Google Apps Script (`google-apps-script/androidscript.gs`).
 
-**Version:** `7.5` (`versionCode 56`)  
+**Android Version:** `7.6` (`versionCode 57`)
+
 **Platforms:**
 - **Shared UI (`finance-ui`):** Compose Multiplatform `1.7.0` (`commonMain` across Android & Windows Desktop) + `FinMngrChrome` & `FinMngrHostState`/`FinMngrHostCallbacks` + Compose `stabilityConfigurationFile` + **Customizable Budget Cycle Start Day (`1–28`) & Non-Owner Queue UI Suppression + Optional Google Drive Sync Toggle for non-Sheet accounts** + **Category Manager (`addCategory`/`deleteCategory`) enabled for all signed-in accounts including `samiyasti@gmail.com`** + **Holdings Tab, Overview KPI/MF Actions & MF Dialogs exclusively for `samiyasti@gmail.com`** + adaptive Navigation Rail (`>= 720.dp`) & floating bottom bar
 - **Android (`finance-android`):** `compileSdk 34` | `targetSdk 34` | `minSdk 26` (Android 8.0+) | **Kotlin `2.0.21` (K2)** (`0` Java source files) + **KSP** + **Hilt `2.51.1` (`FinMngrMainViewModel` + `StateFlow`)** + Room `2.6.1` + `enableEdgeToEdge()` + Predictive Back + dynamic `FLAG_SECURE` + `<dataExtractionRules>` + `<monochrome>` icon + **Per-account active repository state with account-validated async sync and cache application** + **Sign-out clears active financial state** + **Direct Public AMFI / `mfapi.in` Live NAV Refresh & Holdings strictly scoped to `samiyasti@gmail.com`** + **Per-Account Encrypted Caches & `workspaceResetAtMs` Clean Reset** + **Account-Scoped Fingerprint / Shared PIN Lock** + **Automatic Background Google Drive Sync** + **LAN Peer-to-Peer Sync** + **ART Baseline Profile** + Robolectric `4.13` + R8 Minified Release Verified
 - **Windows Desktop (`finance-windows`):** JVM `17` | Kotlin `2.0.21` (K2) + Compose Desktop (Skiko) + **JNA Windows DPAPI AES Key Wrapping** + **System Tray (`Tray`) Controls** + **Per-Account Scoped Cache, Queue & Sync Metadata** + **Holdings & NAV Refresh strictly scoped to `samiyasti@gmail.com`** + **Mandatory Sign-In Gate** + **Built-In Browser PKCE Google OAuth & Automatic Background Drive Sync** + `jpackage` (`app-image` / `msi` / `exe`)
 - **Shared Core (`finance-core`):** Pure-JVM Kotlin domain math, `AmfiNavEngine` (AMFI + `mfapi.in` quote resolution & valuation math), `OptimisticActionParser` (shared Android/Desktop action parser), `FinanceCoreRollup`, `SyncProtocol`, `AppPinSecurity`, `PeerSyncProtocol`, and `GoogleDriveSyncClient` (`appDataFolder` + Distributed Lease Lock + `If-Match` ETag CAS + `overwriteRemote`)
 
+Transaction subcategories are now offered only when they are configured under a category; the Android app no longer supplies a detached global fallback list.
+
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`23,069,498` bytes debug signed / `5,083,972` bytes R8 + ART Baseline Profile release build)
-- **Windows Launcher / EXE:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`23,069,494` bytes; Android `7.6`, version code `57`, debug signed)
+- **Windows Installer EXE:** `C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.5.exe` (`127,674,880` bytes; unchanged by this Android-only fix)
+- **Windows Launcher:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes)
 
 > [!TIP]
 > **Quick Build One-Liners (Windows PowerShell from Repository Root):**
@@ -22,6 +26,10 @@ A cross-platform, offline-capable wealth management suite comprising a shared **
 > - **Build & Install Windows Native `.exe` + Tests:**
 >   ```powershell
 >   powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1
+>   ```
+> - **Build Shareable Windows Installer `.exe`:**
+>   ```powershell
+>   powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1 -PackageType exe
 >   ```
 
 ---
@@ -831,6 +839,13 @@ cd ..
 powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1
 ```
 
+#### Build a Shareable Windows Installer `.exe`:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1 -PackageType exe
+# Creates C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.5.exe
+```
+Share that installer file; unlike the app-image launcher, it includes the full app and bundled runtime and installs them on the recipient's Windows PC.
+
 #### Quick-Run Windows App from Source (No Packaging):
 ```powershell
 .\FinanceManager-Windows.bat
@@ -856,20 +871,20 @@ powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1
 
 ### Version Bumping (Before Building New Releases)
 
-For the next release after v7.5, increment the Android version code and keep the Android, Windows, and documentation versions aligned.
+For the next Android release after v7.6, increment the Android version code. Update the Windows package version only when creating a corresponding Windows release.
 1. **Android (`finance-android/app/build.gradle.kts`):**
    ```kotlin
    defaultConfig {
        applicationId = "com.samiy.financemanager"
        minSdk = 26
        targetSdk = 34
-       versionCode = 57       // Increment by 1 for each release
-       versionName = "7.6"    // Semantic version string
+       versionCode = 58       // Increment by 1 for each Android release
+       versionName = "7.7"    // Semantic version string
    }
    ```
-2. **Windows Packaging (`finance-windows/package-windows.ps1`):** Set `$Version` to the matching Android `versionName` (for example, `"7.6"`) so `jpackage` metadata stays aligned.
+2. **Windows Packaging (`finance-windows/package-windows.ps1`):** If releasing Windows too, set `$Version` to the matching Android `versionName` (for example, `"7.7"`) so `jpackage` metadata stays aligned.
 3. **Release Documentation:** Add the new version and date to `CHANGELOG.md`; update the current version and artifact details in this README.
-4. **Publish GitHub Release:** Tag and push the matching version (for example, `v7.6`) to trigger [`.github/workflows/release.yml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/.github/workflows/release.yml).
+4. **Publish GitHub Release:** Tag and push the matching version (for example, `v7.7`) to trigger [`.github/workflows/release.yml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/.github/workflows/release.yml).
 
 ---
 
@@ -898,9 +913,10 @@ For the next release after v7.5, increment the Android version code and keep the
 
 1. **How [`package-windows.ps1`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/package-windows.ps1) Builds & Installs `Finance Manager.exe`:**
    - Runs `.\finance-android\gradlew.bat -p finance-windows check installDist --no-daemon` (compiles `:finance-core`, compiles desktop Kotlin, runs JUnit tests, creates standalone JAR distribution in `finance-windows/build/install/FinanceManagerWindows/lib`).
-   - Checks if `Finance Manager.exe` is currently open and stops it cleanly so runtime DLLs aren't file-locked.
+   - For the default `app-image` package, checks whether `Finance Manager.exe` is open before replacing the locally installed app.
    - Runs JDK 17 `jpackage --type app-image --name "Finance Manager" --app-version "7.5" --icon finance-windows/src/main/resources/finmngr.ico ...` to generate a self-contained app image with a bundled minimal JVM runtime (no system JRE required to run!).
    - Copies the packaged app to `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` and refreshes Start Menu shortcut & Windows Explorer icon cache (`ie4uinit.exe`).
+   - To create a single-file installer for sharing, run `.\finance-windows\package-windows.ps1 -PackageType exe`; it creates `C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.5.exe`.
 2. **Launching the Installed Desktop App:**
    - Double-click **`%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`** (or run `& "$env:LOCALAPPDATA\Programs\FinanceManagerApp\Finance Manager.exe"`).
    - Data and AES-256-GCM encryption keys live outside the install folder under `%USERPROFILE%\.financemanager\`, so reinstalling or upgrading preserves your cache, offline queue, and Light/Dark theme preference.

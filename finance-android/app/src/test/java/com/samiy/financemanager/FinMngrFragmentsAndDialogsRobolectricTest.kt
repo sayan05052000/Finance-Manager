@@ -200,7 +200,7 @@ class FinMngrFragmentsAndDialogsRobolectricTest {
 
         val snap = AndroidUiMapper.toSnapshot(repo.database, emptyList(), repo.databaseVersion, "5.0")
         assertTrue(snap.transactions.any { it.subCategory == "Coffee" && it.description == "Espresso" })
-        assertFalse(snap.allSubCategories.isEmpty())
+        assertTrue(snap.allSubCategories.isEmpty())
         OfflineSyncBridge.clearAllQueued(ctx)
     }
 }

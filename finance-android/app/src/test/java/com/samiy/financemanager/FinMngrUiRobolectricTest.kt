@@ -325,6 +325,33 @@ class FinMngrUiRobolectricTest {
     }
 
     @Test
+    fun `transaction subcategories only come from their configured categories`() {
+        val db = FinanceDatabase()
+
+        val emptySnapshot = com.samiy.financemanager.ui.compose.AndroidUiMapper.toSnapshot(
+            db,
+            emptyList(),
+            version = 1L,
+            holdingsEnabled = false
+        )
+        assertTrue(emptySnapshot.allSubCategories.isEmpty())
+        assertTrue(emptySnapshot.categories.isEmpty())
+
+        db.categories.add(com.samiy.financemanager.data.model.CategoryItem("Personal").apply {
+            subCategories.add("Coffee")
+        })
+        val customSnapshot = com.samiy.financemanager.ui.compose.AndroidUiMapper.toSnapshot(
+            db,
+            emptyList(),
+            version = 2L,
+            holdingsEnabled = false
+        )
+        assertEquals(listOf("Coffee"), customSnapshot.allSubCategories)
+        assertEquals("Personal", customSnapshot.categories.single().name)
+        assertEquals(listOf("Coffee"), customSnapshot.categories.single().subCategories)
+    }
+
+    @Test
     fun `custom cycleStartDay recalculates Android cycle window and re-buckets transactions`() {
         val today = FinanceCoreMath.currentIstDate()
         val (cy, cm) = FinanceCoreMath.cycleForDate(today, cycleStartDay = 1)
