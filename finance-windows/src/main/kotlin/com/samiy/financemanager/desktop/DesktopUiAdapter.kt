@@ -44,6 +44,8 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object DesktopUiMapper {
+    const val APP_VERSION = "7.6"
+
     private val fullMonthNames = listOf(
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
@@ -55,7 +57,7 @@ object DesktopUiMapper {
         db: DesktopDatabase,
         queuedItems: List<QueuedMutationItem>,
         version: Long,
-        appVersion: String = "7.4",
+        appVersion: String = APP_VERSION,
         holdingsEnabled: Boolean = true
     ): UiDatabaseSnapshot {
         val today = FinanceCoreMath.currentIstDate()

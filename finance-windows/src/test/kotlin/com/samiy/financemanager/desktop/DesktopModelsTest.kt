@@ -139,6 +139,13 @@ class DesktopModelsTest {
     }
 
     @Test
+    fun uiMapper_usesCurrentAppVersionForVisibleUi() {
+        val snapshot = DesktopUiMapper.toSnapshot(DesktopDatabase(), emptyList(), version = 1L)
+
+        assertEquals("7.6", snapshot.appVersion)
+    }
+
+    @Test
     fun unsyncedPaymentFallback_andTransferDelta_updateLoanAndCcDue() {
         val db = DesktopDatabase(
             accounts = listOf(DesktopAccount("HDFC", 25000.0)),

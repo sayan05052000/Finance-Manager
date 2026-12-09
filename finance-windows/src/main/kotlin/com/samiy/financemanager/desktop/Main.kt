@@ -370,13 +370,13 @@ fun main() {
 
         var snapshot by remember {
             mutableStateOf(
-                DesktopUiMapper.toSnapshot(db, emptyList(), dbVersion, appVersion = "7.4", holdingsEnabled = sheetSyncEnabled)
+                DesktopUiMapper.toSnapshot(db, emptyList(), dbVersion, holdingsEnabled = sheetSyncEnabled)
             )
         }
         LaunchedEffect(db, dbVersion, sheetSyncEnabled) {
             val next = withContext(Dispatchers.Default) {
                 val queued = if (sheetSyncEnabled) repo.getQueuedItems() else emptyList()
-                DesktopUiMapper.toSnapshot(db, queued, dbVersion, appVersion = "7.4", holdingsEnabled = sheetSyncEnabled)
+                DesktopUiMapper.toSnapshot(db, queued, dbVersion, holdingsEnabled = sheetSyncEnabled)
             }
             snapshot = next
         }

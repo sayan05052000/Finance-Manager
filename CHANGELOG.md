@@ -9,11 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v7.6] - 2026-12-09
 
-### Category-Bound Transaction Subcategories (`versionCode 57`)
+### Aligned Android & Windows Version and Category-Bound Subcategories (`versionCode 57`)
 - Removed the Android-only global subcategory fallback, which exposed Google-Sheet-specific options to accounts without configured categories.
 - The Add Transaction picker now receives subcategories only from actual category groups, preserving each subcategory's parent category; users with no categories can create one instead of seeing orphaned defaults.
-- **Verification:** Focused Android UI and transaction dialog Robolectric tests passed.
-- **Artifact:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,069,494` bytes; Android `7.6`, version code `57`).
+- Aligned the Windows package and in-app version display with Android `7.6`; both apps show their version in the header.
+- **Verification:** Focused Android UI and transaction dialog Robolectric tests and Windows packaging checks passed.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,069,494` bytes; Android `7.6`, version code `57`); Windows installer `Finance Manager-7.6.exe`.
 
 ---
 
