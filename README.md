@@ -7,6 +7,39 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 **Platforms:** Android 8.0+ (`minSdk 26`), Windows 10/11, JDK 17
 **Primary modules:** `finance-core`, `finance-ui`, `finance-android`, `finance-windows`
 
+## Contents
+
+- [Get the app](#get-the-app)
+- [User guide](#user-guide)
+  - [Sign-in and account modes](#sign-in-and-account-modes)
+  - [Main screens](#main-screens)
+  - [Other common workflows](#other-common-workflows)
+  - [Add a transaction](#add-a-transaction)
+  - [How destinations are stored](#how-destinations-are-stored)
+  - [Synchronization, queues, and offline work](#synchronization-queues-and-offline-work)
+  - [Keyboard shortcuts](#keyboard-shortcuts)
+- [System architecture](#system-architecture)
+  - [Module responsibilities](#module-responsibilities)
+  - [Runtime ownership and data flow](#runtime-ownership-and-data-flow)
+  - [Write and sync flow](#write-and-sync-flow)
+  - [Synchronization contracts](#synchronization-contracts)
+  - [Finance calculation rules](#finance-calculation-rules)
+  - [Google Sheets data model](#google-sheets-data-model)
+    - [Apps Script HTTP API](#apps-script-http-api)
+- [Authorization, privacy, and local data](#authorization-privacy-and-local-data)
+- [Repository map and change guide](#repository-map-and-change-guide)
+- [Developer setup](#developer-setup)
+  - [Requirements](#requirements)
+  - [Local configuration](#local-configuration)
+  - [Run and test Android](#run-and-test-android)
+  - [Run and package Windows](#run-and-package-windows)
+  - [Tests and CI](#tests-and-ci)
+  - [Making a feature change](#making-a-feature-change)
+- [Versioning and publishing](#versioning-and-publishing)
+- [Troubleshooting](#troubleshooting)
+- [Deploying Apps Script changes](#deploying-apps-script-changes)
+- [Changelog](#changelog)
+
 ## Get the app
 
 - **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.13`, version code `64`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
@@ -26,11 +59,11 @@ The app separates cached workspace data by signed-in account. Sign out before ha
 
 ### Main screens
 
-- **Overview:** current-cycle budget, spend, balances, cycle analytics, reminders, and summary metrics. Available actions depend on account mode and the data configured.
-- **Ledger:** search/filter transactions, open details, add entries, and edit/delete entries. The Details view shows paired source/destination data together.
-- **Accounts:** bank accounts, loans, credit cards, running balances, billed and unbilled card amounts, and due-date actions.
-- **Planning:** categories and planning tools including goals, SIPs, insurance policies, budgets, and reminders.
+- **Overview:** estimated net worth, bank balance, holdings value when available, current-cycle spend, card due, quick actions, recent activity, and unpaid card/policy reminders for the next 14 days.
+- **Cycle:** active cycle budget, spend, remainder, daily limit, cycle history/chart, daily trajectory, and subcategory comparison against a past cycle. Non-owner workspaces can configure the cycle start day and budget here.
 - **Holdings:** owner-account mutual-fund holdings, buy/redeem history, and valuation tools. Holdings access is intentionally gated to the Sheets owner.
+- **Ledger:** search/filter transactions, open details, add entries, and edit/delete entries. The Details view shows paired source/destination data together.
+- **Accounts:** grouped sections for Banks & Loans, Cards, SIPs, Goals, and Insurance. It also exposes category management and (for local workspaces) vital-table setup.
 
 The exact set of tabs and actions depends on the signed-in account and configured data. Privacy masking and the light/dark theme are presentation preferences; masking does not alter stored values.
 
@@ -38,12 +71,19 @@ Use the in-app search/pickers to find accounts, categories, loans, cards, and sc
 
 ### Other common workflows
 
+- **Set up a non-Sheets workspace:** create categories/subcategories, add bank accounts and opening balances, add loans/receivables and opening balances, then set the cycle budget/start day. Drive sync is optional; without it the workspace remains local.
+- **Inspect an account or loan:** open **Accounts**, choose **Banks & Loans**, and tap the item or its Transactions action. Use **+ Add Tx** to preselect that account/loan as the transaction source.
+- **Manage card statements:** add a card with its due date, inspect its transactions, use **Bill Generated** to move unbilled activity to the billed statement when appropriate, and use **Mark Paid +1m** when the statement is paid. Confirm the app's date/amount changes before saving.
+- **Update a SIP:** open **Accounts → SIPs**. A SIP tracks fund, role, current/next amount and payment state, linked bank account, and platform. Toggle the current or next status, or advance the SIP to its next cycle after review.
+- **Track a goal:** open **Accounts → Goals** and create a manual current balance or link the goal to percentages of bank accounts and mutual-fund savings buckets. Dynamic contributions derive progress from the linked assets; check allocations before saving.
+- **Record an insurance premium:** open **Accounts → Insurance**. Add the policy data and due date; on an eligible policy, **Mark Paid +1 Yr** records today's payment and advances the due date by one year (bounded by maturity).
+- **Log a mutual-fund trade:** from Overview or Holdings choose **MF Trade / Buy / Redeem**. Select scheme, date, NAV, amount, units, savings bucket, folio, and platform. Amount and units can be derived from one another using NAV. Review the selected holding/bucket before submitting.
+- **Filter mutual-fund history:** open all trades or a holding's trade history. Filters include fund category, savings-bucket subcategory, scheme, and buy/redeem. A holding-opened history starts in that holding context; clear filters to return to the general history.
 - **Review or change a ledger entry:** open the entry's details from Ledger, then choose Edit or Delete. Deletes have a confirmation and an undo opportunity where offered by the platform. For paired transactions, these actions preserve the source/destination pair.
-- **Set up a workspace:** configure categories, bank accounts, and loans before entering transactions. Non-owner workspaces can create their vital tables in the app; the owner workspace uses the connected Sheet data.
 - **Track a credit card:** select the `CREDIT CARD` loan on the transaction side that should affect the card, then choose the tagged card. The unbilled option records spend against unbilled balance; the billed option records a billed-statement payment. Card billing and due-date actions are available from Accounts.
-- **Plan and monitor:** use Planning for categories, budgets, goals, SIP records, insurance policies, and reminders. Review upcoming or overdue card/policy dates from the reminder/overview surfaces.
-- **Review mutual funds:** the Holdings area is available in owner mode. Open a holding's trade history to inspect/filter buys and redemptions; NAV and valuation information comes from the current holding data and supported NAV sources.
 - **Use private display settings:** privacy masking hides displayed financial amounts; it does not redact exports, synced data, or screenshots. Treat exported CSV files and screenshots as sensitive.
+
+The UI is responsive: wide windows/tablets can show multi-column cards/charts, while narrow screens stack the same information. Use the horizontal section chips to move between Accounts subsections.
 
 ### Add a transaction
 
@@ -67,13 +107,27 @@ Tagged-card selection and billed/unbilled impact are independent on the source a
 ### Synchronization, queues, and offline work
 
 - **Google Sheets:** enabled for the configured owner account. Local edits are queued and synchronized through the Google Apps Script endpoint. A pending/queued indicator means the local edit is saved but has not yet been sent.
-- **Google Drive:** optional encrypted workspace synchronization for a signed-in account; enable it in the account or peer-sync settings. Devices must use the same Google account.
+- **Google Drive:** optional workspace synchronization for a signed-in account; enable it in the account or peer-sync settings. Devices must use the same Google account. The Drive bundle is not encrypted by the app before upload; see the privacy notes below.
 - **LAN peer sync:** pair trusted devices using the app's peer-sync flow. Use this only on a network you trust.
 - Manual sync is available from the sync control; Windows also supports **F5**. The queue inspector allows reviewing or discarding queued work. Do not clear the queue if it contains changes you still need.
 
 The 6th-to-5th cycle is the default budget cycle. Non-Sheets workspaces can configure a cycle start day from 1 through 28. Date and cycle calculations use India Standard Time.
 
 Budget classification is based on transaction type: Expenses count as spend, Income increases balances without increasing expense totals, and `Do not Consider` changes account/card balances without counting as ordinary budget spend. Do not select `Do not Consider` merely to make a transaction disappear; it still participates in balances.
+
+### Keyboard shortcuts
+
+These shortcuts are implemented by the Windows desktop host:
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+N` | Open the quick-add transaction form. |
+| `Ctrl+F` | Open Ledger and focus transaction search. |
+| `Ctrl+K` | Toggle the command palette. |
+| `Ctrl+H` | Toggle privacy masking. |
+| `Ctrl+T` | Toggle the light/dark theme. |
+| `F5` | Force synchronization for the enabled sync mode. |
+| `F1` | Open/close shortcut help. |
 
 ## System architecture
 
@@ -103,6 +157,25 @@ flowchart LR
 | `finance-windows` | Desktop entry point, browser PKCE authentication, Swing/platform integration, repository, DPAPI-backed encryption, packaging, and desktop-specific host callbacks. It renders the shared Compose UI. |
 | `google-apps-script/androidscript.gs` | Spreadsheet JSON API and server-side sheet operations, revision/cache handling, validation, locks, row calculations, and sync-ID support. `ScriptCache`/`PropertiesService` are performance and revision mechanisms, not user-workspace storage. |
 
+### Runtime ownership and data flow
+
+| Layer | Android | Windows | Owns |
+|---|---|---|---|
+| Platform entry point | `MainActivity` and `FinMngrApplication` | `Main.kt` | Window/activity lifecycle, account/session events, platform permissions and service setup. |
+| UI state | `FinMngrMainViewModel` (`StateFlow`) | Compose state in `Main.kt` | Current database snapshot, syncing state, active account, tabs/dialog triggers, theme, privacy, PIN lock, and toast state. |
+| Shared UI host | `AndroidUiAdapter` builds shared host inputs | `DesktopUiAdapter` implements shared callbacks | Maps platform models/actions to `FinMngrHostState` and `FinMngrHostCallbacks`; shared composables do not open repositories. |
+| Shared presentation | `finance-ui` `FinMngrApp` | Same `FinMngrApp` | Navigation, dialogs, filtering, display, and form validation. |
+| Domain/repository | `FinanceRepository` and `OptimisticDatabaseMutator` | `DesktopRepository` | Local mutation, account checks, cache/queue lifecycle, transport, sync response application. |
+| Shared rules | `finance-core` | `finance-core` | Calculations and wire protocols that must behave identically on both platforms. |
+
+The mutation path is therefore **screen → shared callback → platform adapter → repository/domain mutator → local persistence → new UI snapshot**. Sync is initiated by a platform callback/worker, and the repository emits an updated snapshot after applying a response only if the expected account is still active.
+
+On Android, `MainActivity` observes the Hilt ViewModel and passes immutable snapshots into the shared Compose UI. `FinanceRepository` owns the in-memory finance database; `OptimisticDatabaseMutator` applies common optimistic CRUD rules; `OfflineSyncBridge` connects queue/cache state to Room DAOs; `EncryptedCacheHelper` owns encrypted JSON and sync metadata. The widget and background workers read repository state but must respect the same active-account/sync policy.
+
+On Windows, `Main.kt` owns the desktop window and Compose host. `DesktopUiAdapter` maps `DesktopDatabase` and user actions to the shared UI contract. `DesktopRepository` owns local database state, pending mutations, Google Sheets HTTP operations, Drive/LAN operations, and revision handling. `DesktopSecurity` owns encrypted local files and preferences; `DesktopGoogleAuthManager` owns browser OAuth/PKCE.
+
+`FinMngrHostState` and `FinMngrHostCallbacks` in `finance-ui/.../FinMngrUiModels.kt` are the boundary between the UI and both hosts. Add shared UI behavior there as a callback contract first; implement it in both adapters unless the behavior is intentionally platform-specific.
+
 ### Write and sync flow
 
 1. The shared form validates input and creates a `TxDraft`.
@@ -115,10 +188,36 @@ Existing sheet columns are retained for destination pairs. When changing this fe
 
 ### Synchronization contracts
 
-- **Apps Script / Sheets:** clients send JSON GET/POST requests. Pending changes use `batchPushAndPull` when available; the clients retain compatibility paths for supported legacy actions. Transactions and other supported entities use sync IDs to make retries idempotent. The script serializes writes with `LockService`; database revisions allow unchanged reads to return without rebuilding the complete response. Header-based column mapping protects supported sheets from column reordering.
-- **Google Drive:** `finance-core/DriveSyncEngine.kt` merges an encrypted workspace bundle stored in the user's private `appDataFolder`. The client checks that the signed-in account matches the bundle owner, coordinates writers with a short-lived Drive lease, and uses ETag conditional updates/retries so two devices do not silently overwrite each other's updates.
-- **LAN:** `finance-core/PeerSyncEngine.kt` implements peer bundle exchange and authenticated/encrypted peer sessions. Pair only devices that belong to you and trust the local network; Drive and LAN are different transports and can be enabled independently.
-- **Local queues:** the Android repository/`OfflineSyncBridge` and Windows repository stage mutations until a successful sync. Keep mutations account-scoped, preserve sync IDs on edits, and do not clear a queue on a transient network failure.
+- **Apps Script / Sheets:** clients send JSON GET/POST requests. A read requests `action=all`; it can include `ifRevision` and a cache-busting nonce, while a forced refresh bypasses the unchanged-revision response. Pending changes use `batchPushAndPull` when available, with dirty transaction records, tombstones, raw actions, revision and force metadata. Clients retain supported legacy action paths. Transactions and other synced entities use sync IDs for retry/idempotency and updates. The script serializes writes with `LockService`; revision checks and chunked `CacheService` responses reduce repeat reads. Header-based column mapping protects supported sheets from column reordering.
+- **Apps Script redirect handling:** Web App POST responses can redirect to a `googleusercontent.com` URL. The Android and Windows HTTP clients must follow the redirect and parse the final JSON response; do not replace them with a client that silently drops the response body or changes POST semantics.
+- **Google Drive:** `finance-core/DriveSyncEngine.kt` merges a JSON workspace bundle stored in the user's private `appDataFolder`. The app does not encrypt that bundle before uploading it; access is controlled by the signed-in Google account and Drive permissions, with HTTPS protecting transport. The client checks that the signed-in account matches the bundle owner, coordinates writers with a short-lived lease, and uses ETag conditional updates/retries so two devices do not silently overwrite each other's updates. The lease file and workspace file are private app data, unrelated to the public APK/installer files.
+- **LAN:** `finance-core/PeerSyncEngine.kt` implements peer bundle exchange with AES-GCM encrypted payloads. UDP discovery advertises device/network details; TCP carries the pairing handshake and encrypted sync bundle. Pair only devices that belong to you and trust the local network; Drive and LAN are different transports and can be enabled independently.
+- **Local queues:** the Android repository/`OfflineSyncBridge` and Windows repository stage mutations until a successful sync. Queue operations include dirty transactions, delete tombstones, and non-transaction raw actions. Queue inspection/discard is not the same as server sync. Keep mutations account-scoped, preserve sync IDs on edits, and do not clear a queue on a transient network failure.
+
+The high-level Sheets exchange is:
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Shared UI
+    participant Client as Platform adapter/repository
+    participant Queue as Local queue and cache
+    participant GAS as Apps Script
+    participant Sheet as Google Sheets
+    User->>UI: Add, edit, or delete
+    UI->>Client: Validated draft via callback
+    Client->>Queue: Optimistic update and stage mutation
+    Client-->>UI: Updated snapshot and queued count
+    User->>Client: Sync
+    Client->>GAS: batchPushAndPull (if pending)
+    GAS->>GAS: Acquire script lock; deduplicate IDs
+    GAS->>Sheet: Apply mutations and recalculate
+    Sheet-->>GAS: Updated rows
+    GAS-->>Client: Status, revision, and snapshot
+    Client->>Queue: Apply snapshot and clear acknowledged work
+```
+
+For a retry-safe change, sync IDs must remain stable across a retry and across edits. A delete must tombstone the target sync ID, and a paired transaction must create/update/delete the destination sync ID as well. If a batch endpoint returns an error or the active account changes during a request, surface the failure and retain pending work rather than reporting a successful sync.
 
 The clients refresh their in-memory snapshots from the repositories; `finance-ui` receives a `FinMngrHostState` plus `FinMngrHostCallbacks` and stays unaware of whether a change is backed by Sheets, Drive, LAN, or local-only storage.
 
@@ -130,6 +229,47 @@ The Sheet remains an existing-schema backend: the UI's combined destination tran
 - A transaction's signed net is `credit - debit`. Balance and remainder calculations apply the signed debit/credit chronologically to the selected account or loan.
 - A tagged credit-card loan can track either an unbilled purchase or a billed-statement payment. Source and destination each carry their own tag and impact choice.
 - Mutual-fund transaction inputs and calculated holding values are distinct. Preserve the spreadsheet's formula-owned fields and use the established valuation/recalculation code when changing trade processing.
+
+#### Transaction and balance invariants
+
+| Rule | Behavior |
+|---|---|
+| Source | Exactly one of bank account or loan. The form clears the other selector when a source is chosen and validates again on submit. |
+| Destination | Optional; when present, exactly one of destination account or destination loan. The sheet persists the destination as its own ordinary transaction row. |
+| Expense | Uses debit, carries a negative signed debit in the ledger, and contributes to expense/category/cycle spend. |
+| Income | Uses credit and raises the selected account/loan balance without adding to expense totals. |
+| Do not Consider | Allows debit, credit, or both; affects balances and card rules, but is excluded from normal budget spend. |
+| Signed net | `credit - debit`; destination counterpart stores the reverse value. |
+| Card tag | A tag is valid only when that side's loan name is `CREDIT CARD` (case-insensitive). The tag is optional even for a credit-card loan. |
+| Running balance | `Remainder` is recomputed chronologically for the associated account/loan after rows change. Do not copy a current balance into each transaction. |
+
+For a source/destination UI transaction the destination row reverses source debit and credit. Thus a source expense has a destination income row; a source income has a destination expense row; `Do not Consider` remains unchanged. This represents movement between ledgers without introducing destination columns.
+
+#### Cycle and budget behavior
+
+For the default 6th-to-5th cycle, dates from the 1st through the 5th belong to the previous cycle month; dates on or after the 6th belong to the current cycle month. The active cycle is derived from the current IST date, not the latest transaction date. A configurable start day is sanitized to 1–28 for local workspaces.
+
+The Cycle screen presents the active budget, spend, remainder, daily amount available, cycle history, a cycle comparison chart, daily trajectory, and subcategory tracker. Values shown as remainder/daily limit may be negative when spending exceeds the budget. The overview's "next 14 days" reminder list is derived from unpaid credit-card bills and eligible insurance policies.
+
+#### Credit-card lifecycle
+
+A credit card is linked to a loan ledger named `CREDIT CARD` plus a selected card in the Credit Cards data. The tag maps a transaction to that card:
+
+- **Unbilled impact:** a purchase increases the card's unbilled amount.
+- **Billed impact:** a payment/adjustment affects the billed statement amount and payment state.
+- **Bill Generated:** moves the appropriate unbilled balance into billed state.
+- **Mark Paid +1m:** records the payment and advances the next due date according to the card workflow.
+
+The amount direction and `isEffectingUnbilled` flag are part of the persisted transaction. Editing/deleting a tagged transaction must reverse its previous card effect before applying or deleting it. A transaction with a destination can have a different card and billed/unbilled choice on each side.
+
+#### Mutual-fund and planning models
+
+- **Mutual-fund trade:** buy/redeem history records scheme, date, fund category, savings bucket/subcategory, platform, optional folio and scheme code, units, NAV, invested/redeemed amount, and actual invested amount where available. NAV and units are used in valuation/return calculations; deleting a trade must reverse the matching scheme/bucket/platform holding, not another holding that happens to share a scheme.
+- **NAV refresh:** the Holdings screen may request a supported public NAV refresh. Current holding NAV/valuation and one-day changes are derived data; network failure should be visible rather than silently converted into a valid zero quote.
+- **SIP:** each record tracks the fund, role, current and next amount/status, bank, and platform. Current/next paid markers and advancing a cycle are separate user actions.
+- **Goals:** a goal can use a manual current balance or dynamic links to bank-account percentages and mutual-fund savings-bucket percentages. Goal progress is calculated from the selected contribution inputs, not merely the target amount.
+- **Insurance:** policy records carry premium, provider/bucket, due/last-paid/maturity dates, sum assured, remaining installments, and notes. Mark-paid advances the due date but must not pass the maturity date.
+- **Categories:** category/subcategory rows power transaction selection and category summaries. Treat subcategory names as belonging to their category; do not reintroduce a global list that exposes unrelated or orphaned categories.
 
 ### Google Sheets data model
 
@@ -150,7 +290,36 @@ Do not add client-only destination columns to the sheet. Paired transaction rows
 
 For normal transaction rows, `Credit`, signed `Debit`, and `NET` represent the effect on the selected source. The UI accepts non-negative debit/credit amounts and computes `net = credit - debit`; `Remainder` is a chronological running balance. `Sync ID` identifies a row across retries and edits. The prefixed destination ID is a client pairing convention, not a new sheet column.
 
+For the Transactions sheet, Apps Script first recognizes headers by name/alias; if a header is missing, it falls back to the existing A–R layout:
+
+| Column | Expected meaning |
+|---|---|
+| A–F | Date, Credit, signed Debit, NET, Remainder, Sub Category |
+| G–L | Type, Loans, Bank Account, Category, Year, Month |
+| M–R | Debit without sign, Tagged Credit Card, card offset/billed target, processed/status marker, Sync ID, Sync Updated At |
+
+Preserve the header row and formulas when editing a live Sheet. `Tagged Credit Card` and the offset target are optional for older workbooks; client and script compatibility paths handle missing optional values. Never create destination-specific columns: the counterpart is stored as a normal transaction row with a `destination:` sync ID.
+
 Mutual-fund holdings and many summary values are formula/calculation outputs. Keep Apps Script writes away from formula-owned cells; run the existing recalculation path rather than writing derived balances from a UI adapter.
+
+#### Apps Script HTTP API
+
+The client uses the deployed Apps Script Web App URL ending in `/exec`; configure that URL in the Android build or Windows user config. `doGet` and `doPost` are the public entry points. The Apps Script source file is not automatically deployed when code is pushed to Git.
+
+| Request | Purpose |
+|---|---|
+| `GET ?action=all` | Load the workspace database. Supports `ifRevision`, `force=1`, and `sinceYear`; the response may be `not_modified` or include `revision`, `meta`, and `data`. |
+| `GET ?action=resync` | Run recalculation scripts and return the full database. |
+| `GET ?action=sips` | Refresh SIP records. |
+| `GET ?action=transactions&limit=N` | Fetch recent transaction rows; the default limit is 500. |
+| `GET ?action=summary` | Fetch account, loan, budget, and goal summaries. |
+| `GET ?action=recalculateRemainders` | Recalculate running remainders and account/loan balances. |
+| `POST` with `action=batchPushAndPull` | Apply queued transaction upserts, tombstones, and entity actions, then return an updated snapshot and push statistics. The script attempts to acquire a lock for up to 30 seconds. |
+| `POST` with an entity action | Compatibility path for supported single actions such as transaction, card, SIP, goal, policy, category, and mutual-fund operations. Prefer the batch contract for queued changes. |
+
+The batch request envelope is `action`, `dirtyTransactions`, `tombstones`, `rawActions`, and optional `ifRevision`, `force`, and `sinceYear`. Keep transaction `syncId` values stable; tombstones identify deletes; `rawActions` carry the existing action name and its payload. The `data` in the response is the server snapshot and may contain a partial transaction window when `meta.partialTransactions` is true. Clients merge that window with their local archived transactions rather than treating it as a complete history.
+
+The script uses `PropertiesService` for its database revision and optional API secret, `CacheService` for cached database responses, and `LockService` to serialize POST writes. It flushes and recalculates dependent sheet values after applying a batch. A `not_modified` response means the client revision matched; it is not an empty database. Keep both batch and legacy paths compatible while older deployed clients may still call single-action endpoints.
 
 ## Authorization, privacy, and local data
 
@@ -168,11 +337,15 @@ flowchart TD
 - **Android account lifecycle:** `GoogleAuthManager` reports identity changes to `FinMngrMainViewModel`; the repository validates the active account before applying asynchronous sync results. A sign-out clears active financial state from memory and the widget. Switching accounts loads that account's cache rather than displaying the previous account's data.
 - **Windows account lifecycle:** `DesktopGoogleAuthManager` uses OAuth PKCE and a loopback callback. `DesktopSecurity` stores the session encrypted; the repository scopes cache and queue files to the signed-in account and checks account identity before applying sync responses.
 - **Other accounts:** non-owner accounts are not sent through the Sheets repository path; they can use local workspace data, optional Drive sync, and LAN peer sync.
-- **Apps Script secret:** API-secret verification is optional. If `API_SECRET` is set in Apps Script project properties, the Android/Windows clients must be configured with the matching secret. If it is unset, the script does not enforce this shared-secret check. Treat a publicly reachable Apps Script deployment as an exposed endpoint unless its access controls are configured deliberately.
-- **Android local storage:** the JSON cache is encrypted with AES-GCM using an Android Keystore key. Room stores local transaction/sync state used by the offline bridge. Android app-private storage is not a substitute for backing up unsynced work.
-- **Windows local storage:** app data lives under `%USERPROFILE%\.financemanager`. Cache, queue, PIN, peer keys, and Google session data are encrypted with AES-GCM; on Windows, DPAPI protects the local AES key.
-- **Google Drive sync:** uses the Drive `appDataFolder` scope and a private app data file. This workspace sync is distinct from the stable public release-download files linked above.
+- **Apps Script authorization boundary:** the configured-owner email check is performed in the clients; it is not proof of identity to the Apps Script endpoint. The script does not validate the user's Google OAuth identity. Configure Web App execution identity and allowed access deliberately, and restrict spreadsheet sharing independently. A public deployment can expose the owner's spreadsheet through its API.
+- **Optional Apps Script secret:** if Script Property `API_SECRET` is set, Android/Windows requests must supply the matching `GAS_API_SECRET` / `FINMNGR_API_SECRET`; if unset, no shared-secret check is enforced. An Android value is compiled into the APK, and Windows configuration is stored on the device, so a distributed client secret can be extracted. This is a basic request gate, not strong user authentication. Do not rely on it instead of deployment access controls or Sheet permissions.
+- **Android local storage:** the JSON cache is encrypted with AES-GCM using an Android Keystore key. Room stores transaction and sync queue state in app-private SQLite; the Room database does not use application-level database encryption. Android app-private storage is not a substitute for backing up unsynced work.
+- **Windows local storage:** app data lives under `%USERPROFILE%\.financemanager`. Cache, queue, PIN, peer keys, and Google session data are encrypted with AES-GCM; on Windows, DPAPI protects the local AES key. `config.properties` and preferences are ordinary local files, so do not treat them as secret storage.
+- **Google Drive sync:** uses the Drive `appDataFolder` scope and a private app data file, but the app does not encrypt the JSON bundle before writing it. This workspace sync is distinct from the stable public release-download files linked above.
+- **LAN sync:** the JSON bundle is encrypted with AES-GCM using a pairing-derived key or a stored peer key. UDP discovery advertises device name, IP, TCP port, and whether a PIN is configured; it does not carry the finance database.
 - **Credentials:** never commit `local.properties`, OAuth client secrets, API secrets, signing passwords, private signing keys, tokens, or real financial exports. Use local configuration or CI secrets.
+
+Google identity is used for sign-in and to obtain the Drive `drive.appdata` scope for Drive sync. Apps Script calls use the configured Web App URL and optional shared API secret; they do not pass the signed-in user's Google OAuth token as proof of identity. The Drive bundle contains the local workspace JSON, pending changes, and sync/PIN metadata. LAN peer bundles exchange that workspace state directly between paired devices without writing it to Sheets.
 
 Account-scoped storage and client-side UI gating reduce accidental cross-account exposure, but do not replace correct Google Cloud, Apps Script, spreadsheet, or OAuth deployment permissions.
 
@@ -301,6 +474,17 @@ node -e "const fs=require('fs'),vm=require('vm'); new vm.Script(fs.readFileSync(
 ```
 
 `.github/workflows/ci.yml` runs Android tests/lint/release compilation, Windows/shared module checks, and Apps Script syntax validation on pushes and pull requests to `master` or `main`.
+
+### Making a feature change
+
+1. **Find the owning layer** in the repository map. Keep calculations and wire-format rules in `finance-core`, shared screens/drafts in `finance-ui`, platform lifecycle and persistence in the Android/Windows hosts, and Sheet I/O in Apps Script.
+2. **Add the contract before the wiring.** For a shared screen action, add or revise the state/draft/callback in `FinMngrUiModels.kt`, consume it in the shared screen, then implement the callback in `AndroidUiAdapter` and `DesktopUiAdapter`. Keep platform-only APIs out of `finance-ui`.
+3. **Trace persistence end to end.** For a Sheet-backed field, update the domain/UI model, request/response serialization, each repository's mutation/sync path, Apps Script read/write mapping, and any recalculation code. Do not write a client-only spreadsheet column or overwrite formula-owned values.
+4. **Preserve old data.** Decode absent optional fields safely, preserve stable sync IDs, keep transaction tombstones and paired destination IDs consistent, and handle account changes while asynchronous work is in flight.
+5. **Add focused tests** at the narrowest applicable layer. Use shared-core tests for math/protocols, `finance-ui/src/commonTest` for UI-model/snapshot rules, Android tests for Room/repository/UI wiring, and Windows tests for desktop models/adapter behavior. Add cross-platform coverage when behavior is shared.
+6. **Run targeted checks**, then the relevant module check and Apps Script syntax check. Apps Script source changes also require a separate Web App deployment; a Git push alone does not publish them.
+
+Relevant existing test suites include `FinanceCoreMathTest`, `SyncProtocolTest`, `DriveSyncEngineTest`, `AppPinAndPeerSyncTest`, `UiSnapshotBuilderTest`, `FinMngrUiModelsTest`, `OptimisticDatabaseMutatorTest`, `OfflineSyncBridgeRoomTest`, `TransactionCycleTest`, and `DesktopModelsTest`.
 
 ## Versioning and publishing
 
