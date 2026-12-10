@@ -9,6 +9,7 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 
 ## Contents
 
+- [End-user guide (installation and reset)](USER_GUIDE.md)
 - [Get the app](#get-the-app)
 - [User guide](#user-guide)
   - [Sign-in and account modes](#sign-in-and-account-modes)
@@ -41,6 +42,8 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 - [Changelog](#changelog)
 
 ## Get the app
+
+For step-by-step installation and workspace reset instructions, see the [End-User Guide](USER_GUIDE.md).
 
 - **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.13`, version code `64`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
 - **Windows installer:** [Download Finance Manager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.13`, includes a bundled runtime.
