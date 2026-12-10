@@ -108,6 +108,20 @@ object UiSnapshotBuilder {
         categoryMatches && subCategoryMatches && schemeMatches && typeMatches
     }
 
+    fun findMfHoldingForScheme(
+        holdings: List<UiHolding>,
+        schemeName: String,
+        preferredSubCategory: String
+    ): UiHolding? {
+        val sameScheme = holdings.filter {
+            it.schemeName.trim().equals(schemeName.trim(), ignoreCase = true)
+        }
+        return sameScheme.firstOrNull {
+            preferredSubCategory.isNotBlank() &&
+                it.savingsType.equals(preferredSubCategory, ignoreCase = true)
+        } ?: sameScheme.firstOrNull()
+    }
+
     fun filterLedgerTransactions(
         transactions: List<UiTransaction>,
         query: String,

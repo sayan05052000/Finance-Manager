@@ -68,19 +68,30 @@ import kotlin.math.abs
 fun AddMfTransactionDialog(
     snapshot: UiDatabaseSnapshot,
     preselectedScheme: String? = null,
+    preselectedSubCategory: String? = null,
     onSubmit: (MfTxDraft) -> Unit,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     var isRedeem by remember { mutableStateOf(false) }
-    var scheme by remember { mutableStateOf(preselectedScheme ?: snapshot.holdings.firstOrNull()?.schemeName.orEmpty()) }
-    val matchingHolding = snapshot.holdings.firstOrNull { it.schemeName.trim().equals(scheme.trim(), true) }
+    var scheme by remember(preselectedScheme, preselectedSubCategory) {
+        mutableStateOf(preselectedScheme ?: snapshot.holdings.firstOrNull()?.schemeName.orEmpty())
+    }
+    fun matchingHoldingFor(
+        schemeName: String,
+        preferredSubCategory: String = preselectedSubCategory.orEmpty()
+    ): UiHolding? = UiSnapshotBuilder.findMfHoldingForScheme(
+        snapshot.holdings,
+        schemeName,
+        preferredSubCategory
+    )
+    val matchingHolding = matchingHoldingFor(scheme)
     val existingFolios = remember(snapshot.mutualFundTransactions, snapshot.holdings, scheme) {
         FinMngrLookups.foliosForFund(snapshot, scheme)
     }
 
     var dateText by remember { mutableStateOf(FinanceCoreMath.todayIstString()) }
-    var schemeCodeText by remember {
+    var schemeCodeText by remember(preselectedScheme, preselectedSubCategory) {
         mutableStateOf(
             matchingHolding?.schemeCode?.takeIf { it.isNotBlank() }
                 ?: snapshot.mutualFundTransactions.firstOrNull {
@@ -88,12 +99,23 @@ fun AddMfTransactionDialog(
                 }?.schemeCode.orEmpty()
         )
     }
-    var navText by remember { mutableStateOf(matchingHolding?.nav?.takeIf { it > 0 }?.let { formatEditableNumber(it) } ?: "") }
+    var navText by remember(preselectedScheme, preselectedSubCategory) {
+        mutableStateOf(matchingHolding?.nav?.takeIf { it > 0 }?.let { formatEditableNumber(it) } ?: "")
+    }
     var amountText by remember { mutableStateOf("") }
     var unitsText by remember { mutableStateOf("") }
     var folio by remember { mutableStateOf(existingFolios.firstOrNull() ?: "") }
     var platform by remember { mutableStateOf("Groww") }
-    var subCat by remember { mutableStateOf(matchingHolding?.savingsType?.ifBlank { "Mutual Fund" } ?: "Mutual Fund") }
+    var subCat by remember(preselectedScheme, preselectedSubCategory) {
+        mutableStateOf(
+            preselectedSubCategory?.takeIf { it.isNotBlank() }
+                ?: matchingHolding?.savingsType?.ifBlank { "Mutual Fund" }
+                ?: "Mutual Fund"
+        )
+    }
+    var subCategoryWasSelected by remember(preselectedScheme, preselectedSubCategory) {
+        mutableStateOf(!preselectedSubCategory.isNullOrBlank())
+    }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     val schemeOpts = remember(snapshot.holdings, snapshot.mutualFundTransactions) {
@@ -142,11 +164,16 @@ fun AddMfTransactionDialog(
 
                     SearchablePickerField("Scheme Name", scheme, schemeOpts, allowCustom = true, onSelected = { picked ->
                         scheme = picked
-                        val matched = snapshot.holdings.firstOrNull { it.schemeName.trim().equals(picked.trim(), true) }
+                        val matched = matchingHoldingFor(
+                            picked,
+                            if (subCategoryWasSelected) subCat else preselectedSubCategory.orEmpty()
+                        )
                         if (matched != null) {
                             if (matched.schemeCode.isNotBlank()) schemeCodeText = matched.schemeCode
                             if (matched.nav > 0) navText = formatEditableNumber(matched.nav)
-                            if (matched.savingsType.isNotBlank()) subCat = matched.savingsType
+                            if (!subCategoryWasSelected && matched.savingsType.isNotBlank()) {
+                                subCat = matched.savingsType
+                            }
                         }
                         if (matched?.schemeCode.isNullOrBlank()) {
                             schemeCodeText = snapshot.mutualFundTransactions.firstOrNull {
@@ -232,7 +259,16 @@ fun AddMfTransactionDialog(
                             fontSize = 10.5.sp
                         )
                     }
-                    SearchablePickerField("Savings Bucket", subCat, subCatOpts, allowCustom = true, onSelected = { subCat = it })
+                    SearchablePickerField(
+                        "Savings Bucket",
+                        subCat,
+                        subCatOpts,
+                        allowCustom = true,
+                        onSelected = {
+                            subCat = it
+                            subCategoryWasSelected = true
+                        }
+                    )
                     SearchablePickerField("Platform", platform, platformOpts, allowCustom = true, onSelected = { platform = it })
 
                     if (!errorMsg.isNullOrBlank()) {
@@ -301,7 +337,7 @@ fun MfHistoryDialog(
     snapshot: UiDatabaseSnapshot,
     holdingFilter: UiHolding?,
     privacyMasked: Boolean,
-    onAddTrade: (String?) -> Unit,
+    onAddTrade: (String?, String?) -> Unit,
     onDeleteTrade: (UiMfTransaction) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -401,7 +437,7 @@ fun MfHistoryDialog(
                     }
                     PillChip("+ Add", p.mint, p.greenBg) {
                         onDismiss()
-                        onAddTrade(selectedScheme.ifBlank { null })
+                        onAddTrade(selectedScheme.ifBlank { null }, selectedSubCategory.ifBlank { null })
                     }
                 }
                 Spacer(Modifier.height(10.dp))

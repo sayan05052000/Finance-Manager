@@ -187,4 +187,21 @@ class UiSnapshotBuilderTest {
             ).map { it.id }
         )
     }
+
+    @Test
+    fun `findMfHoldingForScheme prefers the same scheme and savings bucket`() {
+        val holdings = listOf(
+            UiHolding(schemeName = "Liquid Fund", savingsType = "Kuvera Surplus(Family)"),
+            UiHolding(schemeName = "Liquid Fund", savingsType = "Emergency Mutual Fund")
+        )
+
+        assertEquals(
+            "Emergency Mutual Fund",
+            UiSnapshotBuilder.findMfHoldingForScheme(
+                holdings,
+                schemeName = "LIQUID FUND",
+                preferredSubCategory = "emergency mutual fund"
+            )?.savingsType
+        )
+    }
 }

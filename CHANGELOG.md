@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.11] - 2026-12-10
+
+### Preserve Savings Bucket When Adding MF Trades (`versionCode 62`)
+- Carry the selected savings bucket from holding-filtered history into the add-trade form.
+- Match a scheme holding using that bucket when possible, instead of defaulting to another holding for the same scheme.
+- Preserve a bucket selected by the user when changing the scheme.
+- Align Android and Windows versions at `7.11`.
+- **Verification:** Android shared UI/app tests and Windows/shared UI tests.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,085,882` bytes); Windows installer `Finance Manager-7.11.exe` (`127,699,456` bytes) stored beside the APK.
+
+---
+
 ## [v7.10] - 2026-12-10
 
 ### Preselect Holding Filters in MF History (`versionCode 61`)

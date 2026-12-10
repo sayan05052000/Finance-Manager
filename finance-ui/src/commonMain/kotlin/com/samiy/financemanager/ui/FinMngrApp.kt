@@ -122,6 +122,7 @@ private class FinMngrModalState {
 
     var showAddMfDialog by mutableStateOf(false)
     var mfPreselectScheme by mutableStateOf<String?>(null)
+    var mfPreselectSubCategory by mutableStateOf<String?>(null)
     var showMfHistoryDialog by mutableStateOf(false)
     var mfHistoryHolding by mutableStateOf<UiHolding?>(null)
     var confirmDeleteMf by mutableStateOf<UiMfTransaction?>(null)
@@ -173,8 +174,9 @@ private class FinMngrModalState {
         showTxDialog = true
     }
 
-    fun openAddMf(preselect: String? = null) {
+    fun openAddMf(preselect: String? = null, preselectSubCategory: String? = null) {
         mfPreselectScheme = preselect
+        mfPreselectSubCategory = preselectSubCategory
         showAddMfDialog = true
     }
 }
@@ -836,11 +838,16 @@ private fun FinMngrDialogsHost(
         AddMfTransactionDialog(
             snapshot = snapshot,
             preselectedScheme = modal.mfPreselectScheme,
+            preselectedSubCategory = modal.mfPreselectSubCategory,
             onSubmit = { draft ->
                 actions.onHapticConfirm()
                 actions.onAddMfTransaction(draft)
             },
-            onDismiss = { modal.showAddMfDialog = false }
+            onDismiss = {
+                modal.showAddMfDialog = false
+                modal.mfPreselectScheme = null
+                modal.mfPreselectSubCategory = null
+            }
         )
     }
 
@@ -849,7 +856,7 @@ private fun FinMngrDialogsHost(
             snapshot = snapshot,
             holdingFilter = modal.mfHistoryHolding,
             privacyMasked = privacyMasked,
-            onAddTrade = { pre -> modal.openAddMf(pre) },
+            onAddTrade = { pre, subCategory -> modal.openAddMf(pre, subCategory) },
             onDeleteTrade = { mfTx -> modal.confirmDeleteMf = mfTx },
             onDismiss = {
                 modal.showMfHistoryDialog = false
