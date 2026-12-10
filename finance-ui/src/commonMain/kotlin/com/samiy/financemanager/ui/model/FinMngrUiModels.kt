@@ -158,8 +158,15 @@ data class UiTransaction(
     val taggedCreditCard: String,
     val isEffectingUnbilled: Boolean,
     val ccOffsetTarget: String,
-    val syncState: String
+    val syncState: String,
+    val destinationAccount: String = "",
+    val destinationLoans: String = "",
+    val destinationTaggedCreditCard: String = "",
+    val destinationIsEffectingUnbilled: Boolean = true
 ) {
+    val isPairedDestination: Boolean
+        get() = com.samiy.financemanager.core.SyncProtocol.isDestinationSyncId(syncId)
+
     val isExpense: Boolean get() = type.trim().equals("Expense", ignoreCase = true)
     val isBalancingOut: Boolean get() = isExpense && debit > 0
     val effectiveAmount: Double
@@ -171,6 +178,14 @@ data class UiTransaction(
             account.isNotBlank() -> account
             else -> "General"
         }
+    val displayDestination: String
+        get() = when {
+            destinationLoans.isNotBlank() && destinationTaggedCreditCard.isNotBlank() ->
+                "$destinationLoans ($destinationTaggedCreditCard)"
+            destinationLoans.isNotBlank() -> destinationLoans
+            destinationAccount.isNotBlank() -> destinationAccount
+            else -> ""
+        }
 
     /** Zero-allocation case-insensitive search predicate across indexed transaction fields. */
     fun matchesQuery(q: String): Boolean =
@@ -178,7 +193,10 @@ data class UiTransaction(
             description.contains(q, ignoreCase = true) ||
             account.contains(q, ignoreCase = true) ||
             loans.contains(q, ignoreCase = true) ||
+            destinationAccount.contains(q, ignoreCase = true) ||
+            destinationLoans.contains(q, ignoreCase = true) ||
             taggedCreditCard.contains(q, ignoreCase = true) ||
+            destinationTaggedCreditCard.contains(q, ignoreCase = true) ||
             formattedDate.contains(q, ignoreCase = true) ||
             effectiveAmount.toString().contains(q)
 }
@@ -329,8 +347,39 @@ data class TxDraft(
     val month: Int,
     val taggedCreditCard: String,
     val isEffectingUnbilled: Boolean,
-    val ccOffsetTarget: String
-)
+    val ccOffsetTarget: String,
+    val destinationAccount: String = "",
+    val destinationLoans: String = "",
+    val destinationTaggedCreditCard: String = "",
+    val destinationIsEffectingUnbilled: Boolean = true
+) {
+    fun destinationCounterpart(syncId: String): TxDraft? {
+        if (destinationAccount.isBlank() && destinationLoans.isBlank()) return null
+        val reverseType = when {
+            type.equals("Expense", ignoreCase = true) -> "Income"
+            type.equals("Income", ignoreCase = true) -> "Expense"
+            else -> type
+        }
+        return copy(
+            existingId = 0L,
+            existingSyncId = syncId,
+            type = reverseType,
+            account = destinationAccount,
+            loans = destinationLoans,
+            credit = debitWithoutSign,
+            debitWithoutSign = credit,
+            debit = -credit,
+            net = -net,
+            taggedCreditCard = FinanceCoreMath.resolveTaggedCreditCard(destinationLoans, destinationTaggedCreditCard),
+            isEffectingUnbilled = destinationIsEffectingUnbilled,
+            ccOffsetTarget = if (destinationIsEffectingUnbilled) "unbilled" else "billed",
+            destinationAccount = "",
+            destinationLoans = "",
+            destinationTaggedCreditCard = "",
+            destinationIsEffectingUnbilled = true
+        )
+    }
+}
 
 data class MfTxDraft(
     val schemeName: String,
@@ -619,9 +668,12 @@ object FinMngrLookups {
         return transactions.filter { tx ->
             if (isLoanEntity) {
                 tx.loans.trim().equals(target, ignoreCase = true) ||
-                    tx.account.trim().equals(target, ignoreCase = true)
+                    tx.account.trim().equals(target, ignoreCase = true) ||
+                    tx.destinationLoans.trim().equals(target, ignoreCase = true) ||
+                    tx.destinationAccount.trim().equals(target, ignoreCase = true)
             } else {
-                tx.account.trim().equals(target, ignoreCase = true)
+                tx.account.trim().equals(target, ignoreCase = true) ||
+                    tx.destinationAccount.trim().equals(target, ignoreCase = true)
             }
         }
     }
@@ -634,8 +686,11 @@ object FinMngrLookups {
         if (target.isEmpty()) return emptyList()
         return transactions.filter { tx ->
             tx.taggedCreditCard.trim().equals(target, ignoreCase = true) ||
+                tx.destinationTaggedCreditCard.trim().equals(target, ignoreCase = true) ||
                 tx.account.trim().equals(target, ignoreCase = true) ||
-                tx.loans.trim().equals(target, ignoreCase = true)
+                tx.loans.trim().equals(target, ignoreCase = true) ||
+                tx.destinationAccount.trim().equals(target, ignoreCase = true) ||
+                tx.destinationLoans.trim().equals(target, ignoreCase = true)
         }
     }
 }

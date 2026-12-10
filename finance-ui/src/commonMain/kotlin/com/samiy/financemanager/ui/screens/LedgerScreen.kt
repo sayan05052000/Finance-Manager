@@ -520,7 +520,8 @@ private fun TransactionLedgerRow(
                     }
                 }
                 Text(
-                    "${tx.formattedDate} • ${tx.displaySource}",
+                    "${tx.formattedDate} • ${tx.displaySource}" +
+                        tx.displayDestination.takeIf { it.isNotBlank() }?.let { " → $it" }.orEmpty(),
                     color = p.textSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -573,9 +574,19 @@ private fun LedgerInspectorPane(
         InspectorLine("Date", "${tx.formattedDate} (${tx.cycleLabel})")
         InspectorLine("Type", if (tx.isBalancingOut) "${tx.type} (Balancing Out)" else tx.type)
         InspectorLine("Source", tx.displaySource)
+        if (tx.displayDestination.isNotBlank()) {
+            InspectorLine("Destination", tx.displayDestination)
+            InspectorLine("Destination Amount", FinMngrFormat.formatInr(-amt, privacyMasked))
+        }
         InspectorLine("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
         if (tx.taggedCreditCard.isNotBlank()) {
             InspectorLine("Credit Card Offset", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
+        }
+        if (tx.destinationTaggedCreditCard.isNotBlank()) {
+            InspectorLine(
+                "Destination Card Offset",
+                "${tx.destinationTaggedCreditCard} (${if (tx.destinationIsEffectingUnbilled) "Unbilled" else "Billed"})"
+            )
         }
         if (tx.description.isNotBlank()) {
             InspectorLine("Notes", tx.description)

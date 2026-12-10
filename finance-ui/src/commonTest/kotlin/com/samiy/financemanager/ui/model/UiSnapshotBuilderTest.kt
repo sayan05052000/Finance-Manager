@@ -3,8 +3,78 @@ package com.samiy.financemanager.ui.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import com.samiy.financemanager.core.SyncProtocol
 
 class UiSnapshotBuilderTest {
+
+    @Test
+    fun `paired transactions render as one source and destination entry`() {
+        val source = makeTx(
+            id = 1L,
+            date = "07/12/2026",
+            type = "Expense",
+            subCategory = "Transfer",
+            account = "Checking",
+            cycleYear = 2026,
+            cycleMonth = 12,
+            cycleLabel = "December 2026",
+            debit = -250.0,
+            debitWithoutSign = 250.0,
+            net = -250.0
+        ).copy(syncId = "pair-id")
+        val destination = makeTx(
+            id = 2L,
+            date = "07/12/2026",
+            type = "Income",
+            subCategory = "Transfer",
+            account = "Savings",
+            cycleYear = 2026,
+            cycleMonth = 12,
+            cycleLabel = "December 2026",
+            credit = 250.0,
+            net = 250.0
+        ).copy(syncId = SyncProtocol.destinationSyncId(source.syncId))
+
+        val combined = UiSnapshotBuilder.combinePairedTransactions(listOf(source, destination))
+
+        assertEquals(1, combined.size)
+        assertEquals("Checking", combined.single().account)
+        assertEquals("Savings", combined.single().destinationAccount)
+    }
+
+    @Test
+    fun `destination counterpart reverses amount and applies destination card settings`() {
+        val draft = TxDraft(
+            date = "07/12/2026",
+            type = "Expense",
+            subCategory = "Transfer",
+            account = "Checking",
+            loans = "",
+            credit = 0.0,
+            debitWithoutSign = 250.0,
+            debit = -250.0,
+            net = -250.0,
+            description = "",
+            year = 2026,
+            month = 12,
+            taggedCreditCard = "",
+            isEffectingUnbilled = true,
+            ccOffsetTarget = "unbilled",
+            destinationLoans = "CREDIT CARD",
+            destinationTaggedCreditCard = "Visa",
+            destinationIsEffectingUnbilled = false
+        )
+
+        val counterpart = draft.destinationCounterpart("destination:pair-id")!!
+
+        assertEquals("Income", counterpart.type)
+        assertEquals("CREDIT CARD", counterpart.loans)
+        assertEquals(250.0, counterpart.credit)
+        assertEquals(0.0, counterpart.debitWithoutSign)
+        assertEquals(250.0, counterpart.net)
+        assertEquals("Visa", counterpart.taggedCreditCard)
+        assertEquals("billed", counterpart.ccOffsetTarget)
+    }
 
     private fun makeTx(
         id: Long,

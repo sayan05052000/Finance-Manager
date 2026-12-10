@@ -64,7 +64,8 @@ data class FinMngrShellUiState(
     val showAccountModal: Boolean = false,
     val addTxTrigger: Int = 0,
     val addMfTrigger: Int = 0,
-    val undoAndroidTx: Transaction? = null
+    val undoAndroidTx: Transaction? = null,
+    val undoAndroidDestinationTx: Transaction? = null
 )
 
 @HiltViewModel
@@ -263,6 +264,7 @@ class FinMngrMainViewModel @Inject constructor(
             var nextCred = _uiState.value.pinCredential
             var nextUnlocked = _uiState.value.pinUnlocked
             var nextUndo = _uiState.value.undoAndroidTx
+            var nextUndoDestination = _uiState.value.undoAndroidDestinationTx
             if (accountChanged) {
                 val previousEmailWasSet = !pinLoadedForEmail.isNullOrBlank()
                 pinLoadedForEmail = activeEmail.ifEmpty { null }
@@ -271,6 +273,7 @@ class FinMngrMainViewModel @Inject constructor(
                     nextUnlocked = false
                     autoBiometricPromptedForLockSession = false
                     nextUndo = null
+                    nextUndoDestination = null
                 }
             } else if (nextCred == null && activeEmail.isNotEmpty()) {
                 nextCred = EncryptedCacheHelper.readPinCredential(appContext, activeEmail)
@@ -286,6 +289,7 @@ class FinMngrMainViewModel @Inject constructor(
                     pinCredential = nextCred,
                     pinUnlocked = nextUnlocked,
                     undoAndroidTx = nextUndo,
+                    undoAndroidDestinationTx = nextUndoDestination,
                     db = latestDb,
                     dbVersion = latestVer
                 )
@@ -329,6 +333,7 @@ class FinMngrMainViewModel @Inject constructor(
                     db = null,
                     dbVersion = 0L,
                     undoAndroidTx = null,
+                    undoAndroidDestinationTx = null,
                     pinCredential = null,
                     pinUnlocked = false
                 )
@@ -370,13 +375,15 @@ class FinMngrMainViewModel @Inject constructor(
         _uiState.update { it.copy(peerPairingCode = AppPinSecurity.generatePairingCode()) }
     }
 
-    fun stageUndoTransaction(tx: Transaction?) {
-        _uiState.update { it.copy(undoAndroidTx = tx) }
+    fun stageUndoTransaction(tx: Transaction?, destinationTx: Transaction? = null) {
+        _uiState.update {
+            it.copy(undoAndroidTx = tx, undoAndroidDestinationTx = destinationTx)
+        }
         undoDismissJob?.cancel()
-        if (tx != null) {
+        if (tx != null || destinationTx != null) {
             undoDismissJob = viewModelScope.launch {
                 delay(6_500L)
-                _uiState.update { it.copy(undoAndroidTx = null) }
+                _uiState.update {                 it.copy(undoAndroidTx = null, undoAndroidDestinationTx = null) }
             }
         }
     }
@@ -495,6 +502,7 @@ class FinMngrMainViewModel @Inject constructor(
                 dbVersion = ver,
                 queueVersion = it.queueVersion + 1L,
                 undoAndroidTx = null,
+                undoAndroidDestinationTx = null,
                 showAccountModal = false
             )
         }

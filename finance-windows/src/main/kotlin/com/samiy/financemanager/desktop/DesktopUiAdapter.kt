@@ -3,6 +3,7 @@ package com.samiy.financemanager.desktop
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.FinanceCoreRollup
 import com.samiy.financemanager.core.QueuedMutationItem
+import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.ui.model.AccountDraft
 import com.samiy.financemanager.ui.model.BudgetDraft
 import com.samiy.financemanager.ui.model.CardDraft
@@ -44,7 +45,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object DesktopUiMapper {
-    const val APP_VERSION = "7.12"
+    const val APP_VERSION = "7.13"
 
     private val fullMonthNames = listOf(
         "January", "February", "March", "April", "May", "June",
@@ -198,7 +199,7 @@ object DesktopUiMapper {
 
         val reminders = UiSnapshotBuilder.buildReminders(uiCards, uiInsurance)
 
-        val mappedTxs = sortedTxs.map { tx ->
+        val mappedTxs = UiSnapshotBuilder.combinePairedTransactions(sortedTxs.map { tx ->
             val fmtDate = tx.formattedDate()
             val (cYear, cMonth, lbl) = UiSnapshotBuilder.resolveTransactionCycle(
                 year = tx.year,
@@ -235,7 +236,7 @@ object DesktopUiMapper {
                 ccOffsetTarget = tx.ccOffsetTarget,
                 syncState = tx.syncState
             )
-        }
+        })
         val subCats = UiSnapshotBuilder.collectDistinctSubCategories(
             categoryNames = db.categories.map { it.name },
             subCategoriesFromMaster = db.categories.flatMap { it.subCategories },
@@ -380,7 +381,7 @@ class DesktopUiActions(
     private val onTogglePrivacy: () -> Unit,
     private val onOpenAuthDialogUi: () -> Unit = {},
     private val onShowToast: (String, Boolean) -> Unit,
-    private val onStageUndoTx: (DesktopTransaction) -> Unit,
+    private val onStageUndoTx: (DesktopTransaction, DesktopTransaction?) -> Unit,
     private val repo: DesktopRepository
 ) : FinMngrUiActions {
 
@@ -392,23 +393,6 @@ class DesktopUiActions(
 
     override fun onSaveTransaction(draft: TxDraft) {
         val db = getDb()
-        val txMap = linkedMapOf<String, Any?>(
-            "date" to draft.date,
-            "type" to draft.type,
-            "subCategory" to draft.subCategory,
-            "account" to draft.account,
-            "loans" to draft.loans,
-            "credit" to draft.credit,
-            "debitWithoutSign" to draft.debitWithoutSign,
-            "debit" to draft.debit,
-            "net" to draft.net,
-            "description" to draft.description,
-            "year" to draft.year,
-            "month" to draft.month,
-            "taggedCreditCard" to draft.taggedCreditCard,
-            "isEffectingUnbilled" to draft.isEffectingUnbilled,
-            "ccOffsetTarget" to draft.ccOffsetTarget
-        )
         val existing = if (draft.existingId != 0L || draft.existingSyncId.isNotBlank()) {
             db.transactions.firstOrNull {
                 (draft.existingSyncId.isNotBlank() && it.syncId == draft.existingSyncId) ||
@@ -416,10 +400,44 @@ class DesktopUiActions(
             }
         } else null
 
-        val updated = if (existing != null) {
-            repo.stageEditTransaction(db, existing, txMap)
+        val sourceSyncId = draft.existingSyncId.ifBlank { SyncProtocol.newSyncId() }
+        val sourceDraft = draft.copy(existingSyncId = sourceSyncId)
+        val destinationSyncId = SyncProtocol.destinationSyncId(sourceSyncId)
+        val existingDestination = db.transactions.firstOrNull { it.syncId == destinationSyncId }
+        val destinationDraft = sourceDraft.destinationCounterpart(destinationSyncId)
+            ?.copy(existingId = existingDestination?.id ?: 0L)
+
+        fun transactionMap(tx: TxDraft): LinkedHashMap<String, Any?> = linkedMapOf(
+            "date" to tx.date,
+            "type" to tx.type,
+            "subCategory" to tx.subCategory,
+            "account" to tx.account,
+            "loans" to tx.loans,
+            "credit" to tx.credit,
+            "debitWithoutSign" to tx.debitWithoutSign,
+            "debit" to tx.debit,
+            "net" to tx.net,
+            "description" to tx.description,
+            "year" to tx.year,
+            "month" to tx.month,
+            "taggedCreditCard" to tx.taggedCreditCard,
+            "isEffectingUnbilled" to tx.isEffectingUnbilled,
+            "ccOffsetTarget" to tx.ccOffsetTarget,
+            "syncId" to tx.existingSyncId
+        )
+
+        var updated = if (existing != null) {
+            repo.stageEditTransaction(db, existing, transactionMap(sourceDraft))
         } else {
-            repo.stageAddTransaction(db, txMap)
+            repo.stageAddTransaction(db, transactionMap(sourceDraft))
+        }
+        when {
+            destinationDraft != null && existingDestination != null ->
+                updated = repo.stageEditTransaction(updated, existingDestination, transactionMap(destinationDraft))
+            destinationDraft != null ->
+                updated = repo.stageAddTransaction(updated, transactionMap(destinationDraft))
+            existingDestination != null ->
+                updated = repo.stageDeleteTransaction(updated, existingDestination)
         }
         applyDb(updated, if (existing != null) "Updated transaction (queued)" else "Added transaction (queued)")
     }
@@ -429,8 +447,16 @@ class DesktopUiActions(
         val target = db.transactions.firstOrNull {
             (tx.syncId.isNotBlank() && it.syncId == tx.syncId) || (tx.id != 0L && it.id == tx.id)
         } ?: return
-        onStageUndoTx(target)
-        val updated = repo.stageDeleteTransaction(db, target)
+        val sourceSyncId = SyncProtocol.sourceSyncIdForDestination(target.syncId)
+        val pairedSyncId = if (sourceSyncId == null) {
+            SyncProtocol.destinationSyncId(target.syncId)
+        } else {
+            sourceSyncId
+        }
+        val paired = db.transactions.firstOrNull { it !== target && it.syncId == pairedSyncId }
+        onStageUndoTx(target, paired)
+        var updated = repo.stageDeleteTransaction(db, target)
+        if (paired != null) updated = repo.stageDeleteTransaction(updated, paired)
         applyDb(updated, "Deleted ${tx.subCategory.ifBlank { tx.type }}")
     }
 

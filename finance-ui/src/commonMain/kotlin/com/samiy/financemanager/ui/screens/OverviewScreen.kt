@@ -438,7 +438,9 @@ private fun RecentTxCard(tx: UiTransaction, privacyMasked: Boolean, modifier: Mo
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "${tx.formattedDate} • ${tx.displaySource}${if (tx.description.isNotBlank()) " • ${tx.description}" else ""}",
+                    "${tx.formattedDate} • ${tx.displaySource}" +
+                        tx.displayDestination.takeIf { it.isNotBlank() }?.let { " → $it" }.orEmpty() +
+                        if (tx.description.isNotBlank()) " • ${tx.description}" else "",
                     color = p.textMuted,
                     fontSize = 11.sp,
                     maxLines = 1,

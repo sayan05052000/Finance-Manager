@@ -842,7 +842,10 @@ class FinanceRepository private constructor(context: Context) {
                     applyCreditCardTransactionEffect(currentDb, rawCard, tx)
                 }
 
-                tx.id = -maxOf(1L, System.currentTimeMillis() % 1_000_000_000L)
+                val latestLocalId = currentDb.transactions.orEmpty()
+                    .mapNotNull { it?.id?.takeIf { id -> id < 0 } }
+                    .minOrNull()
+                tx.id = latestLocalId?.minus(1L) ?: -maxOf(1L, System.currentTimeMillis() % 1_000_000_000L)
                 tx.syncId = if (SyncProtocol.isValidSyncId(tx.syncId)) tx.syncId else SyncProtocol.newSyncId()
                 tx.syncUpdatedAt = SyncProtocol.nowIsoUtc()
                 tx.syncState = SyncProtocol.SYNC_STATE_DIRTY

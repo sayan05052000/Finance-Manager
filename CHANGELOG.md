@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.13] - 2026-12-11
+
+### Source/Destination Transactions and Independent Credit-Card Tagging (`versionCode 64`)
+- Require exactly one transaction source (bank account or loan); allow an optional destination with the same account/loan exclusivity.
+- Save a selected destination as a second ordinary transaction row, reversing the debit/credit and Expense/Income sides without changing the Google Sheet schema.
+- Pair the rows by sync ID and present them as one transaction in Android and Windows; paired edits, deletes, undo, and restore operate on both rows.
+- Apply tagged-credit-card selection and billed/unbilled impact independently to source and destination when that side uses the `CREDIT CARD` loan.
+- Bump Android and Windows app versions to `7.13` (`versionCode 64`).
+- **Verification:** Android unit tests and lint; Windows/shared UI checks and packaging.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) files are replaced in place.
+
+---
+
 ## [v7.12] - 2026-12-10
 
 ### Reverse MF Trade Effects on the Correct Holding (`versionCode 63`)

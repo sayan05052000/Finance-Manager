@@ -47,6 +47,7 @@ import com.samiy.financemanager.auth.BiometricLockHelper
 import com.samiy.financemanager.auth.GoogleAuthManager
 import com.samiy.financemanager.core.AppPinSecurity
 import com.samiy.financemanager.core.PeerSyncProtocol
+import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.data.FinanceRepository
 import com.samiy.financemanager.data.local.EncryptedCacheHelper
 import com.samiy.financemanager.data.local.OfflineSyncBridge
@@ -227,7 +228,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 viewModel.onDatabaseMutatedFromUi(db)
             },
             onRefreshQueueUi = { viewModel.bumpQueueVersion() },
-            onStageUndoTx = { tx -> viewModel.stageUndoTransaction(tx) },
+            onStageUndoTx = { tx, destination -> viewModel.stageUndoTransaction(tx, destination) },
             onRequestHapticTick = { HapticHelper.tick(window?.decorView) },
             onRequestHapticConfirm = { HapticHelper.confirm(window?.decorView) },
             onLaunchCsvSave = { fileName, csv ->
@@ -314,7 +315,8 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 "• Any other Google email: Full offline & multi-device Google Drive / LAN sync + vital tables setup (Google Sheet sync disabled)."
 
             val pendingUndo = uiState.undoAndroidTx
-            val undoUiTx = remember(pendingUndo) {
+            val pendingUndoDestination = uiState.undoAndroidDestinationTx
+            val undoUiTx = remember(pendingUndo, pendingUndoDestination) {
                 pendingUndo?.let { tx ->
                     UiTransaction(
                         id = tx.id,
@@ -341,7 +343,11 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                         taggedCreditCard = tx.taggedCreditCard,
                         isEffectingUnbilled = tx.isOffsetUnbilled,
                         ccOffsetTarget = tx.ccOffsetTarget,
-                        syncState = tx.syncState
+                        syncState = tx.syncState,
+                        destinationAccount = pendingUndoDestination?.account.orEmpty(),
+                        destinationLoans = pendingUndoDestination?.loans.orEmpty(),
+                        destinationTaggedCreditCard = pendingUndoDestination?.taggedCreditCard.orEmpty(),
+                        destinationIsEffectingUnbilled = pendingUndoDestination?.isOffsetUnbilled ?: true
                     )
                 }
             }
@@ -394,14 +400,38 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                     onSelectTab = viewModel::selectTab,
                     onUndoDeleteTx = {
                         val txToRestore = uiState.undoAndroidTx ?: return@FinMngrHostCallbacks
+                        val destinationToRestore = uiState.undoAndroidDestinationTx
                         viewModel.clearUndoTransaction()
                         txToRestore.id = 0L
-                        txToRestore.syncId = ""
+                        val restoredSyncId = if (destinationToRestore != null) {
+                            SyncProtocol.newSyncId()
+                        } else {
+                            ""
+                        }
+                        txToRestore.syncId = restoredSyncId
+                        destinationToRestore?.apply {
+                            id = 0L
+                            syncId = SyncProtocol.destinationSyncId(restoredSyncId)
+                        }
                         repository.addTransaction(txToRestore, object : FinanceRepository.DataCallback {
                             override fun onLoaded(db: FinanceDatabase?) {
-                                viewModel.onDatabaseMutatedFromUi(db)
-                                BudgetWidgetProvider.requestWidgetUpdate(this@MainActivity)
-                                viewModel.showToast("Restored ${txToRestore.subCategory.ifBlank { txToRestore.type }}", FinMngrToast.Type.SUCCESS)
+                                if (destinationToRestore == null) {
+                                    viewModel.onDatabaseMutatedFromUi(db)
+                                    BudgetWidgetProvider.requestWidgetUpdate(this@MainActivity)
+                                    viewModel.showToast("Restored ${txToRestore.subCategory.ifBlank { txToRestore.type }}", FinMngrToast.Type.SUCCESS)
+                                } else {
+                                    repository.addTransaction(destinationToRestore, object : FinanceRepository.DataCallback {
+                                        override fun onLoaded(restoredDb: FinanceDatabase?) {
+                                            viewModel.onDatabaseMutatedFromUi(restoredDb)
+                                            BudgetWidgetProvider.requestWidgetUpdate(this@MainActivity)
+                                            viewModel.showToast("Restored transaction and destination", FinMngrToast.Type.SUCCESS)
+                                        }
+
+                                        override fun onError(error: String?) {
+                                            viewModel.showToast(error ?: "Destination restore failed", FinMngrToast.Type.ERROR)
+                                        }
+                                    })
+                                }
                             }
 
                             override fun onError(error: String?) {

@@ -2,6 +2,7 @@ package com.samiy.financemanager.ui.model
 
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
+import com.samiy.financemanager.core.SyncProtocol
 import kotlin.math.abs
 
 /**
@@ -14,6 +15,25 @@ object UiSnapshotBuilder {
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
     )
+
+    fun combinePairedTransactions(transactions: List<UiTransaction>): List<UiTransaction> {
+        val bySyncId = transactions.associateBy { it.syncId }
+        return transactions.mapNotNull { tx ->
+            val sourceSyncId = SyncProtocol.sourceSyncIdForDestination(tx.syncId)
+            if (sourceSyncId != null && sourceSyncId in bySyncId) return@mapNotNull null
+            val destination = if (sourceSyncId == null && tx.syncId.isNotBlank()) {
+                bySyncId[SyncProtocol.destinationSyncId(tx.syncId)]
+            } else {
+                null
+            }
+            if (destination == null) tx else tx.copy(
+                destinationAccount = destination.account,
+                destinationLoans = destination.loans,
+                destinationTaggedCreditCard = destination.taggedCreditCard,
+                destinationIsEffectingUnbilled = destination.isEffectingUnbilled
+            )
+        }
+    }
 
     fun injectPaymentBalanceLoan(loans: List<UiLoan>, creditCardPaymentBalance: Double): List<UiLoan> {
         val mapped = loans.map { loan ->
@@ -142,7 +162,9 @@ object UiSnapshotBuilder {
             val typeOk = typeFilter == "All Types" || tx.type.equals(typeFilter, true)
             val sourceOk = sourceFilter == "All Sources" ||
                 tx.account.equals(sourceFilter, true) ||
-                tx.loans.equals(sourceFilter, true)
+                tx.loans.equals(sourceFilter, true) ||
+                tx.destinationAccount.equals(sourceFilter, true) ||
+                tx.destinationLoans.equals(sourceFilter, true)
             val subOk = subCatFilter == "All Categories" || tx.subCategory.equals(subCatFilter, true)
             val qOk = q.isEmpty() || tx.matchesQuery(q)
             cycleOk && typeOk && sourceOk && subOk && qOk

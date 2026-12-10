@@ -9,7 +9,7 @@ $WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "roo
 $DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "7.12"
+$Version = "7.13"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 $GradleArgs = @("-p", $PSScriptRoot, "check", "installDist", "--no-daemon")
@@ -19,11 +19,12 @@ if ($PSScriptRoot -like "*OneDrive*") {
 & (Join-Path $RepoRoot "finance-android\gradlew.bat") @GradleArgs
 if ($LASTEXITCODE -ne 0) { throw "Gradle build failed." }
 
-$AppImage = Join-Path $JPackageOut "Finance Manager"
+$AppName = "FinanceManager"
+$AppImage = Join-Path $JPackageOut $AppName
 if ($PackageType -eq "app-image") {
-    $running = Get-Process -Name "Finance Manager" -ErrorAction SilentlyContinue
+    $running = Get-Process -Name $AppName -ErrorAction SilentlyContinue
     if ($running) {
-        Write-Host "Stopping running Finance Manager process before updating binaries..." -ForegroundColor Yellow
+        Write-Host "Stopping running $AppName process before updating binaries..." -ForegroundColor Yellow
         $running | ForEach-Object { Stop-Process -Id $_.Id -Force }
         Start-Sleep -Milliseconds 600
     }
@@ -34,7 +35,7 @@ if ($PackageType -eq "app-image") {
 Write-Host "Packaging Windows $PackageType v$Version via jpackage..." -ForegroundColor Cyan
 jpackage `
     --type $PackageType `
-    --name "Finance Manager" `
+    --name $AppName `
     --app-version $Version `
     --input $DistDir `
     --main-jar FinanceManagerWindows.jar `
@@ -53,16 +54,19 @@ if ($PackageType -eq "app-image") {
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
     if (-not $package) { throw "jpackage did not create a $PackageType installer." }
+    if ($PackageType -eq "exe") {
+        Copy-Item -LiteralPath $package.FullName -Destination (Join-Path $RepoRoot "FinanceManager.exe") -Force
+    }
     Write-Host "Created Windows $PackageType installer: $($package.FullName)" -ForegroundColor Green
 }
 
 if ($PackageType -eq "app-image") {
     # Refresh the Start Menu shortcut and Explorer icon after updating the installed app-image.
-    $startShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Finance Manager.lnk"
+    $startShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\FinanceManager.lnk"
     if (Test-Path $startShortcut) {
         $ws = New-Object -ComObject WScript.Shell
         $sc = $ws.CreateShortcut($startShortcut)
-        $sc.IconLocation = (Join-Path $InstallDir "Finance Manager.exe") + ",0"
+        $sc.IconLocation = (Join-Path $InstallDir "FinanceManager.exe") + ",0"
         $sc.Save()
         (Get-Item $startShortcut).LastWriteTime = Get-Date
     }

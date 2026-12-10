@@ -137,7 +137,7 @@ class FinMngrFragmentsAndDialogsRobolectricTest {
             onOpenAuthDialogUi = {},
             onShowToast = { msg, err -> if (err) lastError = msg },
             onRefreshQueueUi = {},
-            onStageUndoTx = {},
+            onStageUndoTx = { _, _ -> },
             onRequestHapticTick = {},
             onRequestHapticConfirm = {},
             onLaunchCsvSave = { _, _ -> }
@@ -167,7 +167,7 @@ class FinMngrFragmentsAndDialogsRobolectricTest {
             onOpenAuthDialogUi = {},
             onShowToast = { msg, err -> if (!err) toastMsg = msg },
             onRefreshQueueUi = {},
-            onStageUndoTx = {},
+            onStageUndoTx = { _, _ -> },
             onRequestHapticTick = {},
             onRequestHapticConfirm = {},
             onLaunchCsvSave = { _, _ -> }

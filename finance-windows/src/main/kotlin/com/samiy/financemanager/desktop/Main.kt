@@ -48,6 +48,7 @@ import com.samiy.financemanager.core.AppPinSecurity
 import com.samiy.financemanager.core.DriveLockBusyException
 import com.samiy.financemanager.core.PeerSyncProtocol
 import com.samiy.financemanager.core.PinCredential
+import com.samiy.financemanager.core.SyncProtocol
 import java.util.concurrent.atomic.AtomicBoolean
 import com.samiy.financemanager.ui.FinMngrApp
 import com.samiy.financemanager.ui.model.FinMngrHostCallbacks
@@ -101,6 +102,7 @@ fun main() {
         var addTxTrigger by remember { mutableIntStateOf(0) }
         var ledgerSearchTrigger by remember { mutableIntStateOf(0) }
         var undoDesktopTx by remember { mutableStateOf<DesktopTransaction?>(null) }
+        var undoDesktopDestinationTx by remember { mutableStateOf<DesktopTransaction?>(null) }
         var undoUiTx by remember { mutableStateOf<UiTransaction?>(null) }
         var hasFreshSync by remember { mutableStateOf(false) }
         var windowVisible by remember { mutableStateOf(true) }
@@ -159,6 +161,8 @@ fun main() {
                         dbVersion += 1L
                         hasFreshSync = false
                         undoDesktopTx = null
+                        undoDesktopDestinationTx = null
+                        undoDesktopDestinationTx = null
                     }
                     pinCredential = DesktopSecurity.readPinCredential(session.email)
                     pinUnlocked = false
@@ -363,7 +367,10 @@ fun main() {
                 },
                 onOpenAuthDialogUi = { showGoogleAccountDialog = true },
                 onShowToast = { m, err -> showToast(m, err) },
-                onStageUndoTx = { deleted -> undoDesktopTx = deleted },
+                onStageUndoTx = { deleted, destination ->
+                    undoDesktopTx = deleted
+                    undoDesktopDestinationTx = destination
+                },
                 repo = repo
             )
         }
@@ -381,8 +388,9 @@ fun main() {
             snapshot = next
         }
 
-        LaunchedEffect(snapshot.transactions, undoDesktopTx) {
+        LaunchedEffect(snapshot.transactions, undoDesktopTx, undoDesktopDestinationTx) {
             val pending = undoDesktopTx
+            val pendingDestination = undoDesktopDestinationTx
             undoUiTx = if (pending != null) {
                 UiTransaction(
                     id = pending.id,
@@ -409,7 +417,11 @@ fun main() {
                     taggedCreditCard = pending.taggedCreditCard,
                     isEffectingUnbilled = pending.isEffectingUnbilled,
                     ccOffsetTarget = pending.ccOffsetTarget,
-                    syncState = pending.syncState
+                    syncState = pending.syncState,
+                    destinationAccount = pendingDestination?.account.orEmpty(),
+                    destinationLoans = pendingDestination?.loans.orEmpty(),
+                    destinationTaggedCreditCard = pendingDestination?.taggedCreditCard.orEmpty(),
+                    destinationIsEffectingUnbilled = pendingDestination?.isEffectingUnbilled ?: true
                 )
             } else null
         }
@@ -436,6 +448,8 @@ fun main() {
                 pinUnlocked = false
                 hasFreshSync = false
                 undoDesktopTx = null
+                undoDesktopDestinationTx = null
+                undoDesktopDestinationTx = null
             } else {
                 withContext(Dispatchers.IO) {
                     DesktopSecurity.resetAccountCacheIfEmailChanged(signedInEmail)
@@ -484,6 +498,7 @@ fun main() {
             if (undoDesktopTx != null) {
                 delay(7000)
                 undoDesktopTx = null
+                undoDesktopDestinationTx = null
             }
         }
 
@@ -639,33 +654,44 @@ fun main() {
                     onDismissShortcutsHelp = { showShortcutsHelp = false },
                     onUndoDeleteTx = {
                         val del = undoDesktopTx ?: return@FinMngrHostCallbacks
+                        val destination = undoDesktopDestinationTx
                         undoDesktopTx = null
-                        val restored = repo.stageAddTransaction(
-                            db,
-                            mapOf(
-                                "date" to del.formattedDate(),
-                                "type" to del.type,
-                                "subCategory" to del.subCategory,
-                                "account" to del.account,
-                                "loans" to del.loans,
-                                "credit" to del.credit,
-                                "debitWithoutSign" to del.debitWithoutSign,
-                                "debit" to del.debit,
-                                "net" to del.net,
-                                "description" to del.description,
-                                "year" to del.year,
-                                "month" to del.month,
-                                "taggedCreditCard" to del.taggedCreditCard,
-                                "isEffectingUnbilled" to del.isEffectingUnbilled,
-                                "ccOffsetTarget" to del.ccOffsetTarget
-                            )
+                        undoDesktopDestinationTx = null
+                        val restoredSyncId = if (destination != null) SyncProtocol.newSyncId() else ""
+                        fun restoreMap(tx: DesktopTransaction, syncId: String): Map<String, Any?> = mapOf(
+                            "date" to tx.formattedDate(),
+                            "type" to tx.type,
+                            "subCategory" to tx.subCategory,
+                            "account" to tx.account,
+                            "loans" to tx.loans,
+                            "credit" to tx.credit,
+                            "debitWithoutSign" to tx.debitWithoutSign,
+                            "debit" to tx.debit,
+                            "net" to tx.net,
+                            "description" to tx.description,
+                            "year" to tx.year,
+                            "month" to tx.month,
+                            "taggedCreditCard" to tx.taggedCreditCard,
+                            "isEffectingUnbilled" to tx.isEffectingUnbilled,
+                            "ccOffsetTarget" to tx.ccOffsetTarget,
+                            "syncId" to syncId
                         )
+                        var restored = repo.stageAddTransaction(db, restoreMap(del, restoredSyncId))
+                        if (destination != null) {
+                            restored = repo.stageAddTransaction(
+                                restored,
+                                restoreMap(destination, SyncProtocol.destinationSyncId(restoredSyncId))
+                            )
+                        }
                         db = restored
                         dbVersion += 1L
                         localWriteSeq += 1L
                         showToast("Restored ${del.subCategory.ifBlank { del.type }}", false)
                     },
-                    onDismissUndo = { undoDesktopTx = null },
+                    onDismissUndo = {
+                        undoDesktopTx = null
+                        undoDesktopDestinationTx = null
+                    },
                     onVerifyPin = { entered ->
                         if (!isSignedIn) {
                             false

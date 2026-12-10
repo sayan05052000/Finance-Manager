@@ -52,9 +52,21 @@ data class QueuedMutationItem(
 object SyncProtocol {
     const val SYNC_STATE_CLEAN = "CLEAN"
     const val SYNC_STATE_DIRTY = "DIRTY"
+    const val DESTINATION_SYNC_ID_PREFIX = "destination:"
 
     @JvmStatic
     fun newSyncId(): String = UUID.randomUUID().toString()
+
+    @JvmStatic
+    fun destinationSyncId(sourceSyncId: String): String = "$DESTINATION_SYNC_ID_PREFIX$sourceSyncId"
+
+    @JvmStatic
+    fun isDestinationSyncId(syncId: String): Boolean =
+        syncId.startsWith(DESTINATION_SYNC_ID_PREFIX, ignoreCase = true)
+
+    @JvmStatic
+    fun sourceSyncIdForDestination(syncId: String): String? =
+        syncId.takeIf(::isDestinationSyncId)?.substring(DESTINATION_SYNC_ID_PREFIX.length)
 
     @JvmStatic
     fun nowIsoUtc(): String = Instant.now().toString()

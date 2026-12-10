@@ -1,5 +1,5 @@
 @echo off
-set INSTALLED_EXE=%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe
+set INSTALLED_EXE=%LOCALAPPDATA%\Programs\FinanceManagerApp\FinanceManager.exe
 set DIST_BAT=%~dp0finance-windows\build\install\FinanceManagerWindows\bin\FinanceManagerWindows.bat
 set EXT_DIST_BAT=C:\build\FinanceManagerWindows\root\install\FinanceManagerWindows\bin\FinanceManagerWindows.bat
 if exist "%INSTALLED_EXE%" (

@@ -2,10 +2,12 @@
 .gradle/
 build/
 **/build/
+**/.kotlin/
 *.apk
 *.ap_
 *.aab
 Finance Manager-*.exe
+FinanceManager.exe
 
 # Local configuration & IDEs
 local.properties

@@ -146,6 +146,10 @@ fun TransactionFormDialog(
             }
         )
     }
+    var destinationAccount by remember { mutableStateOf(existing?.destinationAccount.orEmpty()) }
+    var destinationLoan by remember { mutableStateOf(existing?.destinationLoans.orEmpty()) }
+    var destinationTaggedCard by remember { mutableStateOf(existing?.destinationTaggedCreditCard.orEmpty()) }
+    var destinationOffsetUnbilled by remember { mutableStateOf(existing?.destinationIsEffectingUnbilled ?: true) }
     var taggedCard by remember {
         mutableStateOf(
             FinanceCoreMath.resolveTaggedCreditCard(
@@ -308,12 +312,31 @@ fun TransactionFormDialog(
                             )
                         }
                     }
-                    SearchablePickerField("Bank Account", account, accOpts, onSelected = { account = it })
-                    SearchablePickerField("Loan / Credit Pool", loan, loanOpts, onSelected = { picked ->
+                    SearchablePickerField("Source Bank Account", account, accOpts, onSelected = {
+                        account = it
+                        if (it.isNotBlank()) {
+                            loan = ""
+                            taggedCard = ""
+                        }
+                    })
+                    SearchablePickerField("Source Loan / Credit Pool", loan, loanOpts, onSelected = { picked ->
                         loan = picked
+                        if (picked.isNotBlank()) account = ""
                         if (!picked.trim().equals("CREDIT CARD", ignoreCase = true)) {
                             taggedCard = ""
                         }
+                    })
+                    SearchablePickerField("Destination Bank Account (Optional)", destinationAccount, accOpts, onSelected = {
+                        destinationAccount = it
+                        if (it.isNotBlank()) {
+                            destinationLoan = ""
+                            destinationTaggedCard = ""
+                        }
+                    })
+                    SearchablePickerField("Destination Loan / Credit Pool (Optional)", destinationLoan, loanOpts, onSelected = {
+                        destinationLoan = it
+                        if (it.isNotBlank()) destinationAccount = ""
+                        if (!it.trim().equals("CREDIT CARD", ignoreCase = true)) destinationTaggedCard = ""
                     })
                     val isCreditCardLoan = loan.trim().equals("CREDIT CARD", ignoreCase = true)
                     if (isCreditCardLoan) {
@@ -335,6 +358,33 @@ fun TransactionFormDialog(
                                 )
                                 Text(
                                     if (offsetUnbilled) "Impacts Card Unbilled Spend" else "Pays Down Billed Card Statement",
+                                    color = p.textPrimary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                    if (destinationLoan.trim().equals("CREDIT CARD", ignoreCase = true)) {
+                        SearchablePickerField(
+                            "Destination Tagged Credit Card (Optional)",
+                            destinationTaggedCard,
+                            cardOpts,
+                            onSelected = {
+                                destinationTaggedCard = it
+                                if (it.isNotBlank()) {
+                                    destinationOffsetUnbilled = true
+                                }
+                            }
+                        )
+                        if (destinationTaggedCard.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = destinationOffsetUnbilled,
+                                    onCheckedChange = { destinationOffsetUnbilled = it },
+                                    colors = CheckboxDefaults.colors(checkedColor = p.accentCyan)
+                                )
+                                Text(
+                                    if (destinationOffsetUnbilled) "Destination impacts Card Unbilled Spend" else "Destination pays down Billed Card Statement",
                                     color = p.textPrimary,
                                     fontSize = 12.sp
                                 )
@@ -371,8 +421,12 @@ fun TransactionFormDialog(
                             val dVal = amounts.first
                             val cVal = amounts.second
                             val netVal = cVal - dVal
-                            if (account.isBlank() && loan.isBlank()) {
-                                errorMsg = "Select at least a Bank Account or Loan source"
+                            if ((account.isBlank() && loan.isBlank()) || (account.isNotBlank() && loan.isNotBlank())) {
+                                errorMsg = "Select exactly one source: Bank Account or Loan"
+                                return@Button
+                            }
+                            if (destinationAccount.isNotBlank() && destinationLoan.isNotBlank()) {
+                                errorMsg = "Select either a destination Bank Account or Loan, not both"
                                 return@Button
                             }
                             val resolvedTaggedCard = FinanceCoreMath.resolveTaggedCreditCard(loan, taggedCard)
@@ -385,6 +439,10 @@ fun TransactionFormDialog(
                                     subCategory = subCategory.ifBlank { "General" },
                                     account = account,
                                     loans = loan,
+                                    destinationAccount = destinationAccount,
+                                    destinationLoans = destinationLoan,
+                                    destinationTaggedCreditCard = destinationTaggedCard,
+                                    destinationIsEffectingUnbilled = destinationOffsetUnbilled,
                                     credit = cVal,
                                     debitWithoutSign = dVal,
                                     debit = dVal * -1,
@@ -445,9 +503,35 @@ fun TransactionDetailsDialog(
                 DetailRow("Date", "${tx.formattedDate} • ${tx.cycleLabel}")
                 DetailRow("Type", if (tx.isBalancingOut) "${tx.type} (Balancing Out)" else tx.type)
                 DetailRow("Source", tx.displaySource)
+                val destination = when {
+                    tx.destinationLoans.isNotBlank() -> tx.destinationLoans
+                    tx.destinationAccount.isNotBlank() -> tx.destinationAccount
+                    else -> ""
+                }
+                if (destination.isNotBlank()) {
+                    DetailRow("Destination", destination)
+                    val destinationType = when {
+                        tx.type.equals("Expense", ignoreCase = true) -> "Income"
+                        tx.type.equals("Income", ignoreCase = true) -> "Expense"
+                        else -> tx.type
+                    }
+                    DetailRow("Destination Type", destinationType)
+                }
+                if (destination.isNotBlank()) {
+                    DetailRow(
+                        "Destination Amount",
+                        FinMngrFormat.formatInr(-tx.effectiveAmount, privacyMasked)
+                    )
+                }
                 DetailRow("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
                 if (tx.taggedCreditCard.isNotBlank()) {
                     DetailRow("Card Impact", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
+                }
+                if (tx.destinationTaggedCreditCard.isNotBlank()) {
+                    DetailRow(
+                        "Destination Card Impact",
+                        "${tx.destinationTaggedCreditCard} (${if (tx.destinationIsEffectingUnbilled) "Unbilled" else "Billed"})"
+                    )
                 }
                 if (tx.description.isNotBlank()) DetailRow("Notes", tx.description)
                 DetailRow("Sync", "#${tx.id} (${tx.syncState})")

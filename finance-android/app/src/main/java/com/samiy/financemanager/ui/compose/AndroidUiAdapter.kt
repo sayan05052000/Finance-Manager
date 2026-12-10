@@ -7,6 +7,7 @@ import com.samiy.financemanager.BuildConfig
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.FinanceCoreRollup
 import com.samiy.financemanager.core.QueuedMutationItem
+import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.data.FinanceRepository
 import com.samiy.financemanager.data.local.OfflineSyncBridge
 import com.samiy.financemanager.data.model.CreditCard
@@ -231,7 +232,7 @@ object AndroidUiMapper {
                         currentNav = m.currentNav
                     )
                 },
-            transactions = sortedTxs.map { tx ->
+            transactions = UiSnapshotBuilder.combinePairedTransactions(sortedTxs.map { tx ->
                 val fmtDate = tx.formattedDate
                 val (cYear, cMonth, lbl) = UiSnapshotBuilder.resolveTransactionCycle(
                     year = tx.year,
@@ -268,7 +269,7 @@ object AndroidUiMapper {
                     ccOffsetTarget = tx.ccOffsetTarget,
                     syncState = tx.syncState
                 )
-            },
+            }),
             budget = db.budget.map { b ->
                 UiBudget(b.year, b.month, b.monthNumber, b.budget, b.spend, b.remainder, b.canSpendPerDay, b.investment)
             },
@@ -305,7 +306,7 @@ class AndroidUiActions(
     private val onShowToast: (String, Boolean) -> Unit,
     private val onDatabaseMutated: (FinanceDatabase?) -> Unit = {},
     private val onRefreshQueueUi: () -> Unit,
-    private val onStageUndoTx: (Transaction) -> Unit,
+    private val onStageUndoTx: (Transaction, Transaction?) -> Unit,
     private val onRequestHapticTick: () -> Unit,
     private val onRequestHapticConfirm: () -> Unit,
     private val onLaunchCsvSave: (fileName: String, csvContent: String) -> Unit
@@ -330,26 +331,18 @@ class AndroidUiActions(
     override fun onOpenAccountDialog() = onOpenAuthDialogUi()
 
     override fun onSaveTransaction(draft: TxDraft) {
-        val model = Transaction().apply {
-            id = draft.existingId
-            syncId = draft.existingSyncId
-            date = draft.date
-            type = draft.type
-            subCategory = draft.subCategory
-            account = draft.account
-            loans = draft.loans
-            credit = draft.credit
-            debitWithoutSign = draft.debitWithoutSign
-            debit = draft.debit
-            net = draft.net
-            description = draft.description
-            year = draft.year
-            month = draft.month
-            taggedCreditCard = draft.taggedCreditCard
-            isEffectingUnbilled = draft.isEffectingUnbilled
-            ccOffsetTarget = draft.ccOffsetTarget
-        }
         val isEdit = draft.existingId != 0L || draft.existingSyncId.isNotBlank()
+        val sourceSyncId = draft.existingSyncId.ifBlank { SyncProtocol.newSyncId() }
+        val sourceDraft = draft.copy(existingSyncId = sourceSyncId)
+        val currentTransactions = repository.database?.transactions.orEmpty()
+        val existingDestination = currentTransactions.firstOrNull {
+            it != null && it.syncId == SyncProtocol.destinationSyncId(sourceSyncId)
+        }
+        val destinationDraft = sourceDraft
+            .destinationCounterpart(SyncProtocol.destinationSyncId(sourceSyncId))
+            ?.copy(existingId = existingDestination?.id ?: 0L)
+        val model = sourceDraft.toTransaction()
+        val destinationModel = destinationDraft?.toTransaction()
         val isSheetUser = com.samiy.financemanager.auth.GoogleAuthManager.getInstance(context).isSheetAuthorized
         if (isEdit) {
             repository.editTransaction(
@@ -362,6 +355,40 @@ class AndroidUiActions(
                 cb(if (isSheetUser) "Added transaction (queued)" else "Added transaction")
             )
         }
+        when {
+            destinationModel != null && existingDestination != null -> repository.editTransaction(
+                destinationModel,
+                cb(if (isSheetUser) "Updated destination transaction (queued)" else "Updated destination transaction")
+            )
+            destinationModel != null -> repository.addTransaction(
+                destinationModel,
+                cb(if (isSheetUser) "Added destination transaction (queued)" else "Added destination transaction")
+            )
+            existingDestination != null -> repository.deleteTransaction(
+                existingDestination.id,
+                cb(if (isSheetUser) "Removed destination transaction (queued)" else "Removed destination transaction")
+            )
+        }
+    }
+
+    private fun TxDraft.toTransaction(): Transaction = Transaction().apply {
+        id = existingId
+        syncId = existingSyncId
+        date = this@toTransaction.date
+        type = this@toTransaction.type
+        subCategory = this@toTransaction.subCategory
+        account = this@toTransaction.account
+        loans = this@toTransaction.loans
+        credit = this@toTransaction.credit
+        debitWithoutSign = this@toTransaction.debitWithoutSign
+        debit = this@toTransaction.debit
+        net = this@toTransaction.net
+        description = this@toTransaction.description
+        year = this@toTransaction.year
+        month = this@toTransaction.month
+        taggedCreditCard = this@toTransaction.taggedCreditCard
+        isEffectingUnbilled = this@toTransaction.isEffectingUnbilled
+        ccOffsetTarget = this@toTransaction.ccOffsetTarget
     }
 
     override fun onDeleteTransaction(tx: UiTransaction) {
@@ -369,8 +396,21 @@ class AndroidUiActions(
         val existing = db.transactions.firstOrNull {
             (tx.id != 0L && it.id == tx.id) || (tx.syncId.isNotBlank() && it.syncId == tx.syncId)
         }
-        if (existing != null) onStageUndoTx(existing)
-        repository.deleteTransaction(tx.id, cb("Deleted ${tx.subCategory.ifBlank { tx.type }}"))
+        if (existing == null) return
+        val sourceSyncId = SyncProtocol.sourceSyncIdForDestination(existing.syncId)
+        val pairedSyncId = if (sourceSyncId == null) {
+            SyncProtocol.destinationSyncId(existing.syncId)
+        } else {
+            sourceSyncId
+        }
+        val paired = db.transactions.firstOrNull {
+            it != null && it !== existing && it.syncId == pairedSyncId
+        }
+        onStageUndoTx(existing, paired)
+        repository.deleteTransaction(existing.id, cb("Deleted ${tx.subCategory.ifBlank { tx.type }}"))
+        paired?.let {
+            repository.deleteTransaction(it.id, cb("Deleted paired destination transaction"))
+        }
     }
 
     override fun onSortTransactionsByDate() {

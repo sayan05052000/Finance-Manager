@@ -177,7 +177,12 @@ class DesktopRepository(
         val optimisticRem = computeOptimisticRemainder(currentDb, accVal, loanVal, netVal)
 
         val localTx = DesktopTransaction(
-            id = -System.currentTimeMillis(),
+            id = currentDb.transactions
+                .map { it.id }
+                .filter { it < 0L }
+                .minOrNull()
+                ?.minus(1L)
+                ?: -System.currentTimeMillis(),
             date = dateStr,
             credit = creditVal,
             debit = debitVal,
