@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.10] - 2026-12-10
+
+### Preselect Holding Filters in MF History (`versionCode 61`)
+- Opening trade history from a holding now preselects its fund category, savings-bucket subcategory, and scheme.
+- Lock those filters in the holding-specific history view; the general MF history view remains editable.
+- Keep the holding filter context in the shared UI across Android and Windows.
+- **Verification:** Android shared UI/app tests and Windows/shared UI tests.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,454,726` bytes); Windows installer `Finance Manager-7.10.exe` (`127,695,360` bytes) stored beside the APK.
+
+---
+
 ## [v7.9] - 2026-12-10
 
 ### Make Scheme-Opened MF History Filters Editable (`versionCode 60`)

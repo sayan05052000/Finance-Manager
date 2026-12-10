@@ -71,7 +71,7 @@ fun HoldingsScreen(
     isSyncing: Boolean = false,
     bottomPadding: Dp = 24.dp,
     onOpenAddMf: (preselectScheme: String?) -> Unit,
-    onOpenMfHistory: (schemeFilter: String?) -> Unit,
+    onOpenMfHistory: (holdingFilter: UiHolding?) -> Unit,
     onRefreshNav: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -271,9 +271,9 @@ fun HoldingsScreen(
                         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        HoldingItemCard(pair[0], privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[0].schemeName) }
+                        HoldingItemCard(pair[0], privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[0]) }
                         if (pair.size > 1) {
-                            HoldingItemCard(pair[1], privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[1].schemeName) }
+                            HoldingItemCard(pair[1], privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[1]) }
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
@@ -282,7 +282,7 @@ fun HoldingsScreen(
             } else {
                 itemsIndexed(filteredHoldings, key = { idx, _ -> holdingKeys[idx] }, contentType = { _, _ -> "holding" }) { _, h ->
                     HoldingItemCard(h, privacyMasked) {
-                        onOpenMfHistory(h.schemeName)
+                        onOpenMfHistory(h)
                     }
                 }
             }

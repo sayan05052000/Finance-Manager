@@ -57,6 +57,7 @@ import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrLookups
 import com.samiy.financemanager.ui.model.MfTxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.model.UiHolding
 import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
@@ -298,17 +299,33 @@ fun AddMfTransactionDialog(
 @Composable
 fun MfHistoryDialog(
     snapshot: UiDatabaseSnapshot,
-    schemeFilter: String?,
+    holdingFilter: UiHolding?,
     privacyMasked: Boolean,
     onAddTrade: (String?) -> Unit,
     onDeleteTrade: (UiMfTransaction) -> Unit,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    var filterType by remember(schemeFilter) { mutableStateOf("All") }
-    var selectedCategory by remember(schemeFilter) { mutableStateOf("") }
-    var selectedSubCategory by remember(schemeFilter) { mutableStateOf("") }
-    var selectedScheme by remember(schemeFilter) { mutableStateOf(schemeFilter.orEmpty()) }
+    val matchingHoldingTransactions = remember(snapshot.mutualFundTransactions, holdingFilter?.schemeName) {
+        snapshot.mutualFundTransactions.filter {
+            holdingFilter != null && it.schemeName.equals(holdingFilter.schemeName, ignoreCase = true)
+        }
+    }
+    val initialCategory = holdingFilter?.category?.takeIf { it.isNotBlank() }
+        ?: matchingHoldingTransactions.map { it.fundCategory.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .singleOrNull().orEmpty()
+    val initialSubCategory = holdingFilter?.savingsType?.takeIf { it.isNotBlank() }
+        ?: matchingHoldingTransactions.map { it.subCategory.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .singleOrNull().orEmpty()
+    val filtersLocked = holdingFilter != null
+    var filterType by remember(holdingFilter) { mutableStateOf("All") }
+    var selectedCategory by remember(holdingFilter, initialCategory) { mutableStateOf(initialCategory) }
+    var selectedSubCategory by remember(holdingFilter, initialSubCategory) { mutableStateOf(initialSubCategory) }
+    var selectedScheme by remember(holdingFilter) { mutableStateOf(holdingFilter?.schemeName.orEmpty()) }
     val hasActiveFilters = selectedCategory.isNotBlank() ||
         selectedSubCategory.isNotBlank() ||
         selectedScheme.isNotBlank() ||
@@ -389,28 +406,32 @@ fun MfHistoryDialog(
                 }
                 Spacer(Modifier.height(10.dp))
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (maxWidth >= 500.dp) {
+                    val useWideFilters = this.maxWidth >= 500.dp
+                    if (useWideFilters) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SearchablePickerField(
                                 "Category",
                                 selectedCategory,
                                 categoryOptions,
                                 onSelected = { selectedCategory = it },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                enabled = !filtersLocked
                             )
                             SearchablePickerField(
                                 "Subcategory",
                                 selectedSubCategory,
                                 subCategoryOptions,
                                 onSelected = { selectedSubCategory = it },
-                                modifier = Modifier.weight(1.2f)
+                                modifier = Modifier.weight(1.2f),
+                                enabled = !filtersLocked
                             )
                             SearchablePickerField(
                                 "Scheme",
                                 selectedScheme,
                                 schemeOptions,
                                 onSelected = { selectedScheme = it },
-                                modifier = Modifier.weight(1.7f)
+                                modifier = Modifier.weight(1.7f),
+                                enabled = !filtersLocked
                             )
                         }
                     } else {
@@ -421,21 +442,24 @@ fun MfHistoryDialog(
                                     selectedCategory,
                                     categoryOptions,
                                     onSelected = { selectedCategory = it },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !filtersLocked
                                 )
                                 SearchablePickerField(
                                     "Subcategory",
                                     selectedSubCategory,
                                     subCategoryOptions,
                                     onSelected = { selectedSubCategory = it },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !filtersLocked
                                 )
                             }
                             SearchablePickerField(
                                 "Scheme",
                                 selectedScheme,
                                 schemeOptions,
-                                onSelected = { selectedScheme = it }
+                                onSelected = { selectedScheme = it },
+                                enabled = !filtersLocked
                             )
                         }
                     }
@@ -443,9 +467,15 @@ fun MfHistoryDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Buy", "Redeem").forEach { f ->
                         val active = filterType == f
-                        PillChip(f, if (active) p.accentCyan else p.textSecondary, if (active) p.accentBg else p.bgPill, borderColor = if (active) p.accentCyan else p.border) { filterType = f }
+                        PillChip(
+                            f,
+                            if (active) p.accentCyan else p.textSecondary,
+                            if (active) p.accentBg else p.bgPill,
+                            borderColor = if (active) p.accentCyan else p.border,
+                            onClick = if (filtersLocked) null else ({ filterType = f })
+                        )
                     }
-                    if (hasActiveFilters) {
+                    if (hasActiveFilters && !filtersLocked) {
                         Spacer(Modifier.weight(1f))
                         PillChip("Clear filters", p.textSecondary, p.bgPill, onClick = clearFilters)
                     }

@@ -91,6 +91,7 @@ import com.samiy.financemanager.ui.model.UiAccount
 import com.samiy.financemanager.ui.model.UiCreditCard
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiGoal
+import com.samiy.financemanager.ui.model.UiHolding
 import com.samiy.financemanager.ui.model.UiInsurance
 import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiMfTransaction
@@ -122,7 +123,7 @@ private class FinMngrModalState {
     var showAddMfDialog by mutableStateOf(false)
     var mfPreselectScheme by mutableStateOf<String?>(null)
     var showMfHistoryDialog by mutableStateOf(false)
-    var mfHistoryScheme by mutableStateOf<String?>(null)
+    var mfHistoryHolding by mutableStateOf<UiHolding?>(null)
     var confirmDeleteMf by mutableStateOf<UiMfTransaction?>(null)
 
     var showSipDialog by mutableStateOf(false)
@@ -531,8 +532,8 @@ fun FinMngrApp(
                                                     isSyncing = isSyncing || driveSyncingBusy,
                                                     bottomPadding = listBottomPad,
                                                     onOpenAddMf = { pre -> modal.openAddMf(pre) },
-                                                    onOpenMfHistory = { filter ->
-                                                        modal.mfHistoryScheme = filter
+                                                    onOpenMfHistory = { holding ->
+                                                        modal.mfHistoryHolding = holding
                                                         modal.showMfHistoryDialog = true
                                                     },
                                                     onRefreshNav = actions::onRefreshHoldingsNav
@@ -846,11 +847,14 @@ private fun FinMngrDialogsHost(
     if (sheetSyncEnabled && modal.showMfHistoryDialog) {
         MfHistoryDialog(
             snapshot = snapshot,
-            schemeFilter = modal.mfHistoryScheme,
+            holdingFilter = modal.mfHistoryHolding,
             privacyMasked = privacyMasked,
             onAddTrade = { pre -> modal.openAddMf(pre) },
             onDeleteTrade = { mfTx -> modal.confirmDeleteMf = mfTx },
-            onDismiss = { modal.showMfHistoryDialog = false }
+            onDismiss = {
+                modal.showMfHistoryDialog = false
+                modal.mfHistoryHolding = null
+            }
         )
     }
 

@@ -425,7 +425,8 @@ fun SearchablePickerField(
     options: List<PickerOption>,
     allowCustom: Boolean = false,
     onSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val p = FinMngrThemeTokens.palette
     var showPicker by remember { mutableStateOf(false) }
@@ -436,7 +437,7 @@ fun SearchablePickerField(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable { showPicker = true },
+            .clickable(enabled = enabled) { showPicker = true },
         shape = RoundedCornerShape(12.dp),
         color = p.bgCardSecondary,
         border = BorderStroke(1.dp, p.border)
@@ -456,11 +457,13 @@ fun SearchablePickerField(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, tint = p.textSecondary)
+            if (enabled) {
+                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, tint = p.textSecondary)
+            }
         }
     }
 
-    if (showPicker) {
+    if (enabled && showPicker) {
         var search by remember { mutableStateOf("") }
         val filtered = remember(search, options) {
             val q = search.trim().lowercase()
