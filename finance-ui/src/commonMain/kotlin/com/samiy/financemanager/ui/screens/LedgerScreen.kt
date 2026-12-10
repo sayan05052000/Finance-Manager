@@ -576,6 +576,7 @@ private fun LedgerInspectorPane(
         InspectorLine("Source", tx.displaySource)
         if (tx.displayDestination.isNotBlank()) {
             InspectorLine("Destination", tx.displayDestination)
+            InspectorLine("Destination Type", "Do not Consider")
             InspectorLine("Destination Amount", FinMngrFormat.formatInr(-amt, privacyMasked))
         }
         InspectorLine("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))

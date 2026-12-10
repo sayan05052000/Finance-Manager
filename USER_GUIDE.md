@@ -21,8 +21,8 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.13 (version code 64), debug-signed.
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.13, includes a runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.14 (version code 65), debug-signed.
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.14, includes a runtime.
 
 ### Android
 
@@ -98,7 +98,7 @@ From **Accounts → Cards**, review card details and transactions. **Bill Genera
 
 `Expense` records a debit and counts toward spending. `Income` records a credit. `Do not Consider` affects balances but is excluded from normal budget spend; it does not make the transaction disappear from balances.
 
-A destination is stored in the Google Sheet as a second ordinary transaction row with reversed debit/credit and an associated sync ID. No destination columns are required in the Sheet. The app combines the matched rows in the UI. If you have no destination, only the source row is saved.
+A destination is stored in the Google Sheet as a second ordinary transaction row with reversed debit/credit and an associated sync ID. The source row keeps the selected type; the destination row is always `Do not Consider`, so it affects the destination balance but is not counted again as income or expense. No destination columns are required in the Sheet. The app combines the matched rows in the UI. If you have no destination, only the source row is saved.
 
 ## Syncing and offline work
 

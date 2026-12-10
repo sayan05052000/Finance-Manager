@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.14] - 2026-12-11
+
+### Destination Rows Use Do Not Consider (`versionCode 65`)
+- Always save the destination-side row as `Do not Consider`, with reversed credit/debit, so destination movements do not count as a second income or expense.
+- Display the destination-side transaction type in transaction details and the Ledger inspector.
+- Add a standalone end-user guide with restricted Sheets-access, installation, sync, and reset instructions.
+- Bump Android and Windows app versions to `7.14` (`versionCode 65`).
+- **Verification:** Android unit tests and lint; Windows/shared UI checks and installer packaging.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,094,074` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`127,711,744` bytes) are replaced in place.
+
+---
+
 ## [v7.13] - 2026-12-11
 
 ### Source/Destination Transactions and Independent Credit-Card Tagging (`versionCode 64`)

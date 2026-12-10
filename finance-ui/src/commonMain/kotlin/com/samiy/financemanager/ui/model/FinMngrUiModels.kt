@@ -355,15 +355,10 @@ data class TxDraft(
 ) {
     fun destinationCounterpart(syncId: String): TxDraft? {
         if (destinationAccount.isBlank() && destinationLoans.isBlank()) return null
-        val reverseType = when {
-            type.equals("Expense", ignoreCase = true) -> "Income"
-            type.equals("Income", ignoreCase = true) -> "Expense"
-            else -> type
-        }
         return copy(
             existingId = 0L,
             existingSyncId = syncId,
-            type = reverseType,
+            type = "Do not Consider",
             account = destinationAccount,
             loans = destinationLoans,
             credit = debitWithoutSign,

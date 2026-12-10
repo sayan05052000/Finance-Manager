@@ -510,12 +510,7 @@ fun TransactionDetailsDialog(
                 }
                 if (destination.isNotBlank()) {
                     DetailRow("Destination", destination)
-                    val destinationType = when {
-                        tx.type.equals("Expense", ignoreCase = true) -> "Income"
-                        tx.type.equals("Income", ignoreCase = true) -> "Expense"
-                        else -> tx.type
-                    }
-                    DetailRow("Destination Type", destinationType)
+                    DetailRow("Destination Type", "Do not Consider")
                 }
                 if (destination.isNotBlank()) {
                     DetailRow(

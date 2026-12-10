@@ -2,7 +2,7 @@
 
 Finance Manager is a Kotlin multiplatform personal-finance application for Android and Windows. It combines a shared Compose UI and domain core with platform-specific storage, authentication, and synchronization adapters. Google Sheets remains the ledger backend for the configured owner account; other signed-in accounts can use local data and optional Google Drive or LAN synchronization.
 
-**Current release:** `7.13` — Android `versionCode 64`
+**Current release:** `7.14` — Android `versionCode 65`
 
 **Platforms:** Android 8.0+ (`minSdk 26`), Windows 10/11, JDK 17
 **Primary modules:** `finance-core`, `finance-ui`, `finance-android`, `finance-windows`
@@ -45,8 +45,8 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 
 For step-by-step installation and workspace reset instructions, see the [End-User Guide](USER_GUIDE.md).
 
-- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.13`, version code `64`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
-- **Windows installer:** [Download Finance Manager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.13`, includes a bundled runtime.
+- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.14`, version code `65`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
+- **Windows installer:** [Download Finance Manager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.14`, includes a bundled runtime.
 - **Windows app launcher:** After installing, launch from the Start Menu or run `%LOCALAPPDATA%\Programs\FinanceManagerApp\FinanceManager.exe`. The repository-root `FinanceManager.exe` is the installer, not the installed app launcher.
 - The Drive links are stable: a release replaces the file contents while keeping each link and file ID unchanged.
 
@@ -101,7 +101,7 @@ The UI is responsive: wide windows/tablets can show multi-column cards/charts, w
 
 #### How destinations are stored
 
-The Google Sheet does **not** need destination columns. A transaction with a destination is represented by two ordinary rows in the existing Transactions sheet: the source row and a destination row with reversed credit/debit and net values. The Expense/Income type is reversed on the destination row; `Do not Consider` remains `Do not Consider`. Each row stores its own account/loan and credit-card impact.
+The Google Sheet does **not** need destination columns. A transaction with a destination is represented by two ordinary rows in the existing Transactions sheet: the source row and a destination row with reversed credit/debit and net values. The source row keeps the selected transaction type; the destination row is always `Do not Consider`, so it changes the destination balance without counting as income or expense. Each row stores its own account/loan and credit-card impact.
 
 The destination row is linked using a `destination:`-prefixed sync ID. Android and Windows recognize a matched pair and show it as one transaction with source and destination details. The sheet itself still contains two rows. Editing, deleting, undoing, or restoring the combined UI item operates on both rows. If no destination is selected, only the source row is saved.
 
@@ -246,7 +246,7 @@ The Sheet remains an existing-schema backend: the UI's combined destination tran
 | Card tag | A tag is valid only when that side's loan name is `CREDIT CARD` (case-insensitive). The tag is optional even for a credit-card loan. |
 | Running balance | `Remainder` is recomputed chronologically for the associated account/loan after rows change. Do not copy a current balance into each transaction. |
 
-For a source/destination UI transaction the destination row reverses source debit and credit. Thus a source expense has a destination income row; a source income has a destination expense row; `Do not Consider` remains unchanged. This represents movement between ledgers without introducing destination columns.
+For a source/destination UI transaction the destination row reverses source debit and credit and is always typed `Do not Consider`. This represents movement between ledgers without adding income or expense a second time and without introducing destination columns.
 
 #### Cycle and budget behavior
 

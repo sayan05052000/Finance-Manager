@@ -25,7 +25,7 @@ class UiSnapshotBuilderTest {
         val destination = makeTx(
             id = 2L,
             date = "07/12/2026",
-            type = "Income",
+            type = "Do not Consider",
             subCategory = "Transfer",
             account = "Savings",
             cycleYear = 2026,
@@ -67,7 +67,7 @@ class UiSnapshotBuilderTest {
 
         val counterpart = draft.destinationCounterpart("destination:pair-id")!!
 
-        assertEquals("Income", counterpart.type)
+        assertEquals("Do not Consider", counterpart.type)
         assertEquals("CREDIT CARD", counterpart.loans)
         assertEquals(250.0, counterpart.credit)
         assertEquals(0.0, counterpart.debitWithoutSign)
