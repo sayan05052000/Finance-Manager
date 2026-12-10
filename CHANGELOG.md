@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.9] - 2026-12-10
+
+### Make Scheme-Opened MF History Filters Editable (`versionCode 60`)
+- Reset category, savings-bucket subcategory, and transaction-type filters when the selected holding scheme changes, preventing stale filters from carrying over.
+- Add a visible **Clear filters** action that also clears the preselected scheme; the scheme picker remains editable.
+- Constrain the history dialog to the available viewport width to avoid clipped filter controls on narrow windows.
+- Align Android and Windows package/header versions at `7.9`.
+- **Verification:** Android shared UI/app tests and Windows/shared UI tests.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,081,782` bytes); Windows installer `Finance Manager-7.9.exe` (`127,691,264` bytes).
+
+---
+
+## [v7.8] - 2026-12-10
+
+### Correct MF Savings-Bucket Filtering and Compact Filter Layout (`versionCode 59`)
+- Filter mutual fund transaction subcategories by the transaction's savings-bucket `subCategory` values (for example, Emergency Mutual Fund and Credit Mutual Fund), not the fund's Small Cap/Large Cap classification.
+- Keep category and subcategory filters editable when transaction history is opened with a scheme preselected; use a compact three-column filter row on wider dialogs and a responsive stacked layout on narrow screens.
+- Align Android and Windows package/header versions at `7.8`.
+- **Verification:** Android shared UI/app tests and Windows/shared UI tests and packaging.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,081,782` bytes); Windows installer `Finance Manager-7.8.exe` (`127,691,264` bytes).
+
+---
+
 ## [v7.7] - 2026-12-10
 
 ### Mutual Fund Trade Filters and Synchronized Release Artifacts (`versionCode 58`)

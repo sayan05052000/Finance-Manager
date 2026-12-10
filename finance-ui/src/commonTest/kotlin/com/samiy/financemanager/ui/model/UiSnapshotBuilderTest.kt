@@ -141,6 +141,7 @@ class UiSnapshotBuilderTest {
                 formattedDate = "01/12/2026",
                 fundCategory = "Equity",
                 fundSubCategory = "Small Cap",
+                subCategory = "Emergency Mutual Fund",
                 units = 10.0
             ),
             UiMfTransaction(
@@ -150,6 +151,7 @@ class UiSnapshotBuilderTest {
                 formattedDate = "02/12/2026",
                 fundCategory = "Equity",
                 fundSubCategory = "Large Cap",
+                subCategory = "Credit Mutual Fund",
                 units = 5.0
             ),
             UiMfTransaction(
@@ -159,6 +161,7 @@ class UiSnapshotBuilderTest {
                 formattedDate = "03/12/2026",
                 fundCategory = "Debt",
                 fundSubCategory = "Large Cap",
+                subCategory = "Emergency Mutual Fund",
                 units = -2.0
             )
         )
@@ -168,7 +171,7 @@ class UiSnapshotBuilderTest {
             UiSnapshotBuilder.filterMfTransactions(
                 transactions,
                 categoryFilter = "equity",
-                subCategoryFilter = "large cap",
+                subCategoryFilter = "credit mutual fund",
                 schemeFilter = "BETA FUND",
                 typeFilter = "Buy"
             ).map { it.id }
@@ -178,7 +181,7 @@ class UiSnapshotBuilderTest {
             UiSnapshotBuilder.filterMfTransactions(
                 transactions,
                 categoryFilter = "Debt",
-                subCategoryFilter = "",
+                subCategoryFilter = "Emergency Mutual Fund",
                 schemeFilter = "Beta Fund",
                 typeFilter = "Redeem"
             ).map { it.id }

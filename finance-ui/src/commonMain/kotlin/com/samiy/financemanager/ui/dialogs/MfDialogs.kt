@@ -2,6 +2,7 @@ package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -304,10 +305,20 @@ fun MfHistoryDialog(
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    var filterType by remember { mutableStateOf("All") }
-    var selectedCategory by remember { mutableStateOf("") }
-    var selectedSubCategory by remember { mutableStateOf("") }
+    var filterType by remember(schemeFilter) { mutableStateOf("All") }
+    var selectedCategory by remember(schemeFilter) { mutableStateOf("") }
+    var selectedSubCategory by remember(schemeFilter) { mutableStateOf("") }
     var selectedScheme by remember(schemeFilter) { mutableStateOf(schemeFilter.orEmpty()) }
+    val hasActiveFilters = selectedCategory.isNotBlank() ||
+        selectedSubCategory.isNotBlank() ||
+        selectedScheme.isNotBlank() ||
+        filterType != "All"
+    val clearFilters = {
+        selectedCategory = ""
+        selectedSubCategory = ""
+        selectedScheme = ""
+        filterType = "All"
+    }
     val categoryOptions = remember(snapshot.mutualFundTransactions) {
         listOf(PickerOption("", "All Categories")) +
             snapshot.mutualFundTransactions
@@ -320,7 +331,7 @@ fun MfHistoryDialog(
     val subCategoryOptions = remember(snapshot.mutualFundTransactions) {
         listOf(PickerOption("", "All Subcategories")) +
             snapshot.mutualFundTransactions
-                .map { it.fundSubCategory.trim() }
+                .map { it.subCategory.trim() }
                 .filter { it.isNotBlank() }
                 .distinctBy { it.lowercase() }
                 .sortedBy { it.lowercase() }
@@ -363,7 +374,7 @@ fun MfHistoryDialog(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 560.dp).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -377,32 +388,66 @@ fun MfHistoryDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SearchablePickerField(
-                        "Category",
-                        selectedCategory,
-                        categoryOptions,
-                        onSelected = { selectedCategory = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SearchablePickerField(
-                        "Subcategory",
-                        selectedSubCategory,
-                        subCategoryOptions,
-                        onSelected = { selectedSubCategory = it },
-                        modifier = Modifier.weight(1f)
-                    )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth >= 500.dp) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SearchablePickerField(
+                                "Category",
+                                selectedCategory,
+                                categoryOptions,
+                                onSelected = { selectedCategory = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                            SearchablePickerField(
+                                "Subcategory",
+                                selectedSubCategory,
+                                subCategoryOptions,
+                                onSelected = { selectedSubCategory = it },
+                                modifier = Modifier.weight(1.2f)
+                            )
+                            SearchablePickerField(
+                                "Scheme",
+                                selectedScheme,
+                                schemeOptions,
+                                onSelected = { selectedScheme = it },
+                                modifier = Modifier.weight(1.7f)
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SearchablePickerField(
+                                    "Category",
+                                    selectedCategory,
+                                    categoryOptions,
+                                    onSelected = { selectedCategory = it },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SearchablePickerField(
+                                    "Subcategory",
+                                    selectedSubCategory,
+                                    subCategoryOptions,
+                                    onSelected = { selectedSubCategory = it },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            SearchablePickerField(
+                                "Scheme",
+                                selectedScheme,
+                                schemeOptions,
+                                onSelected = { selectedScheme = it }
+                            )
+                        }
+                    }
                 }
-                SearchablePickerField(
-                    "Scheme",
-                    selectedScheme,
-                    schemeOptions,
-                    onSelected = { selectedScheme = it }
-                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Buy", "Redeem").forEach { f ->
                         val active = filterType == f
                         PillChip(f, if (active) p.accentCyan else p.textSecondary, if (active) p.accentBg else p.bgPill, borderColor = if (active) p.accentCyan else p.border) { filterType = f }
+                    }
+                    if (hasActiveFilters) {
+                        Spacer(Modifier.weight(1f))
+                        PillChip("Clear filters", p.textSecondary, p.bgPill, onClick = clearFilters)
                     }
                 }
                 Spacer(Modifier.height(10.dp))

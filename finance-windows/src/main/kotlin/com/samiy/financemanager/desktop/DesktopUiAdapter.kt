@@ -44,7 +44,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object DesktopUiMapper {
-    const val APP_VERSION = "7.7"
+    const val APP_VERSION = "7.9"
 
     private val fullMonthNames = listOf(
         "January", "February", "March", "April", "May", "June",

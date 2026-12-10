@@ -98,7 +98,7 @@ object UiSnapshotBuilder {
         typeFilter: String
     ): List<UiMfTransaction> = transactions.filter { tx ->
         val categoryMatches = categoryFilter.isBlank() || tx.fundCategory.equals(categoryFilter, ignoreCase = true)
-        val subCategoryMatches = subCategoryFilter.isBlank() || tx.fundSubCategory.equals(subCategoryFilter, ignoreCase = true)
+        val subCategoryMatches = subCategoryFilter.isBlank() || tx.subCategory.equals(subCategoryFilter, ignoreCase = true)
         val schemeMatches = schemeFilter.isBlank() || tx.schemeName.equals(schemeFilter, ignoreCase = true)
         val typeMatches = when (typeFilter) {
             "Buy" -> !tx.isRedeem
