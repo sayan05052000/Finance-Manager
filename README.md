@@ -13,8 +13,9 @@ A cross-platform, offline-capable wealth management suite comprising a shared **
 Both apps display their version in the app header. Mutual fund trade history can be filtered by fund category, savings-bucket subcategory (such as Emergency Mutual Fund or Credit Mutual Fund), scheme, and buy/redeem type. Opening history from a holding preselects and locks its category, savings bucket, and scheme; adding a trade from that history carries the selected bucket into the new trade form. Choosing a scheme does not overwrite an explicitly selected bucket. Opening general history keeps filters editable.
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (Android `7.12`, version code `63`, debug signed)
-- **Windows Installer EXE:** [`Finance Manager-7.12.exe`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/Finance%20Manager-7.12.exe) (full app with bundled runtime; stored alongside the APK)
+- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (Android `7.12`, version code `63`, debug signed)
+- **Windows Installer EXE:** [Download Finance Manager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`7.12`, full app with bundled runtime)
+- **Release policy:** Both Drive links are public and stable; each new release replaces the file at the same link instead of archiving the previous binaries.
 - **Windows Launcher:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes)
 
 > [!TIP]

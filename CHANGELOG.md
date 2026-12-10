@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restore the spreadsheet menu action for recalculating mutual-fund invested values.
 - Align Android and Windows versions at `7.12`.
 - **Verification:** Android app tests, Windows/shared UI tests, and Apps Script matcher check.
-- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk); Windows installer `Finance Manager-7.12.exe` stored beside the APK.
+- **Artifacts:** Public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) downloads; the same Drive files are replaced for future releases.
 
 ---
 
