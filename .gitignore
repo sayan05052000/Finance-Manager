@@ -5,6 +5,7 @@ build/
 *.apk
 *.ap_
 *.aab
+Finance Manager-*.exe
 
 # Local configuration & IDEs
 local.properties
