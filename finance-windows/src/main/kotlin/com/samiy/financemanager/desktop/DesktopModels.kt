@@ -114,6 +114,7 @@ data class DesktopHolding(
     @SerialName("subCategory") val subCategory: SafeString = "",
     @SerialName("savingsType") val savingsType: SafeString = "",
     @SerialName("savingsCategory") val savingsCategory: SafeString = "",
+    @SerialName("source") val source: SafeString = "",
     @SerialName("units") val units: SafeDouble = 0.0,
     @SerialName("avgBuyingNav") val avgBuyingNav: SafeDouble = 0.0,
     @SerialName("investedValue") val investedValue: SafeDouble = 0.0,

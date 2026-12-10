@@ -437,12 +437,22 @@ class DesktopRepository(
         }
         val targetName = mfTx.schemeName.trim()
         val targetSavings = mfTx.subCategory.trim()
-        val matchIdx = db.holdings.indexOfFirst { h ->
-            h.schemeName.trim().equals(targetName, ignoreCase = true) &&
-                (targetSavings.isBlank() || h.savingsType.isBlank() || h.savingsType.trim().equals(targetSavings, ignoreCase = true))
-        }.let { exact ->
-            if (exact >= 0) exact else db.holdings.indexOfFirst { it.schemeName.trim().equals(targetName, ignoreCase = true) }
+        val targetPlatform = mfTx.platform.trim()
+        val sameScheme = db.holdings.withIndex().filter {
+            it.value.schemeName.trim().equals(targetName, ignoreCase = true)
         }
+        val bucketMatches: (DesktopHolding) -> Boolean = { holding ->
+            targetSavings.isBlank() || holding.savingsType.isBlank() ||
+                holding.savingsType.trim().equals(targetSavings, ignoreCase = true)
+        }
+        val platformMatches: (DesktopHolding) -> Boolean = { holding ->
+            targetPlatform.isBlank() || holding.source.isBlank() ||
+                holding.source.trim().equals(targetPlatform, ignoreCase = true)
+        }
+        val matchIdx = sameScheme.firstOrNull { bucketMatches(it.value) && platformMatches(it.value) }?.index
+            ?: sameScheme.firstOrNull { bucketMatches(it.value) }?.index
+            ?: sameScheme.firstOrNull()?.index
+            ?: -1
 
         val nextHoldings = if (matchIdx >= 0) {
             db.holdings.mapIndexedNotNull { idx, h ->

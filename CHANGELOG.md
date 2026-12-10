@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.12] - 2026-12-10
+
+### Reverse MF Trade Effects on the Correct Holding (`versionCode 63`)
+- Select the matching scheme, savings bucket, and platform when reversing a deleted trade, even when other holdings share the scheme.
+- Process valid trades when Folio Number is blank, matching the add-trade form's optional folio behavior.
+- Normalize the processed marker case-insensitively so completed trades are consistently reversed.
+- Restore the spreadsheet menu action for recalculating mutual-fund invested values.
+- Align Android and Windows versions at `7.12`.
+- **Verification:** Android app tests, Windows/shared UI tests, and Apps Script matcher check.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk); Windows installer `Finance Manager-7.12.exe` stored beside the APK.
+
+---
+
 ## [v7.11] - 2026-12-10
 
 ### Preserve Savings Bucket When Adding MF Trades (`versionCode 62`)

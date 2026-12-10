@@ -71,4 +71,44 @@ class OptimisticDatabaseMutatorTest {
         assertEquals(10.0, db.holdings[0].units, 0.001)
         assertEquals(1000.0, db.holdings[0].investedValue, 0.01)
     }
+
+    @Test
+    fun `reversing a trade updates the matching bucket when scheme has multiple holdings`() {
+        val db = FinanceDatabase().apply {
+            holdings.add(Holding().apply {
+                schemeName = "Liquid Fund"
+                schemeCode = "12345"
+                savingsType = "Kuvera Surplus(Family)"
+                source = "Kuvera"
+                units = 20.0
+                investedValue = 2000.0
+                nav = 100.0
+                currentValue = 2000.0
+            })
+            holdings.add(Holding().apply {
+                schemeName = "Liquid Fund"
+                schemeCode = "12345"
+                savingsType = "Emergency Mutual Fund"
+                source = "Groww"
+                units = 15.0
+                investedValue = 1500.0
+                nav = 100.0
+                currentValue = 1500.0
+            })
+        }
+        val tx = MutualFundTransaction().apply {
+            schemeName = "Liquid Fund"
+            schemeCode = "12345"
+            subCategory = "Emergency Mutual Fund"
+            platform = "Groww"
+            units = 5.0
+            nav = 100.0
+            actualInvested = 500.0
+        }
+
+        OptimisticDatabaseMutator.applyMfTxEffectToHoldings(db, tx, reverse = true)
+
+        assertEquals(20.0, db.holdings[0].units, 0.001)
+        assertEquals(10.0, db.holdings[1].units, 0.001)
+    }
 }

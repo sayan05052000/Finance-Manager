@@ -116,6 +116,59 @@ class DesktopModelsTest {
     }
 
     @Test
+    fun mfHoldingDelta_reversesTheMatchingSavingsBucketForDuplicateSchemes() {
+        val repo = DesktopRepository()
+        val db = DesktopDatabase(
+            holdings = listOf(
+                DesktopHolding(
+                    schemeName = "Liquid Fund",
+                    savingsType = "Kuvera Surplus(Family)",
+                    source = "Kuvera",
+                    units = 20.0,
+                    investedValue = 2000.0,
+                    avgBuyingNav = 100.0,
+                    nav = 100.0,
+                    currentValue = 2000.0
+                ),
+                DesktopHolding(
+                    schemeName = "Liquid Fund",
+                    savingsType = "Emergency Mutual Fund",
+                    source = "Kuvera",
+                    units = 15.0,
+                    investedValue = 1500.0,
+                    avgBuyingNav = 100.0,
+                    nav = 100.0,
+                    currentValue = 1500.0
+                ),
+                DesktopHolding(
+                    schemeName = "Liquid Fund",
+                    savingsType = "Emergency Mutual Fund",
+                    source = "Groww",
+                    units = 12.0,
+                    investedValue = 1200.0,
+                    avgBuyingNav = 100.0,
+                    nav = 100.0,
+                    currentValue = 1200.0
+                )
+            )
+        )
+        val tx = DesktopMfTransaction(
+            schemeName = "Liquid Fund",
+            platform = "Groww",
+            subCategory = "Emergency Mutual Fund",
+            units = 5.0,
+            nav = 100.0,
+            actualInvested = 500.0
+        )
+
+        val result = repo.applyMfTxHoldingDelta(db, tx, reverse = true)
+
+        assertEquals(20.0, result.holdings[0].units, 0.001)
+        assertEquals(15.0, result.holdings[1].units, 0.001)
+        assertEquals(7.0, result.holdings[2].units, 0.001)
+    }
+
+    @Test
     fun uiMapper_producesCompleteSnapshotForComposeUi() {
         val db = DesktopDatabase(
             accounts = listOf(DesktopAccount("HDFC", 50000.0)),
@@ -142,7 +195,7 @@ class DesktopModelsTest {
     fun uiMapper_usesCurrentAppVersionForVisibleUi() {
         val snapshot = DesktopUiMapper.toSnapshot(DesktopDatabase(), emptyList(), version = 1L)
 
-        assertEquals("7.11", snapshot.appVersion)
+        assertEquals("7.12", snapshot.appVersion)
     }
 
     @Test

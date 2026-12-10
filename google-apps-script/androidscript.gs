@@ -226,6 +226,7 @@ function onOpen() {
     .addItem('Sort Transactions', 'sortTransactionsByDateAsc')
     .addItem('Update Goals Occurred Till Date', 'updateGoalsOccurredTillDate')
     .addItem('Process All Mututal FUnd Transactions', 'processMutualFunds')
+    .addItem('Update Mutual Fund Holdings', 'updateMutualFundHoldings')
     .addToUi();
 }
 
@@ -331,7 +332,7 @@ function calculateDailyInterest() {
   const loanData = loanSheet.getDataRange().getValues();
   const now = new Date();
   const dateStr = Utilities.formatDate(now, 'Asia/Kolkata', 'dd/MM/yyyy');
-  const syncTimestamp = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const syncTimestamp = now.toISOString().split('.')[0] + 'Z';
   const newRows = [];
 
   for (let i = 1; i < loanData.length; i++) {
@@ -405,6 +406,48 @@ function doesHoldingMatchMfTx_(holdingRow, txRow, overrideSchemeName) {
     normalizeMfKey_(holdingRow[7]) === normalizeMfKey_(txRow[5]);
 }
 
+function findHoldingRowForMfTxReversal_(holdingsValues, txRow) {
+  const txCode = normalizeMfKey_(txRow[17]);
+  const txId = normalizeMfKey_(txRow[1]);
+  const txName = normalizeMfKey_(txRow[0]);
+  const txCategory = normalizeMfKey_(txRow[3]);
+  const txFundSubCategory = normalizeMfKey_(txRow[4]);
+  const txSavingsType = normalizeMfKey_(txRow[6]);
+  const txPlatform = normalizeMfKey_(txRow[5]);
+  let bestIndex = -1;
+  let bestScore = -Infinity;
+
+  for (let i = 1; i < holdingsValues.length; i++) {
+    const holding = holdingsValues[i];
+    const holdingCode = normalizeMfKey_(holding[1]);
+    const holdingId = normalizeMfKey_(holding[2]);
+    const holdingName = normalizeMfKey_(holding[0]);
+    const codeMatches = txCode !== '' && holdingCode !== '' && txCode === holdingCode;
+    const idMatches = txId !== '' && holdingId !== '' && txId === holdingId;
+    const nameMatches = txName !== '' && holdingName === txName;
+
+    if (txCode !== '' && holdingCode !== '' && !codeMatches) continue;
+    if (!codeMatches && !idMatches && !nameMatches) continue;
+
+    let score = 0;
+    const holdingCategory = normalizeMfKey_(holding[3]);
+    const holdingFundSubCategory = normalizeMfKey_(holding[4]);
+    const holdingSavingsType = normalizeMfKey_(holding[5]);
+    const holdingPlatform = normalizeMfKey_(holding[7]);
+
+    if (txSavingsType !== '' && holdingSavingsType !== '') score += txSavingsType === holdingSavingsType ? 8 : -8;
+    if (txPlatform !== '' && holdingPlatform !== '') score += txPlatform === holdingPlatform ? 4 : -4;
+    if (txCategory !== '' && holdingCategory !== txCategory) score--;
+    if (txFundSubCategory !== '' && holdingFundSubCategory !== txFundSubCategory) score--;
+
+    if (score > bestScore) {
+      bestIndex = i;
+      bestScore = score;
+    }
+  }
+  return bestIndex;
+}
+
 function deleteMfTransactionRowPreservingMap_(sheet, rowToDelete, lastRow, lastCol) {
   if (rowToDelete === 2) {
     const row2Formulas = sheet.getRange(2, 1, 1, lastCol).getFormulas()[0];
@@ -431,7 +474,7 @@ function deleteMfTransactionRowPreservingMap_(sheet, rowToDelete, lastRow, lastC
 
 function reverseMfTransactionOnHoldings_(ss, txRow, processedColIdx, fallbackTx) {
   if (!txRow) return;
-  if (processedColIdx >= 0 && !String(txRow[processedColIdx] || '').includes('Done')) {
+  if (processedColIdx >= 0 && !normalizeMfKey_(txRow[processedColIdx]).includes('done')) {
     // Transaction was never applied to Mutual Investment Holdings by processMutualFunds()
     return;
   }
@@ -463,13 +506,7 @@ function reverseMfTransactionOnHoldings_(ss, txRow, processedColIdx, fallbackTx)
     effectiveTxRow[0] = fallbackTx.schemeName;
   }
 
-  let matchIdx = -1;
-  for (let j = 1; j < holdingsValues.length; j++) {
-    if (doesHoldingMatchMfTx_(holdingsValues[j], effectiveTxRow)) {
-      matchIdx = j;
-      break;
-    }
-  }
+  const matchIdx = findHoldingRowForMfTxReversal_(holdingsValues, effectiveTxRow);
 
   if (matchIdx >= 1) {
     const hRow = holdingsValues[matchIdx];
@@ -600,12 +637,11 @@ function processMutualFunds() {
     const txUnits = Number(data[11]);
     const txNav = Number(data[12]);
     if (
-      data[7] !== '' &&
       data[11] !== '' &&
       !isNaN(txUnits) &&
       Math.abs(txUnits) > 0.00001 &&
       data[12] !== '' &&
-      !String(data[processedColIdx] || '').includes('Done')
+      !normalizeMfKey_(data[processedColIdx]).includes('done')
     ) {
       data[processedColIdx] = 'Done';
       hasTxUpdates = true;
@@ -921,6 +957,34 @@ function snapshotPreviousNAV(sheet, amfiMap) {
     Logger.log("Previous NAV values snapshot updated successfully.");
     sheet.getRange(2, 18, lastRow - 1, 1).setValues(previousValues);
   }
+}
+
+function updateMutualFundHoldings() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName("Mutual Investment Holdings");
+
+  if (!sheet) {
+    SpreadsheetApp.getUi().alert('Sheet "Mutual Investment Holdings" not found.');
+    return;
+  }
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    ss.toast("No data rows found to update.", "Finance Automation", 3);
+    return;
+  }
+
+  const values = sheet.getRange(2, 9, lastRow - 1, 2).getValues();
+  const updatedInvested = values.map(([units, avgNav]) => {
+    if (units === "" || avgNav === "" || isNaN(units) || isNaN(avgNav)) {
+      return [""];
+    }
+    return [Math.round(Number(units) * Number(avgNav) * 100) / 100];
+  });
+
+  sheet.getRange(2, 11, lastRow - 1, 1).setValues(updatedInvested);
+  SpreadsheetApp.flush();
+  ss.toast("Mutual Fund Holdings updated.", "Finance Automation", 3);
 }
 
 // ============================================================================
