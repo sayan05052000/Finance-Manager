@@ -57,6 +57,7 @@ import com.samiy.financemanager.ui.model.FinMngrLookups
 import com.samiy.financemanager.ui.model.MfTxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiMfTransaction
+import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlin.math.abs
 
@@ -304,16 +305,50 @@ fun MfHistoryDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     var filterType by remember { mutableStateOf("All") }
-    val items = remember(snapshot.mutualFundTransactions, schemeFilter, filterType) {
-        snapshot.mutualFundTransactions.filter { tx ->
-            val sOk = schemeFilter.isNullOrBlank() || tx.schemeName.equals(schemeFilter, true)
-            val tOk = when (filterType) {
-                "Buy" -> !tx.isRedeem
-                "Redeem" -> tx.isRedeem
-                else -> true
-            }
-            sOk && tOk
-        }
+    var selectedCategory by remember { mutableStateOf("") }
+    var selectedSubCategory by remember { mutableStateOf("") }
+    var selectedScheme by remember(schemeFilter) { mutableStateOf(schemeFilter.orEmpty()) }
+    val categoryOptions = remember(snapshot.mutualFundTransactions) {
+        listOf(PickerOption("", "All Categories")) +
+            snapshot.mutualFundTransactions
+                .map { it.fundCategory.trim() }
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+                .sortedBy { it.lowercase() }
+                .map { PickerOption(it, it) }
+    }
+    val subCategoryOptions = remember(snapshot.mutualFundTransactions) {
+        listOf(PickerOption("", "All Subcategories")) +
+            snapshot.mutualFundTransactions
+                .map { it.fundSubCategory.trim() }
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+                .sortedBy { it.lowercase() }
+                .map { PickerOption(it, it) }
+    }
+    val schemeOptions = remember(snapshot.mutualFundTransactions) {
+        listOf(PickerOption("", "All Schemes")) +
+            snapshot.mutualFundTransactions
+                .map { it.schemeName.trim() }
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+                .sortedBy { it.lowercase() }
+                .map { PickerOption(it, it) }
+    }
+    val items = remember(
+        snapshot.mutualFundTransactions,
+        selectedCategory,
+        selectedSubCategory,
+        selectedScheme,
+        filterType
+    ) {
+        UiSnapshotBuilder.filterMfTransactions(
+            transactions = snapshot.mutualFundTransactions,
+            categoryFilter = selectedCategory,
+            subCategoryFilter = selectedSubCategory,
+            schemeFilter = selectedScheme,
+            typeFilter = filterType
+        )
     }
 
     val itemKeys = remember(items) {
@@ -333,15 +368,37 @@ fun MfHistoryDialog(
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(schemeFilter ?: "All Mutual Fund Trades", color = p.sky, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Mutual Fund Trades", color = p.sky, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
                         Text("${items.size} trades", color = p.textMuted, fontSize = 11.sp)
                     }
                     PillChip("+ Add", p.mint, p.greenBg) {
                         onDismiss()
-                        onAddTrade(schemeFilter)
+                        onAddTrade(selectedScheme.ifBlank { null })
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SearchablePickerField(
+                        "Category",
+                        selectedCategory,
+                        categoryOptions,
+                        onSelected = { selectedCategory = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SearchablePickerField(
+                        "Subcategory",
+                        selectedSubCategory,
+                        subCategoryOptions,
+                        onSelected = { selectedSubCategory = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                SearchablePickerField(
+                    "Scheme",
+                    selectedScheme,
+                    schemeOptions,
+                    onSelected = { selectedScheme = it }
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Buy", "Redeem").forEach { f ->
                         val active = filterType == f

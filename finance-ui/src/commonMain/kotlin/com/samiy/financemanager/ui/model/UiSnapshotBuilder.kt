@@ -90,6 +90,24 @@ object UiSnapshotBuilder {
         .distinct()
         .sorted()
 
+    fun filterMfTransactions(
+        transactions: List<UiMfTransaction>,
+        categoryFilter: String,
+        subCategoryFilter: String,
+        schemeFilter: String,
+        typeFilter: String
+    ): List<UiMfTransaction> = transactions.filter { tx ->
+        val categoryMatches = categoryFilter.isBlank() || tx.fundCategory.equals(categoryFilter, ignoreCase = true)
+        val subCategoryMatches = subCategoryFilter.isBlank() || tx.fundSubCategory.equals(subCategoryFilter, ignoreCase = true)
+        val schemeMatches = schemeFilter.isBlank() || tx.schemeName.equals(schemeFilter, ignoreCase = true)
+        val typeMatches = when (typeFilter) {
+            "Buy" -> !tx.isRedeem
+            "Redeem" -> tx.isRedeem
+            else -> true
+        }
+        categoryMatches && subCategoryMatches && schemeMatches && typeMatches
+    }
+
     fun filterLedgerTransactions(
         transactions: List<UiTransaction>,
         query: String,

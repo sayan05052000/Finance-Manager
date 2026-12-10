@@ -2,7 +2,7 @@
 
 A cross-platform, offline-capable wealth management suite comprising a shared **Compose Multiplatform UI** (`finance-ui`), a native **Android App** (`finance-android`), a native **Windows Desktop App** (`finance-windows`), a shared pure-JVM **Domain Core Module** (`finance-core`), and a **Google Sheets REST API Backend** powered by Google Apps Script (`google-apps-script/androidscript.gs`).
 
-**Android & Windows Version:** `7.6` (Android `versionCode 57`)
+**Android & Windows Version:** `7.7` (Android `versionCode 58`)
 
 **Platforms:**
 - **Shared UI (`finance-ui`):** Compose Multiplatform `1.7.0` (`commonMain` across Android & Windows Desktop) + `FinMngrChrome` & `FinMngrHostState`/`FinMngrHostCallbacks` + Compose `stabilityConfigurationFile` + **Customizable Budget Cycle Start Day (`1–28`) & Non-Owner Queue UI Suppression + Optional Google Drive Sync Toggle for non-Sheet accounts** + **Category Manager (`addCategory`/`deleteCategory`) enabled for all signed-in accounts including `samiyasti@gmail.com`** + **Holdings Tab, Overview KPI/MF Actions & MF Dialogs exclusively for `samiyasti@gmail.com`** + adaptive Navigation Rail (`>= 720.dp`) & floating bottom bar
@@ -10,11 +10,11 @@ A cross-platform, offline-capable wealth management suite comprising a shared **
 - **Windows Desktop (`finance-windows`):** JVM `17` | Kotlin `2.0.21` (K2) + Compose Desktop (Skiko) + **JNA Windows DPAPI AES Key Wrapping** + **System Tray (`Tray`) Controls** + **Per-Account Scoped Cache, Queue & Sync Metadata** + **Holdings & NAV Refresh strictly scoped to `samiyasti@gmail.com`** + **Mandatory Sign-In Gate** + **Built-In Browser PKCE Google OAuth & Automatic Background Drive Sync** + `jpackage` (`app-image` / `msi` / `exe`)
 - **Shared Core (`finance-core`):** Pure-JVM Kotlin domain math, `AmfiNavEngine` (AMFI + `mfapi.in` quote resolution & valuation math), `OptimisticActionParser` (shared Android/Desktop action parser), `FinanceCoreRollup`, `SyncProtocol`, `AppPinSecurity`, `PeerSyncProtocol`, and `GoogleDriveSyncClient` (`appDataFolder` + Distributed Lease Lock + `If-Match` ETag CAS + `overwriteRemote`)
 
-Both apps display their version in the app header. Transaction subcategories are offered only when configured under a category; Android no longer supplies a detached global fallback list.
+Both apps display their version in the app header. Mutual fund trade history can be filtered by fund category, fund subcategory, scheme, and buy/redeem type. Transaction subcategories are offered only when configured under a category; Android no longer supplies a detached global fallback list.
 
 **Ready-to-Run Artifacts:**
-- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`23,069,494` bytes; Android `7.6`, version code `57`, debug signed)
-- **Windows Installer EXE:** `C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.6.exe` (`127,674,880` bytes; full app with bundled runtime)
+- **Android APK:** [`FinanceManager.apk`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager.apk) (`23,077,686` bytes; Android `7.7`, version code `58`, debug signed)
+- **Windows Installer EXE:** `C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.7.exe` (`127,687,168` bytes; full app with bundled runtime)
 - **Windows Launcher:** [`FinanceManager-Windows.bat`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/FinanceManager-Windows.bat) or installed `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` (`549,376` bytes)
 
 > [!TIP]
@@ -131,7 +131,7 @@ The application manages sensitive personal financial data, investment balances, 
 ---
 
 ### Zero-Latency Local-First Batch Sync & Cache-Busting Architecture
-Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies and mobile carriers that can cache unparameterized GET responses, while full-spreadsheet serializations take several seconds when unchanged. FinMngr v7.6 pairs conditional reads with **100% free local-first batch sync**:
+Google Apps Script Web Apps sit behind Google Front End (GFE) edge proxies and mobile carriers that can cache unparameterized GET responses, while full-spreadsheet serializations take several seconds when unchanged. FinMngr v7.7 pairs conditional reads with **100% free local-first batch sync**:
 
 1. **Instant Local-First CRUD & `SyncProtocol` (`SyncProtocol.kt`):**
    - Every synced sheet (`Transactions`, `Credit Cards`, `Goals`, `SIP Tracer`, `LIC AND TATA AIA`, `Mutual Fund Transactions`) carries **`Sync ID`** (UUID v4) and **`Sync Updated At`** (UTC ISO-8601) columns; `ensureSheetSyncIds()` auto-backfills any missing or placeholder (`"Done"`) IDs during sync.
@@ -504,7 +504,7 @@ The **Expense Tracker** compares itemized spending and investments between the *
 ### App Branding & UX Modernization
 * **Visual Identity**:
   - **Modern Punch-Color App Icon**: Electric violet → cyan → emerald-mint upward growth ribbon & arrow with a warm amber-gold orb on a deep midnight-obsidian canvas (`#090E24`). Exported across all Android mipmaps (`mdpi`–`xxxhdpi`), adaptive foreground/background (`@color/ic_launcher_background`), header logo pill (`ic_finmngr_piggy.png`), and multi-resolution Windows `finmngr.ico` (`16`–`256` px) + `logo_finmngr.png` (`256×256` square squircle) + multi-size `Taskbar`/`JFrame` `iconImages`.
-  - **Logo Wordmark**: `FinMngr` typography with custom color split (**F** in `#FFFFFF`, **in** in `#1BB5A6`, **Mngr** in `#F59E0B`) + dynamic app version in the header (`v7.6` on both platforms).
+  - **Logo Wordmark**: `FinMngr` typography with custom color split (**F** in `#FFFFFF`, **in** in `#1BB5A6`, **Mngr** in `#F59E0B`) + dynamic app version in the header (`v7.7` on both platforms).
 * **Contextual Action Buttons (FAB Removal)**:
   - The floating action button (FAB) has been removed to maximize viewable screen space and avoid covering cards.
   - Contextual buttons are embedded cleanly in their respective screens:
@@ -601,7 +601,7 @@ flowchart TD
     Core["finance-core (Pure-JVM Kotlin)
 FinanceCoreMath + SyncProtocol (UUID Sync IDs, Tombstones, batchPushAndPull)"]
 
-    subgraph AndroidApp["Android Client (finance-android v7.6)"]
+    subgraph AndroidApp["Android Client (finance-android v7.7)"]
         Auth["GoogleAuthManager + BiometricLockHelper"]
         UI_A["UI Layer (MainActivity, Fragments, BottomSheets, Widget)"]
         Repo_A["FinanceRepository + OfflineSyncBridge + OkHttpGasClient"]
@@ -613,7 +613,7 @@ FinanceCoreMath + SyncProtocol (UUID Sync IDs, Tombstones, batchPushAndPull)"]
         Auth --> UI_A
     end
 
-    subgraph WindowsApp["Windows Desktop Client (finance-windows v7.6)"]
+    subgraph WindowsApp["Windows Desktop Client (finance-windows v7.7)"]
         UI_W["MainKt + DesktopForms + DesktopCharts + FluidComponents + VectorIcons"]
         Repo_W["DesktopRepository (Local-First Batch Sync + Offline Queue)"]
         Enc_W[("AES-256-GCM cache.enc + pending_mutations.enc")]
@@ -739,9 +739,9 @@ The Google Spreadsheet acts as the relational database across 12 specialized she
 ```text
 Finance-Manager/
 ├── .github/workflows/ci.yml              # GitHub Actions CI (Android unit+lint, Windows + finance-core check)
-├── CHANGELOG.md                          # Version-by-version release history (up to v7.6)
+├── CHANGELOG.md                          # Version-by-version release history (up to v7.7)
 ├── FinanceManager-Windows.bat            # Windows desktop quick launcher (dist binary or Gradle run)
-├── FinanceManager.apk                    # Ready-to-install Android debug APK (v7.6; size listed above)
+├── FinanceManager.apk                    # Ready-to-install Android debug APK (v7.7; size listed above)
 ├── README.md                             # System design, working methodology, build, run & debug guide
 ├── google-apps-script/
 │   └── androidscript.gs                  # Google Apps Script REST gateway (batchPushAndPull, CacheService, LockService)
@@ -842,7 +842,7 @@ powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1
 #### Build a Shareable Windows Installer `.exe`:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\finance-windows\package-windows.ps1 -PackageType exe
-# Creates C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.6.exe
+# Creates C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.7.exe
 ```
 Share that installer file; unlike the app-image launcher, it includes the full app and bundled runtime and installs them on the recipient's Windows PC.
 
@@ -878,13 +878,13 @@ For each release, keep Android's `versionName`, Windows' package version, and th
        applicationId = "com.samiy.financemanager"
        minSdk = 26
        targetSdk = 34
-       versionCode = 58       // Increment by 1 for each Android release
-       versionName = "7.7"    // Semantic version string
+       versionCode = 59       // Increment by 1 for each Android release
+       versionName = "7.8"    // Semantic version string
    }
    ```
-2. **Windows Packaging (`finance-windows/package-windows.ps1`):** Set `$Version` to the same value as Android's `versionName` (for example, `"7.7"`); update `DesktopUiMapper.APP_VERSION` to keep the Windows app header aligned.
+2. **Windows Packaging (`finance-windows/package-windows.ps1`):** Set `$Version` to the same value as Android's `versionName` (for example, `"7.8"`); update `DesktopUiMapper.APP_VERSION` to keep the Windows app header aligned.
 3. **Release Documentation:** Add the new version and date to `CHANGELOG.md`; update the current version and artifact details in this README.
-4. **Publish GitHub Release:** Tag and push the matching version (for example, `v7.7`) to trigger [`.github/workflows/release.yml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/.github/workflows/release.yml).
+4. **Publish GitHub Release:** Tag and push the matching version (for example, `v7.8`) to trigger [`.github/workflows/release.yml`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/.github/workflows/release.yml).
 
 ---
 
@@ -914,9 +914,9 @@ For each release, keep Android's `versionName`, Windows' package version, and th
 1. **How [`package-windows.ps1`](file:///c:/Users/samiy/OneDrive/Documents/projects/android/Finance-Manager/finance-windows/package-windows.ps1) Builds & Installs `Finance Manager.exe`:**
    - Runs `.\finance-android\gradlew.bat -p finance-windows check installDist --no-daemon` (compiles `:finance-core`, compiles desktop Kotlin, runs JUnit tests, creates standalone JAR distribution in `finance-windows/build/install/FinanceManagerWindows/lib`).
    - For the default `app-image` package, checks whether `Finance Manager.exe` is open before replacing the locally installed app.
-   - Runs JDK 17 `jpackage --type app-image --name "Finance Manager" --app-version "7.6" --icon finance-windows/src/main/resources/finmngr.ico ...` to generate a self-contained app image with a bundled minimal JVM runtime (no system JRE required to run!).
+   - Runs JDK 17 `jpackage --type app-image --name "Finance Manager" --app-version "7.7" --icon finance-windows/src/main/resources/finmngr.ico ...` to generate a self-contained app image with a bundled minimal JVM runtime (no system JRE required to run!).
    - Copies the packaged app to `%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe` and refreshes Start Menu shortcut & Windows Explorer icon cache (`ie4uinit.exe`).
-   - To create a single-file installer for sharing, run `.\finance-windows\package-windows.ps1 -PackageType exe`; it creates `C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.6.exe`.
+   - To create a single-file installer for sharing, run `.\finance-windows\package-windows.ps1 -PackageType exe`; it creates `C:\build\FinanceManagerWindows\root\jpackage\Finance Manager-7.7.exe`.
 2. **Launching the Installed Desktop App:**
    - Double-click **`%LOCALAPPDATA%\Programs\FinanceManagerApp\Finance Manager.exe`** (or run `& "$env:LOCALAPPDATA\Programs\FinanceManagerApp\Finance Manager.exe"`).
    - Data and AES-256-GCM encryption keys live outside the install folder under `%USERPROFILE%\.financemanager\`, so reinstalling or upgrading preserves your cache, offline queue, and Light/Dark theme preference.

@@ -130,4 +130,58 @@ class UiSnapshotBuilderTest {
         assertEquals(2, appended.size)
         assertTrue(appended.any { it.name == "PAYMENT" && it.outstanding == 500.0 })
     }
+
+    @Test
+    fun `filterMfTransactions applies category subcategory scheme and trade type together`() {
+        val transactions = listOf(
+            UiMfTransaction(
+                id = 1L,
+                schemeName = "Alpha Fund",
+                date = "01/12/2026",
+                formattedDate = "01/12/2026",
+                fundCategory = "Equity",
+                fundSubCategory = "Small Cap",
+                units = 10.0
+            ),
+            UiMfTransaction(
+                id = 2L,
+                schemeName = "Beta Fund",
+                date = "02/12/2026",
+                formattedDate = "02/12/2026",
+                fundCategory = "Equity",
+                fundSubCategory = "Large Cap",
+                units = 5.0
+            ),
+            UiMfTransaction(
+                id = 3L,
+                schemeName = "Beta Fund",
+                date = "03/12/2026",
+                formattedDate = "03/12/2026",
+                fundCategory = "Debt",
+                fundSubCategory = "Large Cap",
+                units = -2.0
+            )
+        )
+
+        assertEquals(
+            listOf(2L),
+            UiSnapshotBuilder.filterMfTransactions(
+                transactions,
+                categoryFilter = "equity",
+                subCategoryFilter = "large cap",
+                schemeFilter = "BETA FUND",
+                typeFilter = "Buy"
+            ).map { it.id }
+        )
+        assertEquals(
+            listOf(3L),
+            UiSnapshotBuilder.filterMfTransactions(
+                transactions,
+                categoryFilter = "Debt",
+                subCategoryFilter = "",
+                schemeFilter = "Beta Fund",
+                typeFilter = "Redeem"
+            ).map { it.id }
+        )
+    }
 }

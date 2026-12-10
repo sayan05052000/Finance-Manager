@@ -7,13 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.7] - 2026-12-10
+
+### Mutual Fund Trade Filters and Synchronized Release Artifacts (`versionCode 58`)
+- Added mutual fund trade-history filters for fund category, fund subcategory, scheme, and buy/redeem type.
+- Kept Android and Windows package/app-header versions aligned at `7.7`.
+- **Verification:** Android app and shared UI tests; shared UI and Windows desktop unit tests; Windows installer packaging.
+- **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,077,686` bytes); Windows installer `Finance Manager-7.7.exe` (`127,687,168` bytes).
+
+---
+
 ## [v7.6] - 2026-12-09
 
 ### Aligned Android & Windows Version and Category-Bound Subcategories (`versionCode 57`)
 - Removed the Android-only global subcategory fallback, which exposed Google-Sheet-specific options to accounts without configured categories.
 - The Add Transaction picker now receives subcategories only from actual category groups, preserving each subcategory's parent category; users with no categories can create one instead of seeing orphaned defaults.
+- Added mutual fund trade-history filters for fund category, fund subcategory, and scheme, alongside the existing buy/redeem filter.
 - Aligned the Windows package and in-app version display with Android `7.6`; both apps show their version in the header.
-- **Verification:** Focused Android UI and transaction dialog Robolectric tests and Windows packaging checks passed.
+- **Verification:** Focused Android UI and transaction dialog Robolectric tests, shared UI and Windows desktop unit tests, and Windows packaging checks passed.
 - **Artifacts:** Debug APK [`FinanceManager.apk`](FinanceManager.apk) (`23,069,494` bytes; Android `7.6`, version code `57`); Windows installer `Finance Manager-7.6.exe`.
 
 ---
