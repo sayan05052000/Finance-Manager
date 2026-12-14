@@ -19,11 +19,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -47,7 +51,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -494,10 +500,22 @@ fun FinMngrApp(
                                 }
                             }
                         ) { innerPadding ->
+                            val glowPrimary = p.accentCyan.copy(alpha = 0.055f)
+                            val glowSecondary = p.mint.copy(alpha = 0.025f)
                             PullToRefreshBox(
                                 isRefreshing = isSyncing || driveSyncingBusy,
                                 onRefresh = triggerManualSync,
-                                modifier = Modifier.fillMaxSize().padding(innerPadding)
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                                    .drawWithCache {
+                                        val glowBrush = Brush.radialGradient(
+                                            colors = listOf(glowPrimary, glowSecondary, Color.Transparent),
+                                            center = Offset(size.width * 0.82f, size.height * 0.08f),
+                                            radius = (size.maxDimension * 0.65f).coerceAtLeast(1f)
+                                        )
+                                        onDrawBehind { drawRect(brush = glowBrush) }
+                                    }
                             ) {
                                 Crossfade(
                                     targetState = activeTab,
@@ -712,6 +730,12 @@ fun FinMngrApp(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
+                                                Icon(
+                                                    Icons.Rounded.DeleteSweep,
+                                                    contentDescription = null,
+                                                    tint = p.amber,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                                 Text(
                                                     "Deleted ${undoDeletedTx?.subCategory.orEmpty().ifBlank { "transaction" }}",
                                                     color = p.textPrimary,
@@ -739,13 +763,24 @@ fun FinMngrApp(
                                             border = BorderStroke(1.dp, if (toastIsError) p.rose else p.accentCyan),
                                             shadowElevation = 6.dp
                                         ) {
-                                            Text(
-                                                toastMessage.orEmpty(),
-                                                color = if (toastIsError) p.rose else p.textPrimary,
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                                            )
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    if (toastIsError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = if (toastIsError) p.rose else p.mint,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Text(
+                                                    toastMessage.orEmpty(),
+                                                    color = if (toastIsError) p.rose else p.textPrimary,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
                                         }
                                     }
                                 }

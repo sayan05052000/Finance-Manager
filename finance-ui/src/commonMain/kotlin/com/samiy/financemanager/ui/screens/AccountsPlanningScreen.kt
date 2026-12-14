@@ -136,6 +136,7 @@ fun AccountsPlanningScreen(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWide = maxWidth >= 860.dp
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -242,8 +243,8 @@ fun AccountsPlanningScreen(
                         }
                     }
                 }
-                itemsIndexed(snapshot.accounts, key = { idx, _ -> accountKeys[idx] }, contentType = { _, _ -> "account" }) { _, acc ->
-                    GlassCard(contentPadding = 12.dp, onClick = { onOpenAccountTx(acc) }) {
+                adaptiveSectionItems(snapshot.accounts, accountKeys, "account", isWide) { acc, cardMod ->
+                    GlassCard(modifier = cardMod, contentPadding = 12.dp, onClick = { onOpenAccountTx(acc) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             EntityBadgeIcon(Icons.Rounded.AccountBalance, p.mint, p.greenBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -280,7 +281,7 @@ fun AccountsPlanningScreen(
                         }
                     }
                 }
-                itemsIndexed(snapshot.loans, key = { idx, _ -> loanKeys[idx] }, contentType = { _, _ -> "loan" }) { _, ln ->
+                adaptiveSectionItems(snapshot.loans, loanKeys, "loan", isWide) { ln, cardMod ->
                     val badge = when {
                         ln.name.equals("CREDIT CARD", true) -> "CC Due: ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
                         ln.name.equals("PAYMENT", true) -> "Offsets CC Due (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
@@ -288,7 +289,7 @@ fun AccountsPlanningScreen(
                         ln.outstanding > 0 -> "Receivable"
                         else -> "Ledger"
                     }
-                    GlassCard(contentPadding = 12.dp, onClick = { onOpenLoanTx(ln) }) {
+                    GlassCard(modifier = cardMod, contentPadding = 12.dp, onClick = { onOpenLoanTx(ln) }) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(ln.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
@@ -325,7 +326,7 @@ fun AccountsPlanningScreen(
                         }
                     }
                 }
-                itemsIndexed(snapshot.creditCards, key = { idx, _ -> cardKeys[idx] }, contentType = { _, _ -> "card" }) { _, card ->
+                adaptiveSectionItems(snapshot.creditCards, cardKeys, "card", isWide) { card, cardMod ->
                     val cardTotal = card.billedAmount + card.unbilledAmount
                     val statusTag = when {
                         card.isOverdue -> "Overdue" to p.rose
@@ -333,7 +334,7 @@ fun AccountsPlanningScreen(
                         card.isPaid -> "Paid" to p.mint
                         else -> card.status to p.amber
                     }
-                    GlassCard(tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onOpenCardTx(card) }) {
+                    GlassCard(modifier = cardMod, tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onOpenCardTx(card) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(Icons.Rounded.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -424,10 +425,10 @@ fun AccountsPlanningScreen(
                         }
                     }
                 }
-                itemsIndexed(snapshot.sips, key = { idx, _ -> sipKeys[idx] }, contentType = { _, _ -> "sip" }) { _, sip ->
+                adaptiveSectionItems(snapshot.sips, sipKeys, "sip", isWide) { sip, cardMod ->
                     val curPaid = sip.currentStatus.equals("Paid", true)
                     val nextPaid = sip.nextStatus.equals("Paid", true)
-                    GlassCard(tone = CardTone.SKY, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
+                    GlassCard(modifier = cardMod, tone = CardTone.SKY, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(Icons.Rounded.Repeat, p.sky, p.blueBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -476,9 +477,9 @@ fun AccountsPlanningScreen(
                         }
                     }
                 }
-                itemsIndexed(snapshot.goals, key = { idx, _ -> goalKeys[idx] }, contentType = { _, _ -> "goal" }) { _, goal ->
+                adaptiveSectionItems(snapshot.goals, goalKeys, "goal", isWide) { goal, cardMod ->
                     val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
-                    GlassCard(tone = CardTone.VIOLET, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
+                    GlassCard(modifier = cardMod, tone = CardTone.VIOLET, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(Icons.Rounded.Flag, p.violet, p.purpleBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -547,8 +548,8 @@ fun AccountsPlanningScreen(
                         }
                     }
                 }
-                itemsIndexed(snapshot.insurance, key = { idx, _ -> policyKeys[idx] }) { _, pol ->
-                    GlassCard(contentPadding = 14.dp, onClick = { onEditPolicy(pol, false) }) {
+                adaptiveSectionItems(snapshot.insurance, policyKeys, "insurance", isWide) { pol, cardMod ->
+                    GlassCard(modifier = cardMod, contentPadding = 14.dp, onClick = { onEditPolicy(pol, false) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(Icons.Rounded.Shield, p.sky, p.blueBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -604,6 +605,49 @@ private fun SectionHeaderRow(
         }
         if (actionLabel != null && onAction != null) {
             PillChip(actionLabel, p.accentCyan, p.greenBg, borderColor = p.accentCyan.copy(alpha = 0.45f), onClick = onAction)
+        }
+    }
+}
+
+private fun <T> androidx.compose.foundation.lazy.LazyListScope.adaptiveSectionItems(
+    items: List<T>,
+    keys: List<String>,
+    contentType: String,
+    isWide: Boolean,
+    itemContent: @Composable (item: T, cardModifier: Modifier) -> Unit
+) {
+    if (!isWide) {
+        itemsIndexed(
+            items = items,
+            key = { idx, _ -> keys[idx] },
+            contentType = { _, _ -> contentType }
+        ) { _, item ->
+            itemContent(item, Modifier)
+        }
+        return
+    }
+    val pairCount = (items.size + 1) / 2
+    items(
+        count = pairCount,
+        key = { rowIdx ->
+            val firstIdx = rowIdx * 2
+            val secondIdx = firstIdx + 1
+            if (secondIdx < keys.size) "${keys[firstIdx]}|${keys[secondIdx]}" else keys[firstIdx]
+        },
+        contentType = { contentType }
+    ) { rowIdx ->
+        val firstIdx = rowIdx * 2
+        val secondIdx = firstIdx + 1
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            itemContent(items[firstIdx], Modifier.weight(1f).fillMaxHeight())
+            if (secondIdx < items.size) {
+                itemContent(items[secondIdx], Modifier.weight(1f).fillMaxHeight())
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
         }
     }
 }

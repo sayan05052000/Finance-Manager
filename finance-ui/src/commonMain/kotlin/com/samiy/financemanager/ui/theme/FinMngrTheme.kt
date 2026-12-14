@@ -52,62 +52,62 @@ data class FinMngrPalette(
 
 val ObsidianDarkPalette = FinMngrPalette(
     isDark = true,
-    bgCanvas = Color(0xFF0E1219),
-    bgSidebar = Color(0xFF111620),
-    bgCard = Color(0xFF151B26),
-    bgCardSecondary = Color(0xFF1B2331),
-    bgPill = Color(0xFF1D2636),
-    border = Color(0xFF253044),
-    borderLuminous = Color(0xFF2C3850),
-    textPrimary = Color(0xFFBFC7D6),
-    textSecondary = Color(0xFF8C97B0),
-    textMuted = Color(0xFF68748F),
-    accentCyan = Color(0xFF47C5DB),
-    accentBg = Color(0xFF132A36),
-    onAccent = Color(0xFF061318),
-    emerald = Color(0xFF33AD89),
-    mint = Color(0xFF56C2A1),
-    greenBg = Color(0xFF142724),
-    rose = Color(0xFFD97D8E),
-    redBg = Color(0xFF2B1821),
-    amber = Color(0xFFD6A856),
-    amberBg = Color(0xFF292114),
-    sky = Color(0xFF68B0DC),
-    blueBg = Color(0xFF152436),
-    violet = Color(0xFFA78CE0),
-    purpleBg = Color(0xFF211936),
-    headerStart = Color(0xFF10151F),
-    headerEnd = Color(0xFF151B27)
+    bgCanvas = Color(0xFF0A0E16),
+    bgSidebar = Color(0xFF0D121D),
+    bgCard = Color(0xFF131926),
+    bgCardSecondary = Color(0xFF192132),
+    bgPill = Color(0xFF1D2638),
+    border = Color(0xFF232F46),
+    borderLuminous = Color(0xFF30405E),
+    textPrimary = Color(0xFFEAF0F9),
+    textSecondary = Color(0xFF99A5BE),
+    textMuted = Color(0xFF6B7894),
+    accentCyan = Color(0xFF3AD5ED),
+    accentBg = Color(0xFF112C39),
+    onAccent = Color(0xFF04141A),
+    emerald = Color(0xFF29B88B),
+    mint = Color(0xFF52D6AA),
+    greenBg = Color(0xFF112924),
+    rose = Color(0xFFEC748C),
+    redBg = Color(0xFF2D1620),
+    amber = Color(0xFFE9B352),
+    amberBg = Color(0xFF2B2112),
+    sky = Color(0xFF66B5F4),
+    blueBg = Color(0xFF132539),
+    violet = Color(0xFFB093F0),
+    purpleBg = Color(0xFF211838),
+    headerStart = Color(0xFF0D121C),
+    headerEnd = Color(0xFF131B29)
 )
 
 val MistLightPalette = FinMngrPalette(
     isDark = false,
-    bgCanvas = Color(0xFFECEFF5),
-    bgSidebar = Color(0xFFF3F6FA),
-    bgCard = Color(0xFFF6F8FC),
-    bgCardSecondary = Color(0xFFEEF2F8),
-    bgPill = Color(0xFFE3E8F2),
-    border = Color(0xFFD0D8E6),
-    borderLuminous = Color(0xFFC5CFE0),
-    textPrimary = Color(0xFF2A3447),
-    textSecondary = Color(0xFF5C6980),
-    textMuted = Color(0xFF7F8CA3),
-    accentCyan = Color(0xFF5856D6),
-    accentBg = Color(0xFFE7E8FB),
+    bgCanvas = Color(0xFFEEF2F8),
+    bgSidebar = Color(0xFFF6F8FC),
+    bgCard = Color(0xFFFFFFFF),
+    bgCardSecondary = Color(0xFFF2F5FA),
+    bgPill = Color(0xFFE5EAF3),
+    border = Color(0xFFD4DCEB),
+    borderLuminous = Color(0xFFC3CEE0),
+    textPrimary = Color(0xFF162033),
+    textSecondary = Color(0xFF4F5D75),
+    textMuted = Color(0xFF7B89A1),
+    accentCyan = Color(0xFF4F46E5),
+    accentBg = Color(0xFFE8E8FC),
     onAccent = Color.White,
-    emerald = Color(0xFF269373),
-    mint = Color(0xFF1D8265),
-    greenBg = Color(0xFFE3F2EC),
-    rose = Color(0xFFC2576D),
-    redBg = Color(0xFFF7E9EC),
-    amber = Color(0xFFBC8034),
-    amberBg = Color(0xFFF6EEDF),
-    sky = Color(0xFF3380AF),
-    blueBg = Color(0xFFE5EFF7),
-    violet = Color(0xFF755DC9),
-    purpleBg = Color(0xFFEEEAF7),
-    headerStart = Color(0xFFE6EBF5),
-    headerEnd = Color(0xFFE8EFF6)
+    emerald = Color(0xFF17926E),
+    mint = Color(0xFF137D5E),
+    greenBg = Color(0xFFE1F4EC),
+    rose = Color(0xFFC94A65),
+    redBg = Color(0xFFFBE9EE),
+    amber = Color(0xFFC07D26),
+    amberBg = Color(0xFFFAF0DF),
+    sky = Color(0xFF2777B0),
+    blueBg = Color(0xFFE5F0FA),
+    violet = Color(0xFF6F53CC),
+    purpleBg = Color(0xFFEEEAFC),
+    headerStart = Color(0xFFF7F9FD),
+    headerEnd = Color(0xFFEDF2FA)
 )
 
 val LocalFinMngrPalette = staticCompositionLocalOf { ObsidianDarkPalette }
@@ -129,11 +129,11 @@ data class FinMngrCardStyles(
 )
 
 private fun buildCardStyles(p: FinMngrPalette): FinMngrCardStyles {
-    val tintAlpha = if (p.isDark) 0.62f else 0.65f
-    val borderAlpha = if (p.isDark) 0.30f else 0.26f
+    val tintAlpha = if (p.isDark) 0.72f else 0.78f
+    val borderAlpha = if (p.isDark) 0.36f else 0.28f
     return FinMngrCardStyles(
         neutral = FinMngrCardStyle(
-            brush = Brush.verticalGradient(listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.45f else 0.58f))),
+            brush = Brush.verticalGradient(listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.56f else 0.70f))),
             border = BorderStroke(1.dp, p.borderLuminous)
         ),
         emerald = FinMngrCardStyle(
@@ -183,16 +183,16 @@ private val FinMngrShapes = Shapes(
 )
 
 private val FinMngrTypography = Typography(
-    headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 30.sp, letterSpacing = (-0.4).sp),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, letterSpacing = (-0.2).sp),
-    titleMedium = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp),
+    headlineMedium = TextStyle(fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 31.sp, letterSpacing = (-0.45).sp),
+    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, letterSpacing = (-0.25).sp),
+    titleMedium = TextStyle(fontSize = 15.5.sp, fontWeight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-0.1).sp),
     titleSmall = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
     bodyLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 20.sp),
     bodyMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
     bodySmall = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp),
     labelLarge = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp),
-    labelMedium = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp, letterSpacing = 0.1.sp),
-    labelSmall = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp)
+    labelMedium = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp, letterSpacing = 0.15.sp),
+    labelSmall = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, letterSpacing = 0.1.sp)
 )
 
 @Composable

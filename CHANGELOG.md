@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.17] - 2026-12-14
+
+### Theme Refresh, Chrome Polish & Responsive Accounts Grid (`versionCode 68`)
+- **Midnight Slate & Clean Mist Palettes (`FinMngrTheme.kt`):** Refreshed `ObsidianDarkPalette` surfaces (`#0A0E16` canvas, `#0D121D` sidebar, `#131926` cards) and `MistLightPalette` (`#FFFFFF` cards over `#EEF2F8` canvas with `#4F46E5` Indigo accent), strengthened `buildCardStyles` sheen, and tightened `FinMngrTypography` hierarchy.
+- **Navigation Chrome, Backdrop Glow & Toast/Empty-State Polish:** Added horizontal gradient backdrop to `FinMngrTopBar`, hairline dividers on `MobileBottomBar` and `p.bgSidebar`-backed `DesktopNavRail` (`FinMngrChrome.kt`), centered `EmptyStatePanel` typography (`FinMngrComponents.kt`), and added a cached `drawWithCache` radial glow backdrop plus semantic Toast/Undo icons in `FinMngrApp.kt`.
+- **Responsive 2-Column Accounts & Planning Grid (`AccountsPlanningScreen.kt`):** Extracted `LazyListScope.adaptiveSectionItems` to arrange Bank Accounts, Loans, Credit Cards, SIPs, Goals, and Insurance cards in height-matched (`IntrinsicSize.Max`) 2-column grids on wide screens (`maxWidth >= 860.dp`) while preserving single-column layout on mobile.
+- Bump Android (`7.17`, `versionCode 68`) and Windows (`7.17`) versions across Gradle, packaging script, `DesktopUiMapper`, `DesktopModelsTest`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`32`), `finance-ui` (`10` desktop / `10` Android), `finance-android` (`37`), `finance-windows` (`16`) tests passed (`0` failures); `lintDebug` (`0` errors); Android Debug/Release APKs (`versionCode 68`, `versionName "7.17"`) and Windows `app-image` + `.exe` installer built, installed, and launch-verified.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,155,514` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`127,805,952` bytes) updated in place.
+
+---
+
 ## [v7.16] - 2026-12-14
 
 ### Interactive UI Modernizations & Off-Thread Chart Optimization (`versionCode 67`)

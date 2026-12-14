@@ -105,7 +105,8 @@ internal fun FinMngrTopBar(
     val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
 
     Surface(
-        color = p.headerStart,
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        modifier = Modifier.background(Brush.horizontalGradient(listOf(p.headerStart, p.headerEnd))),
         border = BorderStroke(0.8.dp, p.border)
     ) {
         Column(
@@ -368,25 +369,28 @@ internal fun MobileBottomBar(
     val visibleTabs = remember(holdingsEnabled) {
         FinMngrTab.entries.filter { holdingsEnabled || it != FinMngrTab.HOLDINGS }
     }
-    NavigationBar(
-        containerColor = p.headerStart,
-        tonalElevation = 0.dp
-    ) {
-        visibleTabs.forEach { tab ->
-            val selected = tab == activeTab
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                icon = { Icon(tabIcon(tab), contentDescription = tab.label, modifier = Modifier.size(20.dp)) },
-                label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = p.accentCyan,
-                    selectedTextColor = p.accentCyan,
-                    indicatorColor = p.accentBg,
-                    unselectedIconColor = p.textMuted,
-                    unselectedTextColor = p.textMuted
+    Column {
+        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(p.border))
+        NavigationBar(
+            containerColor = p.headerStart,
+            tonalElevation = 0.dp
+        ) {
+            visibleTabs.forEach { tab ->
+                val selected = tab == activeTab
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onSelectTab(tab) },
+                    icon = { Icon(tabIcon(tab), contentDescription = tab.label, modifier = Modifier.size(20.dp)) },
+                    label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = p.accentCyan,
+                        selectedTextColor = p.accentCyan,
+                        indicatorColor = p.accentBg,
+                        unselectedIconColor = p.textMuted,
+                        unselectedTextColor = p.textMuted
+                    )
                 )
-            )
+            }
         }
     }
 }
@@ -406,10 +410,11 @@ internal fun DesktopNavRail(
     val visibleTabs = remember(holdingsEnabled) {
         FinMngrTab.entries.filter { holdingsEnabled || it != FinMngrTab.HOLDINGS }
     }
-    NavigationRail(
-        containerColor = p.headerStart,
-        modifier = Modifier.fillMaxHeight().width(86.dp),
-        header = {
+    Row(modifier = Modifier.fillMaxHeight()) {
+        NavigationRail(
+            containerColor = p.bgSidebar,
+            modifier = Modifier.fillMaxHeight().width(86.dp),
+            header = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) {
                 Box(
                     modifier = Modifier
@@ -466,6 +471,8 @@ internal fun DesktopNavRail(
                 )
             )
         }
+        }
+        Box(modifier = Modifier.fillMaxHeight().width(1.dp).background(p.border))
     }
 }
 

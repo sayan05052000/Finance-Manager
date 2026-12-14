@@ -523,9 +523,20 @@ fun EmptyStatePanel(
         ) {
             EntityBadgeIcon(icon = icon, tint = p.accentCyan, containerColor = p.greenBg, size = 44.dp)
             Spacer(Modifier.height(10.dp))
-            Text(title, color = p.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+            Text(
+                title,
+                color = p.textPrimary,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
             Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = p.textSecondary, fontSize = 12.sp)
+            Text(
+                subtitle,
+                color = p.textSecondary,
+                fontSize = 12.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
             if (primaryLabel != null && onPrimaryClick != null) {
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
