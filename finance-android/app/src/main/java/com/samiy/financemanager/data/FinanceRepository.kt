@@ -1523,7 +1523,8 @@ class FinanceRepository private constructor(context: Context) {
         accessToken: String,
         expectedEmail: String,
         forceUpload: Boolean = true,
-        overwriteRemote: Boolean = false
+        overwriteRemote: Boolean = false,
+        lockWaitTimeoutMs: Long = GoogleDriveSyncClient.DEFAULT_LOCK_WAIT_TIMEOUT_MS
     ): Pair<FinanceDatabase, com.samiy.financemanager.core.DriveSyncOutcome> {
         requireCurrentAccount(expectedEmail)
         driveSyncMutex.lock()
@@ -1540,6 +1541,7 @@ class FinanceRepository private constructor(context: Context) {
                 },
                 forceUpload = forceUpload,
                 overwriteRemote = overwriteRemote,
+                lockWaitTimeoutMs = lockWaitTimeoutMs,
                 onPrepareUploadBundle = { bundle ->
                     requireCurrentAccount(expectedEmail)
                     if (GoogleAuthManager.getInstance(appContext).isSheetAuthorized) {

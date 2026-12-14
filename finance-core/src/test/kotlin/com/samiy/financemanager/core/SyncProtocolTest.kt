@@ -74,4 +74,47 @@ class SyncProtocolTest {
         assertEquals("Parag Parikh", FinanceCoreJson.str(nested, "schemeName"))
         assertFalse(FinanceCoreJson.bool(nested, "isRedeem", true))
     }
+
+    @Test
+    fun `removeQueuedItemWithId deletes pending tx, tombstone, and raw action and prevents peer resurrection`() {
+        val state = PendingSyncState(
+            dirtyTransactions = mutableListOf(
+                """{"op":"edit","syncId":"sync-edit-100","type":"Expense","subCategory":"Food","debitWithoutSign":250.0}"""
+            ),
+            tombstones = mutableListOf(
+                SyncTombstone(entityType = "transaction", syncId = "sync-del-200", id = 77L, subCategory = "Fuel")
+            ),
+            rawActions = mutableListOf(
+                """{"action":"addGoal","syncId":"sync-goal-300","goal":{"name":"Trip"}}"""
+            )
+        )
+
+        val remoteCopy = PeerSyncBundle(
+            deviceId = "peer-remote",
+            pendingState = PendingSyncState(
+                dirtyTransactions = state.dirtyTransactions.toMutableList(),
+                tombstones = state.tombstones.toMutableList(),
+                rawActions = state.rawActions.toMutableList()
+            ),
+            databaseJson = "{}"
+        )
+
+        val removedTxId = SyncProtocol.removeQueuedItemWithId(state, "tx", 0)
+        val removedTombId = SyncProtocol.removeQueuedItemWithId(state, "tombstone", 0)
+        val removedRawId = SyncProtocol.removeQueuedItemWithId(state, "raw", 0)
+
+        assertEquals("tx:sync-edit-100", removedTxId)
+        assertEquals("tomb:transaction:sync-del-200", removedTombId)
+        assertEquals("act:addGoal:sync-goal-300", removedRawId)
+        assertTrue(state.isEmpty())
+
+        val localBundle = PeerSyncBundle(
+            deviceId = "local-dev",
+            flushedSyncIds = listOfNotNull(removedTxId, removedTombId, removedRawId),
+            pendingState = state,
+            databaseJson = "{}"
+        )
+        val merged = PeerSyncProtocol.mergeBundles(localBundle, remoteCopy)
+        assertTrue(merged.mergedPendingState.isEmpty())
+    }
 }

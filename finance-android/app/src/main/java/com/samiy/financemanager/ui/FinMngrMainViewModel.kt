@@ -406,6 +406,7 @@ class FinMngrMainViewModel @Inject constructor(
 
     fun bumpQueueVersion() {
         _uiState.update { it.copy(queueVersion = it.queueVersion + 1L) }
+        scheduleDebouncedDrivePush()
     }
 
     fun applyPeerSyncMergeResult(
@@ -605,7 +606,9 @@ class FinMngrMainViewModel @Inject constructor(
             return@withContext Result.success("Background Drive sync already in progress")
         }
         if (!silent) {
-            driveSyncInFlight.set(true)
+            while (!driveSyncInFlight.compareAndSet(false, true)) {
+                delay(80L)
+            }
             _uiState.update { it.copy(isSyncing = true) }
         }
         try {

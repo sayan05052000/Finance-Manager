@@ -154,8 +154,8 @@ object GoogleDriveSyncClient {
     const val SYNC_FILE_NAME = "finmngr_sync_v1.json"
     const val SYNC_LOCK_FILE_NAME = "finmngr_sync_lock_v1.json"
     const val DEFAULT_LOCK_TTL_MS = 45_000L
-    const val DEFAULT_LOCK_WAIT_TIMEOUT_MS = 12_000L
-    const val DEFAULT_LOCK_POLL_INTERVAL_MS = 700L
+    const val DEFAULT_LOCK_WAIT_TIMEOUT_MS = 55_000L
+    const val DEFAULT_LOCK_POLL_INTERVAL_MS = 900L
 
     private val inProcessAccountLocks = ConcurrentHashMap<String, ReentrantLock>()
 

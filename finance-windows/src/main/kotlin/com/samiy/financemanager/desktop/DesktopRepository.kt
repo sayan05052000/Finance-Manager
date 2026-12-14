@@ -139,13 +139,18 @@ class DesktopRepository(
 
     fun discardQueuedItem(category: String, index: Int): Boolean {
         val state = loadPendingState()
-        val removed = SyncProtocol.removeQueuedItem(state, category, index)
-        if (removed) savePendingState(state)
-        return removed
+        val removedId = SyncProtocol.removeQueuedItemWithId(state, category, index) ?: return false
+        savePendingState(state)
+        DesktopSecurity.appendFlushedSyncIds(listOf(removedId))
+        return true
     }
 
     fun clearAllQueued() {
+        val prevIds = SyncProtocol.collectPendingIds(loadPendingState())
         savePendingState(PendingSyncState())
+        if (prevIds.isNotEmpty()) {
+            DesktopSecurity.appendFlushedSyncIds(prevIds)
+        }
     }
 
     // -------------------- INSTANT LOCAL-FIRST MUTATIONS (< 5 ms) --------------------
@@ -218,7 +223,7 @@ class DesktopRepository(
             put("id", existing.id)
             put("syncId", syncId)
             put("syncUpdatedAt", nowIso)
-            put("op", "edit")
+            put("op", if (existing.id > 1L) "edit" else "add")
         }
 
         val state = loadPendingState()
@@ -277,15 +282,22 @@ class DesktopRepository(
 
     fun stageDeleteTransaction(currentDb: DesktopDatabase, existing: DesktopTransaction): DesktopDatabase {
         val state = loadPendingState()
-        val hadLocalUnsyncedAdd = SyncProtocol.isValidSyncId(existing.syncId) && state.dirtyTransactions.removeAll { raw ->
-            val obj = FinanceCoreJson.parseObjectOrNull(raw)
-            FinanceCoreJson.str(obj, "syncId") == existing.syncId && FinanceCoreJson.str(obj, "op") == "add"
+        val hasValidSyncId = SyncProtocol.isValidSyncId(existing.syncId)
+        val isRemoteSheetRow = existing.id > 1L
+        val canceledIds = if (hasValidSyncId) {
+            state.dirtyTransactions
+                .filter { raw -> FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == existing.syncId }
+                .map { SyncProtocol.transactionItemId(it) }
+        } else {
+            emptyList()
         }
-
-        if (!hadLocalUnsyncedAdd || existing.id > 0) {
+        if (hasValidSyncId) {
             state.dirtyTransactions.removeAll { raw ->
                 FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == existing.syncId
             }
+        }
+
+        if (isRemoteSheetRow) {
             state.tombstones.add(
                 SyncTombstone(
                     entityType = "transaction",
@@ -302,6 +314,8 @@ class DesktopRepository(
                     ccOffsetTarget = existing.ccOffsetTarget
                 )
             )
+        } else if (canceledIds.isNotEmpty()) {
+            DesktopSecurity.appendFlushedSyncIds(canceledIds)
         }
         savePendingState(state)
 

@@ -42,7 +42,12 @@ class AutoSyncReceiver : BroadcastReceiver() {
                     val driveEnabled = auth.isSheetAuthorized || EncryptedCacheHelper.isDriveSyncEnabled(context, email)
                     if (email.isNotEmpty() && driveEnabled) {
                         val token = auth.fetchDriveAccessTokenBlocking()
-                        val (mergedDb, _) = repository.syncWithGoogleDriveBlocking(token, email, forceUpload = false)
+                        val (mergedDb, _) = repository.syncWithGoogleDriveBlocking(
+                            accessToken = token,
+                            expectedEmail = email,
+                            forceUpload = false,
+                            lockWaitTimeoutMs = 5_000L
+                        )
                         ReminderNotificationManager.checkAndSendReminders(context, mergedDb)
                     } else if (repository.database != null) {
                         ReminderNotificationManager.checkAndSendReminders(context, repository.database)

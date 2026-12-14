@@ -236,14 +236,24 @@ object SyncProtocol {
     }
 
     @JvmStatic
-    fun removeQueuedItem(state: PendingSyncState, category: String, index: Int): Boolean {
+    fun removeQueuedItemWithId(state: PendingSyncState, category: String, index: Int): String? {
         return when (category) {
-            "tx" -> if (index in state.dirtyTransactions.indices) { state.dirtyTransactions.removeAt(index); true } else false
-            "tombstone" -> if (index in state.tombstones.indices) { state.tombstones.removeAt(index); true } else false
-            "raw" -> if (index in state.rawActions.indices) { state.rawActions.removeAt(index); true } else false
-            else -> false
+            "tx" -> if (index in state.dirtyTransactions.indices) {
+                transactionItemId(state.dirtyTransactions.removeAt(index))
+            } else null
+            "tombstone" -> if (index in state.tombstones.indices) {
+                tombstoneItemId(state.tombstones.removeAt(index))
+            } else null
+            "raw" -> if (index in state.rawActions.indices) {
+                rawActionItemId(state.rawActions.removeAt(index))
+            } else null
+            else -> null
         }
     }
+
+    @JvmStatic
+    fun removeQueuedItem(state: PendingSyncState, category: String, index: Int): Boolean =
+        removeQueuedItemWithId(state, category, index) != null
 
     data class CompactedPendingState(
         val retainedPendingState: PendingSyncState,

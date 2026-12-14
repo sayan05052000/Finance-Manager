@@ -591,4 +591,94 @@ class DriveSyncEngineTest {
         assertEquals(20, updatedBundle.pendingState.totalPendingCount())
         assertTrue(updatedBundle.flushedSyncIds.contains("tx:sync-bg-1"))
     }
+
+    @Test
+    fun `default lock wait timeout exceeds lock TTL and waits until active peer finishes updating Drive`() {
+        assertTrue(
+            "Default wait timeout must exceed default lock TTL so peers wait cleanly instead of failing",
+            GoogleDriveSyncClient.DEFAULT_LOCK_WAIT_TIMEOUT_MS > GoogleDriveSyncClient.DEFAULT_LOCK_TTL_MS
+        )
+
+        val activeForeignLock = DriveSyncLock(
+            lockId = "peer-a-lock",
+            ownerDeviceId = "peer-a-device",
+            ownerEmail = "alice@gmail.com",
+            acquiredAtMs = System.currentTimeMillis(),
+            expiresAtMs = System.currentTimeMillis() + 30_000L
+        )
+        val initialRemote = PeerSyncBundle(
+            deviceId = "peer-a-device",
+            googleAccountEmail = "alice@gmail.com",
+            pendingState = PendingSyncState(),
+            databaseJson = "{}"
+        )
+        val transport = FakeDriveTransport(
+            userEmail = "alice@gmail.com",
+            initialSyncJson = FinanceCoreJson.encode(
+                DriveSyncEnvelope(1, "alice@gmail.com", 100L, FinanceCoreJson.encode(initialRemote))
+            ),
+            initialLockJson = FinanceCoreJson.encode(activeForeignLock)
+        )
+
+        // Simulate Peer A completing its Drive upload and releasing the lock 220ms later
+        val peerA = Thread {
+            Thread.sleep(220L)
+            val peerAUpdatedBundle = PeerSyncBundle(
+                deviceId = "peer-a-device",
+                googleAccountEmail = "alice@gmail.com",
+                pendingState = PendingSyncState(
+                    dirtyTransactions = mutableListOf("""{"op":"add","syncId":"tx-from-peer-a","type":"Expense"}""")
+                ),
+                databaseJson = "{}"
+            )
+            val envelopeJson = FinanceCoreJson.encode(
+                DriveSyncEnvelope(1, "alice@gmail.com", 200L, FinanceCoreJson.encode(peerAUpdatedBundle))
+            )
+            val multipart = "\r\n\r\n{\"name\":\"${GoogleDriveSyncClient.SYNC_FILE_NAME}\"}\r\n--finmngr_\r\n\r\n$envelopeJson\r\n--finmngr_--"
+            transport.requestWithHeaders(
+                method = "PATCH",
+                url = "https://www.googleapis.com/upload/drive/v3/files/file-123",
+                bodyBytes = multipart.toByteArray()
+            )
+            transport.requestWithHeaders(
+                method = "DELETE",
+                url = "https://www.googleapis.com/drive/v3/files/lock-existing"
+            )
+        }
+        peerA.start()
+
+        var peerBLocal = PeerSyncBundle(
+            deviceId = "peer-b-device",
+            googleAccountEmail = "alice@gmail.com",
+            pendingState = PendingSyncState(
+                dirtyTransactions = mutableListOf("""{"op":"add","syncId":"tx-from-peer-b","type":"Expense"}""")
+            ),
+            databaseJson = "{}"
+        )
+
+        val outcome = GoogleDriveSyncClient.syncWithGoogleDrive(
+            accessToken = "tok",
+            expectedLocalEmail = "alice@gmail.com",
+            buildLocalBundle = { peerBLocal },
+            applyRemoteAndRebuildLocal = { remote ->
+                val merged = PeerSyncProtocol.mergeBundles(peerBLocal, remote!!)
+                peerBLocal = peerBLocal.copy(
+                    pendingState = merged.mergedPendingState,
+                    flushedSyncIds = merged.mergedFlushedIds
+                )
+                peerBLocal
+            },
+            transport = transport,
+            forceUpload = false,
+            lockPollIntervalMs = 40L,
+            lockWaitTimeoutMs = 3_000L
+        )
+        peerA.join(2_000L)
+
+        assertTrue(outcome.uploadedNewBundle)
+        val finalJson = transport.currentSyncJson()!!
+        assertTrue(finalJson.contains("tx-from-peer-a"))
+        assertTrue(finalJson.contains("tx-from-peer-b"))
+        assertEquals(0, transport.currentLocksCount())
+    }
 }

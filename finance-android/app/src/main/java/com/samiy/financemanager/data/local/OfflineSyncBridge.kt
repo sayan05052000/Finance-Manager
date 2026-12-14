@@ -141,17 +141,22 @@ object OfflineSyncBridge {
     fun stageDeleteTransaction(context: Context, tx: Transaction) {
         val state = loadPendingState(context)
         val hasValidSyncId = SyncProtocol.isValidSyncId(tx.syncId)
-        val canceledLocalAdd = hasValidSyncId && state.dirtyTransactions.removeAll { raw ->
-            val obj = FinanceCoreJson.parseObjectOrNull(raw)
-            FinanceCoreJson.str(obj, "syncId") == tx.syncId &&
-                "add".equals(FinanceCoreJson.str(obj, "op"), ignoreCase = true)
-        }
-        if (!canceledLocalAdd || tx.id > 0L) {
-            if (hasValidSyncId) {
-                state.dirtyTransactions.removeAll { raw ->
+        val isRemoteSheetRow = tx.id > 1L
+        val canceledIds = if (hasValidSyncId) {
+            state.dirtyTransactions
+                .filter { raw ->
                     FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == tx.syncId
                 }
+                .map { SyncProtocol.transactionItemId(it) }
+        } else {
+            emptyList()
+        }
+        if (hasValidSyncId) {
+            state.dirtyTransactions.removeAll { raw ->
+                FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == tx.syncId
             }
+        }
+        if (isRemoteSheetRow) {
             state.tombstones.add(
                 SyncTombstone(
                     entityType = "transaction",
@@ -168,9 +173,12 @@ object OfflineSyncBridge {
                     ccOffsetTarget = tx.ccOffsetTarget ?: ""
                 )
             )
+        } else if (canceledIds.isNotEmpty()) {
+            // Unsynced local row was deleted before reaching Sheet: suppress its pending add/edit across peers
+            EncryptedCacheHelper.appendFlushedSyncIds(context, canceledIds)
         }
         savePendingState(context, state)
-        Log.d(TAG, "Staged deleteTransaction syncId=${tx.syncId} id=${tx.id} (pending=${state.totalPendingCount()})")
+        Log.d(TAG, "Staged deleteTransaction syncId=${tx.syncId} id=${tx.id} remote=$isRemoteSheetRow (pending=${state.totalPendingCount()})")
     }
 
     @JvmStatic
@@ -239,12 +247,11 @@ object OfflineSyncBridge {
     @Synchronized
     fun discardQueuedItem(context: Context, category: String, index: Int): Boolean {
         val state = loadPendingState(context)
-        val removed = SyncProtocol.removeQueuedItem(state, category, index)
-        if (removed) {
-            savePendingState(context, state)
-            Log.d(TAG, "Discarded queued item category=$category index=$index (pending=${state.totalPendingCount()})")
-        }
-        return removed
+        val removedId = SyncProtocol.removeQueuedItemWithId(state, category, index) ?: return false
+        savePendingState(context, state)
+        EncryptedCacheHelper.appendFlushedSyncIds(context, listOf(removedId))
+        Log.d(TAG, "Discarded queued item category=$category index=$index id=$removedId (pending=${state.totalPendingCount()})")
+        return true
     }
 
     @JvmStatic
@@ -260,7 +267,11 @@ object OfflineSyncBridge {
     @JvmStatic
     @Synchronized
     fun clearAllQueued(context: Context) {
+        val prevIds = SyncProtocol.collectPendingIds(loadPendingState(context))
         savePendingState(context, PendingSyncState())
+        if (prevIds.isNotEmpty()) {
+            EncryptedCacheHelper.appendFlushedSyncIds(context, prevIds)
+        }
         try {
             runOnRoomThread {
                 val dao = FinMngrRoomDatabase.getInstance(context).pendingMutationDao()

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.20] - 2026-12-14
+
+### Queue Discard Persistence & Drive Peer Lock Waiting (`versionCode 71`)
+- **Prevent Queue Discard Resurrection & Orphaned Tombstones:** Added `SyncProtocol.removeQueuedItemWithId` (`SyncProtocol.kt`), updated `OfflineSyncBridge` (`discardQueuedItem`, `clearAllQueued`, `stageDeleteTransaction`) and `DesktopRepository` (`discardQueuedItem`, `clearAllQueued`, `stageEditTransaction`, `stageDeleteTransaction`) to record discarded/canceled item IDs (`tx:...`, `tomb:...`, `act:...`) in `flushedSyncIds` so Drive/LAN peer merges never re-insert them; preserved `op = "add"` on edited local desktop transactions (`id <= 1L`); avoided emitting negative-ID tombstones for unsynced local rows; and triggered `scheduleDebouncedDrivePush()` from `FinMngrMainViewModel.bumpQueueVersion()`.
+- **Wait Cleanly for Active Peer Drive Updates:** Raised `GoogleDriveSyncClient.DEFAULT_LOCK_WAIT_TIMEOUT_MS` to `55_000L` (`> 45_000L` lock TTL) and `DEFAULT_LOCK_POLL_INTERVAL_MS` to `900L` (`DriveSyncEngine.kt`) so peers wait for an active Drive update to finish before reading and merging/uploading; serialized Android manual Drive sync waiting via `driveSyncInFlight` (`FinMngrMainViewModel.kt`); and exposed `lockWaitTimeoutMs` on `FinanceRepository.syncWithGoogleDriveBlocking` so `AutoSyncReceiver` stays bounded at `5_000L` ms.
+- Bump Android (`7.20`, `versionCode 71`) and Windows (`7.20`) versions across Gradle, packaging script, `DesktopUiMapper`, `DesktopModelsTest`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`42`, including new `SyncProtocolTest` & `DriveSyncEngineTest` cases), `finance-ui` (`10` desktop / `10` Android), `finance-android` (`39`, including 2 new `OfflineSyncBridgeRoomTest` cases), `finance-windows` (`16`) tests passed (`0` failures); `lintDebug` (`0` errors); Android Debug/Release APKs (`versionCode 71`, `versionName "7.20"`) and Windows `app-image` + `.exe` installer built, installed, and launch-verified.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,233,342` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`127,961,600` bytes) updated in place.
+
+---
+
 ## [v7.19] - 2026-12-14
 
 ### 100% Offline Private Chat Assistant (`versionCode 70`)
