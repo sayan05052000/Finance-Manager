@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -75,6 +76,7 @@ import com.samiy.financemanager.core.PeerSyncProtocol
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlinx.coroutines.launch
 
@@ -176,6 +178,8 @@ fun PinLockGate(
                     textAlign = TextAlign.Center
                 )
 
+                val pinFocus = rememberAutoFocusRequester(key = hasPin, showKeyboard = !hasPin)
+
                 OutlinedTextField(
                     value = pinInput,
                     onValueChange = { raw ->
@@ -200,7 +204,7 @@ fun PinLockGate(
                         focusedTextColor = p.textPrimary,
                         unfocusedTextColor = p.textPrimary
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRequester(pinFocus)
                 )
 
                 if (!hasPin) {
@@ -360,6 +364,7 @@ fun ChangePinDialog(
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    val primaryFocus = rememberAutoFocusRequester(key = hasExistingPin)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -387,9 +392,9 @@ fun ChangePinDialog(
                         label = { Text("Current PIN", fontSize = 12.sp) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRequester(primaryFocus)
                     )
                 }
                 OutlinedTextField(
@@ -398,9 +403,9 @@ fun ChangePinDialog(
                     label = { Text("New PIN (4–8 digits)", fontSize = 12.sp) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = if (!hasExistingPin) Modifier.fillMaxWidth().focusRequester(primaryFocus) else Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = confirmPin,

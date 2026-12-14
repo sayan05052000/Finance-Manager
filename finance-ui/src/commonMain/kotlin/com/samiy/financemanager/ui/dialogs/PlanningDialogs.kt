@@ -41,7 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +64,7 @@ import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
 import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.CardDraft
 import com.samiy.financemanager.ui.model.FinMngrFormat
@@ -103,6 +110,7 @@ fun SipFormDialog(
     var nextStatus by remember { mutableStateOf(existing?.nextStatus?.ifBlank { "Not Paid" } ?: "Not Paid") }
     var bankAccount by remember { mutableStateOf(existing?.bankAccount ?: snapshot.accounts.firstOrNull()?.name.orEmpty()) }
     var platform by remember { mutableStateOf(existing?.platform?.ifBlank { "Groww" } ?: "Groww") }
+    val sipAmountFocus = rememberAutoFocusRequester(key = isEdit)
 
     val fundOpts = remember(snapshot.holdings) { snapshot.holdings.map { PickerOption(it.schemeName, it.schemeName) }.distinctBy { it.key } }
     val accOpts = remember(snapshot.accounts) { snapshot.accounts.map { PickerOption(it.name, it.name) } }
@@ -127,7 +135,7 @@ fun SipFormDialog(
                         SearchablePickerField("Fund Name", fundName, fundOpts, allowCustom = true, onSelected = { fundName = it })
                     }
                     SearchablePickerField("Role", role, roleOpts, allowCustom = true, onSelected = { role = it })
-                    ObsidianTextField("Current SIP (₹)", currentSip, { currentSip = it }, keyboardType = KeyboardType.Decimal)
+                    ObsidianTextField("Current SIP (₹)", currentSip, { currentSip = it }, keyboardType = KeyboardType.Decimal, focusRequester = sipAmountFocus)
                     if (isEdit) {
                         SearchablePickerField("Current Status", currentStatus, statusOpts, onSelected = { currentStatus = it })
                         ObsidianTextField("Next SIP (₹)", nextSip, { nextSip = it }, keyboardType = KeyboardType.Decimal)
@@ -185,6 +193,7 @@ fun CardFormDialog(
     var unbilled by remember { mutableStateOf(existing?.unbilledAmount?.let { formatEditableNumber(it) } ?: "0") }
     var dueDate by remember { mutableStateOf(existing?.dueDate?.ifBlank { FinanceCoreMath.todayIstString() } ?: FinanceCoreMath.todayIstString()) }
     var status by remember { mutableStateOf(existing?.status ?: "Unpaid") }
+    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -198,9 +207,9 @@ fun CardFormDialog(
                 if (isEdit) {
                     Text(cardName, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 } else {
-                    ObsidianTextField("Card Name", cardName, { cardName = it })
+                    ObsidianTextField("Card Name", cardName, { cardName = it }, focusRequester = primaryFocus)
                 }
-                ObsidianTextField("Billed Amount (₹)", billed, { billed = it }, keyboardType = KeyboardType.Decimal)
+                ObsidianTextField("Billed Amount (₹)", billed, { billed = it }, keyboardType = KeyboardType.Decimal, focusRequester = if (isEdit) primaryFocus else null)
                 if (!isEdit) {
                     ObsidianTextField("Unbilled Amount (₹)", unbilled, { unbilled = it }, keyboardType = KeyboardType.Decimal)
                 }
@@ -283,6 +292,7 @@ fun GoalFormDialog(
     var manualCurrent by remember { mutableStateOf(existing?.currentAmount?.let { formatEditableNumber(it) } ?: "0") }
     val initiallyDynamic = existing != null && existing.contributionJson.isNotBlank() && existing.contributionJson.trim() != "{}"
     var isDynamic by remember { mutableStateOf(initiallyDynamic) }
+    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
 
     val accAllocRows = remember {
         mutableStateListOf<AllocRowState>().apply {
@@ -346,8 +356,8 @@ fun GoalFormDialog(
                 Text(if (isEdit) "Edit Goal" else "Add Financial Goal", color = p.violet, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ObsidianTextField("Goal Name", name, { name = it })
-                    ObsidianTextField("Target Amount (₹)", target, { target = it }, keyboardType = KeyboardType.Decimal)
+                    ObsidianTextField("Goal Name", name, { name = it }, focusRequester = if (!isEdit) primaryFocus else null)
+                    ObsidianTextField("Target Amount (₹)", target, { target = it }, keyboardType = KeyboardType.Decimal, focusRequester = if (isEdit) primaryFocus else null)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PillChip("Manual", if (!isDynamic) p.accentCyan else p.textSecondary, if (!isDynamic) p.greenBg else p.bgPill, borderColor = if (!isDynamic) p.accentCyan else p.border) { isDynamic = false }
                         PillChip("Dynamic Asset Links", if (isDynamic) p.violet else p.textSecondary, if (isDynamic) p.purpleBg else p.bgPill, borderColor = if (isDynamic) p.violet else p.border) { isDynamic = true }
@@ -470,6 +480,7 @@ fun PolicyFormDialog(
     var maturityDate by remember { mutableStateOf(existing?.formattedLastDate ?: "") }
     var remaining by remember { mutableStateOf(existing?.installmentsRemaining ?: "") }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
 
     val providerOpts = remember {
         listOf("LIC Policies", "Tata AIA Policy", "Health Insurance", "Term Insurance", "Brother LIC Policies", "Sister LIC Policies")
@@ -488,7 +499,7 @@ fun PolicyFormDialog(
                 Spacer(Modifier.height(10.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!isEdit) {
-                        ObsidianTextField("Policy Number", policyNum, { policyNum = it })
+                        ObsidianTextField("Policy Number", policyNum, { policyNum = it }, focusRequester = primaryFocus)
                         SearchablePickerField("Provider / Bucket", subCat, providerOpts, allowCustom = true, onSelected = { subCat = it })
                         ObsidianDateField("Birth Date (dd/MM/yyyy)", birthDate, { birthDate = it })
                         ObsidianTextField("Premium Amount (₹)", premium, { premium = it }, keyboardType = KeyboardType.Decimal)
@@ -518,7 +529,7 @@ fun PolicyFormDialog(
                         ObsidianDateField("Maturity Date (dd/MM/yyyy)", maturityDate, { maturityDate = it })
                         ObsidianTextField("Notes", notes, { notes = it })
                     } else {
-                        ObsidianTextField("Installments Remaining", remaining, { remaining = it })
+                        ObsidianTextField("Installments Remaining", remaining, { remaining = it }, focusRequester = if (isEdit) primaryFocus else null)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -805,6 +816,7 @@ fun CommandPaletteDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     var q by remember { mutableStateOf("") }
+    val searchFocus = rememberAutoFocusRequester()
     data class Cmd(val title: String, val subtitle: String, val run: () -> Unit)
     val allCmds = remember(snapshot, sheetSyncEnabled, driveSyncEnabled, allowVitalTableManagement) {
         buildList {
@@ -848,17 +860,44 @@ fun CommandPaletteDialog(
         stableUniqueKeys(matches) { "cmd_${it.title}" }
     }
 
+    val runTopMatch = {
+        val top = matches.firstOrNull()
+        if (top != null) {
+            onDismiss()
+            top.run()
+        }
+    }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth(0.92f)
+                .navigationBarsPadding()
+                .imePadding()
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter) {
+                        runTopMatch()
+                        true
+                    } else {
+                        false
+                    }
+                }
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("Quick Command Palette", color = p.accentCyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
-                FinMngrSearchField(q, { q = it }, "Jump to tab, action, card, or fund...")
+                FinMngrSearchField(
+                    query = q,
+                    onQueryChange = { q = it },
+                    placeholder = "Jump to tab, action, card, or fund...",
+                    focusRequester = searchFocus,
+                    imeAction = ImeAction.Go,
+                    onImeAction = runTopMatch
+                )
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(matches, key = { idx, _ -> matchKeys[idx] }) { _, cmd ->

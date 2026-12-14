@@ -21,8 +21,8 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.14 (version code 65), debug-signed.
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.14, includes a runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.15 (version code 66), debug-signed.
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.15, includes a runtime.
 
 ### Android
 
@@ -67,9 +67,9 @@ The main navigation contains:
 | Screen | What you can do |
 |---|---|
 | **Overview** | Review estimated net worth, bank balance, available holdings value, current-cycle spend, card dues, recent activity, and upcoming reminders. |
-| **Cycle** | Review the budget, spend, remainder, daily amount available, past cycles, daily trajectory, and subcategory comparisons. Local workspaces can configure the cycle start day and budget here. |
+| **Cycle** | Review the budget, spend, remainder, daily amount available, past cycles, daily trajectory, and filterable subcategory comparisons. Tap any subcategory or past cycle card to inspect its transactions in Ledger. Local workspaces can configure the cycle start day and budget here. |
 | **Holdings** | This screen is restricted to the configured Sheets account and is not available in the no-Sheet-access mode described in this guide. |
-| **Ledger** | Search/filter transactions, view details, and add, edit, or delete entries. A transaction with a destination is shown as one item with both sides in its details. |
+| **Ledger** | Search or quick-filter (`All / Expense / Income / Transfer`) transactions, view details, add entries, **Repeat** an existing entry, and edit or delete entries. A transaction with a destination is shown as one item with both sides in its details. |
 | **Accounts** | Manage Banks & Loans, Cards, SIPs, Goals, and Insurance. Category management and local-workspace setup are also available here. |
 
 Use the search fields and pickers to find accounts, loans, cards, categories, and schemes. Privacy masking hides values on screen only; it does not change stored or synced data.
@@ -89,12 +89,12 @@ From **Accounts → Cards**, review card details and transactions. **Bill Genera
 
 ## Adding a transaction
 
-1. Open **Ledger** and choose **Add**.
-2. Select exactly one source: **Source Bank Account** or **Source Loan / Credit Pool**. A source is required.
-3. Optionally select exactly one destination: **Destination Bank Account** or **Destination Loan / Credit Pool**. Do not select both destination types.
-4. Choose the transaction type, date, amount(s), category, and optional notes.
+1. Open **Ledger** (or tap `+`) — the primary amount field auto-focuses immediately.
+2. Choose the transaction type, amount(s), optional notes, and sub-category (from quick chips or the searchable picker).
+3. Under **Paid From**, choose **Bank Account** or **Loan / Credit Pool** and pick the source. A source is required.
+4. Optionally expand **+ Add Destination / Transfer** and choose the destination **Bank Account** or **Loan / Credit Pool**.
 5. If either side uses the `CREDIT CARD` loan, select its card and set its billed/unbilled impact independently.
-6. Save. The app updates the local view immediately; syncing may happen automatically or when you choose Sync.
+6. Confirm the date (`Today` / `Yesterday` / calendar) and auto-selected billing cycle, then save. The app updates the local view immediately; syncing may happen automatically or when you choose Sync.
 
 `Expense` records a debit and counts toward spending. `Income` records a credit. `Do not Consider` affects balances but is excluded from normal budget spend; it does not make the transaction disappear from balances.
 

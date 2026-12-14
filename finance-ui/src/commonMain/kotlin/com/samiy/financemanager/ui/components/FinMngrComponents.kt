@@ -32,6 +32,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -56,17 +58,28 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -335,18 +348,53 @@ fun MetricKpiCard(
     }
 }
 
+/**
+ * Requests focus on the first attached input on the very next frame after composition
+ * so dialogs and modals let the user start typing immediately without polling delays.
+ */
+@Composable
+fun rememberAutoFocusRequester(
+    key: Any? = Unit,
+    enabled: Boolean = true,
+    showKeyboard: Boolean = true
+): FocusRequester {
+    val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(key, enabled) {
+        if (!enabled) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching {
+            requester.requestFocus()
+            if (showKeyboard) keyboard?.show()
+        }
+    }
+    return requester
+}
+
+internal fun Modifier.optionalFocusRequester(focusRequester: FocusRequester?): Modifier =
+    if (focusRequester != null) this.focusRequester(focusRequester) else this
+
 @Composable
 fun FinMngrSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    imeAction: ImeAction = ImeAction.Search,
+    onImeAction: (() -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        keyboardActions = KeyboardActions(
+            onSearch = { onImeAction?.invoke() },
+            onDone = { onImeAction?.invoke() },
+            onGo = { onImeAction?.invoke() }
+        ),
         placeholder = { Text(placeholder, color = p.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search", tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
@@ -365,7 +413,9 @@ fun FinMngrSearchField(
             focusedTextColor = p.textPrimary,
             unfocusedTextColor = p.textPrimary
         ),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .optionalFocusRequester(focusRequester)
     )
 }
 
@@ -465,6 +515,7 @@ fun SearchablePickerField(
 
     if (enabled && showPicker) {
         var search by remember { mutableStateOf("") }
+        val searchFocus = rememberAutoFocusRequester(key = label)
         val filtered = remember(search, options) {
             val q = search.trim().lowercase()
             if (q.isEmpty()) options else options.filter {
@@ -474,6 +525,15 @@ fun SearchablePickerField(
         val filteredKeys = remember(filtered) {
             stableUniqueKeys(filtered) { "opt_${it.key}" }
         }
+        val selectTopMatch = {
+            val firstEnabled = filtered.firstOrNull { it.enabled }?.key
+            val customTrim = search.trim()
+            val picked = firstEnabled ?: if (allowCustom && customTrim.isNotEmpty()) customTrim else null
+            if (picked != null) {
+                onSelected(picked)
+                showPicker = false
+            }
+        }
         Dialog(
             onDismissRequest = { showPicker = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -482,7 +542,19 @@ fun SearchablePickerField(
                 shape = RoundedCornerShape(22.dp),
                 color = p.bgCard,
                 border = BorderStroke(1.dp, p.borderLuminous),
-                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
+                modifier = Modifier
+                    .widthIn(max = 480.dp)
+                    .fillMaxWidth(0.92f)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter) {
+                            selectTopMatch()
+                            true
+                        } else {
+                            false
+                        }
+                    }
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text("Select $label", color = p.textPrimary, style = MaterialTheme.typography.titleMedium)
@@ -490,7 +562,10 @@ fun SearchablePickerField(
                     FinMngrSearchField(
                         query = search,
                         onQueryChange = { search = it },
-                        placeholder = if (allowCustom) "Search or type custom..." else "Search..."
+                        placeholder = if (allowCustom) "Search or type custom..." else "Search...",
+                        focusRequester = searchFocus,
+                        imeAction = ImeAction.Done,
+                        onImeAction = { selectTopMatch() }
                     )
                     Spacer(Modifier.height(10.dp))
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {

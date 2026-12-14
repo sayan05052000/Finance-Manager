@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
@@ -47,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,6 +98,9 @@ fun LedgerScreen(
     isSyncing: Boolean = false,
     externalSearchQuery: String,
     searchFocusTrigger: Int = 0,
+    requestedCycleFilter: String? = null,
+    requestedSubCatFilter: String? = null,
+    requestedFilterTrigger: Int = 0,
     bottomPadding: Dp = 24.dp,
     onExternalSearchChange: (String) -> Unit,
     onOpenAddTx: () -> Unit,
@@ -104,6 +109,7 @@ fun LedgerScreen(
     onInspectTx: (UiTransaction) -> Unit,
     onSortByDate: () -> Unit,
     onExportCsv: (headers: List<String>, rows: List<List<String>>) -> Unit,
+    onDuplicateTx: ((UiTransaction) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
@@ -113,12 +119,22 @@ fun LedgerScreen(
     var sourceFilter by rememberSaveable { mutableStateOf("All Sources") }
     var subCatFilter by rememberSaveable { mutableStateOf("All Categories") }
     var selectedTx by remember { mutableStateOf<UiTransaction?>(null) }
+    var keyboardScrollTrigger by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val searchFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(searchFocusTrigger) {
         if (searchFocusTrigger > 0) {
             runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(requestedFilterTrigger) {
+        if (requestedFilterTrigger > 0) {
+            if (requestedCycleFilter != null) cycleFilter = requestedCycleFilter
+            if (requestedSubCatFilter != null) subCatFilter = requestedSubCatFilter
+            typeFilter = "All Types"
+            sourceFilter = "All Sources"
         }
     }
 
@@ -204,7 +220,7 @@ fun LedgerScreen(
     val filteredKeys = remember(filtered) {
         stableUniqueKeys(filtered) { "tx_${it.id}_${it.syncId}" }
     }
-    val groupedByDate = remember(filtered, filteredKeys) {
+    val (groupedByDate, txFlatIndexByKey) = remember(filtered, filteredKeys) {
         val map = LinkedHashMap<String, MutableList<Pair<UiTransaction, String>>>()
         for (i in filtered.indices) {
             val tx = filtered[i]
@@ -212,7 +228,25 @@ fun LedgerScreen(
             val dateLabel = tx.formattedDate.ifBlank { "Undated" }
             map.getOrPut(dateLabel) { ArrayList() }.add(tx to key)
         }
-        map.entries.toList()
+        val flatIdx = HashMap<String, Int>(filtered.size)
+        var cursor = 0
+        map.values.forEach { entries ->
+            cursor += 1 // stickyHeader
+            entries.forEach { (_, k) ->
+                flatIdx[k] = cursor
+                cursor += 1
+            }
+        }
+        map.entries.toList() to flatIdx
+    }
+    LaunchedEffect(keyboardScrollTrigger) {
+        if (keyboardScrollTrigger <= 0) return@LaunchedEffect
+        val sel = selectedTx ?: return@LaunchedEffect
+        val selIdx = filtered.indexOfFirst { it.id == sel.id && it.syncId == sel.syncId }
+        val flatPos = if (selIdx >= 0) txFlatIndexByKey[filteredKeys[selIdx]] else null
+        if (flatPos != null) {
+            runCatching { listState.animateScrollToItem(flatPos) }
+        }
     }
     val totalSpend = filterResult.totalSpend
     val totalCredits = filterResult.totalCredits
@@ -230,11 +264,13 @@ fun LedgerScreen(
                     Key.DirectionDown -> {
                         val nextIdx = (curIdx + 1).coerceIn(0, filtered.lastIndex)
                         selectedTx = filtered[nextIdx]
+                        keyboardScrollTrigger += 1
                         true
                     }
                     Key.DirectionUp -> {
                         val prevIdx = if (curIdx <= 0) 0 else curIdx - 1
                         selectedTx = filtered[prevIdx]
+                        keyboardScrollTrigger += 1
                         true
                     }
                     Key.Enter -> {
@@ -279,6 +315,37 @@ fun LedgerScreen(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Icon(Icons.Rounded.Add, "Add Transaction", tint = p.onAccent)
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
+                    val active = typeFilter == value
+                    val color = when {
+                        !active -> p.textSecondary
+                        value == "Expense" -> p.rose
+                        value == "Income" -> p.mint
+                        value == "Do not Consider" -> p.sky
+                        else -> p.accentCyan
+                    }
+                    val bg = when {
+                        !active -> p.bgPill
+                        value == "Expense" -> p.redBg
+                        value == "Income" -> p.greenBg
+                        value == "Do not Consider" -> p.blueBg
+                        else -> p.accentBg
+                    }
+                    PillChip(
+                        label = label,
+                        textColor = color,
+                        containerColor = bg,
+                        borderColor = if (active) color else p.border,
+                        onClick = { typeFilter = value }
+                    )
                 }
             }
 
@@ -468,7 +535,8 @@ fun LedgerScreen(
                                 tx = activeTx,
                                 privacyMasked = privacyMasked,
                                 onEdit = { onOpenEditTx(activeTx) },
-                                onDelete = { onDeleteTxWithUndo(activeTx) }
+                                onDelete = { onDeleteTxWithUndo(activeTx) },
+                                onDuplicate = onDuplicateTx?.let { dup -> { dup(activeTx) } }
                             )
                         }
                     }
@@ -556,7 +624,8 @@ private fun LedgerInspectorPane(
     tx: UiTransaction,
     privacyMasked: Boolean,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onDuplicate: (() -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
@@ -604,6 +673,17 @@ private fun LedgerInspectorPane(
                 Icon(Icons.Rounded.Edit, null, tint = Color.Black)
                 Spacer(Modifier.width(4.dp))
                 Text("Edit", color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+            if (onDuplicate != null) {
+                OutlinedButton(
+                    onClick = onDuplicate,
+                    shape = RoundedCornerShape(100.dp),
+                    border = BorderStroke(1.dp, p.accentCyan)
+                ) {
+                    Icon(Icons.Rounded.Repeat, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Repeat", color = p.accentCyan, fontWeight = FontWeight.Bold)
+                }
             }
             OutlinedButton(
                 onClick = onDelete,

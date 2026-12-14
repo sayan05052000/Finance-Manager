@@ -73,6 +73,7 @@ fun OverviewScreen(
     isSyncing: Boolean,
     allowVitalTableManagement: Boolean = false,
     sheetSyncEnabled: Boolean = true,
+    driveSyncEnabled: Boolean = false,
     bottomPadding: Dp = 24.dp,
     onNavigateTab: (FinMngrTab) -> Unit,
     onOpenAddTx: () -> Unit,
@@ -83,6 +84,7 @@ fun OverviewScreen(
     onOpenAddAccount: () -> Unit = {},
     onOpenAddLoan: () -> Unit = {},
     onEditBudget: () -> Unit = {},
+    onOpenAccountSettings: () -> Unit = {},
     onInspectTx: (UiTransaction) -> Unit = { onNavigateTab(FinMngrTab.LEDGER) },
     onPayCard: (UiCreditCard) -> Unit,
     onMarkPolicyPaid: (UiInsurance) -> Unit,
@@ -201,7 +203,11 @@ fun OverviewScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Set up categories, bank accounts, loans, and cycle budget locally. Everything syncs across devices automatically via Google Drive.",
+                            if (driveSyncEnabled) {
+                                "Set up categories, bank accounts, loans, and cycle budget locally. Google Drive Backup & LAN Peer Sync are active."
+                            } else {
+                                "Set up categories, bank accounts, loans, and cycle budget locally. Use LAN Peer Sync anytime, or opt into Google Drive backup in Account settings."
+                            },
                             color = p.textSecondary,
                             fontSize = 11.5.sp
                         )
@@ -234,6 +240,15 @@ fun OverviewScreen(
                                 containerColor = p.amberBg,
                                 onClick = onEditBudget
                             )
+                            if (!sheetSyncEnabled) {
+                                PillChip(
+                                    label = if (driveSyncEnabled) "5. Drive Backup: ON" else "5. Drive Backup (Optional)",
+                                    textColor = if (driveSyncEnabled) p.mint else p.textSecondary,
+                                    containerColor = if (driveSyncEnabled) p.greenBg else p.bgPill,
+                                    borderColor = if (driveSyncEnabled) p.mint else p.border,
+                                    onClick = onOpenAccountSettings
+                                )
+                            }
                         }
                     }
                 }

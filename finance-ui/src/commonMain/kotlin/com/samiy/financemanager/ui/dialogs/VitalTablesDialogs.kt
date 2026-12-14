@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +47,7 @@ import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
 import com.samiy.financemanager.ui.model.AccountDraft
 import com.samiy.financemanager.ui.model.BudgetDraft
 import com.samiy.financemanager.ui.model.CategoryDraft
@@ -77,6 +79,15 @@ fun CategoryManagerDialog(
     }
     var categoryName by remember { mutableStateOf(categories.firstOrNull()?.name ?: "Essential") }
     var subCategory by remember { mutableStateOf("") }
+    val subCatFocus = rememberAutoFocusRequester()
+    val submitCategory = {
+        val cat = categoryName.trim()
+        val sub = subCategory.trim()
+        if (cat.isNotEmpty() && sub.isNotEmpty()) {
+            onAddCategory(CategoryDraft(cat, sub))
+            subCategory = ""
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -109,19 +120,15 @@ fun CategoryManagerDialog(
                         label = "SubCategory",
                         value = subCategory,
                         onValueChange = { subCategory = it },
-                        placeholder = "e.g. Groceries, Mutual Fund, Transit"
+                        placeholder = "e.g. Groceries, Mutual Fund, Transit",
+                        focusRequester = subCatFocus,
+                        imeAction = ImeAction.Done,
+                        onImeAction = submitCategory
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Button(
                             enabled = categoryName.isNotBlank() && subCategory.isNotBlank(),
-                            onClick = {
-                                val cat = categoryName.trim()
-                                val sub = subCategory.trim()
-                                if (cat.isNotEmpty() && sub.isNotEmpty()) {
-                                    onAddCategory(CategoryDraft(cat, sub))
-                                    subCategory = ""
-                                }
-                            },
+                            onClick = submitCategory,
                             shape = RoundedCornerShape(100.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                         ) {
@@ -177,6 +184,19 @@ fun AccountFormDialog(
     val isEdit = existing != null
     var name by remember(existing) { mutableStateOf(existing?.name.orEmpty()) }
     var balanceText by remember(existing) { mutableStateOf(formatEditableNumber(existing?.currentBalance ?: 0.0)) }
+    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
+    val submitAccount = {
+        if (name.isNotBlank()) {
+            onSubmit(
+                AccountDraft(
+                    oldName = existing?.name,
+                    name = name.trim(),
+                    openingBalance = balanceText.toDoubleOrNull() ?: 0.0
+                )
+            )
+            onDismiss()
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -197,28 +217,22 @@ fun AccountFormDialog(
                     color = p.textMuted,
                     fontSize = 11.sp
                 )
-                ObsidianTextField("Account Name", name, { name = it }, placeholder = "e.g. HDFC SAVINGS, SBI")
+                ObsidianTextField("Account Name", name, { name = it }, placeholder = "e.g. HDFC SAVINGS, SBI", focusRequester = if (!isEdit) primaryFocus else null)
                 ObsidianTextField(
                     label = if (isEdit) "Updated Balance (₹)" else "Opening Balance (₹)",
                     value = balanceText,
                     onValueChange = { balanceText = it },
-                    keyboardType = KeyboardType.Decimal
+                    keyboardType = KeyboardType.Decimal,
+                    focusRequester = if (isEdit) primaryFocus else null,
+                    imeAction = ImeAction.Done,
+                    onImeAction = submitAccount
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         enabled = name.isNotBlank(),
-                        onClick = {
-                            onSubmit(
-                                AccountDraft(
-                                    oldName = existing?.name,
-                                    name = name.trim(),
-                                    openingBalance = balanceText.toDoubleOrNull() ?: 0.0
-                                )
-                            )
-                            onDismiss()
-                        },
+                        onClick = submitAccount,
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.mint)
                     ) {
@@ -242,6 +256,7 @@ fun LoanFormDialog(
     var balText by remember(existing) { mutableStateOf(formatEditableNumber(existing?.outstanding ?: 0.0)) }
     var rateText by remember(existing) { mutableStateOf(formatEditableNumber(existing?.interestRate ?: 0.0)) }
     var isDebt by remember(existing) { mutableStateOf(existing?.isDebt ?: true) }
+    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -262,12 +277,13 @@ fun LoanFormDialog(
                     color = p.textMuted,
                     fontSize = 11.sp
                 )
-                ObsidianTextField("Loan / Ledger Name", name, { name = it }, placeholder = "e.g. CREDIT CARD, PAYMENT, HOME LOAN")
+                ObsidianTextField("Loan / Ledger Name", name, { name = it }, placeholder = "e.g. CREDIT CARD, PAYMENT, HOME LOAN", focusRequester = if (!isEdit) primaryFocus else null)
                 ObsidianTextField(
                     label = if (isEdit) "Outstanding Amount (₹)" else "Opening Outstanding (₹)",
                     value = balText,
                     onValueChange = { balText = it },
-                    keyboardType = KeyboardType.Decimal
+                    keyboardType = KeyboardType.Decimal,
+                    focusRequester = if (isEdit) primaryFocus else null
                 )
                 ObsidianTextField("Interest Rate (%)", rateText, { rateText = it }, keyboardType = KeyboardType.Decimal)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -330,6 +346,7 @@ fun BudgetFormDialog(
     var yearText by remember(initY) { mutableStateOf(initY.toString()) }
     var monthNumText by remember(initM) { mutableStateOf(initM.toString()) }
     var budgetText by remember(currentBudget) { mutableStateOf(formatEditableNumber(currentBudget)) }
+    val budgetFocus = rememberAutoFocusRequester()
 
     val previewBounds = remember(yearText, monthNumText, selectedStartDay) {
         val yr = yearText.toIntOrNull() ?: curY
@@ -358,7 +375,7 @@ fun BudgetFormDialog(
                     ObsidianTextField("Year", yearText, { yearText = it.filter { c -> c.isDigit() }.take(4) }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
                     ObsidianTextField("Month (1–12)", monthNumText, { monthNumText = it.filter { c -> c.isDigit() }.take(2) }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
                 }
-                ObsidianTextField("Cycle Budget Amount (₹)", budgetText, { budgetText = it }, keyboardType = KeyboardType.Decimal)
+                ObsidianTextField("Cycle Budget Amount (₹)", budgetText, { budgetText = it }, keyboardType = KeyboardType.Decimal, focusRequester = budgetFocus)
                 if (allowCycleDayChange) {
                     Text(
                         "Budget Cycle Start Day (1–28)",

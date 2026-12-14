@@ -109,11 +109,15 @@ import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 @Stable
 private class FinMngrModalState {
     var ledgerSearch by mutableStateOf("")
+    var ledgerCycleFilterReq by mutableStateOf<String?>(null)
+    var ledgerSubCatFilterReq by mutableStateOf<String?>(null)
+    var ledgerFilterTrigger by mutableIntStateOf(0)
     var accountsSectionReq by mutableStateOf<PlanningSection?>(null)
     var accountsSectionTrigger by mutableIntStateOf(0)
 
     var showTxDialog by mutableStateOf(false)
     var editingTx by mutableStateOf<UiTransaction?>(null)
+    var duplicateTx by mutableStateOf<UiTransaction?>(null)
     var txInitialAccount by mutableStateOf("")
     var txInitialLoan by mutableStateOf("")
     var txInitialTaggedCard by mutableStateOf("")
@@ -160,6 +164,7 @@ private class FinMngrModalState {
 
     fun openAddTx(account: String = "", loan: String = "", taggedCard: String = "") {
         editingTx = null
+        duplicateTx = null
         txInitialAccount = account
         txInitialLoan = loan
         txInitialTaggedCard = taggedCard
@@ -168,10 +173,26 @@ private class FinMngrModalState {
 
     fun openEditTx(tx: UiTransaction) {
         editingTx = tx
+        duplicateTx = null
         txInitialAccount = ""
         txInitialLoan = ""
         txInitialTaggedCard = ""
         showTxDialog = true
+    }
+
+    fun openDuplicateTx(tx: UiTransaction) {
+        editingTx = null
+        duplicateTx = tx
+        txInitialAccount = ""
+        txInitialLoan = ""
+        txInitialTaggedCard = ""
+        showTxDialog = true
+    }
+
+    fun openLedgerFiltered(cycle: String? = null, subCategory: String? = null) {
+        ledgerCycleFilterReq = cycle
+        ledgerSubCatFilterReq = subCategory
+        ledgerFilterTrigger += 1
     }
 
     fun openAddMf(preselect: String? = null, preselectSubCategory: String? = null) {
@@ -491,6 +512,7 @@ fun FinMngrApp(
                                                 isSyncing = isSyncing || driveSyncingBusy,
                                                 allowVitalTableManagement = allowVitalTableManagement,
                                                 sheetSyncEnabled = sheetSyncEnabled,
+                                                driveSyncEnabled = driveSyncEnabled,
                                                 bottomPadding = listBottomPad,
                                                 onNavigateTab = onSelectTab,
                                                 onOpenAddTx = { modal.openAddTx() },
@@ -509,6 +531,7 @@ fun FinMngrApp(
                                                 onOpenAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
                                                 onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
                                                 onEditBudget = { modal.showBudgetDialog = true },
+                                                onOpenAccountSettings = { onOpenGoogleSetup?.invoke() ?: run { modal.showPeerSyncDialog = true } },
                                                 onInspectTx = { tx -> modal.inspectingTx = tx },
                                                 onPayCard = { card -> actions.onMarkCardPaid(card) },
                                                 onMarkPolicyPaid = { pol ->
@@ -524,7 +547,15 @@ fun FinMngrApp(
                                                 bottomPadding = listBottomPad,
                                                 allowBudgetEdit = allowVitalTableManagement,
                                                 onEditBudget = { modal.showBudgetDialog = true },
-                                                onOpenCategories = { modal.showCategoryManager = true }
+                                                onOpenCategories = { modal.showCategoryManager = true },
+                                                onInspectSubCategory = { subCat ->
+                                                    modal.openLedgerFiltered(cycle = "Active Cycle", subCategory = subCat)
+                                                    onSelectTab(FinMngrTab.LEDGER)
+                                                },
+                                                onInspectCycle = { cycleLabel ->
+                                                    modal.openLedgerFiltered(cycle = cycleLabel, subCategory = "All Categories")
+                                                    onSelectTab(FinMngrTab.LEDGER)
+                                                }
                                             )
 
                                             FinMngrTab.HOLDINGS -> if (allowHoldings) {
@@ -547,6 +578,7 @@ fun FinMngrApp(
                                                     isSyncing = isSyncing || driveSyncingBusy,
                                                     allowVitalTableManagement = allowVitalTableManagement,
                                                     sheetSyncEnabled = sheetSyncEnabled,
+                                                    driveSyncEnabled = driveSyncEnabled,
                                                     bottomPadding = listBottomPad,
                                                     onNavigateTab = onSelectTab,
                                                     onOpenAddTx = { modal.openAddTx() },
@@ -565,6 +597,7 @@ fun FinMngrApp(
                                                     onOpenAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
                                                     onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
                                                     onEditBudget = { modal.showBudgetDialog = true },
+                                                    onOpenAccountSettings = { onOpenGoogleSetup?.invoke() ?: run { modal.showPeerSyncDialog = true } },
                                                     onInspectTx = { tx -> modal.inspectingTx = tx },
                                                     onPayCard = { card -> actions.onMarkCardPaid(card) },
                                                     onMarkPolicyPaid = { pol ->
@@ -581,6 +614,9 @@ fun FinMngrApp(
                                                 isSyncing = isSyncing || driveSyncingBusy,
                                                 externalSearchQuery = modal.ledgerSearch,
                                                 searchFocusTrigger = externalLedgerSearchFocusTrigger,
+                                                requestedCycleFilter = modal.ledgerCycleFilterReq,
+                                                requestedSubCatFilter = modal.ledgerSubCatFilterReq,
+                                                requestedFilterTrigger = modal.ledgerFilterTrigger,
                                                 bottomPadding = listBottomPad,
                                                 onExternalSearchChange = { modal.ledgerSearch = it },
                                                 onOpenAddTx = { modal.openAddTx() },
@@ -590,7 +626,8 @@ fun FinMngrApp(
                                                 onSortByDate = actions::onSortTransactionsByDate,
                                                 onExportCsv = { headers, rows ->
                                                     actions.onExportCsv("finmngr-ledger.csv", headers, rows)
-                                                }
+                                                },
+                                                onDuplicateTx = { tx -> modal.openDuplicateTx(tx) }
                                             )
 
                                             FinMngrTab.ACCOUNTS -> AccountsPlanningScreen(
@@ -784,6 +821,7 @@ private fun FinMngrDialogsHost(
             snapshot = snapshot,
             existing = modal.editingTx,
             privacyMasked = privacyMasked,
+            duplicateFrom = modal.duplicateTx,
             initialAccount = modal.txInitialAccount,
             initialLoan = modal.txInitialLoan,
             initialTaggedCard = modal.txInitialTaggedCard,
@@ -806,7 +844,10 @@ private fun FinMngrDialogsHost(
                 actions.onHapticConfirm()
                 actions.onSaveTransaction(draft)
             },
-            onDismiss = { modal.showTxDialog = false }
+            onDismiss = {
+                modal.showTxDialog = false
+                modal.duplicateTx = null
+            }
         )
     }
 
@@ -816,7 +857,8 @@ private fun FinMngrDialogsHost(
             privacyMasked = privacyMasked,
             onEdit = { modal.openEditTx(tx) },
             onDelete = { modal.confirmDeleteTx = tx },
-            onDismiss = { modal.inspectingTx = null }
+            onDismiss = { modal.inspectingTx = null },
+            onDuplicate = { modal.openDuplicateTx(tx) }
         )
     }
 

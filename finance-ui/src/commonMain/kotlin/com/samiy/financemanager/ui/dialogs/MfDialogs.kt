@@ -52,6 +52,7 @@ import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
 import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrLookups
@@ -117,6 +118,7 @@ fun AddMfTransactionDialog(
         mutableStateOf(!preselectedSubCategory.isNullOrBlank())
     }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    val amountFocus = rememberAutoFocusRequester()
 
     val schemeOpts = remember(snapshot.holdings, snapshot.mutualFundTransactions) {
         val holdingOpts = snapshot.holdings.map {
@@ -210,7 +212,7 @@ fun AddMfTransactionDialog(
                             if (navV > 0 && amtV > 0) {
                                 unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
                             }
-                        }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
+                        }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Decimal, focusRequester = amountFocus)
                     }
 
                     ObsidianTextField("Units", unitsText, { u ->

@@ -2,7 +2,7 @@
 
 Finance Manager is a Kotlin multiplatform personal-finance application for Android and Windows. It combines a shared Compose UI and domain core with platform-specific storage, authentication, and synchronization adapters. Google Sheets remains the ledger backend for the configured owner account; other signed-in accounts can use local data and optional Google Drive or LAN synchronization.
 
-**Current release:** `7.14` — Android `versionCode 65`
+**Current release:** `7.15` — Android `versionCode 66`
 
 **Platforms:** Android 8.0+ (`minSdk 26`), Windows 10/11, JDK 17
 **Primary modules:** `finance-core`, `finance-ui`, `finance-android`, `finance-windows`
@@ -45,8 +45,8 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 
 For step-by-step installation and workspace reset instructions, see the [End-User Guide](USER_GUIDE.md).
 
-- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.14`, version code `65`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
-- **Windows installer:** [Download Finance Manager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.14`, includes a bundled runtime.
+- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.15`, version code `66`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
+- **Windows installer:** [Download Finance Manager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.15`, includes a bundled runtime.
 - **Windows app launcher:** After installing, launch from the Start Menu or run `%LOCALAPPDATA%\Programs\FinanceManagerApp\FinanceManager.exe`. The repository-root `FinanceManager.exe` is the installer, not the installed app launcher.
 - The Drive links are stable: a release replaces the file contents while keeping each link and file ID unchanged.
 
@@ -62,10 +62,10 @@ The app separates cached workspace data by signed-in account. Sign out before ha
 
 ### Main screens
 
-- **Overview:** estimated net worth, bank balance, holdings value when available, current-cycle spend, card due, quick actions, recent activity, and unpaid card/policy reminders for the next 14 days.
-- **Cycle:** active cycle budget, spend, remainder, daily limit, cycle history/chart, daily trajectory, and subcategory comparison against a past cycle. Non-owner workspaces can configure the cycle start day and budget here.
+- **Overview:** estimated net worth, bank balance, holdings value when available, current-cycle spend, card due, quick actions, onboarding checklist (reflecting optional Drive backup for non-Sheets accounts), recent activity, and unpaid card/policy reminders for the next 14 days.
+- **Cycle:** active cycle budget, spend, remainder, daily limit, cycle history/chart, daily trajectory, and filterable subcategory comparison (`All | Non-Zero | Over Past Cycle`) with tap-through from any subcategory or historical cycle card directly into **Ledger**. Non-owner workspaces can configure the cycle start day and budget here.
 - **Holdings:** owner-account mutual-fund holdings, buy/redeem history, and valuation tools. Holdings access is intentionally gated to the Sheets owner.
-- **Ledger:** search/filter transactions, open details, add entries, and edit/delete entries. The Details view shows paired source/destination data together.
+- **Ledger:** instant search, 1-tap type filter pills (`All | Expense | Income | Transfer`), keyboard row navigation (`Up`/`Down` with auto-scroll, `Enter`, `Delete`), **Repeat** duplicate action, add/edit/delete entries, and Details/Inspector view showing paired source/destination data together.
 - **Accounts:** grouped sections for Banks & Loans, Cards, SIPs, Goals, and Insurance. It also exposes category management and (for local workspaces) vital-table setup.
 
 The exact set of tabs and actions depends on the signed-in account and configured data. Privacy masking and the light/dark theme are presentation preferences; masking does not alter stored values.
@@ -82,7 +82,7 @@ Use the in-app search/pickers to find accounts, categories, loans, cards, and sc
 - **Record an insurance premium:** open **Accounts → Insurance**. Add the policy data and due date; on an eligible policy, **Mark Paid +1 Yr** records today's payment and advances the due date by one year (bounded by maturity).
 - **Log a mutual-fund trade:** from Overview or Holdings choose **MF Trade / Buy / Redeem**. Select scheme, date, NAV, amount, units, savings bucket, folio, and platform. Amount and units can be derived from one another using NAV. Review the selected holding/bucket before submitting.
 - **Filter mutual-fund history:** open all trades or a holding's trade history. Filters include fund category, savings-bucket subcategory, scheme, and buy/redeem. A holding-opened history starts in that holding context; clear filters to return to the general history.
-- **Review or change a ledger entry:** open the entry's details from Ledger, then choose Edit or Delete. Deletes have a confirmation and an undo opportunity where offered by the platform. For paired transactions, these actions preserve the source/destination pair.
+- **Review, repeat, or change a ledger entry:** open the entry's details from Ledger, then choose **Edit**, **Repeat** (pre-fills a new entry with today's date), or **Delete**. Deletes have a confirmation and an undo opportunity where offered by the platform. For paired transactions, these actions preserve the source/destination pair.
 - **Track a credit card:** select the `CREDIT CARD` loan on the transaction side that should affect the card, then choose the tagged card. The unbilled option records spend against unbilled balance; the billed option records a billed-statement payment. Card billing and due-date actions are available from Accounts.
 - **Use private display settings:** privacy masking hides displayed financial amounts; it does not redact exports, synced data, or screenshots. Treat exported CSV files and screenshots as sensitive.
 
@@ -90,12 +90,12 @@ The UI is responsive: wide windows/tablets can show multi-column cards/charts, w
 
 ### Add a transaction
 
-1. Open **Ledger** and choose **Add**.
-2. Select exactly one **Source Bank Account** or **Source Loan / Credit Pool**. Source is required.
-3. Optionally select exactly one **Destination Bank Account** or **Destination Loan / Credit Pool**. Do not select both destination types.
-4. Choose the transaction type and enter its amount(s), date, category, and optional notes.
+1. Open **Ledger** (or press `Ctrl+N` / tap `+`) — the primary amount input auto-focuses immediately.
+2. Choose the transaction type (`Expense`, `Income`, or `Transfer / DNC`) and enter the amount, optional description, and category (1-tap frequent sub-category pills or searchable picker).
+3. Under **Paid From**, toggle `Bank Account` or `Loan / Card` and pick the source. Source is required.
+4. Optionally tap **+ Add Destination / Transfer** (auto-expanded for `Transfer / DNC`) and choose the destination `Bank Account` or `Loan / Card`.
 5. If either side uses the `CREDIT CARD` loan, its tagged-card selector is shown independently. Choose the relevant card and set whether that side affects unbilled spend or pays down a billed statement.
-6. Save. The change is applied locally immediately; synchronization may happen automatically or when you choose Sync.
+6. Adjust the date (`Today` / `Yesterday` / calendar) or expand the **Cycle** pill only if overriding the auto-computed billing cycle, then save. The change is applied locally immediately; synchronization may happen automatically or when you choose Sync.
 
 `Expense` records a debit, `Income` records a credit, and `Do not Consider` allows debit, credit, or both without counting it as normal budget spend. Other date, amount, and credit-card validations continue to apply.
 

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
@@ -40,6 +41,8 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -54,7 +57,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -155,20 +160,7 @@ internal fun FinMngrTopBar(
                             )
                         }
                     }
-                    val iconBtnSize = if (compactHeader) 32.dp else 38.dp
-                    PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
-                        IconButton(
-                            onClick = onCategoriesClick,
-                            modifier = Modifier.size(iconBtnSize).platformHandPointer()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Category,
-                                contentDescription = "Manage Categories",
-                                tint = p.accentCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
+                    val iconBtnSize = if (compactHeader) 34.dp else 38.dp
                     if (sheetSyncEnabled || driveSyncEnabled) {
                         PlatformTooltip(if (sheetSyncEnabled) "Sync Sheet & Drive (F5)" else "Sync Google Drive (F5)") {
                             IconButton(onClick = onSyncClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
@@ -186,18 +178,6 @@ internal fun FinMngrTopBar(
                             )
                         }
                     }
-                    if (!compactHeader) {
-                        PlatformTooltip(if (hasPin) "Lock App" else "Set Security PIN") {
-                            IconButton(onClick = onLockClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = if (hasPin) "Lock App" else "Set Security PIN",
-                                    tint = if (hasPin) p.textSecondary else p.amber,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
                     PlatformTooltip(if (privacyMasked) "Show balances (Ctrl+H)" else "Hide balances (Ctrl+H)") {
                         IconButton(onClick = onPrivacyClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
                             Icon(
@@ -208,19 +188,87 @@ internal fun FinMngrTopBar(
                             )
                         }
                     }
-                    PlatformTooltip("Toggle dark/light theme (Ctrl+T)") {
-                        IconButton(onClick = onThemeClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
-                            Icon(
-                                imageVector = Icons.Rounded.Brightness6,
-                                contentDescription = "Toggle Theme",
-                                tint = p.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                    if (!compactHeader) {
+                        PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
+                            IconButton(
+                                onClick = onCategoriesClick,
+                                modifier = Modifier.size(iconBtnSize).platformHandPointer()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Category,
+                                    contentDescription = "Manage Categories",
+                                    tint = p.accentCyan,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        PlatformTooltip(if (hasPin) "Lock App" else "Set Security PIN") {
+                            IconButton(onClick = onLockClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = if (hasPin) "Lock App" else "Set Security PIN",
+                                    tint = if (hasPin) p.textSecondary else p.amber,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        PlatformTooltip("Toggle dark/light theme (Ctrl+T)") {
+                            IconButton(onClick = onThemeClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Brightness6,
+                                    contentDescription = "Toggle Theme",
+                                    tint = p.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        var overflowOpen by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(
+                                onClick = { overflowOpen = true },
+                                modifier = Modifier.size(iconBtnSize).platformHandPointer()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreVert,
+                                    contentDescription = "More tools",
+                                    tint = p.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = overflowOpen,
+                                onDismissRequest = { overflowOpen = false },
+                                containerColor = p.bgCard
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (hasPin) "Lock App" else "Set Security PIN", color = if (hasPin) p.textPrimary else p.amber, fontSize = 13.sp) },
+                                    leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = if (hasPin) p.textSecondary else p.amber, modifier = Modifier.size(18.dp)) },
+                                    onClick = { overflowOpen = false; onLockClick() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories", color = p.textPrimary, fontSize = 13.sp) },
+                                    leadingIcon = { Icon(Icons.Rounded.Category, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                    onClick = { overflowOpen = false; onCategoriesClick() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Toggle Dark / Light Theme", color = p.textPrimary, fontSize = 13.sp) },
+                                    leadingIcon = { Icon(Icons.Rounded.Brightness6, null, tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
+                                    onClick = { overflowOpen = false; onThemeClick() }
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.width(4.dp))
                     val authShape = RoundedCornerShape(100.dp)
-                    PlatformTooltip("Google Account, Drive Sync & Workspace") {
+                    val displayAuth = if (compactHeader) {
+                        val handle = authLabel.substringBefore('@').trim()
+                        if (handle.isEmpty() || handle.equals("Sign In", true)) "Sign In"
+                        else handle.first().uppercaseChar().toString()
+                    } else {
+                        authLabel.substringBefore('@').ifBlank { authLabel }.take(14)
+                    }
+                    PlatformTooltip("Google Account, Drive Sync & Workspace ($authLabel)") {
                         Surface(
                             shape = authShape,
                             color = p.bgPill,
@@ -228,13 +276,13 @@ internal fun FinMngrTopBar(
                             modifier = Modifier.clip(authShape).platformHandPointer().clickable(onClick = onAuthClick)
                         ) {
                             Text(
-                                text = authLabel.take(if (compactHeader) 6 else 14),
+                                text = displayAuth,
                                 color = p.mint,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = if (compactHeader) 9.dp else 10.dp, vertical = 6.dp)
                             )
                         }
                     }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -36,8 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,12 +53,16 @@ import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.optionalFocusRequester
+import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import java.time.Month
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
@@ -67,7 +74,10 @@ internal fun ObsidianTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     placeholder: String = "",
-    keyboardType: KeyboardType = KeyboardType.Text
+    keyboardType: KeyboardType = KeyboardType.Text,
+    focusRequester: FocusRequester? = null,
+    imeAction: ImeAction = ImeAction.Next,
+    onImeAction: (() -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
     OutlinedTextField(
@@ -77,7 +87,12 @@ internal fun ObsidianTextField(
         placeholder = if (placeholder.isNotEmpty()) { { Text(placeholder, color = p.textMuted, fontSize = 12.sp) } } else null,
         singleLine = true,
         enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardActions = KeyboardActions(
+            onDone = { onImeAction?.invoke() },
+            onGo = { onImeAction?.invoke() },
+            onSearch = { onImeAction?.invoke() }
+        ),
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = p.accentCyan,
@@ -89,7 +104,9 @@ internal fun ObsidianTextField(
             focusedLabelColor = p.accentCyan,
             unfocusedLabelColor = p.textSecondary
         ),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .optionalFocusRequester(focusRequester)
     )
 }
 
@@ -99,6 +116,7 @@ fun TransactionFormDialog(
     snapshot: UiDatabaseSnapshot,
     existing: UiTransaction?,
     privacyMasked: Boolean,
+    duplicateFrom: UiTransaction? = null,
     initialAccount: String = "",
     initialLoan: String = "",
     initialTaggedCard: String = "",
@@ -111,6 +129,7 @@ fun TransactionFormDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
+    val template = existing ?: duplicateFrom
     val today = FinanceCoreMath.todayIstString()
     val yesterday = remember {
         FinanceCoreMath.currentIstDate().minusDays(1)
@@ -121,54 +140,79 @@ fun TransactionFormDialog(
 
     var dateText by remember { mutableStateOf(existing?.formattedDate?.ifBlank { today } ?: today) }
     var txType by remember {
-        val raw = existing?.type?.ifBlank { "Expense" } ?: "Expense"
+        val raw = template?.type?.ifBlank { "Expense" } ?: "Expense"
         mutableStateOf(if (raw.equals("Transfer", true)) "Do not Consider" else raw)
     }
     var debitText by remember {
         mutableStateOf(
             when {
-                existing == null -> ""
-                existing.debitWithoutSign > 0 -> formatEditableNumber(existing.debitWithoutSign)
-                existing.debit != 0.0 -> formatEditableNumber(abs(existing.debit))
+                template == null -> ""
+                template.debitWithoutSign > 0 -> formatEditableNumber(template.debitWithoutSign)
+                template.debit != 0.0 -> formatEditableNumber(abs(template.debit))
                 else -> ""
             }
         )
     }
     var creditText by remember {
-        mutableStateOf(if (existing != null && existing.credit > 0) formatEditableNumber(existing.credit) else "")
+        mutableStateOf(if (template != null && template.credit > 0) formatEditableNumber(template.credit) else "")
     }
-    var subCategory by remember { mutableStateOf(existing?.subCategory ?: snapshot.allSubCategories.firstOrNull().orEmpty()) }
-    var account by remember { mutableStateOf(existing?.account ?: initialAccount) }
+    var subCategory by remember { mutableStateOf(template?.subCategory ?: snapshot.allSubCategories.firstOrNull().orEmpty()) }
+    var account by remember { mutableStateOf(template?.account ?: initialAccount) }
     var loan by remember {
         mutableStateOf(
-            existing?.loans ?: initialLoan.ifBlank {
+            template?.loans ?: initialLoan.ifBlank {
                 if (initialTaggedCard.isNotBlank()) "CREDIT CARD" else ""
             }
         )
     }
-    var destinationAccount by remember { mutableStateOf(existing?.destinationAccount.orEmpty()) }
-    var destinationLoan by remember { mutableStateOf(existing?.destinationLoans.orEmpty()) }
-    var destinationTaggedCard by remember { mutableStateOf(existing?.destinationTaggedCreditCard.orEmpty()) }
-    var destinationOffsetUnbilled by remember { mutableStateOf(existing?.destinationIsEffectingUnbilled ?: true) }
+    var destinationAccount by remember { mutableStateOf(template?.destinationAccount.orEmpty()) }
+    var destinationLoan by remember { mutableStateOf(template?.destinationLoans.orEmpty()) }
+    var destinationTaggedCard by remember { mutableStateOf(template?.destinationTaggedCreditCard.orEmpty()) }
+    var destinationOffsetUnbilled by remember { mutableStateOf(template?.destinationIsEffectingUnbilled ?: true) }
     var taggedCard by remember {
         mutableStateOf(
             FinanceCoreMath.resolveTaggedCreditCard(
-                existing?.loans ?: loan,
-                existing?.taggedCreditCard ?: initialTaggedCard
+                template?.loans ?: loan,
+                template?.taggedCreditCard ?: initialTaggedCard
             )
         )
     }
-    var offsetUnbilled by remember { mutableStateOf(existing?.isEffectingUnbilled ?: true) }
-    var description by remember { mutableStateOf(existing?.description ?: "") }
+    var offsetUnbilled by remember { mutableStateOf(template?.isEffectingUnbilled ?: true) }
+    var description by remember { mutableStateOf(template?.description ?: "") }
     var yearText by remember { mutableStateOf((existing?.year?.takeIf { it > 0 } ?: defaultCycle.first).toString()) }
     var monthText by remember { mutableStateOf((existing?.month?.takeIf { it > 0 } ?: defaultCycle.second).toString()) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    var sourceMode by remember {
+        mutableStateOf(if (loan.isNotBlank() && account.isBlank()) "loan" else "account")
+    }
+    var destMode by remember {
+        mutableStateOf(if (destinationLoan.isNotBlank() && destinationAccount.isBlank()) "loan" else "account")
+    }
+    var showDestination by remember {
+        mutableStateOf(
+            destinationAccount.isNotBlank() || destinationLoan.isNotBlank() || txType.equals("Do not Consider", true)
+        )
+    }
+    var showCycleOverride by remember { mutableStateOf(false) }
+
+    val amountFocusKey = if (txType.equals("Income", true)) "income_amt" else "debit_amt"
+    val amountFocus = rememberAutoFocusRequester(key = amountFocusKey)
 
     val historicalNotes = remember(snapshot.transactions) {
         snapshot.transactions
             .filter { it.description.isNotBlank() && it.subCategory.isNotBlank() }
             .take(150)
             .associate { it.description to it.subCategory }
+    }
+    val topSubCategories = remember(snapshot.transactions, snapshot.allSubCategories) {
+        val freq = LinkedHashMap<String, Int>()
+        snapshot.transactions.take(300).forEach { tx ->
+            val sc = tx.subCategory.trim()
+            if (sc.isNotEmpty()) freq[sc] = (freq[sc] ?: 0) + 1
+        }
+        val ranked = freq.entries.sortedByDescending { it.value }.map { it.key }.take(6)
+        ranked.ifEmpty { snapshot.allSubCategories.take(6) }
     }
     val suggestedSubCat = remember(description, snapshot.allSubCategories, subCategory) {
         FinanceCoreMath.suggestSubCategory(description, snapshot.allSubCategories, historicalNotes)
@@ -205,7 +249,16 @@ fun TransactionFormDialog(
             modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(if (isEdit) "Edit Transaction" else "Log Transaction", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        isEdit -> "Edit Transaction"
+                        duplicateFrom != null -> "Repeat Transaction"
+                        else -> "Log Transaction"
+                    },
+                    color = p.accentCyan,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
                 Text("${FinanceCoreMath.formatCycleWindowLabel(cycleStartDay)} IST billing cycle • Optimistic instant save", color = p.textMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
 
@@ -223,6 +276,7 @@ fun TransactionFormDialog(
                                 borderColor = if (active) p.accentCyan else p.border,
                                 onClick = {
                                     txType = t
+                                    if (t == "Do not Consider") showDestination = true
                                     if (t == "Income" && taggedCard.isNotBlank()) {
                                         offsetUnbilled = false
                                     } else if (t == "Expense" && taggedCard.isNotBlank()) {
@@ -233,47 +287,34 @@ fun TransactionFormDialog(
                         }
                     }
 
-                    ObsidianDateField("Date (dd/MM/yyyy)", dateText, {
-                        dateText = it
-                        FinanceCoreMath.parseFlexibleDate(it)?.let { parsed ->
-                            val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
-                            yearText = cy.toString()
-                            monthText = cm.toString()
-                        }
-                    })
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip("Today", p.accentCyan, p.greenBg, onClick = {
-                            dateText = today
-                            FinanceCoreMath.parseFlexibleDate(today)?.let { parsed ->
-                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
-                                yearText = cy.toString()
-                                monthText = cm.toString()
-                            }
-                        })
-                        PillChip("Yesterday", p.textSecondary, p.bgPill, onClick = {
-                            dateText = yesterday
-                            FinanceCoreMath.parseFlexibleDate(yesterday)?.let { parsed ->
-                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
-                                yearText = cy.toString()
-                                monthText = cm.toString()
-                            }
-                        })
-                    }
-
                     if (txType.equals("Expense", true) || txType.equals("Do not Consider", true)) {
-                        ObsidianTextField("Debit Amount (₹)", debitText, {
-                            debitText = it
-                            val d = it.toDoubleOrNull() ?: 0.0
-                            if (d > 0) offsetUnbilled = true
-                        }, placeholder = "e.g. 450", keyboardType = KeyboardType.Decimal)
+                        ObsidianTextField(
+                            label = "Debit Amount (₹)",
+                            value = debitText,
+                            onValueChange = {
+                                debitText = it
+                                val d = it.toDoubleOrNull() ?: 0.0
+                                if (d > 0) offsetUnbilled = true
+                            },
+                            placeholder = "e.g. 450",
+                            keyboardType = KeyboardType.Decimal,
+                            focusRequester = amountFocus
+                        )
                     }
                     if (txType.equals("Income", true) || txType.equals("Do not Consider", true)) {
-                        ObsidianTextField("Credit Amount (₹)", creditText, {
-                            creditText = it
-                            val c = it.toDoubleOrNull() ?: 0.0
-                            val d = debitText.toDoubleOrNull() ?: 0.0
-                            if (c > 0 && d <= 0) offsetUnbilled = false
-                        }, placeholder = "e.g. 5000", keyboardType = KeyboardType.Decimal)
+                        ObsidianTextField(
+                            label = "Credit Amount (₹)",
+                            value = creditText,
+                            onValueChange = {
+                                creditText = it
+                                val c = it.toDoubleOrNull() ?: 0.0
+                                val d = debitText.toDoubleOrNull() ?: 0.0
+                                if (c > 0 && d <= 0) offsetUnbilled = false
+                            },
+                            placeholder = "e.g. 5000",
+                            keyboardType = KeyboardType.Decimal,
+                            focusRequester = if (txType.equals("Income", true)) amountFocus else null
+                        )
                     }
 
                     ObsidianTextField("Description / Notes", description, { description = it }, placeholder = "Optional note (auto-suggests category)")
@@ -285,6 +326,24 @@ fun TransactionFormDialog(
                             borderColor = p.mint.copy(alpha = 0.5f),
                             onClick = { subCategory = suggestedSubCat }
                         )
+                    }
+
+                    if (topSubCategories.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            topSubCategories.forEach { cat ->
+                                val active = subCategory.equals(cat, ignoreCase = true)
+                                PillChip(
+                                    label = cat,
+                                    textColor = if (active) p.accentCyan else p.textSecondary,
+                                    containerColor = if (active) p.accentBg else p.bgPill,
+                                    borderColor = if (active) p.accentCyan else p.border,
+                                    onClick = { subCategory = cat }
+                                )
+                            }
+                        }
                     }
 
                     SearchablePickerField("Sub-Category", subCategory, subCatOpts, allowCustom = true, onSelected = { subCategory = it })
@@ -312,32 +371,49 @@ fun TransactionFormDialog(
                             )
                         }
                     }
-                    SearchablePickerField("Source Bank Account", account, accOpts, onSelected = {
-                        account = it
-                        if (it.isNotBlank()) {
-                            loan = ""
-                            taggedCard = ""
-                        }
-                    })
-                    SearchablePickerField("Source Loan / Credit Pool", loan, loanOpts, onSelected = { picked ->
-                        loan = picked
-                        if (picked.isNotBlank()) account = ""
-                        if (!picked.trim().equals("CREDIT CARD", ignoreCase = true)) {
-                            taggedCard = ""
-                        }
-                    })
-                    SearchablePickerField("Destination Bank Account (Optional)", destinationAccount, accOpts, onSelected = {
-                        destinationAccount = it
-                        if (it.isNotBlank()) {
-                            destinationLoan = ""
-                            destinationTaggedCard = ""
-                        }
-                    })
-                    SearchablePickerField("Destination Loan / Credit Pool (Optional)", destinationLoan, loanOpts, onSelected = {
-                        destinationLoan = it
-                        if (it.isNotBlank()) destinationAccount = ""
-                        if (!it.trim().equals("CREDIT CARD", ignoreCase = true)) destinationTaggedCard = ""
-                    })
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Paid From:", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        PillChip(
+                            label = "Bank Account",
+                            textColor = if (sourceMode == "account") p.mint else p.textSecondary,
+                            containerColor = if (sourceMode == "account") p.greenBg else p.bgPill,
+                            borderColor = if (sourceMode == "account") p.mint else p.border,
+                            onClick = {
+                                sourceMode = "account"
+                                loan = ""
+                                taggedCard = ""
+                            }
+                        )
+                        PillChip(
+                            label = "Loan / Card",
+                            textColor = if (sourceMode == "loan") p.sky else p.textSecondary,
+                            containerColor = if (sourceMode == "loan") p.blueBg else p.bgPill,
+                            borderColor = if (sourceMode == "loan") p.sky else p.border,
+                            onClick = {
+                                sourceMode = "loan"
+                                account = ""
+                            }
+                        )
+                    }
+                    if (sourceMode == "account") {
+                        SearchablePickerField("Source Bank Account", account, accOpts, onSelected = {
+                            account = it
+                            if (it.isNotBlank()) {
+                                loan = ""
+                                taggedCard = ""
+                            }
+                        })
+                    } else {
+                        SearchablePickerField("Source Loan / Credit Pool", loan, loanOpts, onSelected = { picked ->
+                            loan = picked
+                            if (picked.isNotBlank()) account = ""
+                            if (!picked.trim().equals("CREDIT CARD", ignoreCase = true)) {
+                                taggedCard = ""
+                            }
+                        })
+                    }
+
                     val isCreditCardLoan = loan.trim().equals("CREDIT CARD", ignoreCase = true)
                     if (isCreditCardLoan) {
                         SearchablePickerField("Tagged Credit Card (Optional)", taggedCard, cardOpts, onSelected = {
@@ -345,7 +421,7 @@ fun TransactionFormDialog(
                             if (it.isNotBlank()) {
                                 val d = debitText.toDoubleOrNull() ?: 0.0
                                 val c = creditText.toDoubleOrNull() ?: 0.0
-                                offsetUnbilled = if (c > 0 && d <= 0) false else true
+                                offsetUnbilled = !(c > 0 && d <= 0)
                             }
                         })
 
@@ -364,37 +440,126 @@ fun TransactionFormDialog(
                             }
                         }
                     }
-                    if (destinationLoan.trim().equals("CREDIT CARD", ignoreCase = true)) {
-                        SearchablePickerField(
-                            "Destination Tagged Credit Card (Optional)",
-                            destinationTaggedCard,
-                            cardOpts,
-                            onSelected = {
-                                destinationTaggedCard = it
-                                if (it.isNotBlank()) {
-                                    destinationOffsetUnbilled = true
-                                }
-                            }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillChip(
+                            label = if (showDestination) "Hide Destination ▲" else "+ Add Destination / Transfer ▾",
+                            textColor = if (showDestination || destinationAccount.isNotBlank() || destinationLoan.isNotBlank()) p.sky else p.textSecondary,
+                            containerColor = if (showDestination) p.blueBg else p.bgPill,
+                            borderColor = if (showDestination) p.sky else p.border,
+                            onClick = { showDestination = !showDestination }
                         )
-                        if (destinationTaggedCard.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = destinationOffsetUnbilled,
-                                    onCheckedChange = { destinationOffsetUnbilled = it },
-                                    colors = CheckboxDefaults.colors(checkedColor = p.accentCyan)
-                                )
-                                Text(
-                                    if (destinationOffsetUnbilled) "Destination impacts Card Unbilled Spend" else "Destination pays down Billed Card Statement",
-                                    color = p.textPrimary,
-                                    fontSize = 12.sp
-                                )
+                    }
+
+                    if (showDestination) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Transfer To:", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            PillChip(
+                                label = "Bank Account",
+                                textColor = if (destMode == "account") p.mint else p.textSecondary,
+                                containerColor = if (destMode == "account") p.greenBg else p.bgPill,
+                                borderColor = if (destMode == "account") p.mint else p.border,
+                                onClick = {
+                                    destMode = "account"
+                                    destinationLoan = ""
+                                    destinationTaggedCard = ""
+                                }
+                            )
+                            PillChip(
+                                label = "Loan / Card",
+                                textColor = if (destMode == "loan") p.sky else p.textSecondary,
+                                containerColor = if (destMode == "loan") p.blueBg else p.bgPill,
+                                borderColor = if (destMode == "loan") p.sky else p.border,
+                                onClick = {
+                                    destMode = "loan"
+                                    destinationAccount = ""
+                                }
+                            )
+                        }
+                        if (destMode == "account") {
+                            SearchablePickerField("Destination Bank Account (Optional)", destinationAccount, accOpts, onSelected = {
+                                destinationAccount = it
+                                if (it.isNotBlank()) {
+                                    destinationLoan = ""
+                                    destinationTaggedCard = ""
+                                }
+                            })
+                        } else {
+                            SearchablePickerField("Destination Loan / Credit Pool (Optional)", destinationLoan, loanOpts, onSelected = {
+                                destinationLoan = it
+                                if (it.isNotBlank()) destinationAccount = ""
+                                if (!it.trim().equals("CREDIT CARD", ignoreCase = true)) destinationTaggedCard = ""
+                            })
+                        }
+                        if (destinationLoan.trim().equals("CREDIT CARD", ignoreCase = true)) {
+                            SearchablePickerField(
+                                "Destination Tagged Credit Card (Optional)",
+                                destinationTaggedCard,
+                                cardOpts,
+                                onSelected = {
+                                    destinationTaggedCard = it
+                                    if (it.isNotBlank()) {
+                                        destinationOffsetUnbilled = true
+                                    }
+                                }
+                            )
+                            if (destinationTaggedCard.isNotBlank()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = destinationOffsetUnbilled,
+                                        onCheckedChange = { destinationOffsetUnbilled = it },
+                                        colors = CheckboxDefaults.colors(checkedColor = p.accentCyan)
+                                    )
+                                    Text(
+                                        if (destinationOffsetUnbilled) "Destination impacts Card Unbilled Spend" else "Destination pays down Billed Card Statement",
+                                        color = p.textPrimary,
+                                        fontSize = 12.sp
+                                    )
+                                }
                             }
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ObsidianTextField("Cycle Year", yearText, { yearText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
-                        ObsidianTextField("Cycle Month (1-12)", monthText, { monthText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                    ObsidianDateField("Date (dd/MM/yyyy)", dateText, {
+                        dateText = it
+                        FinanceCoreMath.parseFlexibleDate(it)?.let { parsed ->
+                            val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
+                            yearText = cy.toString()
+                            monthText = cm.toString()
+                        }
+                    })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillChip("Today", p.accentCyan, p.greenBg, onClick = {
+                            dateText = today
+                            FinanceCoreMath.parseFlexibleDate(today)?.let { parsed ->
+                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
+                                yearText = cy.toString()
+                                monthText = cm.toString()
+                            }
+                        })
+                        PillChip("Yesterday", p.textSecondary, p.bgPill, onClick = {
+                            dateText = yesterday
+                            FinanceCoreMath.parseFlexibleDate(yesterday)?.let { parsed ->
+                                val (cy, cm) = FinanceCoreMath.cycleForDate(parsed, cycleStartDay)
+                                yearText = cy.toString()
+                                monthText = cm.toString()
+                            }
+                        })
+                        val cycleM = (monthText.toIntOrNull() ?: defaultCycle.second).coerceIn(1, 12)
+                        val cycleLbl = "${Month.of(cycleM).getDisplayName(TextStyle.SHORT, Locale.US)} $yearText"
+                        PillChip(
+                            label = if (showCycleOverride) "Cycle: $cycleLbl ▲" else "Cycle: $cycleLbl ▾",
+                            textColor = p.amber,
+                            containerColor = p.amberBg,
+                            onClick = { showCycleOverride = !showCycleOverride }
+                        )
+                    }
+
+                    if (showCycleOverride) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ObsidianTextField("Cycle Year", yearText, { yearText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                            ObsidianTextField("Cycle Month (1-12)", monthText, { monthText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                        }
                     }
 
                     if (!errorMsg.isNullOrBlank()) {
@@ -478,7 +643,8 @@ fun TransactionDetailsDialog(
     privacyMasked: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onDuplicate: (() -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
@@ -534,6 +700,15 @@ fun TransactionDetailsDialog(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(100.dp)) {
                         Text("Close", color = p.textSecondary)
+                    }
+                    if (onDuplicate != null) {
+                        OutlinedButton(
+                            onClick = { onDismiss(); onDuplicate() },
+                            shape = RoundedCornerShape(100.dp),
+                            border = BorderStroke(1.dp, p.accentCyan)
+                        ) {
+                            Text("Repeat", color = p.accentCyan, fontWeight = FontWeight.Bold)
+                        }
                     }
                     OutlinedButton(
                         onClick = { onDelete(); onDismiss() },

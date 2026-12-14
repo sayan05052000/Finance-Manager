@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.15] - 2026-12-14
+
+### Streamlined UX, Smart Auto-Focus & Ledger Deep-Linking (`versionCode 66`)
+- **Shared Auto-Focus & Keyboard Ergonomics:** Added a shared `withFrameNanos`-timed `rememberAutoFocusRequester` helper across forms, pickers, and dialogs so users can type immediately upon opening without polling delays. Updated `SearchablePickerField` and `CommandPaletteDialog` to auto-focus search and select/run the top match on `Enter`.
+- **Streamlined Log Transaction & Repeat Support:** Auto-focused the primary amount field (`Debit` or `Credit`), added 1-tap frequent sub-category chips, combined `Paid From` (`Bank Account | Loan / Card`), collapsed `Destination / Transfer` (`Transfer To`) and `Cycle` overrides by default, and added a **Repeat** action in Transaction Details and the Ledger Inspector.
+- **Cycle → Ledger Deep-Linking:** Added `All | Non-Zero | Over Past Cycle` tracker filters on the Cycle screen and tap-through from any Sub-Category Tracker or Historical Cycle Budget card straight into a pre-filtered Ledger view.
+- **Ledger Quick Pills & Keyboard Scroll-Follow:** Added 1-tap `All | Expense | Income | Transfer` filter pills below search and auto-scrolled the Ledger list to follow `Up`/`Down` arrow selection on desktop.
+- **Mobile Top Bar & Onboarding Copy:** Moved secondary mobile header actions (`Lock / Set PIN`, `Categories`, `Theme`) into a compact overflow menu (restoring 1-tap PIN access on narrow screens), refined the mobile account badge, and updated the Start From Scratch copy to reflect optional Google Drive backup.
+- Bump Android (`7.15`, `versionCode 66`) and Windows (`7.15`) versions across Gradle, packaging script, `DesktopUiMapper`, README, and User Guide.
+- **Verification:** `finance-core` (`32`), `finance-ui` (`10` desktop/Android shared), `finance-android` (`37`), `finance-windows` (`16`) tests passed (`0` failures); `lintDebug` (`0` errors, `28` warnings); Android Debug/Release APKs and Windows `app-image` + `.exe` installer built and launch-verified.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,135,034` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`127,789,568` bytes) updated in place.
+
+---
+
 ## [v7.14] - 2026-12-11
 
 ### Destination Rows Use Do Not Consider (`versionCode 65`)

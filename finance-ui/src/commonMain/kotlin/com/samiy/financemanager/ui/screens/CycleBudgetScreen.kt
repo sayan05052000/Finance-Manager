@@ -3,6 +3,8 @@ package com.samiy.financemanager.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +31,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.charts.CycleBarChartCard
 import com.samiy.financemanager.ui.charts.DailyTrajectoryChartCard
@@ -41,6 +50,7 @@ import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlin.math.abs
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CycleBudgetScreen(
     snapshot: UiDatabaseSnapshot,
@@ -49,15 +59,26 @@ fun CycleBudgetScreen(
     allowBudgetEdit: Boolean = false,
     onEditBudget: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
+    onInspectSubCategory: (String) -> Unit = {},
+    onInspectCycle: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
     val cyc = snapshot.currentCycle
     val listState = rememberLazyListState()
+    var trackerFilter by rememberSaveable { mutableStateOf("All") }
 
     val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
-    val sortedTracker = remember(snapshot.expenseTracker) {
-        snapshot.expenseTracker.sortedByDescending { it.currentMonthCost }
+    val sortedTracker = remember(snapshot.expenseTracker, trackerFilter) {
+        snapshot.expenseTracker
+            .filter { item ->
+                when (trackerFilter) {
+                    "Non-Zero" -> item.currentMonthCost > 0.0 || item.previousMonthCost > 0.0
+                    "Over" -> !item.isGood && item.currentMonthCost > 0.0
+                    else -> true
+                }
+            }
+            .sortedByDescending { it.currentMonthCost }
     }
     val sortedBudgets = remember(snapshot.budget) {
         snapshot.budget.sortedWith(
@@ -183,14 +204,28 @@ fun CycleBudgetScreen(
             }
 
             item("tracker_hdr", contentType = "hdr") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Sub-Category Tracker (vs Past Cycle)", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("${sortedTracker.size} items", color = p.textMuted, fontSize = 12.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sub-Category Tracker (vs Past Cycle)", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("${sortedTracker.size} items • Tap to view", color = p.textMuted, fontSize = 11.sp)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("All", "Non-Zero", "Over").forEach { opt ->
+                            val active = trackerFilter == opt
+                            PillChip(
+                                label = if (opt == "Over") "Over Past Cycle" else opt,
+                                textColor = if (active) p.accentCyan else p.textSecondary,
+                                containerColor = if (active) p.accentBg else p.bgPill,
+                                borderColor = if (active) p.accentCyan else p.border,
+                                onClick = { trackerFilter = opt }
+                            )
+                        }
+                    }
                 }
             }
 
             itemsIndexed(sortedTracker, key = { idx, _ -> trackerKeys[idx] }, contentType = { _, _ -> "tracker" }) { _, item ->
-                GlassCard(contentPadding = 12.dp) {
+                GlassCard(contentPadding = 12.dp, onClick = { onInspectSubCategory(item.subCategory) }) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(item.subCategory, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -219,10 +254,17 @@ fun CycleBudgetScreen(
 
             if (sortedBudgets.isNotEmpty()) {
                 item("budget_hdr", contentType = "hdr") {
-                    Text("Historical Cycle Budgets", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Historical Cycle Budgets", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Tap to open in Ledger", color = p.textMuted, fontSize = 11.sp)
+                    }
                 }
                 itemsIndexed(sortedBudgets, key = { idx, _ -> budgetKeys[idx] }, contentType = { _, _ -> "budget" }) { _, b ->
-                    GlassCard(contentPadding = 12.dp) {
+                    val canonicalCycleLabel = runCatching {
+                        val mName = Month.of(b.monthNumber.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US)
+                        "$mName ${b.year}"
+                    }.getOrElse { "${b.month} ${b.year}".trim() }
+                    GlassCard(contentPadding = 12.dp, onClick = { onInspectCycle(canonicalCycleLabel) }) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
                                 Text("${b.month} ${b.year}", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
