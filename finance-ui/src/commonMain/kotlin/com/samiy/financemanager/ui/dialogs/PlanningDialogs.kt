@@ -810,6 +810,7 @@ fun CommandPaletteDialog(
     onOpenPeerSync: () -> Unit = {},
     onOpenChangePin: () -> Unit = {},
     onLockNow: () -> Unit = {},
+    onOpenAssistant: () -> Unit = {},
     onTogglePrivacy: () -> Unit,
     onToggleTheme: () -> Unit,
     onDismiss: () -> Unit
@@ -824,6 +825,7 @@ fun CommandPaletteDialog(
                 .filter { sheetSyncEnabled || it != FinMngrTab.HOLDINGS }
                 .forEach { t -> add(Cmd("Go to ${t.label}", "Switch tab") { onNavigateTab(t) }) }
             add(Cmd("Log Transaction", "Add Expense, Income, or Transfer") { onOpenAddTx() })
+            add(Cmd("Private Offline Chat Assistant", "Log by chat or ask local spend Q&A (100% offline)") { onOpenAssistant() })
             if (sheetSyncEnabled) {
                 add(Cmd("Add MF Trade", "Buy, SIP, or Redeem Units") { onOpenAddMf() })
             }

@@ -74,6 +74,8 @@ import com.samiy.financemanager.ui.dialogs.CardFormDialog
 import com.samiy.financemanager.ui.dialogs.CardTransactionsDialog
 import com.samiy.financemanager.ui.dialogs.CategoryManagerDialog
 import com.samiy.financemanager.ui.dialogs.ChangePinDialog
+import com.samiy.financemanager.ui.dialogs.ChatAssistantDialog
+import com.samiy.financemanager.ui.dialogs.OfflineChatSessionState
 import com.samiy.financemanager.ui.dialogs.CommandPaletteDialog
 import com.samiy.financemanager.ui.dialogs.GoalContributionsDialog
 import com.samiy.financemanager.ui.dialogs.GoalFormDialog
@@ -93,6 +95,7 @@ import com.samiy.financemanager.ui.model.FinMngrHostCallbacks
 import com.samiy.financemanager.ui.model.FinMngrHostState
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.FinMngrUiActions
+import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.model.UiAccount
 import com.samiy.financemanager.ui.model.UiCreditCard
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
@@ -124,11 +127,14 @@ private class FinMngrModalState {
     var showTxDialog by mutableStateOf(false)
     var editingTx by mutableStateOf<UiTransaction?>(null)
     var duplicateTx by mutableStateOf<UiTransaction?>(null)
+    var chatInitialDraft by mutableStateOf<TxDraft?>(null)
     var txInitialAccount by mutableStateOf("")
     var txInitialLoan by mutableStateOf("")
     var txInitialTaggedCard by mutableStateOf("")
     var inspectingTx by mutableStateOf<UiTransaction?>(null)
     var confirmDeleteTx by mutableStateOf<UiTransaction?>(null)
+    var showChatDialog by mutableStateOf(false)
+    val chatSession = OfflineChatSessionState()
 
     var showAddMfDialog by mutableStateOf(false)
     var mfPreselectScheme by mutableStateOf<String?>(null)
@@ -171,6 +177,7 @@ private class FinMngrModalState {
     fun openAddTx(account: String = "", loan: String = "", taggedCard: String = "") {
         editingTx = null
         duplicateTx = null
+        chatInitialDraft = null
         txInitialAccount = account
         txInitialLoan = loan
         txInitialTaggedCard = taggedCard
@@ -180,6 +187,7 @@ private class FinMngrModalState {
     fun openEditTx(tx: UiTransaction) {
         editingTx = tx
         duplicateTx = null
+        chatInitialDraft = null
         txInitialAccount = ""
         txInitialLoan = ""
         txInitialTaggedCard = ""
@@ -189,6 +197,17 @@ private class FinMngrModalState {
     fun openDuplicateTx(tx: UiTransaction) {
         editingTx = null
         duplicateTx = tx
+        chatInitialDraft = null
+        txInitialAccount = ""
+        txInitialLoan = ""
+        txInitialTaggedCard = ""
+        showTxDialog = true
+    }
+
+    fun openDraftTx(draft: TxDraft) {
+        editingTx = null
+        duplicateTx = null
+        chatInitialDraft = draft
         txInitialAccount = ""
         txInitialLoan = ""
         txInitialTaggedCard = ""
@@ -331,6 +350,12 @@ fun FinMngrApp(
                 modal.showQueueDialog = false
             }
         }
+        LaunchedEffect(isAuthorized, isPinLocked) {
+            if (!isAuthorized || isPinLocked) {
+                modal.showChatDialog = false
+                modal.chatSession.clear()
+            }
+        }
         LaunchedEffect(externalOpenAddTxTrigger) {
             if (externalOpenAddTxTrigger > 0 && isAuthorized) {
                 modal.openAddTx()
@@ -412,7 +437,11 @@ fun FinMngrApp(
                                 },
                                 onQuickAdd = quickAddAction,
                                 onOpenCategories = { modal.showCategoryManager = true },
-                                onOpenCommandPalette = onOpenCommandPalette
+                                onOpenCommandPalette = onOpenCommandPalette,
+                                onOpenAssistant = {
+                                    actions.onHapticTick()
+                                    modal.showChatDialog = true
+                                }
                             )
                         }
 
@@ -470,6 +499,10 @@ fun FinMngrApp(
                                     onThemeClick = {
                                         actions.onHapticTick()
                                         actions.onToggleTheme()
+                                    },
+                                    onAssistantClick = {
+                                        actions.onHapticTick()
+                                        modal.showChatDialog = true
                                     },
                                     onAuthClick = actions::onOpenAccountDialog
                                 )
@@ -857,6 +890,7 @@ private fun FinMngrDialogsHost(
             existing = modal.editingTx,
             privacyMasked = privacyMasked,
             duplicateFrom = modal.duplicateTx,
+            initialDraft = modal.chatInitialDraft,
             initialAccount = modal.txInitialAccount,
             initialLoan = modal.txInitialLoan,
             initialTaggedCard = modal.txInitialTaggedCard,
@@ -875,6 +909,11 @@ private fun FinMngrDialogsHost(
                 modal.editingLoan = null
                 modal.showLoanDialog = true
             },
+            onOpenChatAssistant = {
+                modal.showTxDialog = false
+                modal.chatInitialDraft = null
+                modal.showChatDialog = true
+            },
             onSubmit = { draft ->
                 actions.onHapticConfirm()
                 actions.onSaveTransaction(draft)
@@ -882,7 +921,24 @@ private fun FinMngrDialogsHost(
             onDismiss = {
                 modal.showTxDialog = false
                 modal.duplicateTx = null
+                modal.chatInitialDraft = null
             }
+        )
+    }
+
+    if (modal.showChatDialog) {
+        ChatAssistantDialog(
+            snapshot = snapshot,
+            privacyMasked = privacyMasked,
+            session = modal.chatSession,
+            onSaveTransaction = { draft ->
+                actions.onHapticConfirm()
+                actions.onSaveTransaction(draft)
+            },
+            onEditDraftInForm = { draft ->
+                modal.openDraftTx(draft)
+            },
+            onDismiss = { modal.showChatDialog = false }
         )
     }
 
@@ -1113,6 +1169,7 @@ private fun FinMngrDialogsHost(
             onOpenPeerSync = { modal.showPeerSyncDialog = true },
             onOpenChangePin = { modal.showChangePinDialog = true },
             onLockNow = onLockNow,
+            onOpenAssistant = { modal.showChatDialog = true },
             onTogglePrivacy = actions::onTogglePrivacy,
             onToggleTheme = actions::onToggleTheme,
             onDismiss = onDismissCommandPalette

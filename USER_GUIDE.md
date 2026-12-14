@@ -21,8 +21,8 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.18 (version code 69), debug-signed.
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.18, includes a runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.19 (version code 70), debug-signed.
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.19, includes a runtime.
 
 ### Android
 

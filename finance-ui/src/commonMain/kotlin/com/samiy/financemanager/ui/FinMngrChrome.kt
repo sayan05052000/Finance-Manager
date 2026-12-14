@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Dashboard
@@ -98,6 +99,7 @@ internal fun FinMngrTopBar(
     onCyclePillClick: () -> Unit,
     onPrivacyClick: () -> Unit,
     onThemeClick: () -> Unit,
+    onAssistantClick: () -> Unit = {},
     onAuthClick: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
@@ -190,6 +192,19 @@ internal fun FinMngrTopBar(
                         }
                     }
                     if (!compactHeader) {
+                        PlatformTooltip("Private Offline Chat Assistant (100% Local)") {
+                            IconButton(
+                                onClick = onAssistantClick,
+                                modifier = Modifier.size(iconBtnSize).platformHandPointer()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = "Offline Chat Assistant",
+                                    tint = p.mint,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                         PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
                             IconButton(
                                 onClick = onCategoriesClick,
@@ -242,6 +257,11 @@ internal fun FinMngrTopBar(
                                 onDismissRequest = { overflowOpen = false },
                                 containerColor = p.bgCard
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text("Offline Chat Assistant", color = p.mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                                    leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = p.mint, modifier = Modifier.size(18.dp)) },
+                                    onClick = { overflowOpen = false; onAssistantClick() }
+                                )
                                 DropdownMenuItem(
                                     text = { Text(if (hasPin) "Lock App" else "Set Security PIN", color = if (hasPin) p.textPrimary else p.amber, fontSize = 13.sp) },
                                     leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = if (hasPin) p.textSecondary else p.amber, modifier = Modifier.size(18.dp)) },
@@ -405,7 +425,8 @@ internal fun DesktopNavRail(
     onSelectTab: (FinMngrTab) -> Unit,
     onQuickAdd: () -> Unit,
     onOpenCategories: () -> Unit,
-    onOpenCommandPalette: () -> Unit
+    onOpenCommandPalette: () -> Unit,
+    onOpenAssistant: () -> Unit = {}
 ) {
     val p = FinMngrThemeTokens.palette
     val visibleTabs = remember(holdingsEnabled) {
@@ -445,6 +466,11 @@ internal fun DesktopNavRail(
                 PlatformTooltip("Command Palette (Ctrl+K)") {
                     IconButton(onClick = onOpenCommandPalette, modifier = Modifier.platformHandPointer()) {
                         Icon(Icons.Rounded.Search, "Command Palette (Ctrl+K)", tint = p.accentCyan)
+                    }
+                }
+                PlatformTooltip("Private Offline Chat Assistant") {
+                    IconButton(onClick = onOpenAssistant, modifier = Modifier.platformHandPointer()) {
+                        Icon(Icons.Rounded.AutoAwesome, "Offline Chat Assistant", tint = p.mint)
                     }
                 }
                 PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {

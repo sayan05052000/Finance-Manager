@@ -117,6 +117,7 @@ fun TransactionFormDialog(
     existing: UiTransaction?,
     privacyMasked: Boolean,
     duplicateFrom: UiTransaction? = null,
+    initialDraft: TxDraft? = null,
     initialAccount: String = "",
     initialLoan: String = "",
     initialTaggedCard: String = "",
@@ -124,6 +125,7 @@ fun TransactionFormDialog(
     onOpenCategories: () -> Unit = {},
     onOpenAddAccount: () -> Unit = {},
     onOpenAddLoan: () -> Unit = {},
+    onOpenChatAssistant: (() -> Unit)? = null,
     onSubmit: (TxDraft) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -138,14 +140,19 @@ fun TransactionFormDialog(
     val cycleStartDay = FinanceCoreMath.sanitizeCycleStartDay(snapshot.currentCycle.cycleStartDay)
     val defaultCycle = FinanceCoreMath.cycleForDate(FinanceCoreMath.currentIstDate(), cycleStartDay)
 
-    var dateText by remember { mutableStateOf(existing?.formattedDate?.ifBlank { today } ?: today) }
+    var dateText by remember { mutableStateOf(existing?.formattedDate?.ifBlank { today } ?: initialDraft?.date?.ifBlank { today } ?: today) }
     var txType by remember {
-        val raw = template?.type?.ifBlank { "Expense" } ?: "Expense"
+        val raw = initialDraft?.type?.ifBlank { "Expense" } ?: template?.type?.ifBlank { "Expense" } ?: "Expense"
         mutableStateOf(if (raw.equals("Transfer", true)) "Do not Consider" else raw)
     }
     var debitText by remember {
         mutableStateOf(
             when {
+                initialDraft != null -> when {
+                    initialDraft.debitWithoutSign > 0 -> formatEditableNumber(initialDraft.debitWithoutSign)
+                    initialDraft.debit != 0.0 -> formatEditableNumber(abs(initialDraft.debit))
+                    else -> ""
+                }
                 template == null -> ""
                 template.debitWithoutSign > 0 -> formatEditableNumber(template.debitWithoutSign)
                 template.debit != 0.0 -> formatEditableNumber(abs(template.debit))
@@ -154,33 +161,45 @@ fun TransactionFormDialog(
         )
     }
     var creditText by remember {
-        mutableStateOf(if (template != null && template.credit > 0) formatEditableNumber(template.credit) else "")
+        mutableStateOf(
+            when {
+                initialDraft != null && initialDraft.credit > 0 -> formatEditableNumber(initialDraft.credit)
+                template != null && template.credit > 0 -> formatEditableNumber(template.credit)
+                else -> ""
+            }
+        )
     }
-    var subCategory by remember { mutableStateOf(template?.subCategory ?: snapshot.allSubCategories.firstOrNull().orEmpty()) }
-    var account by remember { mutableStateOf(template?.account ?: initialAccount) }
+    var subCategory by remember {
+        mutableStateOf(
+            initialDraft?.subCategory?.ifBlank { null }
+                ?: template?.subCategory
+                ?: snapshot.allSubCategories.firstOrNull().orEmpty()
+        )
+    }
+    var account by remember { mutableStateOf(initialDraft?.account ?: template?.account ?: initialAccount) }
     var loan by remember {
         mutableStateOf(
-            template?.loans ?: initialLoan.ifBlank {
+            initialDraft?.loans ?: template?.loans ?: initialLoan.ifBlank {
                 if (initialTaggedCard.isNotBlank()) "CREDIT CARD" else ""
             }
         )
     }
-    var destinationAccount by remember { mutableStateOf(template?.destinationAccount.orEmpty()) }
-    var destinationLoan by remember { mutableStateOf(template?.destinationLoans.orEmpty()) }
-    var destinationTaggedCard by remember { mutableStateOf(template?.destinationTaggedCreditCard.orEmpty()) }
-    var destinationOffsetUnbilled by remember { mutableStateOf(template?.destinationIsEffectingUnbilled ?: true) }
+    var destinationAccount by remember { mutableStateOf(initialDraft?.destinationAccount ?: template?.destinationAccount.orEmpty()) }
+    var destinationLoan by remember { mutableStateOf(initialDraft?.destinationLoans ?: template?.destinationLoans.orEmpty()) }
+    var destinationTaggedCard by remember { mutableStateOf(initialDraft?.destinationTaggedCreditCard ?: template?.destinationTaggedCreditCard.orEmpty()) }
+    var destinationOffsetUnbilled by remember { mutableStateOf(initialDraft?.destinationIsEffectingUnbilled ?: template?.destinationIsEffectingUnbilled ?: true) }
     var taggedCard by remember {
         mutableStateOf(
             FinanceCoreMath.resolveTaggedCreditCard(
-                template?.loans ?: loan,
-                template?.taggedCreditCard ?: initialTaggedCard
+                initialDraft?.loans ?: template?.loans ?: loan,
+                initialDraft?.taggedCreditCard ?: template?.taggedCreditCard ?: initialTaggedCard
             )
         )
     }
-    var offsetUnbilled by remember { mutableStateOf(template?.isEffectingUnbilled ?: true) }
-    var description by remember { mutableStateOf(template?.description ?: "") }
-    var yearText by remember { mutableStateOf((existing?.year?.takeIf { it > 0 } ?: defaultCycle.first).toString()) }
-    var monthText by remember { mutableStateOf((existing?.month?.takeIf { it > 0 } ?: defaultCycle.second).toString()) }
+    var offsetUnbilled by remember { mutableStateOf(initialDraft?.isEffectingUnbilled ?: template?.isEffectingUnbilled ?: true) }
+    var description by remember { mutableStateOf(initialDraft?.description ?: template?.description ?: "") }
+    var yearText by remember { mutableStateOf((existing?.year?.takeIf { it > 0 } ?: initialDraft?.year?.takeIf { it > 0 } ?: defaultCycle.first).toString()) }
+    var monthText by remember { mutableStateOf((existing?.month?.takeIf { it > 0 } ?: initialDraft?.month?.takeIf { it > 0 } ?: defaultCycle.second).toString()) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     var sourceMode by remember {
@@ -249,17 +268,35 @@ fun TransactionFormDialog(
             modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(
-                    when {
-                        isEdit -> "Edit Transaction"
-                        duplicateFrom != null -> "Repeat Transaction"
-                        else -> "Log Transaction"
-                    },
-                    color = p.accentCyan,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text("${FinanceCoreMath.formatCycleWindowLabel(cycleStartDay)} IST billing cycle • Optimistic instant save", color = p.textMuted, fontSize = 11.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            when {
+                                isEdit -> "Edit Transaction"
+                                duplicateFrom != null -> "Repeat Transaction"
+                                initialDraft != null -> "Review Chat Transaction"
+                                else -> "Log Transaction"
+                            },
+                            color = p.accentCyan,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text("${FinanceCoreMath.formatCycleWindowLabel(cycleStartDay)} IST billing cycle • Optimistic instant save", color = p.textMuted, fontSize = 11.sp)
+                    }
+                    if (!isEdit && onOpenChatAssistant != null) {
+                        PillChip(
+                            label = "Chat Log",
+                            textColor = p.mint,
+                            containerColor = p.greenBg,
+                            borderColor = p.mint.copy(alpha = 0.45f),
+                            onClick = onOpenChatAssistant
+                        )
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
 
                 Column(

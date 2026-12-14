@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.19] - 2026-12-14
+
+### 100% Offline Private Chat Assistant (`versionCode 70`)
+- **Pure On-Device Chat Parser & Local Q&A (`OfflineChatEngine.kt`):** Added zero-network natural-language parsing in `finance-core` supporting amounts (`k`/`lakh`/inline `1800/2` splits and `+` sums), flexible/relative dates (`today`, `yesterday`, `dd/MM`), `Expense` / `Income` / `Do not Consider` classification, credit-card billed vs unbilled tagging, transfer destination pairing, and `FinanceCoreMath.suggestSubCategory` inference—plus read-only local Q&A for cycle budget, bank balances, card dues, net worth, and category spend (respecting Privacy Mode).
+- **Private Chat UI & Entry Points (`ChatAssistantDialog.kt`, `FinMngrApp.kt`, `FinMngrChrome.kt`, `TransactionDialogs.kt`, `PlanningDialogs.kt`):** Added a shared `100% Offline • Zero data leaves device` chat assistant dialog across Android and Windows with starter prompt chips, inline `TxDraft` confirmation cards (**Save**, **Edit in Form** with full draft pre-fill, **Dismiss**), 1-tap source disambiguation chips, volatile session history cleared on lock/sign-out, and quick access from Top Bar, Desktop Rail, Command Palette, and Log Transaction.
+- Bump Android (`7.19`, `versionCode 70`) and Windows (`7.19`) versions across Gradle, packaging script, `DesktopUiMapper`, `DesktopModelsTest`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`40`, including `8` new `OfflineChatEngineTest` cases), `finance-ui` (`10` desktop / `10` Android), `finance-android` (`37`), `finance-windows` (`16`) tests passed (`0` failures); `lintDebug` (`0` errors); Android Debug/Release APKs (`versionCode 70`, `versionName "7.19"`) and Windows `app-image` + `.exe` installer built, installed, and launch-verified.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,229,242` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`127,961,600` bytes) updated in place.
+
+---
+
 ## [v7.18] - 2026-12-14
 
 ### True Carbon-Black Dark Mode & Cross-Platform Chrome Alignment (`versionCode 69`)
