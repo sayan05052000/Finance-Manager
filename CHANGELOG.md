@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.18] - 2026-12-14
+
+### True Carbon-Black Dark Mode & Cross-Platform Chrome Alignment (`versionCode 69`)
+- **Pure Neutral Carbon-Black Dark Theme (`FinMngrTheme.kt`):** Replaced navy-tinted dark slate surfaces with neutral matte carbon black (`#09090B` `bgCanvas`, `#0E0E11` `bgSidebar`, `#141418` `bgCard`, `#1B1B21` `bgCardSecondary`, `#222229` `bgPill`), crisp zinc dividers/text (`#24242B` `border`, `#32323C` `borderLuminous`, `#F4F4F6` `textPrimary`, `#A1A1AA` `textSecondary`), and refined `buildCardStyles` top sheen + restrained dark KPI washes (`tintAlpha = 0.42f`).
+- **UI Chrome, Search & Ambient Polish:** Removed `FinMngrTopBar` 4-sided border in favor of a seamless bottom hairline divider (`FinMngrChrome.kt`), dialed back dark ambient radial glow (`FinMngrApp.kt`), updated `FinMngrSearchField` (`bgCardSecondary` + `borderLuminous`) and resting `PillChip` hairline borders (`FinMngrComponents.kt`).
+- **Native Platform Theme Sync:** Aligned Android `values-night/colors.xml` + `MainActivity.kt` account dialog and Windows `WindowsTitleBarTheme.kt` + `Main.kt` account dialog to pure carbon-black colors (`#09090B` / `#0D0D10` / `#141418`).
+- Bump Android (`7.18`, `versionCode 69`) and Windows (`7.18`) versions across Gradle, packaging script, `DesktopUiMapper`, `DesktopModelsTest`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`32`), `finance-ui` (`10` desktop / `10` Android), `finance-android` (`37`), `finance-windows` (`16`) tests passed (`0` failures); `lintDebug` (`0` errors); Android Debug/Release APKs (`versionCode 69`, `versionName "7.18"`) and Windows `app-image` + `.exe` installer built, installed, and launch-verified.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,155,514` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`127,805,952` bytes) updated in place.
+
+---
+
 ## [v7.17] - 2026-12-14
 
 ### Theme Refresh, Chrome Polish & Responsive Accounts Grid (`versionCode 68`)

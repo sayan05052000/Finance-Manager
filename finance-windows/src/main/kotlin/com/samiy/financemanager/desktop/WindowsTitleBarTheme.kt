@@ -37,7 +37,7 @@ object WindowsTitleBarTheme {
         ((b and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (r and 0xFF)
 
     fun apply(awtWindow: Window, darkTheme: Boolean) {
-        awtWindow.background = if (darkTheme) Color(0x0E, 0x12, 0x19) else Color(0xEC, 0xEF, 0xF5)
+        awtWindow.background = if (darkTheme) Color(0x09, 0x09, 0x0B) else Color(0xEE, 0xF2, 0xF8)
         runCatching {
             if (!System.getProperty("os.name").orEmpty().contains("Windows", ignoreCase = true)) return
             val hwnd = Native.getWindowPointer(awtWindow)
@@ -48,9 +48,9 @@ object WindowsTitleBarTheme {
             if (hr != 0) {
                 dwm.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, darkVal, 4)
             }
-            val captionColor = if (darkTheme) rgbToColorRef(0x10, 0x15, 0x1F) else rgbToColorRef(0xE6, 0xEB, 0xF5)
-            val textColor = if (darkTheme) rgbToColorRef(0xBF, 0xC7, 0xD6) else rgbToColorRef(0x2A, 0x34, 0x47)
-            val borderColor = if (darkTheme) rgbToColorRef(0x25, 0x30, 0x44) else rgbToColorRef(0xD0, 0xD8, 0xE6)
+            val captionColor = if (darkTheme) rgbToColorRef(0x0D, 0x0D, 0x10) else rgbToColorRef(0xF7, 0xF9, 0xFD)
+            val textColor = if (darkTheme) rgbToColorRef(0xD4, 0xD4, 0xD8) else rgbToColorRef(0x16, 0x20, 0x33)
+            val borderColor = if (darkTheme) rgbToColorRef(0x24, 0x24, 0x2B) else rgbToColorRef(0xD4, 0xDC, 0xEB)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, IntByReference(captionColor), 4)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, IntByReference(textColor), 4)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, IntByReference(borderColor), 4)

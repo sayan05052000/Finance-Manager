@@ -515,11 +515,11 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             if (uiState.showAccountModal) {
                 AlertDialog(
                     onDismissRequest = { viewModel.setShowAccountModal(false) },
-                    containerColor = if (uiState.darkTheme) Color(0xFF0B0F17) else Color(0xFFFAFBFD),
+                    containerColor = if (uiState.darkTheme) Color(0xFF141418) else Color(0xFFFFFFFF),
                     title = {
                         Text(
                             uiState.currentAccountName ?: "Google Account",
-                            color = if (uiState.darkTheme) Color(0xFFECF0F8) else Color(0xFF1E293B),
+                            color = if (uiState.darkTheme) Color(0xFFF4F4F6) else Color(0xFF162033),
                             fontWeight = FontWeight.Bold
                         )
                     },
@@ -527,7 +527,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 uiState.currentAccountEmail ?: "Not signed in",
-                                color = if (uiState.darkTheme) Color(0xFF99A6C4) else Color(0xFF546278),
+                                color = if (uiState.darkTheme) Color(0xFFA1A1AA) else Color(0xFF4F5D75),
                                 fontSize = 13.sp
                             )
                             Text(
@@ -538,7 +538,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                                 } else {
                                     "Google Sheet Sync: Disabled for this email\nLocal-only mode • Google Drive: OFF (Optional) • LAN Peer Sync: Active"
                                 },
-                                color = if (uiState.isSheetSyncEnabled || uiState.driveSyncEnabled) Color(0xFF4CC9A4) else Color(0xFFF59E0B),
+                                color = if (uiState.isSheetSyncEnabled || uiState.driveSyncEnabled) Color(0xFF4ADE80) else Color(0xFFFBBF24),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -550,7 +550,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                                 ) {
                                     Text(
                                         "Google Drive Backup & Sync",
-                                        color = if (uiState.darkTheme) Color(0xFFECF0F8) else Color(0xFF1E293B),
+                                        color = if (uiState.darkTheme) Color(0xFFF4F4F6) else Color(0xFF162033),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
@@ -560,7 +560,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                                         onCheckedChange = { viewModel.setDriveSyncEnabled(it) },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = Color.Black,
-                                            checkedTrackColor = Color(0xFF4CC9A4)
+                                            checkedTrackColor = Color(0xFF4ADE80)
                                         )
                                     )
                                 }

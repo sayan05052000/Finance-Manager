@@ -52,32 +52,32 @@ data class FinMngrPalette(
 
 val ObsidianDarkPalette = FinMngrPalette(
     isDark = true,
-    bgCanvas = Color(0xFF0A0E16),
-    bgSidebar = Color(0xFF0D121D),
-    bgCard = Color(0xFF131926),
-    bgCardSecondary = Color(0xFF192132),
-    bgPill = Color(0xFF1D2638),
-    border = Color(0xFF232F46),
-    borderLuminous = Color(0xFF30405E),
-    textPrimary = Color(0xFFEAF0F9),
-    textSecondary = Color(0xFF99A5BE),
-    textMuted = Color(0xFF6B7894),
-    accentCyan = Color(0xFF3AD5ED),
-    accentBg = Color(0xFF112C39),
-    onAccent = Color(0xFF04141A),
-    emerald = Color(0xFF29B88B),
-    mint = Color(0xFF52D6AA),
-    greenBg = Color(0xFF112924),
-    rose = Color(0xFFEC748C),
-    redBg = Color(0xFF2D1620),
-    amber = Color(0xFFE9B352),
-    amberBg = Color(0xFF2B2112),
-    sky = Color(0xFF66B5F4),
-    blueBg = Color(0xFF132539),
-    violet = Color(0xFFB093F0),
-    purpleBg = Color(0xFF211838),
-    headerStart = Color(0xFF0D121C),
-    headerEnd = Color(0xFF131B29)
+    bgCanvas = Color(0xFF09090B),
+    bgSidebar = Color(0xFF0E0E11),
+    bgCard = Color(0xFF141418),
+    bgCardSecondary = Color(0xFF1B1B21),
+    bgPill = Color(0xFF222229),
+    border = Color(0xFF24242B),
+    borderLuminous = Color(0xFF32323C),
+    textPrimary = Color(0xFFF4F4F6),
+    textSecondary = Color(0xFFA1A1AA),
+    textMuted = Color(0xFF71717A),
+    accentCyan = Color(0xFF38D4F5),
+    accentBg = Color(0xFF12232A),
+    onAccent = Color(0xFF040E12),
+    emerald = Color(0xFF22C55E),
+    mint = Color(0xFF4ADE80),
+    greenBg = Color(0xFF10221A),
+    rose = Color(0xFFF47286),
+    redBg = Color(0xFF281319),
+    amber = Color(0xFFFBBF24),
+    amberBg = Color(0xFF261D0E),
+    sky = Color(0xFF60A5FA),
+    blueBg = Color(0xFF131F2E),
+    violet = Color(0xFFA78BFA),
+    purpleBg = Color(0xFF1E172E),
+    headerStart = Color(0xFF0D0D10),
+    headerEnd = Color(0xFF111115)
 )
 
 val MistLightPalette = FinMngrPalette(
@@ -129,11 +129,11 @@ data class FinMngrCardStyles(
 )
 
 private fun buildCardStyles(p: FinMngrPalette): FinMngrCardStyles {
-    val tintAlpha = if (p.isDark) 0.72f else 0.78f
-    val borderAlpha = if (p.isDark) 0.36f else 0.28f
+    val tintAlpha = if (p.isDark) 0.42f else 0.78f
+    val borderAlpha = if (p.isDark) 0.34f else 0.28f
     return FinMngrCardStyles(
         neutral = FinMngrCardStyle(
-            brush = Brush.verticalGradient(listOf(p.bgCard, p.bgCardSecondary.copy(alpha = if (p.isDark) 0.56f else 0.70f))),
+            brush = Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.58f else 0.72f), p.bgCard)),
             border = BorderStroke(1.dp, p.borderLuminous)
         ),
         emerald = FinMngrCardStyle(

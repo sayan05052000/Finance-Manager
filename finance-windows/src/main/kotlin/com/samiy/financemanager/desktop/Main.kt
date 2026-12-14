@@ -786,11 +786,11 @@ fun main() {
             if (showGoogleAccountDialog) {
                 AlertDialog(
                     onDismissRequest = { if (!googleSignInBusy) showGoogleAccountDialog = false },
-                    containerColor = if (darkTheme) Color(0xFF0B0F17) else Color(0xFFFAFBFD),
+                    containerColor = if (darkTheme) Color(0xFF141418) else Color(0xFFFFFFFF),
                     title = {
                         Text(
                             googleSession?.displayName?.ifBlank { "Google Account" } ?: "Google Account",
-                            color = if (darkTheme) Color(0xFFECF0F8) else Color(0xFF1E293B),
+                            color = if (darkTheme) Color(0xFFF4F4F6) else Color(0xFF162033),
                             fontWeight = FontWeight.Bold
                         )
                     },
@@ -799,7 +799,7 @@ fun main() {
                             Text(
                                 if (signedInEmail.isNotBlank()) "Signed in as: $signedInEmail"
                                 else "Sign in with your Google account to sync across Android & Windows via Google Drive.",
-                                color = if (darkTheme) Color(0xFFCBD5E1) else Color(0xFF334155),
+                                color = if (darkTheme) Color(0xFFA1A1AA) else Color(0xFF4F5D75),
                                 fontSize = 13.sp
                             )
                             Text(
@@ -810,7 +810,7 @@ fun main() {
                                 } else {
                                     "Google Sheet Sync: Disabled for this account.\nLocal-only mode • Google Drive: OFF (Optional) • LAN Sync active."
                                 },
-                                color = if (sheetSyncEnabled || driveSyncEnabled) Color(0xFF4CC9A4) else Color(0xFFF59E0B),
+                                color = if (sheetSyncEnabled || driveSyncEnabled) Color(0xFF4ADE80) else Color(0xFFFBBF24),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -822,7 +822,7 @@ fun main() {
                                 ) {
                                     Text(
                                         "Google Drive Backup & Sync",
-                                        color = if (darkTheme) Color(0xFFECF0F8) else Color(0xFF1E293B),
+                                        color = if (darkTheme) Color(0xFFF4F4F6) else Color(0xFF162033),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
@@ -832,7 +832,7 @@ fun main() {
                                         onCheckedChange = { toggleDriveSyncOptIn(it) },
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = Color.Black,
-                                            checkedTrackColor = Color(0xFF4CC9A4)
+                                            checkedTrackColor = Color(0xFF4ADE80)
                                         )
                                     )
                                 }
@@ -840,7 +840,7 @@ fun main() {
                             if (oauthClientId.isBlank()) {
                                 Text(
                                     "Desktop Google Sign-In is not bundled in this build.",
-                                    color = Color(0xFFE57A8C),
+                                    color = Color(0xFFF47286),
                                     fontSize = 11.5.sp
                                 )
                             }
@@ -852,7 +852,7 @@ fun main() {
                                 enabled = !googleSignInBusy && oauthClientId.isNotBlank(),
                                 onClick = { startGoogleSignIn() },
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22D3EE))
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF38D4F5))
                             ) {
                                 Text(
                                     if (googleSignInBusy) "Waiting for browser login…"

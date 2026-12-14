@@ -104,10 +104,10 @@ internal fun FinMngrTopBar(
     val cyc = snapshot.currentCycle
     val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
 
-    Surface(
-        color = androidx.compose.ui.graphics.Color.Transparent,
-        modifier = Modifier.background(Brush.horizontalGradient(listOf(p.headerStart, p.headerEnd))),
-        border = BorderStroke(0.8.dp, p.border)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Brush.horizontalGradient(listOf(p.headerStart, p.headerEnd)))
     ) {
         Column(
             modifier = Modifier
@@ -294,7 +294,7 @@ internal fun FinMngrTopBar(
             Surface(
                 shape = stripShape,
                 color = p.bgCard,
-                border = BorderStroke(0.8.dp, p.border),
+                border = BorderStroke(0.8.dp, p.borderLuminous),
                 modifier = Modifier.fillMaxWidth().clip(stripShape).platformHandPointer().clickable(onClick = onCyclePillClick)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
@@ -325,6 +325,7 @@ internal fun FinMngrTopBar(
                 }
             }
         }
+        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(p.border))
     }
 }
 

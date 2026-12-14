@@ -332,7 +332,11 @@ fun PillChip(
     val interactiveMod = if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
-        val effectiveBorder = borderColor ?: if (hovered) palette.accentCyan.copy(alpha = 0.55f) else Color.Transparent
+        val effectiveBorder = borderColor ?: if (hovered) {
+            palette.accentCyan.copy(alpha = 0.55f)
+        } else {
+            palette.border.copy(alpha = 0.55f)
+        }
         val animBorder by animateColorAsState(
             targetValue = effectiveBorder,
             animationSpec = tween(durationMillis = 150),
@@ -492,9 +496,9 @@ fun FinMngrSearchField(
         shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = p.accentCyan,
-            unfocusedBorderColor = p.border,
-            focusedContainerColor = p.bgCard,
-            unfocusedContainerColor = p.bgCard,
+            unfocusedBorderColor = p.borderLuminous,
+            focusedContainerColor = p.bgCardSecondary,
+            unfocusedContainerColor = p.bgCardSecondary,
             focusedTextColor = p.textPrimary,
             unfocusedTextColor = p.textPrimary
         ),

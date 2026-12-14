@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#22D3EE</color>
-    <color name="colorPrimaryDark">#020306</color>
-    <color name="colorAccent">#A855F7</color>
+    <color name="colorPrimary">#38D4F5</color>
+    <color name="colorPrimaryDark">#09090B</color>
+    <color name="colorAccent">#A78BFA</color>
     <color name="colorOnPrimary">#FFFFFF</color>
 
-    <color name="bg_dark">#05070B</color>
-    <color name="bg_card">#0B0F17</color>
-    <color name="bg_card_secondary">#111724</color>
-    <color name="border_dark">#1E273B</color>
-    <color name="nav_bottom_bg">#070A10</color>
+    <color name="bg_dark">#09090B</color>
+    <color name="bg_card">#141418</color>
+    <color name="bg_card_secondary">#1B1B21</color>
+    <color name="border_dark">#24242B</color>
+    <color name="nav_bottom_bg">#0D0D10</color>
 
-    <color name="text_primary">#ECF0F8</color>
-    <color name="text_secondary">#99A6C4</color>
+    <color name="text_primary">#F4F4F6</color>
+    <color name="text_secondary">#A1A1AA</color>
 
-    <color name="green_mint">#4CC9A4</color>
-    <color name="green_bg">#0B1F1B</color>
+    <color name="green_mint">#4ADE80</color>
+    <color name="green_bg">#10221A</color>
 
-    <color name="glass_surface_start">#0E131E</color>
-    <color name="glass_surface_end">#080B12</color>
-    <color name="glass_border_luminous">#26314A</color>
+    <color name="glass_surface_start">#17171C</color>
+    <color name="glass_surface_end">#111115</color>
+    <color name="glass_border_luminous">#32323C</color>
 </resources>
