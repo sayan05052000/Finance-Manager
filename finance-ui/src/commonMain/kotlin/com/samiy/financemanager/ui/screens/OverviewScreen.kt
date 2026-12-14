@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EmptyStatePanel
 import com.samiy.financemanager.ui.components.EntityBadgeIcon
@@ -139,6 +140,31 @@ fun OverviewScreen(
                         color = p.textMuted,
                         fontSize = 11.5.sp
                     )
+                    if (cyc.budget > 0) {
+                        val cycFrac = (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f)
+                        Spacer(Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TnumText(
+                                "Cycle: ${FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0)} / ${FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0)}",
+                                color = p.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            TnumText(
+                                "Daily: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/d",
+                                color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        AnimatedLinearProgressBar(
+                            progress = cycFrac,
+                            color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
+                            trackColor = p.bgPill,
+                            modifier = Modifier.fillMaxWidth().height(5.dp)
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -1,7 +1,9 @@
 package com.samiy.financemanager.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -42,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -204,8 +207,16 @@ fun AccountsPlanningScreen(
                 ) {
                     PlanningSection.entries.forEach { s ->
                         val active = section == s
+                        val countTag = when (s) {
+                            PlanningSection.ALL -> ""
+                            PlanningSection.ACCOUNTS -> " (${snapshot.accounts.size + snapshot.loans.size})"
+                            PlanningSection.CARDS -> " (${snapshot.creditCards.size})"
+                            PlanningSection.SIPS -> " (${snapshot.sips.size})"
+                            PlanningSection.GOALS -> " (${snapshot.goals.size})"
+                            PlanningSection.INSURANCE -> " (${snapshot.insurance.size})"
+                        }
                         PillChip(
-                            label = s.title,
+                            label = "${s.title}$countTag",
                             textColor = if (active) p.accentCyan else p.textSecondary,
                             containerColor = if (active) p.accentBg else p.bgPill,
                             borderColor = if (active) p.accentCyan else p.border,
@@ -307,22 +318,42 @@ fun AccountsPlanningScreen(
                         onAction = onAddCard
                     )
                 }
+                if (snapshot.creditCards.isEmpty()) {
+                    item("cards_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = onAddCard) {
+                            Text("No credit cards yet — tap to add a card & due date", color = p.textSecondary, fontSize = 12.sp)
+                        }
+                    }
+                }
                 itemsIndexed(snapshot.creditCards, key = { idx, _ -> cardKeys[idx] }, contentType = { _, _ -> "card" }) { _, card ->
                     val cardTotal = card.billedAmount + card.unbilledAmount
+                    val statusTag = when {
+                        card.isOverdue -> "Overdue" to p.rose
+                        card.isDueSoon -> "Due Soon" to p.amber
+                        card.isPaid -> "Paid" to p.mint
+                        else -> card.status to p.amber
+                    }
                     GlassCard(tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onOpenCardTx(card) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(Icons.Rounded.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(card.cardName, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(card.cardName, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    PillChip(
+                                        label = statusTag.first,
+                                        textColor = statusTag.second,
+                                        containerColor = statusTag.second.copy(alpha = 0.14f)
+                                    )
+                                }
                                 Text(
                                     "Due: ${card.dueDate.ifBlank { "—" }} • Unbilled: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)}",
                                     color = p.textSecondary,
                                     fontSize = 11.sp
                                 )
                                 Text(
-                                    "Billed: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)} • ${card.status}",
-                                    color = if (card.isPaid) p.mint else p.amber,
+                                    "Billed: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)}",
+                                    color = if (card.billedAmount > 0) p.rose else p.mint,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -331,6 +362,35 @@ fun AccountsPlanningScreen(
                             Column(horizontalAlignment = Alignment.End) {
                                 TnumText(FinMngrFormat.formatInr(cardTotal, privacyMasked), if (cardTotal <= 0.01) p.mint else p.rose, 14.sp)
                                 Text("Billed + Unbilled", color = p.textMuted, fontSize = 10.sp)
+                            }
+                        }
+                        if (cardTotal > 0.01) {
+                            val billedFrac = (card.billedAmount / cardTotal).toFloat().coerceIn(0f, 1f)
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(p.bgPill)
+                            ) {
+                                if (billedFrac > 0.01f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .weight(billedFrac)
+                                            .background(p.rose)
+                                    )
+                                }
+                                val unbFrac = (1f - billedFrac).coerceAtLeast(0f)
+                                if (unbFrac > 0.01f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .weight(unbFrac)
+                                            .background(p.amber)
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -356,6 +416,13 @@ fun AccountsPlanningScreen(
                         actionLabel = "+ Add SIP",
                         onAction = onAddSip
                     )
+                }
+                if (snapshot.sips.isEmpty()) {
+                    item("sips_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = onAddSip) {
+                            Text("No recurring SIPs tracked yet — tap to add a SIP plan", color = p.textSecondary, fontSize = 12.sp)
+                        }
+                    }
                 }
                 itemsIndexed(snapshot.sips, key = { idx, _ -> sipKeys[idx] }, contentType = { _, _ -> "sip" }) { _, sip ->
                     val curPaid = sip.currentStatus.equals("Paid", true)
@@ -401,6 +468,13 @@ fun AccountsPlanningScreen(
             if (section == PlanningSection.ALL || section == PlanningSection.GOALS) {
                 item("goals_hdr", contentType = "hdr") {
                     SectionHeaderRow("Financial Goals (${snapshot.goals.size})", actionLabel = "+ Add Goal", onAction = onAddGoal)
+                }
+                if (snapshot.goals.isEmpty()) {
+                    item("goals_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = onAddGoal) {
+                            Text("No financial goals yet — tap to add a savings target", color = p.textSecondary, fontSize = 12.sp)
+                        }
+                    }
                 }
                 itemsIndexed(snapshot.goals, key = { idx, _ -> goalKeys[idx] }, contentType = { _, _ -> "goal" }) { _, goal ->
                     val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
@@ -465,6 +539,13 @@ fun AccountsPlanningScreen(
 
                 item("ins_hdr") {
                     SectionHeaderRow("Insurance Policies (${snapshot.insurance.size})", actionLabel = "+ Add Policy", onAction = onAddPolicy)
+                }
+                if (snapshot.insurance.isEmpty()) {
+                    item("ins_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = onAddPolicy) {
+                            Text("No insurance policies tracked yet — tap to add a policy & due date", color = p.textSecondary, fontSize = 12.sp)
+                        }
+                    }
                 }
                 itemsIndexed(snapshot.insurance, key = { idx, _ -> policyKeys[idx] }) { _, pol ->
                     GlassCard(contentPadding = 14.dp, onClick = { onEditPolicy(pol, false) }) {

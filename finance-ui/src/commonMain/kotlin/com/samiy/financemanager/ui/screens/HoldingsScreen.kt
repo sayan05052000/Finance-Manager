@@ -33,11 +33,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -77,13 +79,23 @@ fun HoldingsScreen(
 ) {
     val p = FinMngrThemeTokens.palette
     var selectedType by rememberSaveable { mutableStateOf<String?>(null) }
+    var sortMode by rememberSaveable { mutableStateOf("VALUE") }
     var search by rememberSaveable { mutableStateOf("") }
+    var debouncedSearch by remember { mutableStateOf(search) }
+    LaunchedEffect(search) {
+        if (search.isBlank()) {
+            debouncedSearch = ""
+        } else {
+            delay(90)
+            debouncedSearch = search
+        }
+    }
     val listState = rememberLazyListState()
     val isInitialLoading = isSyncing && snapshot.holdings.isEmpty()
 
-    val filteredHoldings = remember(snapshot.holdings, selectedType, search) {
-        val q = search.trim().lowercase()
-        snapshot.holdings.filter { h ->
+    val filteredHoldings = remember(snapshot.holdings, selectedType, debouncedSearch, sortMode) {
+        val q = debouncedSearch.trim().lowercase()
+        val matching = snapshot.holdings.filter { h ->
             val typeOk = selectedType == null || h.savingsType.equals(selectedType, true)
             val qOk = q.isEmpty() ||
                 h.schemeName.lowercase().contains(q) ||
@@ -91,6 +103,13 @@ fun HoldingsScreen(
                 h.subCategory.lowercase().contains(q) ||
                 h.savingsType.lowercase().contains(q)
             typeOk && qOk
+        }
+        when (sortMode) {
+            "VALUE" -> matching.sortedByDescending { it.currentValue }
+            "RETURNS" -> matching.sortedByDescending { it.returns }
+            "ROI" -> matching.sortedByDescending { if (it.investedValue > 0) (it.returns / it.investedValue) * 100.0 else it.absReturn }
+            "ONE_DAY" -> matching.sortedByDescending { it.oneDayChange }
+            else -> matching
         }
     }
 
@@ -239,11 +258,34 @@ fun HoldingsScreen(
             }
 
             item("search", contentType = "search") {
-                FinMngrSearchField(
-                    query = search,
-                    onQueryChange = { search = it },
-                    placeholder = "Search scheme, category, or bucket..."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FinMngrSearchField(
+                        query = search,
+                        onQueryChange = { search = it },
+                        placeholder = "Search scheme, category, or bucket..."
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            "VALUE" to "Value ↓",
+                            "RETURNS" to "Returns ↓",
+                            "ROI" to "ROI % ↓",
+                            "ONE_DAY" to "1D ↓",
+                            "DEFAULT" to "Default"
+                        ).forEach { (key, label) ->
+                            val active = sortMode == key
+                            PillChip(
+                                label = label,
+                                textColor = if (active) p.accentCyan else p.textSecondary,
+                                containerColor = if (active) p.accentBg else p.bgPill,
+                                borderColor = if (active) p.accentCyan else p.border,
+                                onClick = { sortMode = key }
+                            )
+                        }
+                    }
+                }
             }
 
             if (isInitialLoading) {
@@ -271,9 +313,9 @@ fun HoldingsScreen(
                         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        HoldingItemCard(pair[0], privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[0]) }
+                        HoldingItemCard(pair[0], displayedVal, privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[0]) }
                         if (pair.size > 1) {
-                            HoldingItemCard(pair[1], privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[1]) }
+                            HoldingItemCard(pair[1], displayedVal, privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[1]) }
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
@@ -281,7 +323,7 @@ fun HoldingsScreen(
                 }
             } else {
                 itemsIndexed(filteredHoldings, key = { idx, _ -> holdingKeys[idx] }, contentType = { _, _ -> "holding" }) { _, h ->
-                    HoldingItemCard(h, privacyMasked) {
+                    HoldingItemCard(h, displayedVal, privacyMasked) {
                         onOpenMfHistory(h)
                     }
                 }
@@ -299,10 +341,18 @@ fun HoldingsScreen(
 }
 
 @Composable
-private fun HoldingItemCard(h: UiHolding, privacyMasked: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun HoldingItemCard(
+    h: UiHolding,
+    totalPortfolioVal: Double,
+    privacyMasked: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val p = FinMngrThemeTokens.palette
     val retColor = if (h.returns >= 0) p.mint else p.rose
     val oneDColor = if (h.oneDayChange >= 0) p.mint else p.rose
+    val roiPct = if (h.investedValue > 0) (h.returns / h.investedValue) * 100.0 else h.absReturn
+    val sharePct = if (totalPortfolioVal > 0) (h.currentValue / totalPortfolioVal) * 100.0 else 0.0
     GlassCard(modifier = modifier, contentPadding = 14.dp, onClick = onClick) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             EntityBadgeIcon(
@@ -326,25 +376,37 @@ private fun HoldingItemCard(h: UiHolding, privacyMasked: Boolean, modifier: Modi
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
                 TnumText(FinMngrFormat.formatInr(h.currentValue, privacyMasked), p.textPrimary, 14.sp)
-                Text(
-                    "${if (h.returns >= 0) "+" else ""}${FinMngrFormat.formatInr(h.returns, privacyMasked, 0)}",
-                    color = retColor,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${if (h.returns >= 0) "+" else ""}${FinMngrFormat.formatInr(h.returns, privacyMasked, 0)}",
+                        color = retColor,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    PillChip(
+                        label = "${if (roiPct >= 0) "+" else ""}${FinMngrFormat.formatDecimal(roiPct, 1)}%",
+                        textColor = retColor,
+                        containerColor = if (h.returns >= 0) p.greenBg else p.redBg
+                    )
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${FinMngrFormat.formatDecimal(h.units, 3)}u @ NAV ${FinMngrFormat.formatInr(h.nav, privacyMasked, 2)}",
+                "${FinMngrFormat.formatDecimal(h.units, 3)}u @ ${FinMngrFormat.formatInr(h.nav, privacyMasked, 2)}" +
+                    (if (sharePct > 0.1) " • ${FinMngrFormat.formatDecimal(sharePct, 1)}% wt" else ""),
                 color = p.textSecondary,
-                fontSize = 11.sp
+                fontSize = 11.sp,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                "1D: ${if (h.oneDayChange >= 0) "+" else ""}${FinMngrFormat.formatInr(h.oneDayChange, privacyMasked, 0)}",
+                "1D: ${if (h.oneDayChange >= 0) "+" else ""}${FinMngrFormat.formatInr(h.oneDayChange, privacyMasked, 0)}" +
+                    (if (h.oneDayChangePercent != 0.0) " (${if (h.oneDayChangePercent >= 0) "+" else ""}${FinMngrFormat.formatDecimal(h.oneDayChangePercent, 2)}%)" else ""),
                 color = oneDColor,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }

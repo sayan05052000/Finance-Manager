@@ -1,5 +1,6 @@
 package com.samiy.financemanager.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -9,9 +10,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +24,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -48,7 +54,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -71,6 +76,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -135,12 +141,24 @@ fun AnimatedLinearProgressBar(
         animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
         label = "progress_bar"
     )
-    LinearProgressIndicator(
-        progress = { animated },
-        color = color,
-        trackColor = trackColor,
-        modifier = modifier.clip(RoundedCornerShape(100.dp))
-    )
+    val fillBrush = remember(color) {
+        Brush.horizontalGradient(listOf(color.copy(alpha = 0.72f), color))
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(100.dp))
+            .background(trackColor)
+    ) {
+        if (animated > 0.002f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animated)
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(fillBrush)
+            )
+        }
+    }
 }
 
 @Composable
@@ -203,6 +221,7 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val styles = FinMngrThemeTokens.cardStyles
+    val palette = FinMngrThemeTokens.palette
     val style = when (tone) {
         CardTone.NEUTRAL -> styles.neutral
         CardTone.EMERALD -> styles.emerald
@@ -212,14 +231,41 @@ fun GlassCard(
         CardTone.AMBER -> styles.amber
     }
     val shape = if (cornerRadius == 18.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val interactionModifier = if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val hovered by interactionSource.collectIsHoveredAsState()
+        val pressed by interactionSource.collectIsPressedAsState()
+        val pressScale by animateFloatAsState(
+            targetValue = if (pressed) 0.992f else 1f,
+            animationSpec = tween(durationMillis = 110),
+            label = "card_press_scale"
+        )
+        val borderTint = if (hovered || pressed) {
+            BorderStroke(1.1.dp, palette.accentCyan.copy(alpha = if (pressed) 0.72f else 0.48f))
+        } else {
+            style.border
+        }
+        Modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(shape)
+            .background(style.brush)
+            .border(borderTint, shape)
+            .platformHandPointer()
+            .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
+    } else {
+        Modifier
+            .clip(shape)
+            .background(style.brush)
+            .border(style.border, shape)
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(style.brush)
-            .border(style.border, shape)
-            .then(if (onClick != null) Modifier.platformHandPointer().clickable(onClick = onClick) else Modifier)
+            .then(interactionModifier)
             .padding(contentPadding),
         content = content
     )
@@ -275,38 +321,77 @@ fun PillChip(
     minTouchHeight: Dp? = null,
     onClick: (() -> Unit)? = null
 ) {
+    val palette = FinMngrThemeTokens.palette
     val shape = RoundedCornerShape(100.dp)
     val resolvedMinHeight = minTouchHeight ?: if (onClick != null) 32.dp else Dp.Unspecified
-    Surface(
-        modifier = modifier
-            .then(if (resolvedMinHeight != Dp.Unspecified) Modifier.defaultMinSize(minHeight = resolvedMinHeight) else Modifier)
-            .then(if (onClick != null) Modifier.clip(shape).platformHandPointer().clickable(onClick = onClick) else Modifier),
-        shape = shape,
-        color = containerColor,
-        border = borderColor?.let { BorderStroke(1.dp, it) }
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = if (onClick != null) 6.dp else 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+    val animContainer by animateColorAsState(
+        targetValue = containerColor,
+        animationSpec = tween(durationMillis = 150),
+        label = "pill_bg"
+    )
+    val interactiveMod = if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val hovered by interactionSource.collectIsHoveredAsState()
+        val effectiveBorder = borderColor ?: if (hovered) palette.accentCyan.copy(alpha = 0.55f) else Color.Transparent
+        val animBorder by animateColorAsState(
+            targetValue = effectiveBorder,
+            animationSpec = tween(durationMillis = 150),
+            label = "pill_border"
+        )
+        Surface(
+            modifier = modifier
+                .then(if (resolvedMinHeight != Dp.Unspecified) Modifier.defaultMinSize(minHeight = resolvedMinHeight) else Modifier)
+                .clip(shape)
+                .platformHandPointer()
+                .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick),
+            shape = shape,
+            color = animContainer,
+            border = if (animBorder != Color.Transparent) BorderStroke(1.dp, animBorder) else null
         ) {
-            if (dotColor != null) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                text = label,
-                color = textColor,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            PillChipContent(label, textColor, dotColor, horizontalPadding = 11.dp, verticalPadding = 6.dp)
         }
+    } else {
+        Surface(
+            modifier = modifier
+                .then(if (resolvedMinHeight != Dp.Unspecified) Modifier.defaultMinSize(minHeight = resolvedMinHeight) else Modifier),
+            shape = shape,
+            color = animContainer,
+            border = borderColor?.let { BorderStroke(1.dp, it) }
+        ) {
+            PillChipContent(label, textColor, dotColor, horizontalPadding = 11.dp, verticalPadding = 5.dp)
+        }
+    }
+}
+
+@Composable
+private fun PillChipContent(
+    label: String,
+    textColor: Color,
+    dotColor: Color?,
+    horizontalPadding: Dp,
+    verticalPadding: Dp
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = label,
+            color = textColor,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

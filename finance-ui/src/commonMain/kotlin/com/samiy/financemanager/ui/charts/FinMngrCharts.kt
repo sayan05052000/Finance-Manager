@@ -109,6 +109,28 @@ private fun RangePillRow(
     }
 }
 
+private fun Modifier.chartScrubGestures(
+    key: Any?,
+    padLeftPx: Float,
+    padRightPx: Float,
+    maxIdx: Int,
+    onSelectIndex: (Int) -> Unit
+): Modifier = this
+    .pointerInput(key, maxIdx, padLeftPx, padRightPx) {
+        detectTapGestures { offset ->
+            if (maxIdx >= 0) {
+                onSelectIndex(pickIndexFromX(offset.x, size.width.toFloat(), padLeftPx, padRightPx, maxIdx))
+            }
+        }
+    }
+    .pointerInput(key, maxIdx, padLeftPx, padRightPx) {
+        detectHorizontalDragGestures { change, _ ->
+            if (maxIdx >= 0) {
+                onSelectIndex(pickIndexFromX(change.position.x, size.width.toFloat(), padLeftPx, padRightPx, maxIdx))
+            }
+        }
+    }
+
 private fun pickIndexFromX(xPx: Float, totalWidthPx: Float, padLeftPx: Float, padRightPx: Float, maxIdx: Int): Int {
     if (maxIdx <= 0) return 0
     val plotW = (totalWidthPx - padLeftPx - padRightPx).coerceAtLeast(1f)
@@ -238,27 +260,8 @@ fun CycleBarChartCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(210.dp)
-                .pointerInput(displayed, padLeftPx, padRightPx) {
-                    detectTapGestures { offset ->
-                        selectedIdx = pickIndexFromX(
-                            offset.x,
-                            size.width.toFloat(),
-                            padLeftPx,
-                            padRightPx,
-                            displayed.lastIndex
-                        )
-                    }
-                }
-                .pointerInput(displayed, padLeftPx, padRightPx) {
-                    detectHorizontalDragGestures { change, _ ->
-                        selectedIdx = pickIndexFromX(
-                            change.position.x,
-                            size.width.toFloat(),
-                            padLeftPx,
-                            padRightPx,
-                            displayed.lastIndex
-                        )
-                    }
+                .chartScrubGestures(displayed, padLeftPx, padRightPx, displayed.lastIndex) {
+                    selectedIdx = it
                 }
         ) {
             Box(
@@ -438,48 +441,50 @@ fun DailyTrajectoryChartCard(
     val p = FinMngrThemeTokens.palette
     val textMeasurer = rememberTextMeasurer()
 
-    val points = remember(transactions, cycle) {
-        val cYear = cycle.cycleYear.takeIf { it > 1900 } ?: FinanceCoreMath.currentIstDate().year
-        val cMonth = cycle.cycleMonthNumber.takeIf { it in 1..12 } ?: FinanceCoreMath.currentIstDate().monthValue
-        val startDay = FinanceCoreMath.sanitizeCycleStartDay(cycle.cycleStartDay)
-        val (start, end) = FinanceCoreMath.cycleBounds(cYear, cMonth, startDay)
-        val today = FinanceCoreMath.currentIstDate()
-        val fmt = DateTimeFormatter.ofPattern("dd MMM", Locale.US)
+    val points by produceState(initialValue = emptyList(), transactions, cycle) {
+        value = withContext(Dispatchers.Default) {
+            val cYear = cycle.cycleYear.takeIf { it > 1900 } ?: FinanceCoreMath.currentIstDate().year
+            val cMonth = cycle.cycleMonthNumber.takeIf { it in 1..12 } ?: FinanceCoreMath.currentIstDate().monthValue
+            val startDay = FinanceCoreMath.sanitizeCycleStartDay(cycle.cycleStartDay)
+            val (start, end) = FinanceCoreMath.cycleBounds(cYear, cMonth, startDay)
+            val today = FinanceCoreMath.currentIstDate()
+            val fmt = DateTimeFormatter.ofPattern("dd MMM", Locale.US)
 
-        val dailyTotals = HashMap<LocalDate, Double>(32)
-        for (i in transactions.indices) {
-            val tx = transactions[i]
-            if (tx.cycleYear == cYear && tx.cycleMonth == cMonth && tx.isExpense) {
-                val parsed = FinanceCoreMath.parseFlexibleDate(tx.formattedDate)
-                if (parsed != null && !parsed.isBefore(start) && !parsed.isAfter(end)) {
-                    val contrib = if (tx.debit != 0.0) -tx.debit else tx.debitWithoutSign
-                    dailyTotals[parsed] = (dailyTotals[parsed] ?: 0.0) + contrib
+            val dailyTotals = HashMap<LocalDate, Double>(32)
+            for (i in transactions.indices) {
+                val tx = transactions[i]
+                if (tx.cycleYear == cYear && tx.cycleMonth == cMonth && tx.isExpense) {
+                    val parsed = FinanceCoreMath.parseFlexibleDate(tx.formattedDate)
+                    if (parsed != null && !parsed.isBefore(start) && !parsed.isAfter(end)) {
+                        val contrib = if (tx.debit != 0.0) -tx.debit else tx.debitWithoutSign
+                        dailyTotals[parsed] = (dailyTotals[parsed] ?: 0.0) + contrib
+                    }
                 }
             }
-        }
 
-        val out = ArrayList<DayTrajectoryPoint>(32)
-        var cursor = start
-        var dayNum = 1
-        var cum = 0.0
-        while (!cursor.isAfter(end)) {
-            val daily = dailyTotals[cursor] ?: 0.0
-            val future = cursor.isAfter(today)
-            if (!future) cum += daily
-            out.add(
-                DayTrajectoryPoint(
-                    dayNumber = dayNum,
-                    displayDate = cursor.format(fmt),
-                    dailyExpense = daily,
-                    cumulativeExpense = if (future) 0.0 else cum,
-                    isToday = cursor == today,
-                    isFuture = future
+            val out = ArrayList<DayTrajectoryPoint>(32)
+            var cursor = start
+            var dayNum = 1
+            var cum = 0.0
+            while (!cursor.isAfter(end)) {
+                val daily = dailyTotals[cursor] ?: 0.0
+                val future = cursor.isAfter(today)
+                if (!future) cum += daily
+                out.add(
+                    DayTrajectoryPoint(
+                        dayNumber = dayNum,
+                        displayDate = cursor.format(fmt),
+                        dailyExpense = daily,
+                        cumulativeExpense = if (future) 0.0 else cum,
+                        isToday = cursor == today,
+                        isFuture = future
+                    )
                 )
-            )
-            cursor = cursor.plusDays(1)
-            dayNum++
+                cursor = cursor.plusDays(1)
+                dayNum++
+            }
+            out
         }
-        out
     }
 
     var selectedIdx by remember(points) {
@@ -510,21 +515,21 @@ fun DailyTrajectoryChartCard(
         val padLeftPx = with(density) { 52.dp.toPx() }
         val padRightPx = with(density) { 10.dp.toPx() }
 
+        val selectedPoint = points.getOrNull(selectedIdx)
+        val measuredDailyTooltip = remember(selectedPoint, privacyMasked, tipTitleStyle, tipSubStyle) {
+            selectedPoint?.let { sel ->
+                val line1 = "Day ${sel.dayNumber} (${sel.displayDate}) • ${FinMngrFormat.formatCompactInr(sel.dailyExpense, privacyMasked)}"
+                val line2 = "Cumulative: ${FinMngrFormat.formatInr(sel.cumulativeExpense, privacyMasked, 0)}"
+                textMeasurer.measure(line1, tipTitleStyle) to textMeasurer.measure(line2, tipSubStyle)
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(210.dp)
-                .pointerInput(points, validMaxIdx, padLeftPx, padRightPx) {
-                    detectTapGestures { offset ->
-                        val rawIdx = pickIndexFromX(offset.x, size.width.toFloat(), padLeftPx, padRightPx, points.lastIndex)
-                        selectedIdx = rawIdx.coerceIn(0, validMaxIdx)
-                    }
-                }
-                .pointerInput(points, validMaxIdx, padLeftPx, padRightPx) {
-                    detectHorizontalDragGestures { change, _ ->
-                        val rawIdx = pickIndexFromX(change.position.x, size.width.toFloat(), padLeftPx, padRightPx, points.lastIndex)
-                        selectedIdx = rawIdx.coerceIn(0, validMaxIdx)
-                    }
+                .chartScrubGestures(points, padLeftPx, padRightPx, points.lastIndex) { rawIdx ->
+                    selectedIdx = rawIdx.coerceIn(0, validMaxIdx)
                 }
         ) {
             Box(
@@ -618,15 +623,12 @@ fun DailyTrajectoryChartCard(
                             }
 
                             val sel = points.getOrNull(selectedIdx) ?: return@onDrawBehind
+                            val (m1, m2) = measuredDailyTooltip ?: return@onDrawBehind
                             val sx = padLeft + selectedIdx * slotW + slotW * 0.5f
                             val sy = (baseY - (sel.cumulativeExpense / maxVal) * plotH).toFloat()
                             drawLine(p.accentCyan.copy(alpha = 0.65f), Offset(sx, padTop), Offset(sx, baseY), 1.dp.toPx())
                             drawCircle(p.accentCyan, 4.5.dp.toPx(), Offset(sx, sy))
 
-                            val line1 = "Day ${sel.dayNumber} (${sel.displayDate}) • ${FinMngrFormat.formatCompactInr(sel.dailyExpense, privacyMasked)}"
-                            val line2 = "Cumulative: ${FinMngrFormat.formatInr(sel.cumulativeExpense, privacyMasked, 0)}"
-                            val m1 = textMeasurer.measure(line1, tipTitleStyle)
-                            val m2 = textMeasurer.measure(line2, tipSubStyle)
                             val bw = max(m1.size.width, m2.size.width) + 18.dp.toPx()
                             val bh = m1.size.height + m2.size.height + 10.dp.toPx()
                             val bx = (sx - bw / 2f).coerceIn(padLeft, size.width - padRight - bw)
@@ -755,23 +757,21 @@ fun HoldingsGrowthChartCard(
         val padLeftPx = with(density) { 52.dp.toPx() }
         val padRightPx = with(density) { 10.dp.toPx() }
 
+        val selectedCurvePt = curve.getOrNull(selectedIdx)
+        val measuredCurveTooltip = remember(selectedCurvePt, privacyMasked, tipTitleStyle, tipSubStyle) {
+            selectedCurvePt?.let { sel ->
+                val t1 = "${sel.dateLabel} • Val: ${FinMngrFormat.formatInr(sel.valuation, privacyMasked, 0)}"
+                val t2 = "Invested: ${FinMngrFormat.formatInr(sel.invested, privacyMasked, 0)}"
+                textMeasurer.measure(t1, tipTitleStyle) to textMeasurer.measure(t2, tipSubStyle)
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(196.dp)
-                .pointerInput(curve, padLeftPx, padRightPx) {
-                    detectTapGestures { offset ->
-                        if (curve.isNotEmpty()) {
-                            selectedIdx = pickIndexFromX(offset.x, size.width.toFloat(), padLeftPx, padRightPx, curve.lastIndex)
-                        }
-                    }
-                }
-                .pointerInput(curve, padLeftPx, padRightPx) {
-                    detectHorizontalDragGestures { change, _ ->
-                        if (curve.isNotEmpty()) {
-                            selectedIdx = pickIndexFromX(change.position.x, size.width.toFloat(), padLeftPx, padRightPx, curve.lastIndex)
-                        }
-                    }
+                .chartScrubGestures(curve, padLeftPx, padRightPx, curve.lastIndex) {
+                    selectedIdx = it
                 }
         ) {
             Box(
@@ -850,15 +850,12 @@ fun HoldingsGrowthChartCard(
                             }
 
                             val sel = curve.getOrNull(selectedIdx) ?: return@onDrawBehind
+                            val (m1, m2) = measuredCurveTooltip ?: return@onDrawBehind
                             val sx = padLeft + selectedIdx * stepX
                             val sy = (baseY - (sel.valuation / maxVal) * plotH).toFloat()
                             drawLine(p.mint.copy(alpha = 0.6f), Offset(sx, padTop), Offset(sx, baseY), 1.dp.toPx())
                             drawCircle(p.mint, 4.5.dp.toPx(), Offset(sx, sy))
 
-                            val t1 = "${sel.dateLabel} • Val: ${FinMngrFormat.formatInr(sel.valuation, privacyMasked, 0)}"
-                            val t2 = "Invested: ${FinMngrFormat.formatInr(sel.invested, privacyMasked, 0)}"
-                            val m1 = textMeasurer.measure(t1, tipTitleStyle)
-                            val m2 = textMeasurer.measure(t2, tipSubStyle)
                             val bw = max(m1.size.width, m2.size.width) + 18.dp.toPx()
                             val bh = m1.size.height + m2.size.height + 10.dp.toPx()
                             val bx = (sx - bw / 2f).coerceIn(padLeft, size.width - padRight - bw)

@@ -21,8 +21,8 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.15 (version code 66), debug-signed.
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.15, includes a runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.16 (version code 67), debug-signed.
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.16, includes a runtime.
 
 ### Android
 
@@ -66,11 +66,11 @@ The main navigation contains:
 
 | Screen | What you can do |
 |---|---|
-| **Overview** | Review estimated net worth, bank balance, available holdings value, current-cycle spend, card dues, recent activity, and upcoming reminders. |
+| **Overview** | Review estimated net worth, inline cycle budget progress, bank balance, available holdings value, current-cycle spend, card dues, recent activity, and upcoming reminders. |
 | **Cycle** | Review the budget, spend, remainder, daily amount available, past cycles, daily trajectory, and filterable subcategory comparisons. Tap any subcategory or past cycle card to inspect its transactions in Ledger. Local workspaces can configure the cycle start day and budget here. |
 | **Holdings** | This screen is restricted to the configured Sheets account and is not available in the no-Sheet-access mode described in this guide. |
 | **Ledger** | Search or quick-filter (`All / Expense / Income / Transfer`) transactions, view details, add entries, **Repeat** an existing entry, and edit or delete entries. A transaction with a destination is shown as one item with both sides in its details. |
-| **Accounts** | Manage Banks & Loans, Cards, SIPs, Goals, and Insurance. Category management and local-workspace setup are also available here. |
+| **Accounts** | Manage Banks & Loans, Cards (with Billed vs Unbilled utilization bars and status badges), SIPs, Goals, and Insurance. Category management and local-workspace setup are also available here. |
 
 Use the search fields and pickers to find accounts, loans, cards, categories, and schemes. Privacy masking hides values on screen only; it does not change stored or synced data.
 

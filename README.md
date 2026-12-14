@@ -2,7 +2,7 @@
 
 Finance Manager is a Kotlin multiplatform personal-finance application for Android and Windows. It combines a shared Compose UI and domain core with platform-specific storage, authentication, and synchronization adapters. Google Sheets remains the ledger backend for the configured owner account; other signed-in accounts can use local data and optional Google Drive or LAN synchronization.
 
-**Current release:** `7.15` — Android `versionCode 66`
+**Current release:** `7.16` — Android `versionCode 67`
 
 **Platforms:** Android 8.0+ (`minSdk 26`), Windows 10/11, JDK 17
 **Primary modules:** `finance-core`, `finance-ui`, `finance-android`, `finance-windows`
@@ -45,8 +45,8 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 
 For step-by-step installation and workspace reset instructions, see the [End-User Guide](USER_GUIDE.md).
 
-- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.15`, version code `66`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
-- **Windows installer:** [Download Finance Manager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.15`, includes a bundled runtime.
+- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.16`, version code `67`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
+- **Windows installer:** [Download Finance Manager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.16`, includes a bundled runtime.
 - **Windows app launcher:** After installing, launch from the Start Menu or run `%LOCALAPPDATA%\Programs\FinanceManagerApp\FinanceManager.exe`. The repository-root `FinanceManager.exe` is the installer, not the installed app launcher.
 - The Drive links are stable: a release replaces the file contents while keeping each link and file ID unchanged.
 
@@ -62,11 +62,11 @@ The app separates cached workspace data by signed-in account. Sign out before ha
 
 ### Main screens
 
-- **Overview:** estimated net worth, bank balance, holdings value when available, current-cycle spend, card due, quick actions, onboarding checklist (reflecting optional Drive backup for non-Sheets accounts), recent activity, and unpaid card/policy reminders for the next 14 days.
-- **Cycle:** active cycle budget, spend, remainder, daily limit, cycle history/chart, daily trajectory, and filterable subcategory comparison (`All | Non-Zero | Over Past Cycle`) with tap-through from any subcategory or historical cycle card directly into **Ledger**. Non-owner workspaces can configure the cycle start day and budget here.
-- **Holdings:** owner-account mutual-fund holdings, buy/redeem history, and valuation tools. Holdings access is intentionally gated to the Sheets owner.
+- **Overview:** estimated net worth with an inline active-cycle progress bar and daily spend allowance, bank balance, holdings value when available, current-cycle spend, card due, quick actions, onboarding checklist (reflecting optional Drive backup for non-Sheets accounts), recent activity, and unpaid card/policy reminders for the next 14 days.
+- **Cycle:** active cycle budget, spend, remainder, daily limit, cycle history/chart, off-thread daily trajectory curve, and filterable subcategory comparison (`All | Non-Zero | Over Past Cycle`) with tap-through from any subcategory or historical cycle card directly into **Ledger**. Non-owner workspaces can configure the cycle start day and budget here.
+- **Holdings:** owner-account mutual-fund holdings with 1-tap sort chips (`Value ↓ | Returns ↓ | ROI % ↓ | 1D ↓`), `ROI %` badges, portfolio weight (`% wt`), buy/redeem history, and valuation tools. Holdings access is intentionally gated to the Sheets owner.
 - **Ledger:** instant search, 1-tap type filter pills (`All | Expense | Income | Transfer`), keyboard row navigation (`Up`/`Down` with auto-scroll, `Enter`, `Delete`), **Repeat** duplicate action, add/edit/delete entries, and Details/Inspector view showing paired source/destination data together.
-- **Accounts:** grouped sections for Banks & Loans, Cards, SIPs, Goals, and Insurance. It also exposes category management and (for local workspaces) vital-table setup.
+- **Accounts:** grouped sections (`Banks & Loans`, `Cards`, `SIPs`, `Goals`, `Insurance`) with live pill counts, segmented Billed vs Unbilled card utilization bars, status badges, clickable empty states, category management, and (for local workspaces) vital-table setup.
 
 The exact set of tabs and actions depends on the signed-in account and configured data. Privacy masking and the light/dark theme are presentation preferences; masking does not alter stored values.
 

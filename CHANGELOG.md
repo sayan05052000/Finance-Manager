@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.16] - 2026-12-14
+
+### Interactive UI Modernizations & Off-Thread Chart Optimization (`versionCode 67`)
+- **Modernized Interactive Primitives:** Added hover border illumination and spring press scale feedback (`0.992f`) on clickable `GlassCard`s, replaced `AnimatedLinearProgressBar` with a pill-rounded gradient fill bar, and added smooth color/border animations to `PillChip`.
+- **Chart Off-Thread Math & Zero-Allocation Scrubbing:** Moved `DailyTrajectoryChartCard` transaction aggregation onto `produceState` + `Dispatchers.Default`, extracted shared `Modifier.chartScrubGestures`, and pre-measured chart tooltips outside `onDrawBehind`.
+- **Holdings, Overview & Accounts Upgrades:** Added debounced search, sort chips (`Value ↓ | Returns ↓ | ROI % ↓ | 1D ↓ | Default`), `ROI %` badges, portfolio weight (`% wt`), and `1D %` on `HoldingsScreen`; added an inline active-cycle progress bar in `OverviewScreen`'s Net Worth card; and added live pill counts, Credit Card Billed vs Unbilled utilization bars + status badges, and empty-state prompts across `AccountsPlanningScreen`.
+- Bump Android (`7.16`, `versionCode 67`) and Windows (`7.16`) versions across Gradle, packaging script, `DesktopUiMapper`, `DesktopModelsTest`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`32`), `finance-ui` (`10` desktop/Android shared), `finance-android` (`37`), `finance-windows` (`16`) tests passed (`0` failures); `lintDebug` (`0` errors); Android Debug/Release APKs and Windows `app-image` + `.exe` installer built and launch-verified.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,151,418` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`127,822,336` bytes) updated in place.
+
+---
+
 ## [v7.15] - 2026-12-14
 
 ### Streamlined UX, Smart Auto-Focus & Ledger Deep-Linking (`versionCode 66`)
