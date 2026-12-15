@@ -83,6 +83,8 @@ fun OverviewScreen(
     onOpenAddMf: () -> Unit,
     onOpenSipTracer: () -> Unit,
     onOpenCards: () -> Unit = { onNavigateTab(FinMngrTab.ACCOUNTS) },
+    onOpenBanks: () -> Unit = { onNavigateTab(FinMngrTab.ACCOUNTS) },
+    onOpenLoans: () -> Unit = { onNavigateTab(FinMngrTab.ACCOUNTS) },
     onOpenCategories: () -> Unit = {},
     onOpenAddAccount: () -> Unit = {},
     onOpenAddLoan: () -> Unit = {},
@@ -255,7 +257,7 @@ fun OverviewScreen(
                             label = "Cash ${FinMngrFormat.formatCompactInr(snapshot.totalBankBalance, privacyMasked)}",
                             textColor = p.mint,
                             containerColor = p.greenBg,
-                            onClick = { onNavigateTab(FinMngrTab.ACCOUNTS) }
+                            onClick = onOpenBanks
                         )
                         if (snapshot.creditCardDueAmount > 0.01) {
                             PillChip(
@@ -270,7 +272,7 @@ fun OverviewScreen(
                                 label = "Loans ${FinMngrFormat.formatCompactInr(snapshot.totalLoanDebt, privacyMasked)}",
                                 textColor = p.rose,
                                 containerColor = p.redBg,
-                                onClick = { onNavigateTab(FinMngrTab.ACCOUNTS) }
+                                onClick = onOpenLoans
                             )
                         }
                     }
@@ -445,7 +447,7 @@ fun OverviewScreen(
                     "Daily: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/d"
                 }
                 val cards = buildList {
-                    add(KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.EMERALD) { onNavigateTab(FinMngrTab.ACCOUNTS) })
+                    add(KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.EMERALD) { onOpenBanks() })
                     if (sheetSyncEnabled) {
                         add(KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "1D: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.SKY) { onNavigateTab(FinMngrTab.HOLDINGS) })
                     }

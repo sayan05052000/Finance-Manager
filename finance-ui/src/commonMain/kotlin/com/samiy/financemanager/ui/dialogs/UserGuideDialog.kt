@@ -274,28 +274,28 @@ fun buildGuidedTourSteps(
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.Category,
                 badge = "CATEGORIES",
-                planningSection = PlanningSection.ACCOUNTS,
+                planningSection = PlanningSection.ALL,
                 scrollTarget = "categories"
             )
         )
         add(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_BANKS,
-                title = if (allowVitalTableManagement) "Bank Accounts: Add banks with + Account" else "Bank Accounts: Log Tx directly",
+                title = if (allowVitalTableManagement) "Banks Tab: Add banks with + Account" else "Banks Tab: Log Tx directly",
                 description = if (allowVitalTableManagement) {
-                    "Tap + Account right here to add your banks or wallets with starting balances, Edit/Delete anytime, or inspect each bank's ledger."
+                    "Use the separate Banks section chip to manage only your banks — tap + Account to add a bank with a starting balance, Edit/Delete anytime, or inspect its ledger."
                 } else {
-                    "Tap + Add Tx directly on any Bank card to log a payment or income pre-filled with that bank account."
+                    "Use the separate Banks section chip to view your banks — tap + Add Tx directly on any Bank card to log a payment or income pre-filled for that bank."
                 },
                 exampleText = if (allowVitalTableManagement) {
-                    "Chat shortcut: \"add account Kotak balance 25000\""
+                    "Chat shortcut: \"add account Kotak balance 25000\" or \"open banks\""
                 } else {
                     "Tip: Use Transfer inside + Add Tx to move money cleanly between two banks."
                 },
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.AccountBalance,
                 badge = "BANKS",
-                planningSection = PlanningSection.ACCOUNTS,
+                planningSection = PlanningSection.BANKS,
                 scrollTarget = "banks"
             )
         )
@@ -309,7 +309,7 @@ fun buildGuidedTourSteps(
                     tab = FinMngrTab.ACCOUNTS,
                     icon = Icons.Rounded.Add,
                     badge = "BANK TX",
-                    planningSection = PlanningSection.ACCOUNTS,
+                    planningSection = PlanningSection.BANKS,
                     scrollTarget = "banks"
                 )
             )
@@ -317,21 +317,21 @@ fun buildGuidedTourSteps(
         add(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_LOANS,
-                title = if (allowVitalTableManagement) "Loans & Money Lent: + Loan / Ledger" else "Loans & Cards: Log Tx directly",
+                title = if (allowVitalTableManagement) "Loans Tab: + Loan / Ledger" else "Loans Tab: Log Tx directly",
                 description = if (allowVitalTableManagement) {
-                    "Tap + Loan / Ledger right here to add home/car Loans (with Debt balance & interest %) or money friends owe you (Receivable), Edit or Delete anytime."
+                    "Use the separate Loans section chip to keep debts and receivables separate from Banks — tap + Loan / Ledger to add a Loan (Debt & interest %) or Receivable, Edit or Delete anytime."
                 } else {
-                    "Tap + Add Tx right here on a Loan / Card pool to record a borrowing, repayment, or credit settlement."
+                    "Use the separate Loans section chip to view loans & card pools separately — tap + Add Tx right on a Loan card to record a borrowing, repayment, or credit settlement."
                 },
                 exampleText = if (allowVitalTableManagement) {
-                    "Chat shortcut: \"add loan Car Loan 300000 8.5%\""
+                    "Chat shortcut: \"add loan Car Loan 300000 8.5%\" or \"open loans\""
                 } else {
                     "Tip: CREDIT CARD and PAYMENT totals show your live card dues."
                 },
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.SwapHoriz,
                 badge = "LOANS",
-                planningSection = PlanningSection.ACCOUNTS,
+                planningSection = PlanningSection.LOANS,
                 scrollTarget = "loans"
             )
         )
@@ -345,7 +345,7 @@ fun buildGuidedTourSteps(
                     tab = FinMngrTab.ACCOUNTS,
                     icon = Icons.Rounded.Add,
                     badge = "LOAN TX",
-                    planningSection = PlanningSection.ACCOUNTS,
+                    planningSection = PlanningSection.LOANS,
                     scrollTarget = "loans"
                 )
             )
@@ -671,9 +671,9 @@ fun UserGuideDialog(
                     },
                     bullets = buildList {
                         if (allowVitalTableManagement) {
-                            add("• Open Accounts → Banks & Loans and tap + Account (or tap the empty box) to enter a bank name and starting balance.")
+                            add("• Open Accounts → Banks and tap + Account (or tap the empty box) to enter a bank name and starting balance.")
                             add("• Tap Edit to rename an account or adjust its balance, or Delete to remove an unused account.")
-                            add("• Or create directly in Chat: \"add account Kotak balance 25000\".")
+                            add("• Or create directly in Chat: \"add account Kotak balance 25000\" (or jump straight there with \"open banks\").")
                         }
                         add("• Tap any bank card (or its Transactions chip) to see only payments using that account, or tap + Add Tx to log pre-filled for that bank.")
                     },
@@ -691,7 +691,7 @@ fun UserGuideDialog(
                     },
                     bullets = buildList {
                         if (allowVitalTableManagement) {
-                            add("• Under Accounts → Banks & Loans, tap + Loan / Ledger to add a Loan (Debt with negative balance & optional interest %) or Receivable (positive balance).")
+                            add("• Open Accounts → Loans (separate from Banks) and tap + Loan / Ledger to add a Loan (Debt with negative balance & optional interest %) or Receivable (positive balance).")
                             add("• Tap Edit or Delete on any loan card anytime, or add via Chat: \"add loan Car Loan 300000 8.5%\".")
                         }
                         add("• Tap Transactions on a loan to inspect payments, or + Add Tx to record a loan repayment or transfer.")

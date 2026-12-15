@@ -98,6 +98,7 @@ import com.samiy.financemanager.ui.model.MfTxDraft
 import com.samiy.financemanager.ui.model.PolicyDraft
 import com.samiy.financemanager.ui.model.SipDraft
 import com.samiy.financemanager.ui.model.TxDraft
+import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlin.math.abs
@@ -166,6 +167,7 @@ fun ChatAssistantDialog(
     onConsumeInitialPrompt: () -> Unit = {},
     onEditDraftInForm: (TxDraft) -> Unit,
     onNavigateTab: (FinMngrTab) -> Unit,
+    onNavigateAccountsSection: (PlanningSection) -> Unit = { onNavigateTab(FinMngrTab.ACCOUNTS) },
     onOpenQueue: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenPeerSync: () -> Unit,
@@ -449,7 +451,13 @@ fun ChatAssistantDialog(
                     "TAB_CYCLE" -> { onDismiss(); onNavigateTab(FinMngrTab.CYCLE) }
                     "TAB_HOLDINGS" -> { onDismiss(); onNavigateTab(if (holdingsEnabled) FinMngrTab.HOLDINGS else FinMngrTab.OVERVIEW) }
                     "TAB_LEDGER" -> { onDismiss(); onNavigateTab(FinMngrTab.LEDGER) }
-                    "TAB_ACCOUNTS" -> { onDismiss(); onNavigateTab(FinMngrTab.ACCOUNTS) }
+                    "TAB_ACCOUNTS" -> { onDismiss(); onNavigateAccountsSection(PlanningSection.ALL) }
+                    "TAB_BANKS" -> { onDismiss(); onNavigateAccountsSection(PlanningSection.BANKS) }
+                    "TAB_LOANS" -> { onDismiss(); onNavigateAccountsSection(PlanningSection.LOANS) }
+                    "TAB_CARDS" -> { onDismiss(); onNavigateAccountsSection(PlanningSection.CARDS) }
+                    "TAB_SIPS" -> { onDismiss(); onNavigateAccountsSection(PlanningSection.SIPS) }
+                    "TAB_GOALS" -> { onDismiss(); onNavigateAccountsSection(PlanningSection.GOALS) }
+                    "TAB_INSURANCE" -> { onDismiss(); onNavigateAccountsSection(PlanningSection.INSURANCE) }
                     "OPEN_QUEUE" -> { onDismiss(); onOpenQueue() }
                     "OPEN_CATEGORIES" -> { onDismiss(); onOpenCategories() }
                     "OPEN_PEER_SYNC" -> { onDismiss(); onOpenPeerSync() }

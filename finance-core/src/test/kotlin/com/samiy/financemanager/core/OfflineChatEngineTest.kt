@@ -238,6 +238,11 @@ class OfflineChatEngineTest {
 
         val tour = OfflineChatEngine.parseAndRespond("start tour", ctx)
         assertEquals("START_TOUR", (tour.action as OfflineChatAction.AppUtility).command)
+
+        assertEquals("TAB_BANKS", (OfflineChatEngine.parseAndRespond("open banks", ctx).action as OfflineChatAction.AppUtility).command)
+        assertEquals("TAB_LOANS", (OfflineChatEngine.parseAndRespond("open loans", ctx).action as OfflineChatAction.AppUtility).command)
+        assertEquals("TAB_CARDS", (OfflineChatEngine.parseAndRespond("open cards", ctx).action as OfflineChatAction.AppUtility).command)
+        assertEquals("TAB_ACCOUNTS", (OfflineChatEngine.parseAndRespond("open accounts", ctx).action as OfflineChatAction.AppUtility).command)
     }
 
     @Test

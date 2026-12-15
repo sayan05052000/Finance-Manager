@@ -73,7 +73,8 @@ import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
 enum class PlanningSection(val title: String) {
     ALL("All"),
-    ACCOUNTS("Banks & Loans"),
+    BANKS("Banks"),
+    LOANS("Loans"),
     CARDS("Cards"),
     SIPS("SIPs"),
     GOALS("Goals"),
@@ -138,22 +139,19 @@ fun AccountsPlanningScreen(
             if (requestedSectionTrigger > 0 && requestedSection != null) {
                 section = requestedSection
                 val target = requestedScrollTarget
-                if (target != null) {
-                    val bankRowCount = when {
-                        snapshot.accounts.isEmpty() && allowVitalTableManagement -> 1
-                        isWide -> (snapshot.accounts.size + 1) / 2
-                        else -> snapshot.accounts.size
-                    }
-                    val scrollIdx = when (target) {
-                        "categories" -> 1
-                        "banks" -> 3
-                        "loans" -> 4 + bankRowCount
-                        "cards", "sips", "goals" -> 3
-                        "insurance" -> 4
-                        else -> 0
-                    }
-                    listState.scrollToItem(scrollIdx.coerceAtLeast(0))
+                val bankRowCount = when {
+                    snapshot.accounts.isEmpty() && allowVitalTableManagement -> 1
+                    isWide -> (snapshot.accounts.size + 1) / 2
+                    else -> snapshot.accounts.size
                 }
+                val scrollIdx = when (target) {
+                    "categories" -> 1
+                    "banks", "cards", "sips", "goals" -> 3
+                    "loans" -> if (requestedSection == PlanningSection.ALL) 4 + bankRowCount else 3
+                    "insurance" -> 4
+                    else -> 0
+                }
+                listState.scrollToItem(scrollIdx.coerceAtLeast(0))
             }
         }
         LazyColumn(
@@ -164,26 +162,77 @@ fun AccountsPlanningScreen(
         ) {
             item("summary_kpis", contentType = "kpis") {
                 val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                val bankKpi: @Composable (Modifier) -> Unit = { m ->
                     MetricKpiCard(
                         "Bank Balance",
                         FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0),
                         "${snapshot.accounts.size} accounts",
-                        tone = CardTone.EMERALD,
-                        valueColor = p.mint,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
+                        p.mint,
+                        CardTone.EMERALD,
+                        m,
+                        onClick = { section = PlanningSection.BANKS }
                     )
+                }
+                val loanKpi: @Composable (Modifier) -> Unit = { m ->
+                    MetricKpiCard(
+                        "Loans Debt",
+                        FinMngrFormat.formatInr(snapshot.totalLoanDebt, privacyMasked, 0),
+                        "${snapshot.loans.size} entries",
+                        if (snapshot.totalLoanDebt > 0.01) p.rose else p.mint,
+                        if (snapshot.totalLoanDebt > 0.01) CardTone.ROSE else CardTone.NEUTRAL,
+                        m,
+                        onClick = { section = PlanningSection.LOANS }
+                    )
+                }
+                val ccKpi: @Composable (Modifier) -> Unit = { m ->
                     MetricKpiCard(
                         "Credit Card Due",
                         FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0),
                         "Unb+Bill: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Pay: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}",
                         p.amber,
                         CardTone.AMBER,
-                        Modifier.weight(1f).fillMaxHeight()
+                        m,
+                        onClick = { section = PlanningSection.CARDS }
                     )
+                }
+                val sipKpi: @Composable (Modifier) -> Unit = { m ->
+                    MetricKpiCard(
+                        "Monthly SIPs",
+                        FinMngrFormat.formatInr(snapshot.totalSipMonthly, privacyMasked, 0),
+                        "${snapshot.sips.size} active SIPs",
+                        p.sky,
+                        CardTone.SKY,
+                        m,
+                        onClick = { section = PlanningSection.SIPS }
+                    )
+                }
+                if (isWide) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        bankKpi(Modifier.weight(1f).fillMaxHeight())
+                        loanKpi(Modifier.weight(1f).fillMaxHeight())
+                        ccKpi(Modifier.weight(1f).fillMaxHeight())
+                        sipKpi(Modifier.weight(1f).fillMaxHeight())
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            bankKpi(Modifier.weight(1f).fillMaxHeight())
+                            loanKpi(Modifier.weight(1f).fillMaxHeight())
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ccKpi(Modifier.weight(1f).fillMaxHeight())
+                            sipKpi(Modifier.weight(1f).fillMaxHeight())
+                        }
+                    }
                 }
             }
 
@@ -238,7 +287,8 @@ fun AccountsPlanningScreen(
                         val active = section == s
                         val countTag = when (s) {
                             PlanningSection.ALL -> ""
-                            PlanningSection.ACCOUNTS -> " (${snapshot.accounts.size + snapshot.loans.size})"
+                            PlanningSection.BANKS -> " (${snapshot.accounts.size})"
+                            PlanningSection.LOANS -> " (${snapshot.loans.size})"
                             PlanningSection.CARDS -> " (${snapshot.creditCards.size})"
                             PlanningSection.SIPS -> " (${snapshot.sips.size})"
                             PlanningSection.GOALS -> " (${snapshot.goals.size})"
@@ -255,7 +305,7 @@ fun AccountsPlanningScreen(
                 }
             }
 
-            if (section == PlanningSection.ALL || section == PlanningSection.ACCOUNTS) {
+            if (section == PlanningSection.ALL || section == PlanningSection.BANKS) {
                 item("banks_hdr", contentType = "hdr") {
                     SectionHeaderRow(
                         title = "Bank Accounts (${snapshot.accounts.size})",
@@ -301,7 +351,9 @@ fun AccountsPlanningScreen(
                         }
                     }
                 }
+            }
 
+            if (section == PlanningSection.ALL || section == PlanningSection.LOANS) {
                 item("loans_hdr", contentType = "hdr") {
                     SectionHeaderRow(
                         title = "Loans & Receivables (${snapshot.loans.size})",

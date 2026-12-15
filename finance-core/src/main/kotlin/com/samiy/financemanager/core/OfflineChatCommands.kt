@@ -62,8 +62,20 @@ internal object OfflineChatCommands {
                 )
             Regex("^(open|go to|switch to)\\s+(ledger|transactions|history)$").matches(normalized) ->
                 OfflineChatAction.AppUtility("TAB_LEDGER", "Open Ledger", "Navigate to Ledger transactions tab", "NAVIGATE")
-            Regex("^(open|go to|switch to)\\s+(accounts|planning|sips|goals|cards|insurance)$").matches(normalized) ->
-                OfflineChatAction.AppUtility("TAB_ACCOUNTS", "Open Accounts & Planning", "Navigate to Accounts, Cards, SIPs & Goals", "NAVIGATE")
+            Regex("^(open|go to|switch to)\\s+(accounts|planning)$").matches(normalized) ->
+                OfflineChatAction.AppUtility("TAB_ACCOUNTS", "Open Accounts & Planning", "Navigate to Accounts, Banks, Loans, Cards, SIPs & Goals", "NAVIGATE")
+            Regex("^(open|go to|switch to)\\s+(banks|bank|bank accounts)$").matches(normalized) ->
+                OfflineChatAction.AppUtility("TAB_BANKS", "Open Banks", "Navigate to Bank Accounts section", "NAVIGATE")
+            Regex("^(open|go to|switch to)\\s+(loans|loan|receivables)$").matches(normalized) ->
+                OfflineChatAction.AppUtility("TAB_LOANS", "Open Loans", "Navigate to Loans & Receivables section", "NAVIGATE")
+            Regex("^(open|go to|switch to)\\s+(cards|credit cards)$").matches(normalized) ->
+                OfflineChatAction.AppUtility("TAB_CARDS", "Open Credit Cards", "Navigate to Credit Cards section", "NAVIGATE")
+            Regex("^(open|go to|switch to)\\s+(sips|sip)$").matches(normalized) ->
+                OfflineChatAction.AppUtility("TAB_SIPS", "Open SIPs", "Navigate to SIP Tracer section", "NAVIGATE")
+            Regex("^(open|go to|switch to)\\s+(goals|goal)$").matches(normalized) ->
+                OfflineChatAction.AppUtility("TAB_GOALS", "Open Goals", "Navigate to Financial Goals section", "NAVIGATE")
+            Regex("^(open|go to|switch to)\\s+(insurance|policies)$").matches(normalized) ->
+                OfflineChatAction.AppUtility("TAB_INSURANCE", "Open Insurance", "Navigate to Insurance section", "NAVIGATE")
             Regex("^(open|show)\\s+(queue|pending|pending queue)$").matches(normalized) ->
                 OfflineChatAction.AppUtility("OPEN_QUEUE", "Open Sync Queue", "Review or discard pending local mutations", "QUEUE")
             Regex("^(open|manage|edit)\\s+(categories|vital tables)$").matches(normalized) ->

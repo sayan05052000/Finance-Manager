@@ -55,14 +55,18 @@ class GuidedTourTest {
         assertFalse(steps.any { it.target == TourTarget.ACCOUNTS_LOAN_TX })
         assertFalse(steps.any { it.target == TourTarget.ACCOUNTS_CARD_TX })
 
+        val categoriesStep = steps.first { it.target == TourTarget.ACCOUNTS_CATEGORIES }
+        assertEquals(PlanningSection.ALL, categoriesStep.planningSection)
+        assertEquals("categories", categoriesStep.scrollTarget)
+
         val banksStep = steps.first { it.target == TourTarget.ACCOUNTS_BANKS }
         assertTrue(banksStep.description.contains("+ Account"))
-        assertEquals(PlanningSection.ACCOUNTS, banksStep.planningSection)
+        assertEquals(PlanningSection.BANKS, banksStep.planningSection)
         assertEquals("banks", banksStep.scrollTarget)
 
         val loansStep = steps.first { it.target == TourTarget.ACCOUNTS_LOANS }
         assertTrue(loansStep.description.contains("+ Loan"))
-        assertEquals(PlanningSection.ACCOUNTS, loansStep.planningSection)
+        assertEquals(PlanningSection.LOANS, loansStep.planningSection)
         assertEquals("loans", loansStep.scrollTarget)
     }
 
@@ -80,8 +84,12 @@ class GuidedTourTest {
         )
 
         assertEquals(19, steps.size)
-        assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_BANK_TX && it.description.contains("+ Add Tx") })
-        assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_LOAN_TX && it.description.contains("+ Add Tx") })
+        val bankTxStep = steps.first { it.target == TourTarget.ACCOUNTS_BANK_TX }
+        assertTrue(bankTxStep.description.contains("+ Add Tx"))
+        assertEquals(PlanningSection.BANKS, bankTxStep.planningSection)
+        val loanTxStep = steps.first { it.target == TourTarget.ACCOUNTS_LOAN_TX }
+        assertTrue(loanTxStep.description.contains("+ Add Tx"))
+        assertEquals(PlanningSection.LOANS, loanTxStep.planningSection)
         assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_CARD_TX && it.description.contains("+ Add Tx") })
     }
 }

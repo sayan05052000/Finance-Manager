@@ -707,6 +707,18 @@ fun FinMngrApp(
                                                     modal.accountsSectionTrigger += 1
                                                     onSelectTab(FinMngrTab.ACCOUNTS)
                                                 },
+                                                onOpenBanks = {
+                                                    modal.accountsSectionReq = PlanningSection.BANKS
+                                                    modal.accountsScrollTargetReq = null
+                                                    modal.accountsSectionTrigger += 1
+                                                    onSelectTab(FinMngrTab.ACCOUNTS)
+                                                },
+                                                onOpenLoans = {
+                                                    modal.accountsSectionReq = PlanningSection.LOANS
+                                                    modal.accountsScrollTargetReq = null
+                                                    modal.accountsSectionTrigger += 1
+                                                    onSelectTab(FinMngrTab.ACCOUNTS)
+                                                },
                                                 onOpenCategories = { modal.showCategoryManager = true },
                                                 onOpenAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
                                                 onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
@@ -777,11 +789,25 @@ fun FinMngrApp(
                                                     onOpenAddMf = {},
                                                     onOpenSipTracer = {
                                                         modal.accountsSectionReq = PlanningSection.SIPS
+                                                        modal.accountsScrollTargetReq = null
                                                         modal.accountsSectionTrigger += 1
                                                         onSelectTab(FinMngrTab.ACCOUNTS)
                                                     },
                                                     onOpenCards = {
                                                         modal.accountsSectionReq = PlanningSection.CARDS
+                                                        modal.accountsScrollTargetReq = null
+                                                        modal.accountsSectionTrigger += 1
+                                                        onSelectTab(FinMngrTab.ACCOUNTS)
+                                                    },
+                                                    onOpenBanks = {
+                                                        modal.accountsSectionReq = PlanningSection.BANKS
+                                                        modal.accountsScrollTargetReq = null
+                                                        modal.accountsSectionTrigger += 1
+                                                        onSelectTab(FinMngrTab.ACCOUNTS)
+                                                    },
+                                                    onOpenLoans = {
+                                                        modal.accountsSectionReq = PlanningSection.LOANS
+                                                        modal.accountsScrollTargetReq = null
                                                         modal.accountsSectionTrigger += 1
                                                         onSelectTab(FinMngrTab.ACCOUNTS)
                                                     },
@@ -1138,6 +1164,12 @@ private fun FinMngrDialogsHost(
             },
             onNavigateTab = { tab ->
                 onSelectTab(tab)
+            },
+            onNavigateAccountsSection = { section ->
+                modal.accountsSectionReq = section
+                modal.accountsScrollTargetReq = null
+                modal.accountsSectionTrigger += 1
+                onSelectTab(FinMngrTab.ACCOUNTS)
             },
             onOpenQueue = { modal.showQueueDialog = true },
             onOpenCategories = { modal.showCategoryManager = true },
