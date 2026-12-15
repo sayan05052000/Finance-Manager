@@ -223,6 +223,7 @@ internal fun FinMngrTopBar(
                             color = p.purpleBg,
                             border = BorderStroke(1.dp, p.violet.copy(alpha = 0.6f)),
                             modifier = Modifier
+                                .tourAnchor(TourTarget.GUIDE_BUTTON)
                                 .clip(guideShape)
                                 .platformHandPointer()
                                 .clickable(onClick = onOpenGuideClick)

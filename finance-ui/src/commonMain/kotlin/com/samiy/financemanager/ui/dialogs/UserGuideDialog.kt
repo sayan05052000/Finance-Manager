@@ -41,12 +41,17 @@ import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -92,6 +97,7 @@ import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.TourTarget
 import com.samiy.financemanager.ui.components.platformHandPointer
 import com.samiy.financemanager.ui.model.FinMngrTab
+import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlin.math.roundToInt
 
@@ -122,7 +128,9 @@ data class GuidedTourStep(
     val exampleText: String,
     val tab: FinMngrTab,
     val icon: ImageVector,
-    val badge: String
+    val badge: String,
+    val planningSection: PlanningSection? = null,
+    val scrollTarget: String? = null
 )
 
 fun buildGuidedTourSteps(
@@ -148,7 +156,7 @@ fun buildGuidedTourSteps(
                 target = TourTarget.OVERVIEW_TAB,
                 title = "Home: Your money at a glance",
                 description = if (allowVitalTableManagement) {
-                    "Your Home tab shows your total balance, bank cash, upcoming bill reminders, and recent spending. When starting fresh, the 1-minute setup card appears right here."
+                    "Your Home tab shows your total balance, bank cash, upcoming bill reminders, and recent spending. When starting fresh, a quick setup checklist appears right here."
                 } else {
                     "Your Home tab shows total net worth across cash, investments, cards, and loans, plus 14-day bill reminders and recent transactions synced from your Google Sheet."
                 },
@@ -166,9 +174,13 @@ fun buildGuidedTourSteps(
             GuidedTourStep(
                 target = TourTarget.CHAT_BUTTON,
                 title = "Chat: Type naturally to add or ask",
-                description = "Tap Chat anytime and type like you text a friend. It runs 100% on your device with full privacy and fills everything in automatically.",
+                description = if (allowVitalTableManagement) {
+                    "Tap Chat anytime and type like texting a friend. Create accounts, loans, categories, set your budget, or log daily expenses—100% locally on your device."
+                } else {
+                    "Tap Chat anytime and type like you text a friend. It runs 100% on your device with full privacy and fills everything in automatically."
+                },
                 exampleText = if (allowVitalTableManagement) {
-                    "Try: \"450 swiggy $acc1\", \"set budget 50k\", or \"how much budget left?\""
+                    "Try: \"450 swiggy $acc1\", \"add account Kotak balance 25000\", or \"add loan Car Loan 300000 8.5%\""
                 } else {
                     "Try: \"450 swiggy $acc1\", \"mark $sipShort sip paid\", or \"credit card due?\""
                 },
@@ -205,17 +217,17 @@ fun buildGuidedTourSteps(
         )
         add(
             GuidedTourStep(
-                target = TourTarget.CYCLE_TAB,
-                title = if (allowVitalTableManagement) "Cycle: Set budget & salary cycle date" else "Cycle: Monthly budget & trends",
+                target = TourTarget.CYCLE_ACTIONS,
+                title = if (allowVitalTableManagement) "Cycle: Budget, cycle date & categories" else "Cycle: Monthly budget & trends",
                 description = if (allowVitalTableManagement) {
-                    "See your monthly budget, remaining daily allowance, and category trends. Tap Cycle or Set Budget at the top right here to choose your monthly limit and cycle start day."
+                    "Tap Cycle or Set Budget right here to choose your monthly limit and the exact day your cycle starts (1st–28th), or tap Categories to customize spending groups."
                 } else {
                     "Track spent vs remaining budget, daily safe spend, category comparison vs last cycle, and historical cycle charts."
                 },
-                exampleText = "Tip: Tap any spending category row here to inspect every payment inside it.",
+                exampleText = "Tip: Scroll down on Cycle and tap any category or past cycle row to filter those payments in Ledger.",
                 tab = FinMngrTab.CYCLE,
                 icon = Icons.Rounded.Schedule,
-                badge = "BUDGET"
+                badge = "BUDGET & CYCLE"
             )
         )
         if (holdingsEnabled) {
@@ -244,17 +256,113 @@ fun buildGuidedTourSteps(
         )
         add(
             GuidedTourStep(
-                target = TourTarget.ACCOUNTS_TAB,
-                title = if (allowVitalTableManagement) "Accounts: Add banks, cards, SIPs & goals" else "Accounts: Banks, cards, SIPs & policies",
+                target = TourTarget.ACCOUNTS_CATEGORIES,
+                title = "Categories: Organize Income & Expense groups",
                 description = if (allowVitalTableManagement) {
-                    "Tap + Account or + Loan here to add your Bank Accounts and Loans, mark Credit Card bills paid, tick monthly SIPs, track Savings Goals, and set yearly Insurance reminders."
+                    "Tap Manage Categories right here to add custom categories & sub-categories (like Food, Rent, Gym) so quick-pick chips and reports match your life."
                 } else {
-                    "Check bank and loan balances, tap any card/bank to inspect its transactions, mark Credit Card bills paid ($card1), tick SIPs ($sipShort), and manage Goals & Insurance."
+                    "Tap Manage Categories right here to add or organize transaction categories & sub-categories synced with your Google Sheet."
                 },
-                exampleText = "Tip: Switch between Banks & Loans, Cards, SIPs, Goals, and Insurance chips at the top.",
+                exampleText = "Tip: You can also type \"add category Lifestyle / Gym\" inside Chat.",
+                tab = FinMngrTab.ACCOUNTS,
+                icon = Icons.Rounded.Category,
+                badge = "CATEGORIES",
+                planningSection = PlanningSection.ACCOUNTS,
+                scrollTarget = "categories"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.ACCOUNTS_BANKS,
+                title = if (allowVitalTableManagement) "Bank Accounts: Add banks with + Account" else "Bank Accounts: Balances & ledger",
+                description = if (allowVitalTableManagement) {
+                    "Tap + Account right here to add your banks or wallets with starting balances, Edit/Delete anytime, view per-bank Transactions, or tap + Add Tx pre-filled for that bank."
+                } else {
+                    "Check live bank balances right here. Tap any bank or its Transactions pill to inspect all activity, or + Add Tx to log a payment from that bank."
+                },
+                exampleText = if (allowVitalTableManagement) {
+                    "Chat shortcut: \"add account Kotak balance 25000\""
+                } else {
+                    "Tip: Use Transfer in + Add Tx to move money cleanly between two banks."
+                },
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.AccountBalance,
-                badge = "ACCOUNTS"
+                badge = "BANKS",
+                planningSection = PlanningSection.ACCOUNTS,
+                scrollTarget = "banks"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.ACCOUNTS_LOANS,
+                title = if (allowVitalTableManagement) "Loans & Money Lent: + Loan / Ledger" else "Loans, Receivables & Card pools",
+                description = if (allowVitalTableManagement) {
+                    "Tap + Loan / Ledger right here to add home/car Loans (with Debt balance & interest %) or money friends owe you (Receivable), Edit/Delete, and record repayments."
+                } else {
+                    "Track borrowed loans, receivables, and credit card pools here. Tap Transactions to inspect every entry or + Add Tx to record a repayment."
+                },
+                exampleText = if (allowVitalTableManagement) {
+                    "Chat shortcut: \"add loan Car Loan 300000 8.5%\""
+                } else {
+                    "Tip: CREDIT CARD and PAYMENT totals show your live card dues."
+                },
+                tab = FinMngrTab.ACCOUNTS,
+                icon = Icons.Rounded.SwapHoriz,
+                badge = "LOANS",
+                planningSection = PlanningSection.ACCOUNTS,
+                scrollTarget = "loans"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.ACCOUNTS_CARDS,
+                title = "Credit Cards: + Add Card, Billed & Pay",
+                description = "Tap + Add Card to track each card's due date, Unbilled spending vs Billed statement bar, tap Bill Generated when your statement arrives, and tap Mark Paid +1m once paid.",
+                exampleText = "Try in Chat: \"Credit card due?\" or \"Mark $card1 card paid\"",
+                tab = FinMngrTab.ACCOUNTS,
+                icon = Icons.Rounded.CreditCard,
+                badge = "CREDIT CARDS",
+                planningSection = PlanningSection.CARDS,
+                scrollTarget = "cards"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.ACCOUNTS_SIPS,
+                title = "SIP Tracer: Monthly Mutual Fund SIPs",
+                description = "Tap + Add SIP to track monthly SIP amounts, linked bank & platform, toggle Paid / Not Paid each month, or tap Next Cycle ⏭ at month-end.",
+                exampleText = "Try in Chat: \"Add sip 5000 Nifty 50 via $acc1\" or \"Mark $sipShort sip paid\"",
+                tab = FinMngrTab.ACCOUNTS,
+                icon = Icons.Rounded.Repeat,
+                badge = "SIPS",
+                planningSection = PlanningSection.SIPS,
+                scrollTarget = "sips"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.ACCOUNTS_GOALS,
+                title = "Financial Goals: Save for big targets",
+                description = "Tap + Add Goal to create targets like Emergency Fund or Vacation with manual amounts or automatic % links to your bank accounts.",
+                exampleText = "Try in Chat: \"Add goal Vacation target 2L\"",
+                tab = FinMngrTab.ACCOUNTS,
+                icon = Icons.Rounded.Flag,
+                badge = "GOALS",
+                planningSection = PlanningSection.GOALS,
+                scrollTarget = "goals"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.ACCOUNTS_INSURANCE,
+                title = "Insurance Policies & Annual Shield",
+                description = "Tap + Add Policy to save policy due dates & premiums. The Annual Shield shows funded %, Home alerts you 14 days ahead, and Mark Paid +1 Yr rolls next year's date automatically.",
+                exampleText = "Try in Chat: \"Insurance policies?\"",
+                tab = FinMngrTab.ACCOUNTS,
+                icon = Icons.Rounded.Shield,
+                badge = "INSURANCE",
+                planningSection = PlanningSection.INSURANCE,
+                scrollTarget = "insurance"
             )
         )
         add(
@@ -270,7 +378,7 @@ fun buildGuidedTourSteps(
                     driveSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with optional Google Drive backup enabled so your balances stay backed up privately on your own Google account."
                     else -> "Your data stays 100% locally on your device right now${userHandle?.let { " ($it)" } ?: ""}. Tap this pill anytime to switch Google accounts or turn on optional Drive backup."
                 },
-                exampleText = "Tip: Switching accounts isolates every account's local data completely.",
+                exampleText = "Tip: Switching accounts keeps each account's local data completely separate.",
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.Rounded.AccountCircle,
                 badge = "ACCOUNT & SYNC"
@@ -278,14 +386,25 @@ fun buildGuidedTourSteps(
         )
         add(
             GuidedTourStep(
+                target = TourTarget.GUIDE_BUTTON,
+                title = "Guide Button: Reopen help anytime",
+                description = "This purple Guide button stays visible right in the top bar on every screen. Tap it anytime to read step-by-step instructions, test Chat prompts, or replay this Tour.",
+                exampleText = "Tip: Tap 'Point to this on screen →' inside any Guide topic to jump right back to that control.",
+                tab = FinMngrTab.OVERVIEW,
+                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                badge = "USER GUIDE"
+            )
+        )
+        add(
+            GuidedTourStep(
                 target = TourTarget.MENU_BUTTON,
                 title = "More Menu: Privacy, PIN, Sync & Updates",
                 description = when {
-                    sheetSyncEnabled -> "Open this menu anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, run Sheet/Drive or LAN Peer Sync, update the app, or reopen Help."
-                    driveSyncEnabled -> "Open this menu anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync Google Drive or LAN Peer Sync (Phone ↔ PC), or update the app."
-                    else -> "Open this menu anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync directly Phone ↔ PC over Wi-Fi, or check for app updates."
+                    sheetSyncEnabled -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, run Sheet/Drive or LAN Peer Sync, update the app, or replay this Tour."
+                    driveSyncEnabled -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync Google Drive or LAN Peer Sync (Phone ↔ PC), or update the app."
+                    else -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync directly Phone ↔ PC over Wi-Fi, or check for app updates."
                 },
-                exampleText = "You can reopen this full User Guide or replay the tour anytime using the purple Book button in the top bar or from ⋮.",
+                exampleText = "Everything is ready—enjoy using Finance Manager!",
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.Rounded.MoreVert,
                 badge = "SETTINGS & HELP"
@@ -344,16 +463,18 @@ fun UserGuideDialog(
                 ),
                 if (allowVitalTableManagement) {
                     GuideStepData(
-                        title = "First time here? Set up in 1 minute",
+                        title = "First time here? Complete 5-step setup",
                         badge = "NEW ACCOUNT",
-                        summary = "You manage everything right in the app—start by adding your banks and spending categories.",
+                        summary = "For your account, you create and own every table right inside the app (no spreadsheet needed):",
                         bullets = listOf(
-                            "1. Tap Categories on the home screen (or in ⋮) to add things like Food, Bills, Shopping.",
-                            "2. Tap + Bank Account (or open Accounts) to add your banks and current balances.",
-                            "3. Tap Set Budget on Home or Cycle to pick your monthly spending limit and salary cycle date (like the 1st or 6th)."
+                            "1. Categories: Tap Categories on Home (or in ⋮ / Cycle / Accounts) to add spending groups like Food, Rent, Travel.",
+                            "2. + Bank Account: Add each bank/wallet and current balance from Home setup or Accounts → + Account.",
+                            "3. + Loan / Receivable: Optional—track home/car EMIs, money lent to friends, or credit pools under Accounts → + Loan / Ledger.",
+                            "4. Set Budget & Cycle Date: Tap Set Budget on Home (or Cycle) to pick your monthly spend limit and cycle start date (like the 1st or 6th).",
+                            "5. Cards, SIPs, Goals & Insurance: Add these anytime under Accounts using + Add Card, + Add SIP, + Add Goal, or + Add Policy."
                         ),
                         tourTarget = TourTarget.OVERVIEW_TAB,
-                        targetTab = FinMngrTab.OVERVIEW
+                        targetTab = FinMngrTab.ACCOUNTS
                     )
                 } else {
                     GuideStepData(
@@ -404,6 +525,18 @@ fun UserGuideDialog(
                         "• Deleted something by accident? Tap UNDO at the bottom right away, or export CSV from the top bar."
                     ),
                     tourTarget = TourTarget.LEDGER_TAB
+                ),
+                GuideStepData(
+                    title = "Organize Categories & Sub-Categories",
+                    badge = "CATEGORIES",
+                    summary = "Customize your own Expense, Income, or Savings sub-categories anytime.",
+                    bullets = listOf(
+                        "• Open Categories from the Overview card, Cycle top bar, Accounts, Desktop left rail, or the ⋮ menu.",
+                        "• Add new sub-categories (for example, Gym under Lifestyle) so reports and Quick Pills match your spending.",
+                        "• Or type \"add category Lifestyle / Gym\" inside Chat."
+                    ),
+                    chatSamples = listOf("Add category Lifestyle / Gym"),
+                    tourTarget = TourTarget.ACCOUNTS_CATEGORIES
                 )
             ),
             GuideTopic.CHAT to listOf(
@@ -416,21 +549,25 @@ fun UserGuideDialog(
                         add("• Split a bill in half: \"split 1800/2 dinner $card1 yesterday\"")
                         add("• Move money: \"transfer 5k from $acc1 to SBI\"")
                         add("• Ask questions: \"How much budget left?\" or \"Top spending?\"")
-                        add("• Quick actions: \"mark $sipShort sip paid\", \"mark $card1 card paid\"")
+                        add("• Quick actions: \"mark $sipShort sip paid\", \"mark $card1 card paid\", \"add goal Vacation target 2L\"")
                         if (allowVitalTableManagement) {
-                            add("• Set budget directly: \"set budget 50k\"")
+                            add("• Add accounts & loans: \"add account Kotak balance 25000\", \"add loan Car Loan 300000 8.5%\"")
+                            add("• Categories & budget: \"add category Lifestyle / Gym\", \"set budget 50k\"")
                         }
                     },
                     tourTarget = TourTarget.CHAT_BUTTON,
                     chatSamples = buildList {
                         add("450 swiggy $acc1")
                         add("How much left in budget?")
-                        add("Top spending?")
-                        add("Mark $sipShort sip paid")
-                        add("Credit card due?")
                         if (allowVitalTableManagement) {
+                            add("Add account Kotak balance 25000")
+                            add("Add loan Car Loan 300000 8.5%")
+                            add("Add category Lifestyle / Gym")
                             add("Set budget 50k")
                         }
+                        add("Add goal Vacation target 2L")
+                        add("Mark $sipShort sip paid")
+                        add("Credit card due?")
                     }
                 ),
                 GuideStepData(
@@ -454,7 +591,7 @@ fun UserGuideDialog(
                             "• Only Expenses count toward budget — Transfers between your own accounts don't eat into your limit."
                         }
                     ),
-                    tourTarget = TourTarget.CYCLE_TAB
+                    tourTarget = TourTarget.CYCLE_ACTIONS
                 )
             ),
             GuideTopic.HOLDINGS to listOf(
@@ -473,20 +610,95 @@ fun UserGuideDialog(
             ),
             GuideTopic.ACCOUNTS to listOf(
                 GuideStepData(
-                    title = "Banks, credit cards, SIPs, goals & insurance",
-                    badge = "ACCOUNTS TAB",
-                    summary = "Everything you pay monthly or save toward lives under Accounts.",
+                    title = if (allowVitalTableManagement) "1. Bank Accounts (+ Account, Edit & History)" else "1. Bank Accounts",
+                    badge = "BANKS",
+                    summary = if (allowVitalTableManagement) {
+                        "Create your bank accounts, wallets, and opening balances right inside the Accounts tab."
+                    } else {
+                        "Monitor live bank balances and inspect account-level activity inside Accounts."
+                    },
                     bullets = buildList {
                         if (allowVitalTableManagement) {
-                            add("• Banks & Loans: Tap + Account or + Loan at the top of each section to add or update accounts anytime.")
-                        } else {
-                            add("• Banks & Loans: Tap any bank or loan card to view its dedicated transaction history or log a new entry.")
+                            add("• Open Accounts → Banks & Loans and tap + Account (or tap the empty box) to enter a bank name and starting balance.")
+                            add("• Tap Edit to rename an account or adjust its balance, or Delete to remove an unused account.")
+                            add("• Or create directly in Chat: \"add account Kotak balance 25000\".")
                         }
-                        add("• Credit Cards: Shows current unbilled spending and billed statement. Tap Mark Paid +1m once you pay your bill.")
-                        add("• SIPs: Tick Paid each month when your SIP debits, or tap Advance Cycle next month.")
-                        add("• Insurance & Goals: Track goal savings progress and tap Mark Paid +1 Yr to move next year's insurance due date automatically.")
+                        add("• Tap any bank card (or its Transactions chip) to see only payments using that account, or tap + Add Tx to log pre-filled for that bank.")
                     },
-                    tourTarget = TourTarget.ACCOUNTS_TAB
+                    tourTarget = TourTarget.ACCOUNTS_BANKS,
+                    targetTab = FinMngrTab.ACCOUNTS,
+                    chatSamples = if (allowVitalTableManagement) listOf("Add account Kotak balance 25000") else emptyList()
+                ),
+                GuideStepData(
+                    title = if (allowVitalTableManagement) "2. Loans & Receivables (+ Loan / Ledger)" else "2. Loans & Receivables",
+                    badge = "LOANS",
+                    summary = if (allowVitalTableManagement) {
+                        "Track borrowed loans (Debt), EMIs with interest %, money friends owe you (Receivable), or card pools."
+                    } else {
+                        "Track your loan debts, receivables, and credit card offset pools."
+                    },
+                    bullets = buildList {
+                        if (allowVitalTableManagement) {
+                            add("• Under Accounts → Banks & Loans, tap + Loan / Ledger to add a Loan (Debt with negative balance & optional interest %) or Receivable (positive balance).")
+                            add("• Tap Edit or Delete on any loan card anytime, or add via Chat: \"add loan Car Loan 300000 8.5%\".")
+                        }
+                        add("• Tap Transactions on a loan to inspect payments, or + Add Tx to record a loan repayment or transfer.")
+                    },
+                    tourTarget = TourTarget.ACCOUNTS_LOANS,
+                    targetTab = FinMngrTab.ACCOUNTS,
+                    chatSamples = if (allowVitalTableManagement) listOf("Add loan Car Loan 300000 8.5%") else emptyList()
+                ),
+                GuideStepData(
+                    title = "3. Credit Cards (+ Add Card, Billed & Pay)",
+                    badge = "CARDS",
+                    summary = "Keep unbilled card swipe totals separate from billed monthly statements so due dates are always clear.",
+                    bullets = listOf(
+                        "• Tap + Add Card under Cards (or use Chat: \"add credit card Axis Ace\") to add a card name and due date.",
+                        "• Expenses paid via CREDIT CARD automatically add to Unbilled spending until your statement cycle closes.",
+                        "• Tap Bill Generated when your statement arrives, and tap Mark Paid +1m once paid to settle dues and advance next month's due date."
+                    ),
+                    tourTarget = TourTarget.ACCOUNTS_CARDS,
+                    targetTab = FinMngrTab.ACCOUNTS,
+                    chatSamples = listOf("Credit card due?", "Mark $card1 card paid")
+                ),
+                GuideStepData(
+                    title = "4. Monthly SIP Investments (+ Add SIP)",
+                    badge = "SIPS",
+                    summary = "Track recurring mutual fund SIP installments alongside linked bank accounts.",
+                    bullets = listOf(
+                        "• Tap + Add SIP under SIP Tracer (or type \"add sip 5000 Nifty 50 via $acc1\" in Chat) to add fund name, monthly amount, role, bank, and platform.",
+                        "• Tap the Current or Next month status pill anytime to toggle between Paid and Not Paid.",
+                        "• Tap Next Cycle ⏭ at month-end to roll upcoming SIP tracking into the next cycle."
+                    ),
+                    tourTarget = TourTarget.ACCOUNTS_SIPS,
+                    targetTab = FinMngrTab.ACCOUNTS,
+                    chatSamples = listOf("Show sips", "Add sip 5000 Nifty 50 via $acc1")
+                ),
+                GuideStepData(
+                    title = "5. Savings Goals (+ Add Goal)",
+                    badge = "GOALS",
+                    summary = "Track Emergency Funds, vacations, or big purchases using fixed amounts or automatic % links to bank balances.",
+                    bullets = listOf(
+                        "• Tap + Add Goal under Financial Goals to set a target amount and optional current balance.",
+                        "• Link percentages of specific Bank Accounts so goal progress updates automatically as balances grow.",
+                        "• Tap Edit / Delete or tap any goal card to inspect linked contributions, or say \"add goal Vacation target 2L\" in Chat."
+                    ),
+                    tourTarget = TourTarget.ACCOUNTS_GOALS,
+                    targetTab = FinMngrTab.ACCOUNTS,
+                    chatSamples = listOf("Goals?", "Add goal Vacation target 2L")
+                ),
+                GuideStepData(
+                    title = "6. Insurance Policies & Annual Shield",
+                    badge = "INSURANCE",
+                    summary = "Never miss an annual policy premium with automatic 14-day reminders on Home and your Annual Shield meter.",
+                    bullets = listOf(
+                        "• Tap + Add Policy under Insurance to save policy number, premium amount, category, maturity date, and next due date.",
+                        "• The Annual Insurance Shield bar compares your funded Goal Corpus against total yearly premiums.",
+                        "• After paying a renewal, tap Mark Paid +1 Yr to record the payment and push next year's due date forward by 1 year."
+                    ),
+                    tourTarget = TourTarget.ACCOUNTS_INSURANCE,
+                    targetTab = FinMngrTab.ACCOUNTS,
+                    chatSamples = listOf("Insurance policies?")
                 )
             ),
             GuideTopic.SAFETY to listOf(

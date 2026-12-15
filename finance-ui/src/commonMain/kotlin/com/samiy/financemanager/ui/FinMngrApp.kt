@@ -133,6 +133,7 @@ private class FinMngrModalState {
     var ledgerSubCatFilterReq by mutableStateOf<String?>(null)
     var ledgerFilterTrigger by mutableIntStateOf(0)
     var accountsSectionReq by mutableStateOf<PlanningSection?>(null)
+    var accountsScrollTargetReq by mutableStateOf<String?>(null)
     var accountsSectionTrigger by mutableIntStateOf(0)
 
     var showTxDialog by mutableStateOf(false)
@@ -160,9 +161,15 @@ private class FinMngrModalState {
     ) {
         if (steps.isEmpty()) return
         val clamped = startStep.coerceIn(0, steps.lastIndex)
+        val step = steps[clamped]
         guidedTourStep = clamped
         guidedTourActive = true
-        onSelectTab(steps[clamped].tab)
+        if (step.planningSection != null || step.scrollTarget != null) {
+            accountsSectionReq = step.planningSection ?: PlanningSection.ALL
+            accountsScrollTargetReq = step.scrollTarget
+            accountsSectionTrigger += 1
+        }
+        onSelectTab(step.tab)
     }
 
     var showAddMfDialog by mutableStateOf(false)
@@ -447,7 +454,7 @@ fun FinMngrApp(
                 if (autoPromptedGuideForKey != activeGuideUserKey && !modal.showGuideDialog && !modal.guidedTourActive) {
                     autoPromptedGuideForKey = activeGuideUserKey
                     modal.guideMandatoryPending = true
-                    modal.showGuideDialog = true
+                    modal.startTour(tourSteps, onSelectTab)
                 }
             } else if (hasSeenUserGuide) {
                 modal.guideMandatoryPending = false
@@ -687,11 +694,13 @@ fun FinMngrApp(
                                                 onOpenAddMf = { modal.openAddMf() },
                                                 onOpenSipTracer = {
                                                     modal.accountsSectionReq = PlanningSection.SIPS
+                                                    modal.accountsScrollTargetReq = null
                                                     modal.accountsSectionTrigger += 1
                                                     onSelectTab(FinMngrTab.ACCOUNTS)
                                                 },
                                                 onOpenCards = {
                                                     modal.accountsSectionReq = PlanningSection.CARDS
+                                                    modal.accountsScrollTargetReq = null
                                                     modal.accountsSectionTrigger += 1
                                                     onSelectTab(FinMngrTab.ACCOUNTS)
                                                 },
@@ -700,7 +709,10 @@ fun FinMngrApp(
                                                 onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
                                                 onEditBudget = { modal.showBudgetDialog = true },
                                                 onOpenAccountSettings = { onOpenGoogleSetup?.invoke() ?: run { modal.showPeerSyncDialog = true } },
-                                                onOpenGuide = { modal.showGuideDialog = true },
+                                                onOpenGuide = {
+                                modal.guidedTourActive = false
+                                modal.showGuideDialog = true
+                            },
                                                 onStartTour = { modal.startTour(tourSteps, onSelectTab) },
                                                 availableUpdate = availableUpdate,
                                                 updateProgress = updateProgress,
@@ -812,6 +824,7 @@ fun FinMngrApp(
                                                 privacyMasked = privacyMasked,
                                                 bottomPadding = listBottomPad,
                                                 requestedSection = modal.accountsSectionReq,
+                                                requestedScrollTarget = modal.accountsScrollTargetReq,
                                                 requestedSectionTrigger = modal.accountsSectionTrigger,
                                                 onOpenAccountTx = { acc -> modal.inspectingAccount = acc },
                                                 onOpenLoanTx = { ln -> modal.inspectingLoan = ln },
@@ -955,11 +968,20 @@ fun FinMngrApp(
                             onStepChange = { nextIdx ->
                                 if (tourSteps.isNotEmpty()) {
                                     val clamped = nextIdx.coerceIn(0, tourSteps.lastIndex)
+                                    val step = tourSteps[clamped]
                                     modal.guidedTourStep = clamped
-                                    onSelectTab(tourSteps[clamped].tab)
+                                    if (step.planningSection != null || step.scrollTarget != null) {
+                                        modal.accountsSectionReq = step.planningSection ?: PlanningSection.ALL
+                                        modal.accountsScrollTargetReq = step.scrollTarget
+                                        modal.accountsSectionTrigger += 1
+                                    }
+                                    onSelectTab(step.tab)
                                 }
                             },
-                            onOpenGuide = { modal.showGuideDialog = true },
+                            onOpenGuide = {
+                                modal.guidedTourActive = false
+                                modal.showGuideDialog = true
+                            },
                             onFinish = {
                                 modal.guidedTourActive = false
                                 if (modal.guideMandatoryPending) {

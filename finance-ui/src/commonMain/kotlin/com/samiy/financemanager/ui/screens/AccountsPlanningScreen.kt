@@ -58,7 +58,9 @@ import com.samiy.financemanager.ui.components.MetricKpiCard
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.TourTarget
 import com.samiy.financemanager.ui.components.stableUniqueKeys
+import com.samiy.financemanager.ui.components.tourAnchor
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiAccount
 import com.samiy.financemanager.ui.model.UiCreditCard
@@ -85,6 +87,7 @@ fun AccountsPlanningScreen(
     privacyMasked: Boolean,
     bottomPadding: Dp = 24.dp,
     requestedSection: PlanningSection? = null,
+    requestedScrollTarget: String? = null,
     requestedSectionTrigger: Int = 0,
     onOpenAccountTx: (UiAccount) -> Unit,
     onOpenLoanTx: (UiLoan) -> Unit = {},
@@ -129,14 +132,30 @@ fun AccountsPlanningScreen(
     val goalKeys = remember(snapshot.goals) { stableUniqueKeys(snapshot.goals) { "goal_${it.name}" } }
     val policyKeys = remember(snapshot.insurance) { stableUniqueKeys(snapshot.insurance) { "pol_${it.policyNumber}_${it.subCategory}" } }
 
-    LaunchedEffect(requestedSectionTrigger) {
-        if (requestedSectionTrigger > 0 && requestedSection != null) {
-            section = requestedSection
-        }
-    }
-
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 860.dp
+        LaunchedEffect(requestedSectionTrigger, isWide) {
+            if (requestedSectionTrigger > 0 && requestedSection != null) {
+                section = requestedSection
+                val target = requestedScrollTarget
+                if (target != null) {
+                    val bankRowCount = when {
+                        snapshot.accounts.isEmpty() && allowVitalTableManagement -> 1
+                        isWide -> (snapshot.accounts.size + 1) / 2
+                        else -> snapshot.accounts.size
+                    }
+                    val scrollIdx = when (target) {
+                        "categories" -> 1
+                        "banks" -> 3
+                        "loans" -> 4 + bankRowCount
+                        "cards", "sips", "goals" -> 3
+                        "insurance" -> 4
+                        else -> 0
+                    }
+                    listState.scrollToItem(scrollIdx.coerceAtLeast(0))
+                }
+            }
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -169,7 +188,12 @@ fun AccountsPlanningScreen(
             }
 
             item("cat_tables_card", contentType = "setup") {
-                GlassCard(tone = CardTone.SKY, contentPadding = 12.dp, onClick = onOpenCategories) {
+                GlassCard(
+                    modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CATEGORIES),
+                    tone = CardTone.SKY,
+                    contentPadding = 12.dp,
+                    onClick = onOpenCategories
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -233,7 +257,8 @@ fun AccountsPlanningScreen(
                         title = "Bank Accounts (${snapshot.accounts.size})",
                         trailingText = if (allowVitalTableManagement) null else FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0),
                         actionLabel = if (allowVitalTableManagement) "+ Account" else null,
-                        onAction = if (allowVitalTableManagement) onAddAccount else null
+                        onAction = if (allowVitalTableManagement) onAddAccount else null,
+                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS)
                     )
                 }
                 if (snapshot.accounts.isEmpty() && allowVitalTableManagement) {
@@ -271,7 +296,8 @@ fun AccountsPlanningScreen(
                         title = "Loans & Receivables (${snapshot.loans.size})",
                         trailingText = if (allowVitalTableManagement) null else "Debt: ${FinMngrFormat.formatInr(snapshot.totalLoanDebt, privacyMasked, 0)}",
                         actionLabel = if (allowVitalTableManagement) "+ Loan / Ledger" else null,
-                        onAction = if (allowVitalTableManagement) onAddLoan else null
+                        onAction = if (allowVitalTableManagement) onAddLoan else null,
+                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS)
                     )
                 }
                 if (snapshot.loans.isEmpty() && allowVitalTableManagement) {
@@ -316,7 +342,8 @@ fun AccountsPlanningScreen(
                         "Credit Cards (${snapshot.creditCards.size})",
                         "Due: ${FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0)}",
                         actionLabel = "+ Add Card",
-                        onAction = onAddCard
+                        onAction = onAddCard,
+                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CARDS)
                     )
                 }
                 if (snapshot.creditCards.isEmpty()) {
@@ -415,7 +442,8 @@ fun AccountsPlanningScreen(
                     SectionHeaderRow(
                         "SIP Tracer (${snapshot.sips.size}) • ${FinMngrFormat.formatInr(snapshot.totalSipMonthly, privacyMasked, 0)}/mo",
                         actionLabel = "+ Add SIP",
-                        onAction = onAddSip
+                        onAction = onAddSip,
+                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_SIPS)
                     )
                 }
                 if (snapshot.sips.isEmpty()) {
@@ -468,7 +496,12 @@ fun AccountsPlanningScreen(
 
             if (section == PlanningSection.ALL || section == PlanningSection.GOALS) {
                 item("goals_hdr", contentType = "hdr") {
-                    SectionHeaderRow("Financial Goals (${snapshot.goals.size})", actionLabel = "+ Add Goal", onAction = onAddGoal)
+                    SectionHeaderRow(
+                        "Financial Goals (${snapshot.goals.size})",
+                        actionLabel = "+ Add Goal",
+                        onAction = onAddGoal,
+                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_GOALS)
+                    )
                 }
                 if (snapshot.goals.isEmpty()) {
                     item("goals_empty", contentType = "empty") {
@@ -539,7 +572,12 @@ fun AccountsPlanningScreen(
                 }
 
                 item("ins_hdr") {
-                    SectionHeaderRow("Insurance Policies (${snapshot.insurance.size})", actionLabel = "+ Add Policy", onAction = onAddPolicy)
+                    SectionHeaderRow(
+                        "Insurance Policies (${snapshot.insurance.size})",
+                        actionLabel = "+ Add Policy",
+                        onAction = onAddPolicy,
+                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_INSURANCE)
+                    )
                 }
                 if (snapshot.insurance.isEmpty()) {
                     item("ins_empty", contentType = "empty") {
@@ -591,11 +629,12 @@ private fun SectionHeaderRow(
     title: String,
     trailingText: String? = null,
     actionLabel: String? = null,
-    onAction: (() -> Unit)? = null
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

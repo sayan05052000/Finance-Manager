@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.27] - 2026-12-15
+
+### Full Section-Level Spotlight Tour Launched Upfront Once Per User (`versionCode 78`)
+- **Upfront Spotlight Tour Once Per User (`FinMngrApp.kt`, `UserGuideDialog.kt`):** First-time signed-in users (`!hasSeenUserGuide`) now automatically launch into the live interactive **Spotlight Tour** (`modal.startTour(..., guideMandatoryPending = true)`) upfront instead of only a static dialog, stepping across every real button and screen section (`Got It!` completion saves `hasSeenUserGuide` per user account), while **All Topics** / the visible purple **Guide** book button open `UserGuideDialog` with dedicated plain-language guides and 1-tap **Try in Chat** examples.
+- **Full Section-Level Anchors Across Accounts & Cycle (`TourAnchors.kt`, `FinMngrChrome.kt`, `CycleBudgetScreen.kt`, `AccountsPlanningScreen.kt`):** Added `GUIDE_BUTTON`, `CYCLE_ACTIONS`, `ACCOUNTS_CATEGORIES`, `ACCOUNTS_BANKS`, `ACCOUNTS_LOANS`, `ACCOUNTS_CARDS`, `ACCOUNTS_SIPS`, `ACCOUNTS_GOALS`, and `ACCOUNTS_INSURANCE` targets with automatic `PlanningSection` switching and `LazyColumn` scroll-into-view (`requestedScrollTarget`) so the tour expands to **`16` stops** for standalone/non-owner users (`17` with `Holdings`) highlighting **Categories**, **Bank Accounts (`+ Account`)**, **Loans & Receivables (`+ Loan / Ledger`)**, **Credit Cards (`+ Add Card`)**, **SIP Tracer (`+ Add SIP`)**, **Financial Goals (`+ Add Goal`)**, and **Insurance Policies (`+ Add Policy`)**, alongside **Cycle Date & Budget**, **Overview**, **Chat**, **Quick `+`**, **Ledger**, **Account Pill**, **Visible Guide Button**, and **`⋮` Menu**.
+- Bump Android (`7.27`, `versionCode 78`) and Windows (`7.27`) versions across `build.gradle.kts`, `package-windows.ps1`, `DesktopUiAdapter.kt`, `DesktopModelsTest.kt`, `version.json`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`50`), `finance-ui` (`13` desktop + `:finance-ui:testDebugUnitTest`, including `GuidedTourTest`), `finance-windows` (`16`), and `finance-android` (`40`) tests passed (`0` failures, `0` errors, `0` skipped); `lintDebug` (`:app`: `0` errors / `30` warnings) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 78`, `versionName "7.27"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,455,006` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,403,968` bytes) updated in place.
+
+---
+
 ## [v7.26] - 2026-12-15
 
 ### GitHub API Update Fallback & Honest Network Error Reporting (`versionCode 77`)

@@ -1,6 +1,7 @@
 package com.samiy.financemanager.ui.dialogs
 
 import com.samiy.financemanager.ui.components.TourTarget
+import com.samiy.financemanager.ui.screens.PlanningSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -8,7 +9,7 @@ import kotlin.test.assertTrue
 
 class GuidedTourTest {
     @Test
-    fun sheetOwnerGetsFullTenStepTourIncludingHoldingsAndQueueGuidance() {
+    fun sheetOwnerGetsFullSeventeenStepTourIncludingHoldingsAndAllAccountSections() {
         val steps = buildGuidedTourSteps(
             sheetSyncEnabled = true,
             holdingsEnabled = true,
@@ -20,9 +21,14 @@ class GuidedTourTest {
             sampleSip = "Parag Parikh Flexi Cap"
         )
 
-        assertEquals(TourTarget.entries.size, steps.size)
-        assertEquals(TourTarget.entries.toSet(), steps.map { it.target }.toSet())
+        assertEquals(17, steps.size)
         assertTrue(steps.any { it.target == TourTarget.HOLDINGS_TAB })
+        assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_BANKS })
+        assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_LOANS })
+        assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_CARDS })
+        assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_SIPS })
+        assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_GOALS })
+        assertTrue(steps.any { it.target == TourTarget.ACCOUNTS_INSURANCE })
 
         val accountStep = steps.first { it.target == TourTarget.AUTH_BUTTON }
         assertTrue(accountStep.description.contains("samiyasti"))
@@ -33,12 +39,12 @@ class GuidedTourTest {
         assertTrue(chatStep.exampleText.contains("Axis Bank"))
         assertTrue(chatStep.exampleText.contains("Parag Parikh"))
 
-        val accountsStep = steps.first { it.target == TourTarget.ACCOUNTS_TAB }
-        assertTrue(accountsStep.description.contains("HDFC Millennia"))
+        val cardsStep = steps.first { it.target == TourTarget.ACCOUNTS_CARDS }
+        assertTrue(cardsStep.exampleText.contains("HDFC Millennia"))
     }
 
     @Test
-    fun standaloneUserWithDriveGetsNineStepTourWithoutHoldingsAndWithCycleSetup() {
+    fun standaloneUserWithDriveGetsSixteenStepTourCoveringBanksLoansCardsSipsGoalsAndInsurance() {
         val steps = buildGuidedTourSteps(
             sheetSyncEnabled = false,
             holdingsEnabled = false,
@@ -47,17 +53,40 @@ class GuidedTourTest {
             authLabel = "alex@gmail.com"
         )
 
-        assertEquals(TourTarget.entries.size - 1, steps.size)
+        assertEquals(16, steps.size)
         assertFalse(steps.any { it.target == TourTarget.HOLDINGS_TAB })
         assertTrue(steps.any { it.target == TourTarget.OVERVIEW_TAB })
         assertTrue(steps.any { it.target == TourTarget.CYCLE_STRIP })
-        assertTrue(steps.any { it.target == TourTarget.AUTH_BUTTON })
+        assertTrue(steps.any { it.target == TourTarget.GUIDE_BUTTON })
 
-        val cycleStep = steps.first { it.target == TourTarget.CYCLE_TAB }
-        assertTrue(cycleStep.description.contains("cycle start day"))
+        val cycleStep = steps.first { it.target == TourTarget.CYCLE_ACTIONS }
+        assertTrue(cycleStep.description.contains("cycle starts"))
 
-        val accountsStep = steps.first { it.target == TourTarget.ACCOUNTS_TAB }
-        assertTrue(accountsStep.description.contains("+ Account"))
+        val banksStep = steps.first { it.target == TourTarget.ACCOUNTS_BANKS }
+        assertTrue(banksStep.description.contains("+ Account"))
+        assertEquals(PlanningSection.ACCOUNTS, banksStep.planningSection)
+        assertEquals("banks", banksStep.scrollTarget)
+
+        val loansStep = steps.first { it.target == TourTarget.ACCOUNTS_LOANS }
+        assertTrue(loansStep.description.contains("+ Loan"))
+        assertEquals(PlanningSection.ACCOUNTS, loansStep.planningSection)
+        assertEquals("loans", loansStep.scrollTarget)
+
+        val cardsStep = steps.first { it.target == TourTarget.ACCOUNTS_CARDS }
+        assertTrue(cardsStep.description.contains("+ Add Card"))
+        assertEquals(PlanningSection.CARDS, cardsStep.planningSection)
+
+        val sipsStep = steps.first { it.target == TourTarget.ACCOUNTS_SIPS }
+        assertTrue(sipsStep.description.contains("+ Add SIP"))
+        assertEquals(PlanningSection.SIPS, sipsStep.planningSection)
+
+        val goalsStep = steps.first { it.target == TourTarget.ACCOUNTS_GOALS }
+        assertTrue(goalsStep.description.contains("+ Add Goal"))
+        assertEquals(PlanningSection.GOALS, goalsStep.planningSection)
+
+        val insStep = steps.first { it.target == TourTarget.ACCOUNTS_INSURANCE }
+        assertTrue(insStep.description.contains("+ Add Policy"))
+        assertEquals(PlanningSection.INSURANCE, insStep.planningSection)
 
         val authStep = steps.first { it.target == TourTarget.AUTH_BUTTON }
         assertTrue(authStep.title.contains("Google Drive Backup ON"))
@@ -74,7 +103,7 @@ class GuidedTourTest {
             authLabel = "Local Only"
         )
 
-        assertEquals(TourTarget.entries.size - 1, steps.size)
+        assertEquals(16, steps.size)
         assertFalse(steps.any { it.target == TourTarget.HOLDINGS_TAB })
 
         val authStep = steps.first { it.target == TourTarget.AUTH_BUTTON }
@@ -83,6 +112,5 @@ class GuidedTourTest {
 
         val menuStep = steps.first { it.target == TourTarget.MENU_BUTTON }
         assertTrue(menuStep.description.contains("Wi-Fi"))
-        assertTrue(menuStep.exampleText.contains("purple Book"))
     }
 }

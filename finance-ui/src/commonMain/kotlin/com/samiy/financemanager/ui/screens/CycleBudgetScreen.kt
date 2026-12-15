@@ -43,7 +43,9 @@ import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.TourTarget
 import com.samiy.financemanager.ui.components.stableUniqueKeys
+import com.samiy.financemanager.ui.components.tourAnchor
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiBudget
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
@@ -117,7 +119,11 @@ fun CycleBudgetScreen(
                                 fontSize = 12.sp
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS)
+                        ) {
                             if (allowBudgetEdit) {
                                 PillChip(
                                     label = "Cycle: ${FinanceCoreMath.ordinalDay(cyc.cycleStartDay)}",
