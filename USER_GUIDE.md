@@ -41,7 +41,7 @@ To update an existing installation, download and install the new APK over the ex
 
 Finance Manager supports Windows 10 and 11.
 
-1. Download the [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) and run it.
+1. Download the [Windows installer](https://drive.usercontent.google.com/download?id=1Y18vk_IxfLap2ODRSvFcrzanyV46rbOr) and run it.
 2. Follow the installer prompts. If Windows shows a security warning, confirm that you downloaded the installer from the link above; cancel if the source or file is unexpected.
 3. Launch **Finance Manager** from the Start Menu.
 4. Sign in with the Google account for the workspace you intend to use.
