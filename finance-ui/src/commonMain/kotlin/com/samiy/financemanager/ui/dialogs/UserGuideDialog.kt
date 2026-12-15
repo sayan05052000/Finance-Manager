@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,8 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,12 +56,14 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +97,7 @@ import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.LocalTourAnchors
 import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.TourTarget
 import com.samiy.financemanager.ui.components.platformHandPointer
 import com.samiy.financemanager.ui.model.FinMngrTab
@@ -141,10 +145,13 @@ fun buildGuidedTourSteps(
     authLabel: String,
     sampleAccount: String = "",
     sampleCard: String = "",
-    sampleSip: String = ""
+    sampleSip: String = "",
+    hasLoans: Boolean = false
 ): List<GuidedTourStep> {
     val acc1 = sampleAccount.ifBlank { "HDFC" }
     val card1 = sampleCard.ifBlank { "Amex" }
+    val hasAccounts = sampleAccount.isNotBlank()
+    val hasCards = sampleCard.isNotBlank()
     val sipShort = sampleSip.split(Regex("\\s+")).take(2).joinToString(" ").ifBlank { "Nifty 50" }
     val userHandle = authLabel.substringBefore('@').trim().takeIf {
         it.isNotBlank() && !it.equals("Sign In", true) && !it.equals("Live Sheet", true)
@@ -274,16 +281,16 @@ fun buildGuidedTourSteps(
         add(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_BANKS,
-                title = if (allowVitalTableManagement) "Bank Accounts: Add banks with + Account" else "Bank Accounts: Balances & ledger",
+                title = if (allowVitalTableManagement) "Bank Accounts: Add banks with + Account" else "Bank Accounts: Log Tx directly",
                 description = if (allowVitalTableManagement) {
-                    "Tap + Account right here to add your banks or wallets with starting balances, Edit/Delete anytime, view per-bank Transactions, or tap + Add Tx pre-filled for that bank."
+                    "Tap + Account right here to add your banks or wallets with starting balances, Edit/Delete anytime, or inspect each bank's ledger."
                 } else {
-                    "Check live bank balances right here. Tap any bank or its Transactions pill to inspect all activity, or + Add Tx to log a payment from that bank."
+                    "Tap + Add Tx directly on any Bank card to log a payment or income pre-filled with that bank account."
                 },
                 exampleText = if (allowVitalTableManagement) {
                     "Chat shortcut: \"add account Kotak balance 25000\""
                 } else {
-                    "Tip: Use Transfer in + Add Tx to move money cleanly between two banks."
+                    "Tip: Use Transfer inside + Add Tx to move money cleanly between two banks."
                 },
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.AccountBalance,
@@ -292,14 +299,29 @@ fun buildGuidedTourSteps(
                 scrollTarget = "banks"
             )
         )
+        if (allowVitalTableManagement && hasAccounts) {
+            add(
+                GuidedTourStep(
+                    target = TourTarget.ACCOUNTS_BANK_TX,
+                    title = "Bank Quick Action: + Add Tx",
+                    description = "Tap + Add Tx on any Bank card to immediately log a payment or deposit pre-filled with that exact bank.",
+                    exampleText = "Try tapping Transactions next to it to inspect only that bank's entries.",
+                    tab = FinMngrTab.ACCOUNTS,
+                    icon = Icons.Rounded.Add,
+                    badge = "BANK TX",
+                    planningSection = PlanningSection.ACCOUNTS,
+                    scrollTarget = "banks"
+                )
+            )
+        }
         add(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_LOANS,
-                title = if (allowVitalTableManagement) "Loans & Money Lent: + Loan / Ledger" else "Loans, Receivables & Card pools",
+                title = if (allowVitalTableManagement) "Loans & Money Lent: + Loan / Ledger" else "Loans & Cards: Log Tx directly",
                 description = if (allowVitalTableManagement) {
-                    "Tap + Loan / Ledger right here to add home/car Loans (with Debt balance & interest %) or money friends owe you (Receivable), Edit/Delete, and record repayments."
+                    "Tap + Loan / Ledger right here to add home/car Loans (with Debt balance & interest %) or money friends owe you (Receivable), Edit or Delete anytime."
                 } else {
-                    "Track borrowed loans, receivables, and credit card pools here. Tap Transactions to inspect every entry or + Add Tx to record a repayment."
+                    "Tap + Add Tx right here on a Loan / Card pool to record a borrowing, repayment, or credit settlement."
                 },
                 exampleText = if (allowVitalTableManagement) {
                     "Chat shortcut: \"add loan Car Loan 300000 8.5%\""
@@ -313,11 +335,26 @@ fun buildGuidedTourSteps(
                 scrollTarget = "loans"
             )
         )
+        if (allowVitalTableManagement && hasLoans) {
+            add(
+                GuidedTourStep(
+                    target = TourTarget.ACCOUNTS_LOAN_TX,
+                    title = "Loan Quick Action: + Add Tx",
+                    description = "Tap + Add Tx on any Loan card to record a repayment, EMI, or borrowing pre-filled for that loan.",
+                    exampleText = "Tap Transactions next to it to see every movement on that loan.",
+                    tab = FinMngrTab.ACCOUNTS,
+                    icon = Icons.Rounded.Add,
+                    badge = "LOAN TX",
+                    planningSection = PlanningSection.ACCOUNTS,
+                    scrollTarget = "loans"
+                )
+            )
+        }
         add(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_CARDS,
                 title = "Credit Cards: + Add Card, Billed & Pay",
-                description = "Tap + Add Card to track each card's due date, Unbilled spending vs Billed statement bar, tap Bill Generated when your statement arrives, and tap Mark Paid +1m once paid.",
+                description = "Tap + Add Card to add a card with its due date. Card expenses track under Unbilled until you tap Bill Generated, and Mark Paid +1m settles your statement.",
                 exampleText = "Try in Chat: \"Credit card due?\" or \"Mark $card1 card paid\"",
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.CreditCard,
@@ -326,6 +363,21 @@ fun buildGuidedTourSteps(
                 scrollTarget = "cards"
             )
         )
+        if (hasCards) {
+            add(
+                GuidedTourStep(
+                    target = TourTarget.ACCOUNTS_CARD_TX,
+                    title = "Card Quick Action: + Add Tx",
+                    description = "Tap + Add Tx on any Credit Card to log a swipe or bill payment tagged specifically to that card.",
+                    exampleText = "Tap Transactions, Bill Generated, or Mark Paid +1m on the same row.",
+                    tab = FinMngrTab.ACCOUNTS,
+                    icon = Icons.Rounded.Add,
+                    badge = "CARD TX",
+                    planningSection = PlanningSection.CARDS,
+                    scrollTarget = "cards"
+                )
+            )
+        }
         add(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_SIPS,
@@ -724,6 +776,11 @@ fun UserGuideDialog(
         )
     }
 
+    val cardsListState = rememberLazyListState()
+    LaunchedEffect(selectedTopic) {
+        cardsListState.scrollToItem(0)
+    }
+
     Dialog(
         onDismissRequest = { if (!isMandatoryWelcome) onDismiss() },
         properties = DialogProperties(
@@ -732,207 +789,225 @@ fun UserGuideDialog(
             dismissOnClickOutside = !isMandatoryWelcome
         )
     ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxWidth(0.94f)
-                .navigationBarsPadding()
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(p.purpleBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = p.violet, modifier = Modifier.size(18.dp))
-                        }
-                        Column {
-                            Text(
-                                if (isMandatoryWelcome) "Welcome! How Your Account Works" else "How to Use Finance Manager",
-                                color = p.textPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                if (isMandatoryWelcome) "Shown once for your account • Reopen anytime from the top Guide button"
-                                else "Simple step-by-step guide • Tap 'Point to this' to highlight on screen",
-                                color = p.textMuted,
-                                fontSize = 11.5.sp
-                            )
-                        }
-                    }
-                    if (!isMandatoryWelcome) {
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp).platformHandPointer()) {
-                            Icon(Icons.Rounded.Close, "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-
-                // Point-on-screen Guided Tour Banner
-                GlassCard(tone = CardTone.EMERALD, contentPadding = 12.dp) {
+            val maxDialogH = (maxHeight * 0.92f).coerceAtMost(760.dp)
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = p.bgCard,
+                border = BorderStroke(1.dp, p.borderLuminous),
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth(0.95f)
+                    .heightIn(max = maxDialogH)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Show me around step-by-step (${tourSteps.size} stops)", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                            Text("Tailored to your account — highlights every control on screen", color = p.textSecondary, fontSize = 11.5.sp)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = {
-                                onDismiss()
-                                onStartInteractiveTour(0)
-                            },
-                            shape = RoundedCornerShape(100.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Start Tour", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(visibleTopics) { topic ->
-                        val active = topic == selectedTopic
-                        PillChip(
-                            label = topic.label,
-                            textColor = if (active) p.onAccent else p.textSecondary,
-                            containerColor = if (active) p.accentCyan else p.bgPill,
-                            borderColor = if (active) p.accentCyan else p.borderLuminous,
-                            onClick = { selectedTopic = topic }
-                        )
-                    }
-                }
-
-                val cards = sections[selectedTopic].orEmpty()
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 380.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(cards, key = { it.title }) { card ->
-                        GlassCard(tone = CardTone.NEUTRAL, contentPadding = 14.dp) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(p.purpleBg),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(card.title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                PillChip(label = card.badge, textColor = p.accentCyan, containerColor = p.accentBg)
+                                Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = p.violet, modifier = Modifier.size(18.dp))
                             }
-                            Spacer(Modifier.height(6.dp))
-                            Text(card.summary, color = p.textSecondary, fontSize = 12.sp)
-                            if (card.bullets.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    card.bullets.forEach { b ->
-                                        Text(b, color = p.textPrimary, fontSize = 12.sp)
-                                    }
-                                }
+                            Column {
+                                Text(
+                                    if (isMandatoryWelcome) "Welcome! How Your Account Works" else "How to Use Finance Manager",
+                                    color = p.textPrimary,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    if (isMandatoryWelcome) "Shown once for your account • Reopen anytime from the top Guide button"
+                                    else "Interactive guide • Tap 'Point to this' to highlight on screen",
+                                    color = p.textMuted,
+                                    fontSize = 11.5.sp
+                                )
                             }
-                            if (card.chatSamples.isNotEmpty()) {
-                                Spacer(Modifier.height(10.dp))
-                                Text("Tap any example below to test in Chat:", color = p.mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(6.dp))
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    card.chatSamples.forEach { sample ->
-                                        PillChip(
-                                            label = sample,
-                                            textColor = p.mint,
-                                            containerColor = p.greenBg,
-                                            borderColor = p.mint.copy(alpha = 0.45f),
-                                            onClick = {
-                                                onDismiss()
-                                                onTryInChat(sample)
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            val resolvedTourIdx = card.tourTarget?.let { tgt ->
-                                tourSteps.indexOfFirst { it.target == tgt }.takeIf { it >= 0 }
-                            }
-                            if (resolvedTourIdx != null || card.targetTab != null || (selectedTopic == GuideTopic.SAFETY && onCheckForUpdate != null)) {
-                                Spacer(Modifier.height(10.dp))
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    resolvedTourIdx?.let { stepIdx ->
-                                        OutlinedButton(
-                                            onClick = {
-                                                onDismiss()
-                                                onStartInteractiveTour(stepIdx)
-                                            },
-                                            shape = RoundedCornerShape(100.dp)
-                                        ) {
-                                            Icon(Icons.Rounded.Explore, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
-                                            Spacer(Modifier.width(5.dp))
-                                            Text("Point to this on screen →", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-                                    card.targetTab?.let { tab ->
-                                        OutlinedButton(
-                                            onClick = {
-                                                onDismiss()
-                                                onOpenTab(tab)
-                                            },
-                                            shape = RoundedCornerShape(100.dp)
-                                        ) {
-                                            Text("Open ${tab.label} →", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-                                    if (selectedTopic == GuideTopic.SAFETY && onCheckForUpdate != null) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                onDismiss()
-                                                onCheckForUpdate()
-                                            },
-                                            shape = RoundedCornerShape(100.dp)
-                                        ) {
-                                            Text("Check for App Updates", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-                                }
+                        }
+                        if (!isMandatoryWelcome) {
+                            IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp).platformHandPointer()) {
+                                Icon(Icons.Rounded.Close, "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
-                }
-                if (isMandatoryWelcome) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                onDismiss()
-                                onStartInteractiveTour(0)
-                            },
-                            shape = RoundedCornerShape(100.dp),
-                            modifier = Modifier.weight(1f)
+
+                    // Compact Point-on-screen Guided Tour Banner
+                    GlassCard(tone = CardTone.EMERALD, contentPadding = 10.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Explore, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Start Tour (${tourSteps.size})", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text("Show me around step-by-step (${tourSteps.size} stops)", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("Highlights every real button & section on your screen", color = p.textSecondary, fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    onDismiss()
+                                    onStartInteractiveTour(0)
+                                },
+                                shape = RoundedCornerShape(100.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Start Tour", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
-                        Button(
-                            onClick = { onCompleteMandatoryGuide?.invoke() ?: onDismiss() },
-                            shape = RoundedCornerShape(100.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
-                            modifier = Modifier.weight(1.2f)
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        visibleTopics.forEach { topic ->
+                            val active = topic == selectedTopic
+                            PillChip(
+                                label = topic.label,
+                                textColor = if (active) p.onAccent else p.textSecondary,
+                                containerColor = if (active) p.accentCyan else p.bgPill,
+                                borderColor = if (active) p.accentCyan else p.borderLuminous,
+                                onClick = { selectedTopic = topic }
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(thickness = 0.8.dp, color = p.border)
+
+                    val cards = sections[selectedTopic].orEmpty()
+                    Box(modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                        LazyColumn(
+                            state = cardsListState,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(top = 2.dp, bottom = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("I Understand, Open App →", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            items(cards, key = { it.title }) { card ->
+                                GlassCard(tone = CardTone.NEUTRAL, contentPadding = 14.dp) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(card.title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        PillChip(label = card.badge, textColor = p.accentCyan, containerColor = p.accentBg)
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(card.summary, color = p.textSecondary, fontSize = 12.sp)
+                                    if (card.bullets.isNotEmpty()) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            card.bullets.forEach { b ->
+                                                Text(b, color = p.textPrimary, fontSize = 12.sp)
+                                            }
+                                        }
+                                    }
+                                    if (card.chatSamples.isNotEmpty()) {
+                                        Spacer(Modifier.height(10.dp))
+                                        Text("Tap any example below to test in Chat:", color = p.mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.height(6.dp))
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            card.chatSamples.forEach { sample ->
+                                                PillChip(
+                                                    label = sample,
+                                                    textColor = p.mint,
+                                                    containerColor = p.greenBg,
+                                                    borderColor = p.mint.copy(alpha = 0.45f),
+                                                    onClick = {
+                                                        onDismiss()
+                                                        onTryInChat(sample)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    val resolvedTourIdx = card.tourTarget?.let { tgt ->
+                                        tourSteps.indexOfFirst { it.target == tgt }.takeIf { it >= 0 }
+                                    }
+                                    if (resolvedTourIdx != null || card.targetTab != null || (selectedTopic == GuideTopic.SAFETY && onCheckForUpdate != null)) {
+                                        Spacer(Modifier.height(10.dp))
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            resolvedTourIdx?.let { stepIdx ->
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        onDismiss()
+                                                        onStartInteractiveTour(stepIdx)
+                                                    },
+                                                    shape = RoundedCornerShape(100.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.Explore, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
+                                                    Spacer(Modifier.width(5.dp))
+                                                    Text("Point to this on screen →", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                }
+                                            }
+                                            card.targetTab?.let { tab ->
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        onDismiss()
+                                                        onOpenTab(tab)
+                                                    },
+                                                    shape = RoundedCornerShape(100.dp)
+                                                ) {
+                                                    Text("Open ${tab.label} →", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                }
+                                            }
+                                            if (selectedTopic == GuideTopic.SAFETY && onCheckForUpdate != null) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        onDismiss()
+                                                        onCheckForUpdate()
+                                                    },
+                                                    shape = RoundedCornerShape(100.dp)
+                                                ) {
+                                                    Text("Check for App Updates", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        PlatformLazyListScrollbar(cardsListState)
+                    }
+                    if (isMandatoryWelcome) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    onDismiss()
+                                    onStartInteractiveTour(0)
+                                },
+                                shape = RoundedCornerShape(100.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Explore, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Start Tour (${tourSteps.size})", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = { onCompleteMandatoryGuide?.invoke() ?: onDismiss() },
+                                shape = RoundedCornerShape(100.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                                modifier = Modifier.weight(1.2f)
+                            ) {
+                                Text("I Understand, Open App →", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            }
                         }
                     }
                 }
@@ -985,10 +1060,10 @@ fun GuidedTourOverlay(
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val padPx = with(density) { 6.dp.toPx() }
+        val padPx = with(density) { 4.dp.toPx() }
         val gapPx = with(density) { 12.dp.toPx() }
         val edgeMarginPx = with(density) { 14.dp.toPx() }
-        val cornerPx = with(density) { 14.dp.toPx() }
+        val cornerPx = with(density) { 11.dp.toPx() }
         val arrowSizePx = with(density) { 12.dp.toPx() }
 
         val targetRect: Rect? = rawRect?.let { r ->

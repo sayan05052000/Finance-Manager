@@ -189,7 +189,6 @@ fun AccountsPlanningScreen(
 
             item("cat_tables_card", contentType = "setup") {
                 GlassCard(
-                    modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CATEGORIES),
                     tone = CardTone.SKY,
                     contentPadding = 12.dp,
                     onClick = onOpenCategories
@@ -220,7 +219,12 @@ fun AccountsPlanningScreen(
                                 fontSize = 11.sp
                             )
                         }
-                        PillChip("Manage Categories", p.accentCyan, p.greenBg) { onOpenCategories() }
+                        PillChip(
+                            label = "Manage Categories",
+                            textColor = p.accentCyan,
+                            containerColor = p.greenBg,
+                            modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CATEGORIES)
+                        ) { onOpenCategories() }
                     }
                 }
             }
@@ -258,7 +262,8 @@ fun AccountsPlanningScreen(
                         trailingText = if (allowVitalTableManagement) null else FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0),
                         actionLabel = if (allowVitalTableManagement) "+ Account" else null,
                         onAction = if (allowVitalTableManagement) onAddAccount else null,
-                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS)
+                        modifier = if (!allowVitalTableManagement && snapshot.accounts.isEmpty()) Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS) else Modifier,
+                        actionModifier = if (allowVitalTableManagement) Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS) else Modifier
                     )
                 }
                 if (snapshot.accounts.isEmpty() && allowVitalTableManagement) {
@@ -280,9 +285,15 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(acc.currentBalance, privacyMasked), p.mint, 14.sp)
                         }
                         Spacer(Modifier.height(8.dp))
+                        val isFirstBank = acc == snapshot.accounts.firstOrNull()
+                        val bankAddTxMod = when {
+                            isFirstBank && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS)
+                            isFirstBank && allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANK_TX)
+                            else -> Modifier
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PillChip("Transactions", p.sky, p.blueBg) { onOpenAccountTx(acc) }
-                            PillChip("+ Add Tx", p.accentCyan, p.greenBg) { onAddTxForAccount(acc) }
+                            PillChip("+ Add Tx", p.accentCyan, p.greenBg, modifier = bankAddTxMod) { onAddTxForAccount(acc) }
                             if (allowVitalTableManagement) {
                                 PillChip("Edit", p.sky, p.blueBg) { onEditAccount(acc) }
                                 PillChip("Delete", p.rose, p.redBg) { onDeleteAccount(acc) }
@@ -297,7 +308,8 @@ fun AccountsPlanningScreen(
                         trailingText = if (allowVitalTableManagement) null else "Debt: ${FinMngrFormat.formatInr(snapshot.totalLoanDebt, privacyMasked, 0)}",
                         actionLabel = if (allowVitalTableManagement) "+ Loan / Ledger" else null,
                         onAction = if (allowVitalTableManagement) onAddLoan else null,
-                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS)
+                        modifier = if (!allowVitalTableManagement && snapshot.loans.isEmpty()) Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS) else Modifier,
+                        actionModifier = if (allowVitalTableManagement) Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS) else Modifier
                     )
                 }
                 if (snapshot.loans.isEmpty() && allowVitalTableManagement) {
@@ -324,9 +336,15 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), if (ln.isDebt) p.rose else p.mint, 13.5.sp)
                         }
                         Spacer(Modifier.height(8.dp))
+                        val isFirstLoan = ln == snapshot.loans.firstOrNull()
+                        val loanAddTxMod = when {
+                            isFirstLoan && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS)
+                            isFirstLoan && allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_LOAN_TX)
+                            else -> Modifier
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PillChip("Transactions", p.sky, p.blueBg) { onOpenLoanTx(ln) }
-                            PillChip("+ Add Tx", p.accentCyan, p.greenBg) { onAddTxForLoan(ln) }
+                            PillChip("+ Add Tx", p.accentCyan, p.greenBg, modifier = loanAddTxMod) { onAddTxForLoan(ln) }
                             if (allowVitalTableManagement) {
                                 PillChip("Edit", p.sky, p.blueBg) { onEditLoan(ln) }
                                 PillChip("Delete", p.rose, p.redBg) { onDeleteLoan(ln) }
@@ -343,7 +361,7 @@ fun AccountsPlanningScreen(
                         "Due: ${FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0)}",
                         actionLabel = "+ Add Card",
                         onAction = onAddCard,
-                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CARDS)
+                        actionModifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CARDS)
                     )
                 }
                 if (snapshot.creditCards.isEmpty()) {
@@ -422,9 +440,10 @@ fun AccountsPlanningScreen(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
+                        val cardAddTxMod = if (card == snapshot.creditCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PillChip("Transactions", p.sky, p.blueBg) { onOpenCardTx(card) }
-                            PillChip("+ Add Tx", p.accentCyan, p.greenBg) { onAddTxForCard(card) }
+                            PillChip("+ Add Tx", p.accentCyan, p.greenBg, modifier = cardAddTxMod) { onAddTxForCard(card) }
                             PillChip("Edit", p.textSecondary, p.bgPill, borderColor = p.border) { onEditCard(card) }
                             if (card.unbilledAmount > 0) {
                                 PillChip("Bill Generated", p.amber, p.amberBg) { onMarkCardBilled(card) }
@@ -443,7 +462,7 @@ fun AccountsPlanningScreen(
                         "SIP Tracer (${snapshot.sips.size}) • ${FinMngrFormat.formatInr(snapshot.totalSipMonthly, privacyMasked, 0)}/mo",
                         actionLabel = "+ Add SIP",
                         onAction = onAddSip,
-                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_SIPS)
+                        actionModifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_SIPS)
                     )
                 }
                 if (snapshot.sips.isEmpty()) {
@@ -500,7 +519,7 @@ fun AccountsPlanningScreen(
                         "Financial Goals (${snapshot.goals.size})",
                         actionLabel = "+ Add Goal",
                         onAction = onAddGoal,
-                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_GOALS)
+                        actionModifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_GOALS)
                     )
                 }
                 if (snapshot.goals.isEmpty()) {
@@ -576,7 +595,7 @@ fun AccountsPlanningScreen(
                         "Insurance Policies (${snapshot.insurance.size})",
                         actionLabel = "+ Add Policy",
                         onAction = onAddPolicy,
-                        modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_INSURANCE)
+                        actionModifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_INSURANCE)
                     )
                 }
                 if (snapshot.insurance.isEmpty()) {
@@ -630,7 +649,8 @@ private fun SectionHeaderRow(
     trailingText: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actionModifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
     Row(
@@ -643,7 +663,7 @@ private fun SectionHeaderRow(
             TnumText(trailingText, p.mint, 12.5.sp)
         }
         if (actionLabel != null && onAction != null) {
-            PillChip(actionLabel, p.accentCyan, p.greenBg, borderColor = p.accentCyan.copy(alpha = 0.45f), onClick = onAction)
+            PillChip(actionLabel, p.accentCyan, p.greenBg, modifier = actionModifier, borderColor = p.accentCyan.copy(alpha = 0.45f), onClick = onAction)
         }
     }
 }

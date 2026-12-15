@@ -121,8 +121,7 @@ fun CycleBudgetScreen(
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (allowBudgetEdit) {
                                 PillChip(
@@ -132,12 +131,19 @@ fun CycleBudgetScreen(
                                     onClick = onEditBudget
                                 )
                                 PillChip("Categories", p.sky, p.blueBg, onClick = onOpenCategories)
-                                PillChip("Set Budget", p.accentCyan, p.greenBg, onClick = onEditBudget)
+                                PillChip(
+                                    "Set Budget",
+                                    p.accentCyan,
+                                    p.greenBg,
+                                    modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS),
+                                    onClick = onEditBudget
+                                )
                             }
                             PillChip(
                                 "${FinMngrFormat.formatDecimal((spendFrac * 100).toDouble(), 0)}% used",
                                 if (cyc.remainder >= 0) p.mint else p.rose,
-                                if (cyc.remainder >= 0) p.greenBg else p.redBg
+                                if (cyc.remainder >= 0) p.greenBg else p.redBg,
+                                modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
                             )
                         }
                     }

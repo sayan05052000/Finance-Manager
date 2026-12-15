@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.28] - 2026-12-15
+
+### Scrollable Guide Layout, Exact Button-Level Tour Pointers & Refined Themes (`versionCode 79`)
+- **Fixed Clipping & Scrollability in User Guide (`UserGuideDialog.kt`):** Constrained dialog height cleanly with `BoxWithConstraints`, replaced the horizontally clipped `LazyRow` of topic chips with a wrapping `FlowRow` so every topic tab stays visible, reset list scroll to top (`scrollToItem(0)`) on topic changes, gave cards flexible height (`Modifier.weight(1f, fill = false)`), added a `HorizontalDivider` and `PlatformLazyListScrollbar`, and tightened `GuidedTourOverlay` cutout padding (`4.dp`).
+- **Exact Button-Level Spotlight Pointers (`TourAnchors.kt`, `AccountsPlanningScreen.kt`, `CycleBudgetScreen.kt`, `FinMngrApp.kt`):** Added `ACCOUNTS_BANK_TX`, `ACCOUNTS_LOAN_TX`, and `ACCOUNTS_CARD_TX` targets and attached tour anchors directly onto the exact interactive buttons—`Manage Categories`, `+ Account`, `+ Loan / Ledger`, `+ Add Card`, `+ Add SIP`, `+ Add Goal`, `+ Add Policy`, `Set Budget` (`% used` for owners), and `+ Add Tx` on the first Bank/Loan/Card row—instead of pointing to full-width section headers.
+- **Theme Modernization (`FinMngrTheme.kt`):** Deepened `ObsidianDarkPalette` (`#050508` canvas, `#0E0F14` cards, `#161822` elevated secondary surface, `#353A50` luminous border, `#00E6A8` Aurora Emerald) and `MistLightPalette` (`#F3F7FC` frosted slate canvas), with richer `buildCardStyles` directional washes and `1.dp` luminous borders.
+- Bump Android (`7.28`, `versionCode 79`) and Windows (`7.28`) versions across `build.gradle.kts`, `package-windows.ps1`, `DesktopUiAdapter.kt`, `DesktopModelsTest.kt`, `version.json`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`50`), `finance-ui` (`13` desktop + `:finance-ui:testDebugUnitTest`, including `GuidedTourTest`), `finance-windows` (`16`), and `finance-android` (`40`) tests passed (`0` failures, `0` errors, `0` skipped); `lintDebug` (`:app`: `0` errors / `30` warnings) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 79`, `versionName "7.28"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,459,102` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,408,064` bytes) updated in place.
+
+---
+
 ## [v7.27] - 2026-12-15
 
 ### Full Section-Level Spotlight Tour Launched Upfront Once Per User (`versionCode 78`)

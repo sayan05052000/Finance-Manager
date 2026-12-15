@@ -404,6 +404,7 @@ fun FinMngrApp(
         val sampleAccountName = snapshot.accounts.firstOrNull()?.name.orEmpty()
         val sampleCardName = snapshot.creditCards.firstOrNull()?.cardName.orEmpty()
         val sampleSipName = snapshot.sips.firstOrNull()?.fundName.orEmpty()
+        val hasLoans = snapshot.loans.isNotEmpty()
         val tourSteps = remember(
             sheetSyncEnabled,
             allowHoldings,
@@ -412,7 +413,8 @@ fun FinMngrApp(
             authLabel,
             sampleAccountName,
             sampleCardName,
-            sampleSipName
+            sampleSipName,
+            hasLoans
         ) {
             buildGuidedTourSteps(
                 sheetSyncEnabled = sheetSyncEnabled,
@@ -422,7 +424,8 @@ fun FinMngrApp(
                 authLabel = authLabel,
                 sampleAccount = sampleAccountName,
                 sampleCard = sampleCardName,
-                sampleSip = sampleSipName
+                sampleSip = sampleSipName,
+                hasLoans = hasLoans
             )
         }
 
