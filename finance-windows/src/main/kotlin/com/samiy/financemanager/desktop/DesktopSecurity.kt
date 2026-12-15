@@ -373,6 +373,18 @@ object DesktopSecurity {
         saveProps(props)
     }
 
+    fun hasSeenUserGuide(accountEmail: String? = readGoogleSession()?.email): Boolean {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
+        return loadProps().getProperty(scopedPropKey("userGuideSeen", clean), "false").toBoolean()
+    }
+
+    fun markUserGuideSeen(accountEmail: String? = readGoogleSession()?.email) {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+        val props = loadProps()
+        props.setProperty(scopedPropKey("userGuideSeen", clean), "true")
+        saveProps(props)
+    }
+
     fun pinFileForAccount(accountEmail: String?): File? {
         val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
         return File(appDir, "pin_${SyncProtocol.sha256Hex(clean).take(24)}.enc")

@@ -49,6 +49,7 @@ data class FinMngrShellUiState(
     val isAuthorized: Boolean = false,
     val isSheetSyncEnabled: Boolean = false,
     val driveSyncEnabled: Boolean = false,
+    val hasSeenUserGuide: Boolean = false,
     val pinCredential: PinCredential? = null,
     val pinUnlocked: Boolean = false,
     val fingerprintAvailable: Boolean = false,
@@ -280,12 +281,14 @@ class FinMngrMainViewModel @Inject constructor(
             }
             val latestDb = repository.database
             val latestVer = repository.databaseVersion
+            val guideSeen = EncryptedCacheHelper.hasSeenUserGuide(appContext, activeEmail)
             lastObservedLocalDbVersion = latestVer
             _uiState.update {
                 it.copy(
                     isAuthorized = true,
                     isSheetSyncEnabled = sheetEnabled,
                     driveSyncEnabled = driveEnabled,
+                    hasSeenUserGuide = guideSeen,
                     pinCredential = nextCred,
                     pinUnlocked = nextUnlocked,
                     undoAndroidTx = nextUndo,
@@ -330,6 +333,7 @@ class FinMngrMainViewModel @Inject constructor(
                     isAuthorized = false,
                     isSheetSyncEnabled = false,
                     driveSyncEnabled = false,
+                    hasSeenUserGuide = false,
                     db = null,
                     dbVersion = 0L,
                     undoAndroidTx = null,
@@ -474,6 +478,14 @@ class FinMngrMainViewModel @Inject constructor(
             autoBiometricPromptedForLockSession = false
             _uiState.update { it.copy(pinUnlocked = false) }
         }
+    }
+
+    fun markUserGuideSeen() {
+        val email = _uiState.value.currentAccountEmail?.trim().orEmpty()
+        if (email.isNotEmpty()) {
+            EncryptedCacheHelper.markUserGuideSeen(appContext, email)
+        }
+        _uiState.update { it.copy(hasSeenUserGuide = true) }
     }
 
     fun dispatchPendingShortcut(action: String?) {

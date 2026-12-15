@@ -216,6 +216,44 @@ internal fun FinMngrTopBar(
                         }
                     }
 
+                    val guideShape = RoundedCornerShape(100.dp)
+                    PlatformTooltip("User Guide & Interactive Tour") {
+                        Surface(
+                            shape = guideShape,
+                            color = p.purpleBg,
+                            border = BorderStroke(1.dp, p.violet.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .clip(guideShape)
+                                .platformHandPointer()
+                                .clickable(onClick = onOpenGuideClick)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(if (compactHeader) 0.dp else 5.dp),
+                                modifier = Modifier.padding(
+                                    horizontal = if (compactHeader) 8.dp else 10.dp,
+                                    vertical = 6.dp
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                    contentDescription = "User Guide & Tour",
+                                    tint = p.violet,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                if (!compactHeader) {
+                                    Text(
+                                        text = "Guide",
+                                        color = p.violet,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     val iconBtnSize = if (compactHeader) 34.dp else 38.dp
                     var overflowOpen by remember { mutableStateOf(false) }
                     Box(modifier = Modifier.tourAnchor(TourTarget.MENU_BUTTON)) {
@@ -333,7 +371,7 @@ internal fun FinMngrTopBar(
                             shape = authShape,
                             color = p.bgPill,
                             border = BorderStroke(1.dp, p.mint.copy(alpha = 0.65f)),
-                            modifier = Modifier.clip(authShape).platformHandPointer().clickable(onClick = onAuthClick)
+                            modifier = Modifier.tourAnchor(TourTarget.AUTH_BUTTON).clip(authShape).platformHandPointer().clickable(onClick = onAuthClick)
                         ) {
                             Text(
                                 text = displayAuth,
@@ -354,7 +392,7 @@ internal fun FinMngrTopBar(
                 shape = stripShape,
                 color = p.bgCard,
                 border = BorderStroke(0.8.dp, p.borderLuminous),
-                modifier = Modifier.fillMaxWidth().clip(stripShape).platformHandPointer().clickable(onClick = onCyclePillClick)
+                modifier = Modifier.tourAnchor(TourTarget.CYCLE_STRIP).fillMaxWidth().clip(stripShape).platformHandPointer().clickable(onClick = onCyclePillClick)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -438,10 +476,11 @@ internal fun MobileBottomBar(
             visibleTabs.forEach { tab ->
                 val selected = tab == activeTab
                 val anchorMod = when (tab) {
+                    FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
                     FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
+                    FinMngrTab.HOLDINGS -> Modifier.tourAnchor(TourTarget.HOLDINGS_TAB)
                     FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
                     FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
-                    else -> Modifier
                 }
                 NavigationBarItem(
                     selected = selected,
@@ -536,10 +575,11 @@ internal fun DesktopNavRail(
         visibleTabs.forEach { tab ->
             val selected = tab == activeTab
             val anchorMod = when (tab) {
+                FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
                 FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
+                FinMngrTab.HOLDINGS -> Modifier.tourAnchor(TourTarget.HOLDINGS_TAB)
                 FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
                 FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
-                else -> Modifier
             }
             NavigationRailItem(
                 selected = selected,

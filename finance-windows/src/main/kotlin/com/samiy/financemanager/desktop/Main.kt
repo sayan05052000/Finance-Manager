@@ -124,6 +124,9 @@ fun main() {
         var driveSyncEnabled by remember(signedInEmail) {
             mutableStateOf(sheetSyncEnabled || DesktopSecurity.isDriveSyncEnabled(signedInEmail))
         }
+        var hasSeenUserGuide by remember(signedInEmail) {
+            mutableStateOf(if (signedInEmail.isBlank()) true else DesktopSecurity.hasSeenUserGuide(signedInEmail))
+        }
 
         var pinCredential by remember { mutableStateOf<PinCredential?>(null) }
         var pinUnlocked by remember { mutableStateOf(false) }
@@ -732,6 +735,7 @@ fun main() {
                     signedInEmail = signedInEmail,
                     sheetSyncEnabled = sheetSyncEnabled,
                     driveSyncEnabled = driveSyncEnabled,
+                    hasSeenUserGuide = hasSeenUserGuide,
                     availableUpdate = availableUpdate?.takeUnless { it.latestVersion == dismissedUpdateVer },
                     isCheckingUpdate = isCheckingUpdate,
                     updateProgress = updateProgress,
@@ -874,6 +878,12 @@ fun main() {
                     onSyncGoogleDrive = { syncViaGoogleDrive() },
                     onOpenGoogleSetup = { showGoogleAccountDialog = true },
                     onToggleDriveSync = { toggleDriveSyncOptIn(it) },
+                    onMarkUserGuideSeen = {
+                        if (signedInEmail.isNotBlank()) {
+                            DesktopSecurity.markUserGuideSeen(signedInEmail)
+                            hasSeenUserGuide = true
+                        }
+                    },
                     onCheckForUpdate = { checkForUpdates(manual = true) },
                     onInstallUpdate = { upd -> downloadAndInstallWindowsUpdate(upd) },
                     onDismissUpdate = { ver -> dismissedUpdateVer = ver },

@@ -82,10 +82,11 @@ import com.samiy.financemanager.ui.dialogs.ChangePinDialog
 import com.samiy.financemanager.ui.dialogs.ChatAssistantDialog
 import com.samiy.financemanager.ui.dialogs.OfflineChatSessionState
 import com.samiy.financemanager.ui.dialogs.CommandPaletteDialog
-import com.samiy.financemanager.ui.dialogs.FINMNGR_GUIDED_TOUR_STEPS
 import com.samiy.financemanager.ui.dialogs.GoalContributionsDialog
 import com.samiy.financemanager.ui.dialogs.GoalFormDialog
 import com.samiy.financemanager.ui.dialogs.GuidedTourOverlay
+import com.samiy.financemanager.ui.dialogs.GuidedTourStep
+import com.samiy.financemanager.ui.dialogs.buildGuidedTourSteps
 import com.samiy.financemanager.ui.dialogs.LoanFormDialog
 import com.samiy.financemanager.ui.dialogs.LoanTransactionsDialog
 import com.samiy.financemanager.ui.dialogs.MfHistoryDialog
@@ -146,14 +147,20 @@ private class FinMngrModalState {
     var chatInitialPrompt by mutableStateOf<String?>(null)
     val chatSession = OfflineChatSessionState()
     var showGuideDialog by mutableStateOf(false)
+    var guideMandatoryPending by mutableStateOf(false)
     var guidedTourActive by mutableStateOf(false)
     var guidedTourStep by mutableIntStateOf(0)
 
-    fun startTour(onSelectTab: (FinMngrTab) -> Unit, startStep: Int = 0) {
-        val clamped = startStep.coerceIn(0, FINMNGR_GUIDED_TOUR_STEPS.lastIndex)
+    fun startTour(
+        steps: List<GuidedTourStep>,
+        onSelectTab: (FinMngrTab) -> Unit,
+        startStep: Int = 0
+    ) {
+        if (steps.isEmpty()) return
+        val clamped = startStep.coerceIn(0, steps.lastIndex)
         guidedTourStep = clamped
         guidedTourActive = true
-        onSelectTab(FINMNGR_GUIDED_TOUR_STEPS[clamped].tab)
+        onSelectTab(steps[clamped].tab)
     }
 
     var showAddMfDialog by mutableStateOf(false)
@@ -297,9 +304,11 @@ fun FinMngrApp(
         signedInEmail = hostState.signedInEmail,
         sheetSyncEnabled = hostState.sheetSyncEnabled,
         driveSyncEnabled = hostState.driveSyncEnabled,
+        hasSeenUserGuide = hostState.hasSeenUserGuide,
         onToggleDriveSync = callbacks.onToggleDriveSync,
         onSyncGoogleDrive = callbacks.onSyncGoogleDrive,
         onOpenGoogleSetup = callbacks.onOpenGoogleSetup,
+        onMarkUserGuideSeen = callbacks.onMarkUserGuideSeen,
         availableUpdate = hostState.availableUpdate,
         isCheckingUpdate = hostState.isCheckingUpdate,
         updateProgress = hostState.updateProgress,
@@ -358,9 +367,11 @@ fun FinMngrApp(
     signedInEmail: String = "",
     sheetSyncEnabled: Boolean = true,
     driveSyncEnabled: Boolean = true,
+    hasSeenUserGuide: Boolean = true,
     onToggleDriveSync: ((Boolean) -> Unit)? = null,
     onSyncGoogleDrive: (suspend () -> Result<String>)? = null,
     onOpenGoogleSetup: (() -> Unit)? = null,
+    onMarkUserGuideSeen: () -> Unit = {},
     availableUpdate: UiUpdateInfo? = null,
     isCheckingUpdate: Boolean = false,
     updateProgress: Int? = null,
@@ -381,6 +392,30 @@ fun FinMngrApp(
         var driveSyncingBusy by remember { mutableStateOf(false) }
         val allowVitalTableManagement = !sheetSyncEnabled
         val allowHoldings = sheetSyncEnabled
+        val sampleAccountName = snapshot.accounts.firstOrNull()?.name.orEmpty()
+        val sampleCardName = snapshot.creditCards.firstOrNull()?.cardName.orEmpty()
+        val sampleSipName = snapshot.sips.firstOrNull()?.fundName.orEmpty()
+        val tourSteps = remember(
+            sheetSyncEnabled,
+            allowHoldings,
+            allowVitalTableManagement,
+            driveSyncEnabled,
+            authLabel,
+            sampleAccountName,
+            sampleCardName,
+            sampleSipName
+        ) {
+            buildGuidedTourSteps(
+                sheetSyncEnabled = sheetSyncEnabled,
+                holdingsEnabled = allowHoldings,
+                allowVitalTableManagement = allowVitalTableManagement,
+                driveSyncEnabled = driveSyncEnabled,
+                authLabel = authLabel,
+                sampleAccount = sampleAccountName,
+                sampleCard = sampleCardName,
+                sampleSip = sampleSipName
+            )
+        }
 
         LaunchedEffect(allowHoldings, activeTab) {
             if (!allowHoldings && activeTab == FinMngrTab.HOLDINGS) {
@@ -390,12 +425,30 @@ fun FinMngrApp(
                 modal.showQueueDialog = false
             }
         }
+        var autoPromptedGuideForKey by remember { mutableStateOf<String?>(null) }
+        val activeGuideUserKey = signedInEmail.trim().lowercase().ifBlank { authLabel.trim().lowercase() }
+
         LaunchedEffect(isAuthorized, isPinLocked) {
             if (!isAuthorized || isPinLocked) {
                 modal.showChatDialog = false
                 modal.showGuideDialog = false
+                modal.guideMandatoryPending = false
                 modal.guidedTourActive = false
                 modal.chatSession.clear()
+                if (!isAuthorized) {
+                    autoPromptedGuideForKey = null
+                }
+            }
+        }
+        LaunchedEffect(isAuthorized, isPinLocked, hasSeenUserGuide, activeGuideUserKey) {
+            if (isAuthorized && !isPinLocked && !hasSeenUserGuide) {
+                if (autoPromptedGuideForKey != activeGuideUserKey && !modal.showGuideDialog && !modal.guidedTourActive) {
+                    autoPromptedGuideForKey = activeGuideUserKey
+                    modal.guideMandatoryPending = true
+                    modal.showGuideDialog = true
+                }
+            } else if (hasSeenUserGuide) {
+                modal.guideMandatoryPending = false
             }
         }
         LaunchedEffect(externalOpenAddTxTrigger) {
@@ -556,7 +609,7 @@ fun FinMngrApp(
                                     },
                                     onStartTourClick = {
                                         actions.onHapticTick()
-                                        modal.startTour(onSelectTab)
+                                        modal.startTour(tourSteps, onSelectTab)
                                     },
                                     availableUpdate = availableUpdate,
                                     isCheckingUpdate = isCheckingUpdate,
@@ -643,7 +696,7 @@ fun FinMngrApp(
                                                 onEditBudget = { modal.showBudgetDialog = true },
                                                 onOpenAccountSettings = { onOpenGoogleSetup?.invoke() ?: run { modal.showPeerSyncDialog = true } },
                                                 onOpenGuide = { modal.showGuideDialog = true },
-                                                onStartTour = { modal.startTour(onSelectTab) },
+                                                onStartTour = { modal.startTour(tourSteps, onSelectTab) },
                                                 availableUpdate = availableUpdate,
                                                 updateProgress = updateProgress,
                                                 updateStatusMessage = updateStatusMessage,
@@ -891,14 +944,24 @@ fun FinMngrApp(
 
                     if (modal.guidedTourActive) {
                         GuidedTourOverlay(
+                            steps = tourSteps,
                             stepIndex = modal.guidedTourStep,
+                            isMandatory = modal.guideMandatoryPending,
                             onStepChange = { nextIdx ->
-                                val clamped = nextIdx.coerceIn(0, FINMNGR_GUIDED_TOUR_STEPS.lastIndex)
-                                modal.guidedTourStep = clamped
-                                onSelectTab(FINMNGR_GUIDED_TOUR_STEPS[clamped].tab)
+                                if (tourSteps.isNotEmpty()) {
+                                    val clamped = nextIdx.coerceIn(0, tourSteps.lastIndex)
+                                    modal.guidedTourStep = clamped
+                                    onSelectTab(tourSteps[clamped].tab)
+                                }
                             },
                             onOpenGuide = { modal.showGuideDialog = true },
-                            onFinish = { modal.guidedTourActive = false },
+                            onFinish = {
+                                modal.guidedTourActive = false
+                                if (modal.guideMandatoryPending) {
+                                    modal.guideMandatoryPending = false
+                                    onMarkUserGuideSeen()
+                                }
+                            },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -924,12 +987,15 @@ fun FinMngrApp(
                         onIsPeerPaired = onIsPeerPaired,
                         onSyncWithPeer = onSyncWithPeer,
                         signedInEmail = signedInEmail,
+                        authLabel = authLabel,
                         sheetSyncEnabled = sheetSyncEnabled,
                         driveSyncEnabled = driveSyncEnabled,
                         allowVitalTableManagement = allowVitalTableManagement,
+                        tourSteps = tourSteps,
                         onToggleDriveSync = onToggleDriveSync,
                         onSyncGoogleDrive = onSyncGoogleDrive,
                         onOpenGoogleSetup = onOpenGoogleSetup,
+                        onMarkUserGuideSeen = onMarkUserGuideSeen,
                         onCheckForUpdate = onCheckForUpdate
                     )
                 }
@@ -961,12 +1027,15 @@ private fun FinMngrDialogsHost(
     onIsPeerPaired: (deviceId: String) -> Boolean,
     onSyncWithPeer: suspend (hostIp: String, port: Int, pairingCode: String?) -> Result<String>,
     signedInEmail: String,
+    authLabel: String,
     sheetSyncEnabled: Boolean,
     driveSyncEnabled: Boolean,
     allowVitalTableManagement: Boolean,
+    tourSteps: List<GuidedTourStep>,
     onToggleDriveSync: ((Boolean) -> Unit)?,
     onSyncGoogleDrive: (suspend () -> Result<String>)?,
     onOpenGoogleSetup: (() -> Unit)?,
+    onMarkUserGuideSeen: () -> Unit = {},
     onCheckForUpdate: (() -> Unit)? = null
 ) {
     if (modal.showTxDialog) {
@@ -1032,27 +1101,51 @@ private fun FinMngrDialogsHost(
             onOpenCategories = { modal.showCategoryManager = true },
             onOpenPeerSync = { modal.showPeerSyncDialog = true },
             onOpenGuide = { modal.showGuideDialog = true },
-            onStartTour = { modal.startTour(onSelectTab) },
+            onStartTour = { modal.startTour(tourSteps, onSelectTab) },
             onLockNow = onLockNow,
             onDismiss = { modal.showChatDialog = false }
         )
     }
 
     if (modal.showGuideDialog) {
+        val completeMandatory: () -> Unit = {
+            if (modal.guideMandatoryPending) {
+                modal.guideMandatoryPending = false
+                onMarkUserGuideSeen()
+            }
+        }
         UserGuideDialog(
             sheetSyncEnabled = sheetSyncEnabled,
             holdingsEnabled = sheetSyncEnabled,
             allowVitalTableManagement = allowVitalTableManagement,
+            driveSyncEnabled = driveSyncEnabled,
+            authLabel = authLabel,
+            tourSteps = tourSteps,
             sampleAccount = snapshot.accounts.firstOrNull()?.name.orEmpty(),
             sampleCard = snapshot.creditCards.firstOrNull()?.cardName.orEmpty(),
             sampleSip = snapshot.sips.firstOrNull()?.fundName.orEmpty(),
-            onStartInteractiveTour = { stepIdx -> modal.startTour(onSelectTab, stepIdx) },
+            isMandatoryWelcome = modal.guideMandatoryPending,
+            onStartInteractiveTour = { stepIdx -> modal.startTour(tourSteps, onSelectTab, stepIdx) },
             onTryInChat = { prompt ->
+                completeMandatory()
                 modal.chatInitialPrompt = prompt
                 modal.showChatDialog = true
             },
-            onOpenTab = onSelectTab,
-            onCheckForUpdate = onCheckForUpdate,
+            onOpenTab = { tab ->
+                completeMandatory()
+                onSelectTab(tab)
+            },
+            onCheckForUpdate = onCheckForUpdate?.let { checker ->
+                {
+                    completeMandatory()
+                    checker()
+                }
+            },
+            onCompleteMandatoryGuide = {
+                modal.guideMandatoryPending = false
+                modal.showGuideDialog = false
+                onMarkUserGuideSeen()
+            },
             onDismiss = { modal.showGuideDialog = false }
         )
     }

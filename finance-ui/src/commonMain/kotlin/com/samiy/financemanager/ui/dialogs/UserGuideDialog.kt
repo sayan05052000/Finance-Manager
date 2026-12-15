@@ -36,14 +36,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -96,8 +100,9 @@ private enum class GuideTopic(val label: String) {
     EXPENSES("Add & Fix Expenses"),
     CHAT("Use Chat (Easiest)"),
     BUDGET("Monthly Budget"),
+    HOLDINGS("Stocks & MF"),
     ACCOUNTS("Banks, Cards & Bills"),
-    SAFETY("Hide Money & Updates")
+    SAFETY("Hide Money, Sync & Updates")
 }
 
 private data class GuideStepData(
@@ -105,7 +110,7 @@ private data class GuideStepData(
     val badge: String,
     val summary: String,
     val bullets: List<String> = emptyList(),
-    val tourStepIndex: Int? = null,
+    val tourTarget: TourTarget? = null,
     val targetTab: FinMngrTab? = null,
     val chatSamples: List<String> = emptyList()
 )
@@ -120,62 +125,174 @@ data class GuidedTourStep(
     val badge: String
 )
 
-val FINMNGR_GUIDED_TOUR_STEPS = listOf(
-    GuidedTourStep(
-        target = TourTarget.CHAT_BUTTON,
-        title = "Just type what you spent here",
-        description = "Tap Chat at the top and type naturally, like texting a friend. It reads what you wrote and fills everything in for you.",
-        exampleText = "Try typing: \"450 Swiggy HDFC\" or \"How much budget is left?\"",
-        tab = FinMngrTab.OVERVIEW,
-        icon = Icons.Rounded.AutoAwesome,
-        badge = "1 OF 6 • SMART CHAT"
-    ),
-    GuidedTourStep(
-        target = TourTarget.ADD_BUTTON,
-        title = "Or add manually with +",
-        description = "Prefer filling out boxes yourself? Tap this + button anytime to type an amount, pick a category, and choose which bank or card paid.",
-        exampleText = "Tip: The amount box is already ready for typing as soon as you open it.",
-        tab = FinMngrTab.OVERVIEW,
-        icon = Icons.Rounded.Add,
-        badge = "2 OF 6 • QUICK ADD"
-    ),
-    GuidedTourStep(
-        target = TourTarget.CYCLE_TAB,
-        title = "Know what is safe to spend today",
-        description = "Open Cycle to see how much of your monthly budget is left and how much money is safe to spend each day until next month.",
-        exampleText = "Tip: Tap any spending category here to see every payment inside it.",
-        tab = FinMngrTab.CYCLE,
-        icon = Icons.Rounded.Schedule,
-        badge = "3 OF 6 • DAILY LIMIT"
-    ),
-    GuidedTourStep(
-        target = TourTarget.LEDGER_TAB,
-        title = "See & fix all past payments",
-        description = "Ledger is your complete passbook of every expense and income. Tap any payment to fix an amount, repeat it for today, or delete a mistake.",
-        exampleText = "Tip: Use the Expense / Income / Transfer pills at the top to filter fast.",
-        tab = FinMngrTab.LEDGER,
-        icon = Icons.AutoMirrored.Rounded.ReceiptLong,
-        badge = "4 OF 6 • PASSBOOK"
-    ),
-    GuidedTourStep(
-        target = TourTarget.ACCOUNTS_TAB,
-        title = "Banks, cards, savings & insurance",
-        description = "Check your bank balances, mark credit card bills as paid, tick off monthly SIP investments, and track savings goals and insurance due dates.",
-        exampleText = "Tip: Tap any bank or card to see only the payments made with it.",
-        tab = FinMngrTab.ACCOUNTS,
-        icon = Icons.Rounded.AccountBalance,
-        badge = "5 OF 6 • ACCOUNTS"
-    ),
-    GuidedTourStep(
-        target = TourTarget.MENU_BUTTON,
-        title = "Hide balances, lock & app updates",
-        description = "Tap these three dots anytime to hide ₹ numbers from people nearby, switch Light/Dark look, set a PIN lock, back up data, or update the app.",
-        exampleText = "You can also reopen this step-by-step tour anytime from here.",
-        tab = FinMngrTab.OVERVIEW,
-        icon = Icons.Rounded.MoreVert,
-        badge = "6 OF 6 • SETTINGS & HELP"
-    )
-)
+fun buildGuidedTourSteps(
+    sheetSyncEnabled: Boolean,
+    holdingsEnabled: Boolean,
+    allowVitalTableManagement: Boolean,
+    driveSyncEnabled: Boolean,
+    authLabel: String,
+    sampleAccount: String = "",
+    sampleCard: String = "",
+    sampleSip: String = ""
+): List<GuidedTourStep> {
+    val acc1 = sampleAccount.ifBlank { "HDFC" }
+    val card1 = sampleCard.ifBlank { "Amex" }
+    val sipShort = sampleSip.split(Regex("\\s+")).take(2).joinToString(" ").ifBlank { "Nifty 50" }
+    val userHandle = authLabel.substringBefore('@').trim().takeIf {
+        it.isNotBlank() && !it.equals("Sign In", true) && !it.equals("Live Sheet", true)
+    }
+
+    return buildList {
+        add(
+            GuidedTourStep(
+                target = TourTarget.OVERVIEW_TAB,
+                title = "Home: Your money at a glance",
+                description = if (allowVitalTableManagement) {
+                    "Your Home tab shows your total balance, bank cash, upcoming bill reminders, and recent spending. When starting fresh, the 1-minute setup card appears right here."
+                } else {
+                    "Your Home tab shows total net worth across cash, investments, cards, and loans, plus 14-day bill reminders and recent transactions synced from your Google Sheet."
+                },
+                exampleText = if (allowVitalTableManagement) {
+                    "Tip: Tap Cash, Cards, or Loans pills inside the top card to jump straight to them."
+                } else {
+                    "Tip: Pull down anytime on Overview to sync fresh changes from your Sheet & Drive."
+                },
+                tab = FinMngrTab.OVERVIEW,
+                icon = Icons.Rounded.Dashboard,
+                badge = "HOME"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.CHAT_BUTTON,
+                title = "Chat: Type naturally to add or ask",
+                description = "Tap Chat anytime and type like you text a friend. It runs 100% on your device with full privacy and fills everything in automatically.",
+                exampleText = if (allowVitalTableManagement) {
+                    "Try: \"450 swiggy $acc1\", \"set budget 50k\", or \"how much budget left?\""
+                } else {
+                    "Try: \"450 swiggy $acc1\", \"mark $sipShort sip paid\", or \"credit card due?\""
+                },
+                tab = FinMngrTab.OVERVIEW,
+                icon = Icons.Rounded.AutoAwesome,
+                badge = "SMART CHAT"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.ADD_BUTTON,
+                title = if (holdingsEnabled) "Quick +: Add payments or MF trades" else "Quick +: Add any payment manually",
+                description = if (holdingsEnabled) {
+                    "Prefer filling boxes yourself? Tap + to log an Expense, Income, or Transfer. When you are viewing Holdings, this same + button opens MF / Stock Trade entry."
+                } else {
+                    "Prefer filling boxes yourself? Tap + anytime to log an Expense, Income, or Transfer between your own banks and cards."
+                },
+                exampleText = "Tip: The amount box is already focused so you can start typing numbers right away.",
+                tab = FinMngrTab.OVERVIEW,
+                icon = Icons.Rounded.Add,
+                badge = "QUICK ADD"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.CYCLE_STRIP,
+                title = "Daily Spend Bar: Always visible",
+                description = "This live strip stays pinned at the top so you always see how many days remain in this month's cycle and what is safe to spend each day.",
+                exampleText = "Tap this bar anytime to jump straight to your full Cycle & Budget screen.",
+                tab = FinMngrTab.OVERVIEW,
+                icon = Icons.Rounded.SwapHoriz,
+                badge = "DAILY PACE"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.CYCLE_TAB,
+                title = if (allowVitalTableManagement) "Cycle: Set budget & salary cycle date" else "Cycle: Monthly budget & trends",
+                description = if (allowVitalTableManagement) {
+                    "See your monthly budget, remaining daily allowance, and category trends. Tap Cycle or Set Budget at the top right here to choose your monthly limit and cycle start day."
+                } else {
+                    "Track spent vs remaining budget, daily safe spend, category comparison vs last cycle, and historical cycle charts."
+                },
+                exampleText = "Tip: Tap any spending category row here to inspect every payment inside it.",
+                tab = FinMngrTab.CYCLE,
+                icon = Icons.Rounded.Schedule,
+                badge = "BUDGET"
+            )
+        )
+        if (holdingsEnabled) {
+            add(
+                GuidedTourStep(
+                    target = TourTarget.HOLDINGS_TAB,
+                    title = "Holdings: Mutual Funds & Stocks",
+                    description = "Track your portfolio valuation, total ROI %, 1-day gain/loss, asset allocation chart, and full trade history—with 1-tap live NAV refresh.",
+                    exampleText = "Tip: Tap any scheme card to inspect its trade history or log a new buy/sell trade.",
+                    tab = FinMngrTab.HOLDINGS,
+                    icon = Icons.AutoMirrored.Rounded.ShowChart,
+                    badge = "INVESTMENTS"
+                )
+            )
+        }
+        add(
+            GuidedTourStep(
+                target = TourTarget.LEDGER_TAB,
+                title = "Ledger: Complete passbook & search",
+                description = "Your searchable history of every payment. Use 1-tap All / Expense / Income / Transfer pills, filter by bank or cycle, export CSV, or tap any item to Edit, Repeat, or Delete.",
+                exampleText = "Tip: Deleted something by mistake? Tap UNDO at the bottom right away.",
+                tab = FinMngrTab.LEDGER,
+                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                badge = "PASSBOOK"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.ACCOUNTS_TAB,
+                title = if (allowVitalTableManagement) "Accounts: Add banks, cards, SIPs & goals" else "Accounts: Banks, cards, SIPs & policies",
+                description = if (allowVitalTableManagement) {
+                    "Tap + Account or + Loan here to add your Bank Accounts and Loans, mark Credit Card bills paid, tick monthly SIPs, track Savings Goals, and set yearly Insurance reminders."
+                } else {
+                    "Check bank and loan balances, tap any card/bank to inspect its transactions, mark Credit Card bills paid ($card1), tick SIPs ($sipShort), and manage Goals & Insurance."
+                },
+                exampleText = "Tip: Switch between Banks & Loans, Cards, SIPs, Goals, and Insurance chips at the top.",
+                tab = FinMngrTab.ACCOUNTS,
+                icon = Icons.Rounded.AccountBalance,
+                badge = "ACCOUNTS"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.AUTH_BUTTON,
+                title = when {
+                    sheetSyncEnabled -> "Your Account: Master Sheet Sync"
+                    driveSyncEnabled -> "Your Account: Google Drive Backup ON"
+                    else -> "Your Account: Profile & Optional Backup"
+                },
+                description = when {
+                    sheetSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with live Google Sheets + Drive sync. Even offline edits wait safely in the top Q badge until your connection returns."
+                    driveSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with optional Google Drive backup enabled so your balances stay backed up privately on your own Google account."
+                    else -> "Your data stays 100% locally on your device right now${userHandle?.let { " ($it)" } ?: ""}. Tap this pill anytime to switch Google accounts or turn on optional Drive backup."
+                },
+                exampleText = "Tip: Switching accounts isolates every account's local data completely.",
+                tab = FinMngrTab.OVERVIEW,
+                icon = Icons.Rounded.AccountCircle,
+                badge = "ACCOUNT & SYNC"
+            )
+        )
+        add(
+            GuidedTourStep(
+                target = TourTarget.MENU_BUTTON,
+                title = "More Menu: Privacy, PIN, Sync & Updates",
+                description = when {
+                    sheetSyncEnabled -> "Open this menu anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, run Sheet/Drive or LAN Peer Sync, update the app, or reopen Help."
+                    driveSyncEnabled -> "Open this menu anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync Google Drive or LAN Peer Sync (Phone ↔ PC), or update the app."
+                    else -> "Open this menu anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync directly Phone ↔ PC over Wi-Fi, or check for app updates."
+                },
+                exampleText = "You can reopen this full User Guide or replay the tour anytime using the purple Book button in the top bar or from ⋮.",
+                tab = FinMngrTab.OVERVIEW,
+                icon = Icons.Rounded.MoreVert,
+                badge = "SETTINGS & HELP"
+            )
+        )
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -183,13 +300,18 @@ fun UserGuideDialog(
     sheetSyncEnabled: Boolean,
     holdingsEnabled: Boolean,
     allowVitalTableManagement: Boolean,
+    driveSyncEnabled: Boolean,
+    authLabel: String,
+    tourSteps: List<GuidedTourStep>,
     sampleAccount: String,
     sampleCard: String,
     sampleSip: String,
+    isMandatoryWelcome: Boolean = false,
     onStartInteractiveTour: (startStep: Int) -> Unit,
     onTryInChat: (String) -> Unit,
     onOpenTab: (FinMngrTab) -> Unit,
     onCheckForUpdate: (() -> Unit)? = null,
+    onCompleteMandatoryGuide: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
@@ -197,46 +319,53 @@ fun UserGuideDialog(
     val acc1 = sampleAccount.ifBlank { "HDFC" }
     val sipShort = sampleSip.split(Regex("\\s+")).take(2).joinToString(" ").ifBlank { "Nifty 50" }
     val card1 = sampleCard.ifBlank { "Amex" }
+    val visibleTopics = remember(holdingsEnabled) {
+        GuideTopic.entries.filter { holdingsEnabled || it != GuideTopic.HOLDINGS }
+    }
 
-    val sections = remember(sheetSyncEnabled, holdingsEnabled, allowVitalTableManagement, acc1, sipShort, card1) {
+    val sections = remember(sheetSyncEnabled, holdingsEnabled, allowVitalTableManagement, driveSyncEnabled, authLabel, acc1, sipShort, card1) {
         mapOf(
             GuideTopic.START to listOf(
                 GuideStepData(
                     title = "Welcome! How this app works",
                     badge = "BASICS",
-                    summary = "Everything stays on your device first so the app opens fast and works even without internet.",
-                    bullets = listOf(
-                        "• Home (Overview): Shows your total money, upcoming bills, and last few expenses.",
-                        "• Chat button (top bar): Easiest way to record spending or ask 'how much budget is left?'.",
-                        "• + button (bottom right): Classic form to enter a payment or income manually.",
-                        "• Three dots ⋮ (top right): Hide ₹ amounts, PIN lock, Light/Dark colors, Backup & App Updates."
-                    ),
-                    tourStepIndex = 0
+                    summary = "Everything opens fast from your device first and works even without internet.",
+                    bullets = buildList {
+                        add("• Home (Overview): Shows your balances, upcoming bills, and latest spending.")
+                        add("• Chat button (top bar): Fastest way to record spending or ask 'how much budget is left?'.")
+                        add("• + button: Classic form to enter a payment, income, or transfer manually.")
+                        add("• Daily Strip (top bar): Always shows days left and safe ₹/day limit.")
+                        if (holdingsEnabled) {
+                            add("• Holdings tab: Live Mutual Fund & Stock valuation, ROI, and trades.")
+                        }
+                        add("• Three dots ⋮ (top right): Privacy hide, PIN lock, Light/Dark look, Backup & Updates.")
+                    },
+                    tourTarget = TourTarget.OVERVIEW_TAB
                 ),
                 if (allowVitalTableManagement) {
                     GuideStepData(
                         title = "First time here? Set up in 1 minute",
                         badge = "NEW ACCOUNT",
-                        summary = "Before recording your first expense, add your bank account and spending categories.",
+                        summary = "You manage everything right in the app—start by adding your banks and spending categories.",
                         bullets = listOf(
-                            "1. Tap Categories on the home screen to add things like Food, Bills, Shopping.",
-                            "2. Tap + Bank Account to add your bank (for example, SBI or HDFC) and current balance.",
-                            "3. Tap Set Budget to choose your monthly spending limit and salary cycle date (like the 1st or 6th)."
+                            "1. Tap Categories on the home screen (or in ⋮) to add things like Food, Bills, Shopping.",
+                            "2. Tap + Bank Account (or open Accounts) to add your banks and current balances.",
+                            "3. Tap Set Budget on Home or Cycle to pick your monthly spending limit and salary cycle date (like the 1st or 6th)."
                         ),
+                        tourTarget = TourTarget.OVERVIEW_TAB,
                         targetTab = FinMngrTab.OVERVIEW
                     )
                 } else {
                     GuideStepData(
-                        title = "Where to find everything quickly",
-                        badge = "TABS",
-                        summary = "Use the bottom tabs (or left bar on PC) to switch views:",
+                        title = "Live Google Sheet & Offline Queue",
+                        badge = "SHEET OWNER",
+                        summary = "Your master Google Sheet & Drive stay automatically synced across Phone and PC.",
                         bullets = listOf(
-                            "• Overview: Big picture + upcoming card/insurance bills.",
-                            "• Cycle: Monthly budget + safe daily spend limit.",
-                            "• Ledger: Full list of every payment you ever saved.",
-                            "• Accounts: Bank balances, credit cards, SIPs, goals & insurance."
+                            "• Edits made without internet wait safely in the orange Q badge in the top bar.",
+                            "• Once online, pending updates upload automatically to keep your balances matched.",
+                            "• Pull down on Overview (or tap Sync Sheet & Drive inside ⋮) anytime to refresh."
                         ),
-                        tourStepIndex = 2
+                        tourTarget = TourTarget.AUTH_BUTTON
                     )
                 }
             ),
@@ -246,12 +375,12 @@ fun UserGuideDialog(
                     badge = "STEP BY STEP",
                     summary = "Use either Chat or the + button — whichever feels easier.",
                     bullets = listOf(
-                        "1. Tap + (at the bottom corner) and type the amount right away.",
+                        "1. Tap + and type the amount right away (box focuses automatically).",
                         "2. Choose Expense (money spent), Income (salary/refund), or Transfer (moving money between your own banks).",
                         "3. Tap a quick Category pill (like Food or Travel) and pick which Bank or Card paid.",
                         "4. Tap Save — your bank balance updates right away."
                     ),
-                    tourStepIndex = 1
+                    tourTarget = TourTarget.ADD_BUTTON
                 ),
                 GuideStepData(
                     title = "Moving money to another bank or paying a card bill",
@@ -262,18 +391,19 @@ fun UserGuideDialog(
                         "2. Under Paid From, pick the bank sending money.",
                         "3. Under Transfer To, pick the receiving bank or credit card — both sides update together automatically."
                     ),
+                    tourTarget = TourTarget.ADD_BUTTON,
                     targetTab = FinMngrTab.LEDGER
                 ),
                 GuideStepData(
-                    title = "Made a mistake? Fix or repeat an entry",
+                    title = "Made a mistake? Search, filter, fix or repeat",
                     badge = "PASSBOOK",
-                    summary = "You can change or undo anything inside Ledger.",
+                    summary = "Every transaction lives inside Ledger.",
                     bullets = listOf(
-                        "• Tap any row in Ledger to see full details.",
-                        "• Tap Edit to fix the amount or date, or Repeat to copy it for today.",
-                        "• If you delete something by accident, tap UNDO at the bottom right away."
+                        "• Use the top search box or 1-tap All / Expense / Income / Transfer pills to filter instantly.",
+                        "• Tap any row to Edit the amount/date, Repeat it for today, or Delete it.",
+                        "• Deleted something by accident? Tap UNDO at the bottom right away, or export CSV from the top bar."
                     ),
-                    tourStepIndex = 3
+                    tourTarget = TourTarget.LEDGER_TAB
                 )
             ),
             GuideTopic.CHAT to listOf(
@@ -281,78 +411,114 @@ fun UserGuideDialog(
                     title = "Use Chat like texting a friend",
                     badge = "100% PRIVATE",
                     summary = "Chat works completely inside your phone/PC without sending anything to external AI companies.",
-                    bullets = listOf(
-                        "• Log an expense: \"450 swiggy $acc1\"",
-                        "• Split a bill in half: \"split 1800/2 dinner $card1 yesterday\"",
-                        "• Move money: \"transfer 5k from $acc1 to SBI\"",
-                        "• Ask questions: \"How much budget left?\" or \"Top spending?\"",
-                        "• Quick actions: \"mark $sipShort sip paid\", \"mark $card1 card paid\", \"set budget 50k\""
-                    ),
-                    tourStepIndex = 0,
-                    chatSamples = listOf(
-                        "450 swiggy $acc1",
-                        "How much left in budget?",
-                        "Top spending?",
-                        "Mark $sipShort sip paid",
-                        "Credit card due?"
-                    )
+                    bullets = buildList {
+                        add("• Log an expense: \"450 swiggy $acc1\"")
+                        add("• Split a bill in half: \"split 1800/2 dinner $card1 yesterday\"")
+                        add("• Move money: \"transfer 5k from $acc1 to SBI\"")
+                        add("• Ask questions: \"How much budget left?\" or \"Top spending?\"")
+                        add("• Quick actions: \"mark $sipShort sip paid\", \"mark $card1 card paid\"")
+                        if (allowVitalTableManagement) {
+                            add("• Set budget directly: \"set budget 50k\"")
+                        }
+                    },
+                    tourTarget = TourTarget.CHAT_BUTTON,
+                    chatSamples = buildList {
+                        add("450 swiggy $acc1")
+                        add("How much left in budget?")
+                        add("Top spending?")
+                        add("Mark $sipShort sip paid")
+                        add("Credit card due?")
+                        if (allowVitalTableManagement) {
+                            add("Set budget 50k")
+                        }
+                    }
                 ),
                 GuideStepData(
                     title = "Tap suggestions instead of typing",
                     badge = "HANDY TIP",
-                    summary = "After every message, helpful suggestion chips stay right above the typing box — just tap one to run the next question or action!"
+                    summary = "After every message, helpful suggestion chips stay right above the typing box — just tap one to run the next question or action!",
+                    tourTarget = TourTarget.CHAT_BUTTON
                 )
             ),
             GuideTopic.BUDGET to listOf(
                 GuideStepData(
                     title = "Know how much you can spend today",
                     badge = "BUDGET",
-                    summary = "Your budget counts down automatically across your monthly cycle so you never run short before payday.",
+                    summary = "The top Daily Strip and Cycle screen count down across your monthly cycle so you never run short before payday.",
                     bullets = listOf(
-                        "• Open Cycle to see Spent vs Remaining and your Safe Daily Limit.",
-                        "• Tap any category (like Food or Shopping) in Cycle to immediately view only those payments in Ledger.",
+                        "• Tap the top Daily Strip anytime to open Cycle & Budget.",
+                        "• Tap any category in Cycle (like Food or Shopping) to view only those payments in Ledger.",
                         if (allowVitalTableManagement) {
-                            "• Tap Edit Budget in Cycle to change your monthly limit or the day your cycle starts."
+                            "• Tap Cycle Day or Set Budget in Cycle to customize your monthly limit and the exact day of month your cycle begins."
                         } else {
                             "• Only Expenses count toward budget — Transfers between your own accounts don't eat into your limit."
                         }
                     ),
-                    tourStepIndex = 2
+                    tourTarget = TourTarget.CYCLE_TAB
+                )
+            ),
+            GuideTopic.HOLDINGS to listOf(
+                GuideStepData(
+                    title = "Mutual Funds & Stock Portfolio",
+                    badge = "INVESTMENTS",
+                    summary = "Monitor overall portfolio valuation, ROI %, 1-day change, and individual fund holdings.",
+                    bullets = listOf(
+                        "• Tap Refresh NAV to fetch latest market prices.",
+                        "• Tap any scheme card to see full buy/sell trade history.",
+                        "• Tap + while on Holdings (or MF Trade on Home) to log a new MF buy/sell order."
+                    ),
+                    tourTarget = TourTarget.HOLDINGS_TAB,
+                    targetTab = FinMngrTab.HOLDINGS
                 )
             ),
             GuideTopic.ACCOUNTS to listOf(
                 GuideStepData(
-                    title = "Credit cards, SIPs, goals & insurance",
+                    title = "Banks, credit cards, SIPs, goals & insurance",
                     badge = "ACCOUNTS TAB",
                     summary = "Everything you pay monthly or save toward lives under Accounts.",
-                    bullets = listOf(
-                        "• Credit Cards: Shows current unbilled spending and your billed statement. Tap Mark Paid +1m once you pay your bill.",
-                        "• SIPs: Tick Paid each month when your mutual fund SIP is debited, or tap Advance Cycle next month.",
-                        "• Insurance: Tap Mark Paid +1 Yr after paying a policy premium to automatically set next year's reminder."
-                    ),
-                    tourStepIndex = 4
+                    bullets = buildList {
+                        if (allowVitalTableManagement) {
+                            add("• Banks & Loans: Tap + Account or + Loan at the top of each section to add or update accounts anytime.")
+                        } else {
+                            add("• Banks & Loans: Tap any bank or loan card to view its dedicated transaction history or log a new entry.")
+                        }
+                        add("• Credit Cards: Shows current unbilled spending and billed statement. Tap Mark Paid +1m once you pay your bill.")
+                        add("• SIPs: Tick Paid each month when your SIP debits, or tap Advance Cycle next month.")
+                        add("• Insurance & Goals: Track goal savings progress and tap Mark Paid +1 Yr to move next year's insurance due date automatically.")
+                    },
+                    tourTarget = TourTarget.ACCOUNTS_TAB
                 )
             ),
             GuideTopic.SAFETY to listOf(
                 GuideStepData(
-                    title = "Hide balances, set a PIN & save backups",
-                    badge = "PRIVACY & SAFETY",
-                    summary = "Everything important is inside the ⋮ (three dots) menu at the top right.",
-                    bullets = listOf(
-                        "• Hide Balances: Turns all ₹ amounts into dots so people near your screen can't see them.",
-                        "• Set Security PIN: Locks the app when closed (supports fingerprint on Android if enabled).",
-                        "• Backup / Sync: Tap Sync or Drive & LAN Peer Sync inside ⋮ to keep your phone and Windows PC in sync.",
-                        "• App Updates: Tap Check for Updates inside ⋮ (or the Update card on Home) to install new versions in 1 tap."
-                    ),
-                    tourStepIndex = 5
+                    title = "Hide balances, set a PIN, sync & update",
+                    badge = "PRIVACY & SYNC",
+                    summary = "Your Account pill (top right) and the ⋮ menu hold all privacy, backup, and update controls.",
+                    bullets = buildList {
+                        add("• Hide Balances: Turns all ₹ amounts into dots so people near your screen can't see them.")
+                        add("• Set Security PIN: Locks the app when closed (supports fingerprint on Android if enabled).")
+                        if (sheetSyncEnabled) {
+                            add("• Sync Sheet & Drive / LAN Peer Sync: Keep Phone and Windows PC updated over Drive or direct local Wi-Fi.")
+                        } else if (driveSyncEnabled) {
+                            add("• Google Drive Backup & LAN Peer Sync: Auto-backs up to your own Google Drive, plus direct Phone ↔ PC Wi-Fi sync.")
+                        } else {
+                            add("• Optional Backup & LAN Peer Sync: Right now data stays 100% local. Turn on Google Drive in your Account pill anytime, or sync directly Phone ↔ PC over Wi-Fi.")
+                        }
+                        add("• App Updates: Tap Check for Updates inside ⋮ (or the Update card on Home) to install new versions in 1 tap.")
+                    },
+                    tourTarget = TourTarget.MENU_BUTTON
                 )
             )
         )
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        onDismissRequest = { if (!isMandatoryWelcome) onDismiss() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = !isMandatoryWelcome,
+            dismissOnClickOutside = !isMandatoryWelcome
+        )
     ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
@@ -380,12 +546,24 @@ fun UserGuideDialog(
                             Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = p.violet, modifier = Modifier.size(18.dp))
                         }
                         Column {
-                            Text("How to Use Finance Manager", color = p.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Simple step-by-step guide • Tap 'Show me' to point on screen", color = p.textMuted, fontSize = 11.5.sp)
+                            Text(
+                                if (isMandatoryWelcome) "Welcome! How Your Account Works" else "How to Use Finance Manager",
+                                color = p.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                if (isMandatoryWelcome) "Shown once for your account • Reopen anytime from the top Guide button"
+                                else "Simple step-by-step guide • Tap 'Point to this' to highlight on screen",
+                                color = p.textMuted,
+                                fontSize = 11.5.sp
+                            )
                         }
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp).platformHandPointer()) {
-                        Icon(Icons.Rounded.Close, "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                    if (!isMandatoryWelcome) {
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp).platformHandPointer()) {
+                            Icon(Icons.Rounded.Close, "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
 
@@ -397,8 +575,8 @@ fun UserGuideDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Show me around step-by-step", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                            Text("Highlights each real button on your screen with arrows", color = p.textSecondary, fontSize = 11.5.sp)
+                            Text("Show me around step-by-step (${tourSteps.size} stops)", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Tailored to your account — highlights every control on screen", color = p.textSecondary, fontSize = 11.5.sp)
                         }
                         Spacer(Modifier.width(8.dp))
                         Button(
@@ -417,7 +595,7 @@ fun UserGuideDialog(
                 }
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(GuideTopic.entries) { topic ->
+                    items(visibleTopics) { topic ->
                         val active = topic == selectedTopic
                         PillChip(
                             label = topic.label,
@@ -473,10 +651,13 @@ fun UserGuideDialog(
                                     }
                                 }
                             }
-                            if (card.tourStepIndex != null || card.targetTab != null || (selectedTopic == GuideTopic.SAFETY && onCheckForUpdate != null)) {
+                            val resolvedTourIdx = card.tourTarget?.let { tgt ->
+                                tourSteps.indexOfFirst { it.target == tgt }.takeIf { it >= 0 }
+                            }
+                            if (resolvedTourIdx != null || card.targetTab != null || (selectedTopic == GuideTopic.SAFETY && onCheckForUpdate != null)) {
                                 Spacer(Modifier.height(10.dp))
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    card.tourStepIndex?.let { stepIdx ->
+                                    resolvedTourIdx?.let { stepIdx ->
                                         OutlinedButton(
                                             onClick = {
                                                 onDismiss()
@@ -516,6 +697,33 @@ fun UserGuideDialog(
                         }
                     }
                 }
+                if (isMandatoryWelcome) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onStartInteractiveTour(0)
+                            },
+                            shape = RoundedCornerShape(100.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Explore, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Start Tour (${tourSteps.size})", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = { onCompleteMandatoryGuide?.invoke() ?: onDismiss() },
+                            shape = RoundedCornerShape(100.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                            modifier = Modifier.weight(1.2f)
+                        ) {
+                            Text("I Understand, Open App →", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
             }
         }
     }
@@ -525,14 +733,16 @@ private enum class ArrowDirection { UP, DOWN, LEFT, NONE }
 
 @Composable
 fun GuidedTourOverlay(
+    steps: List<GuidedTourStep>,
     stepIndex: Int,
+    isMandatory: Boolean = false,
     onStepChange: (Int) -> Unit,
     onOpenGuide: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (steps.isEmpty()) return
     val p = FinMngrThemeTokens.palette
-    val steps = FINMNGR_GUIDED_TOUR_STEPS
     val idx = stepIndex.coerceIn(0, steps.lastIndex)
     val step = steps[idx]
     val registry = LocalTourAnchors.current
@@ -646,9 +856,10 @@ fun GuidedTourOverlay(
         if (targetRect != null && arrowDir != ArrowDirection.NONE) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val path = Path()
+                val arrowMarginPx = with(density) { 24.dp.toPx() }
                 when (arrowDir) {
                     ArrowDirection.UP -> {
-                        val tipX = targetRect.center.x.coerceIn(cardLeftPx + arrowSizePx * 1.5f, cardLeftPx + measuredW - arrowSizePx * 1.5f)
+                        val tipX = targetRect.center.x.coerceIn(cardLeftPx + arrowMarginPx, (cardLeftPx + measuredW - arrowMarginPx).coerceAtLeast(cardLeftPx + arrowMarginPx))
                         val baseY = cardTopPx + 1f
                         path.moveTo(tipX, baseY - arrowSizePx)
                         path.lineTo(tipX - arrowSizePx, baseY)
@@ -656,7 +867,7 @@ fun GuidedTourOverlay(
                         path.close()
                     }
                     ArrowDirection.DOWN -> {
-                        val tipX = targetRect.center.x.coerceIn(cardLeftPx + arrowSizePx * 1.5f, cardLeftPx + measuredW - arrowSizePx * 1.5f)
+                        val tipX = targetRect.center.x.coerceIn(cardLeftPx + arrowMarginPx, (cardLeftPx + measuredW - arrowMarginPx).coerceAtLeast(cardLeftPx + arrowMarginPx))
                         val baseY = cardTopPx + measuredH - 1f
                         path.moveTo(tipX, baseY + arrowSizePx)
                         path.lineTo(tipX - arrowSizePx, baseY)
@@ -664,7 +875,7 @@ fun GuidedTourOverlay(
                         path.close()
                     }
                     ArrowDirection.LEFT -> {
-                        val tipY = targetRect.center.y.coerceIn(cardTopPx + arrowSizePx * 1.5f, cardTopPx + measuredH - arrowSizePx * 1.5f)
+                        val tipY = targetRect.center.y.coerceIn(cardTopPx + arrowMarginPx, (cardTopPx + measuredH - arrowMarginPx).coerceAtLeast(cardTopPx + arrowMarginPx))
                         val baseX = cardLeftPx + 1f
                         path.moveTo(baseX - arrowSizePx, tipY)
                         path.lineTo(baseX, tipY - arrowSizePx)
@@ -706,10 +917,39 @@ fun GuidedTourOverlay(
                         ) {
                             Icon(step.icon, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
                         }
-                        PillChip(label = step.badge, textColor = p.accentCyan, containerColor = p.accentBg)
+                        PillChip(label = "${idx + 1} OF ${steps.size} • ${step.badge}", textColor = p.accentCyan, containerColor = p.accentBg)
                     }
-                    IconButton(onClick = onFinish, modifier = Modifier.size(28.dp).platformHandPointer()) {
-                        Icon(Icons.Rounded.Close, "Close Tour", tint = p.textMuted, modifier = Modifier.size(16.dp))
+                    if (!isMandatory) {
+                        IconButton(onClick = onFinish, modifier = Modifier.size(28.dp).platformHandPointer()) {
+                            Icon(Icons.Rounded.Close, "Close Tour", tint = p.textMuted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+
+                // Tappable step dots so users can jump straight to any control
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    steps.forEachIndexed { dotIdx, _ ->
+                        val isCurrent = dotIdx == idx
+                        val isDone = dotIdx < idx
+                        Box(
+                            modifier = Modifier
+                                .weight(if (isCurrent) 2.2f else 1f)
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        isCurrent -> p.accentCyan
+                                        isDone -> p.mint.copy(alpha = 0.55f)
+                                        else -> p.borderLuminous
+                                    }
+                                )
+                                .platformHandPointer()
+                                .clickable { onStepChange(dotIdx) }
+                        )
                     }
                 }
 
@@ -749,8 +989,10 @@ fun GuidedTourOverlay(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (idx < steps.lastIndex) {
-                            OutlinedButton(onClick = onFinish, shape = RoundedCornerShape(100.dp)) {
-                                Text("Skip", color = p.textMuted, fontSize = 11.5.sp)
+                            if (!isMandatory) {
+                                OutlinedButton(onClick = onFinish, shape = RoundedCornerShape(100.dp)) {
+                                    Text("Skip", color = p.textMuted, fontSize = 11.5.sp)
+                                }
                             }
                             Button(
                                 onClick = { onStepChange(idx + 1) },

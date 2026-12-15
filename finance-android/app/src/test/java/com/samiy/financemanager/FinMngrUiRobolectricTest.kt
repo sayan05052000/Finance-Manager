@@ -406,4 +406,16 @@ class FinMngrUiRobolectricTest {
         EncryptedCacheHelper.setDriveSyncEnabled(themedContext, otherEmail, false)
         assertEquals(false, EncryptedCacheHelper.isDriveSyncEnabled(themedContext, otherEmail))
     }
+
+    @Test
+    fun `userGuideSeen defaults false per user and stays isolated across accounts`() {
+        val userOne = "guide-user-one@example.com"
+        val userTwo = "guide-user-two@example.com"
+        assertEquals(false, EncryptedCacheHelper.hasSeenUserGuide(themedContext, userOne))
+        assertEquals(false, EncryptedCacheHelper.hasSeenUserGuide(themedContext, userTwo))
+
+        EncryptedCacheHelper.markUserGuideSeen(themedContext, userOne)
+        assertTrue(EncryptedCacheHelper.hasSeenUserGuide(themedContext, userOne))
+        assertEquals(false, EncryptedCacheHelper.hasSeenUserGuide(themedContext, userTwo))
+    }
 }

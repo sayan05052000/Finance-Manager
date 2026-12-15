@@ -12,8 +12,12 @@ import androidx.compose.ui.layout.onGloballyPositioned
 enum class TourTarget {
     CHAT_BUTTON,
     MENU_BUTTON,
+    AUTH_BUTTON,
+    CYCLE_STRIP,
     ADD_BUTTON,
+    OVERVIEW_TAB,
     CYCLE_TAB,
+    HOLDINGS_TAB,
     LEDGER_TAB,
     ACCOUNTS_TAB
 }

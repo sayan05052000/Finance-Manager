@@ -213,6 +213,29 @@ object EncryptedCacheHelper {
     }
 
     @JvmStatic
+    fun hasSeenUserGuide(context: Context, accountEmail: String?): Boolean {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
+        return try {
+            val key = "user_guide_seen_${SyncProtocol.sha256Hex(clean).take(24)}"
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).getBoolean(key, false)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @JvmStatic
+    fun markUserGuideSeen(context: Context, accountEmail: String?) {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+        try {
+            val key = "user_guide_seen_${SyncProtocol.sha256Hex(clean).take(24)}"
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(key, true)
+                .apply()
+        } catch (_: Exception) {}
+    }
+
+    @JvmStatic
     fun readLastSheetSyncAtMs(context: Context): Long {
         return try {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)

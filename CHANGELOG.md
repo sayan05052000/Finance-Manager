@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.24] - 2026-12-15
+
+### Mandatory Per-User Upfront Guide, Visible Android Guide Button & Full Personalized Tour (`versionCode 75`)
+- **Full Account-Personalized Spotlight Tour & Guide (`TourAnchors.kt`, `UserGuideDialog.kt`, `FinMngrApp.kt`):** Added `OVERVIEW_TAB`, `AUTH_BUTTON`, `CYCLE_STRIP`, and `HOLDINGS_TAB` anchors alongside `CHAT_BUTTON`, `ADD_BUTTON`, `CYCLE_TAB`, `LEDGER_TAB`, `ACCOUNTS_TAB`, and `MENU_BUTTON`, and replaced the static 6-step tour with `buildGuidedTourSteps(...)` covering every visible feature tailored to the user's mode (`10` stops including `Holdings` & Master Sheet/Queue guidance for `sheetSyncEnabled` owners; `9` stops without `Holdings` featuring in-app `+ Bank Account`/`+ Loan`, customizable Cycle Date, and optional Drive Backup vs LAN Peer Sync guidance for standalone users), interactive step-jump dots, `TourTarget`-based guide deep links, and dynamic `Holdings` topic visibility.
+- **Mandatory Once-Per-User Upfront Welcome (`EncryptedCacheHelper.kt`, `FinMngrMainViewModel.kt`, `MainActivity.kt`, `DesktopSecurity.kt`, `Main.kt`, `FinMngrUiModels.kt`, `FinMngrApp.kt`):** First-time signed-in users automatically receive `UserGuideDialog` upfront in mandatory welcome mode (`isMandatoryWelcome = true` / `hasSeenUserGuide` scoped per-account by email hash) with an explicit `"I Understand, Open App →"` completion action or full step-by-step tour completion; afterward it never auto-interrupts that account again while new accounts on the same device still see it once.
+- **Direct Visible Top-Bar Guide Button (`FinMngrChrome.kt`):** Surfaced a dedicated **Guide** book pill directly on `FinMngrTopBar` next to **Chat** across Android phones (`compactHeader`) and desktop/tablets so the guide is immediately accessible in one tap rather than tucked inside `⋮`.
+- Bump Android (`7.24`, `versionCode 75`) and Windows (`7.24`) versions across `build.gradle.kts`, `package-windows.ps1`, `DesktopUiAdapter.kt`, `DesktopModelsTest.kt`, `version.json`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`50`), `finance-ui` (`13` desktop + Android debug suite including `GuidedTourTest`), `finance-windows` (`16`), and `finance-android` (`40`, including `userGuideSeen` Robolectric account-isolation test) passed (`0` failures, `0` errors, `0` skipped); `lintDebug` (`:app`: `0` errors / `30` warnings) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 75`, `versionName "7.24"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,501,633` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,363,008` bytes) updated in place.
+
+---
+
 ## [v7.23] - 2026-12-15
 
 ### 1-Tap In-App Self-Updater & Element-Pointing Spotlight Tour (`versionCode 74`)
