@@ -2,7 +2,7 @@
 
 Finance Manager is a Kotlin multiplatform personal-finance application for Android and Windows. It combines a shared Compose UI and domain core with platform-specific storage, authentication, and synchronization adapters. Google Sheets remains the ledger backend for the configured owner account; other signed-in accounts can use local data and optional Google Drive or LAN synchronization.
 
-**Current release:** `7.29` — Android `versionCode 80`
+**Current release:** `7.30` — Android `versionCode 81`
 
 **Platforms:** Android 8.0+ (`minSdk 26`), Windows 10/11, JDK 17
 **Primary modules:** `finance-core`, `finance-ui`, `finance-android`, `finance-windows`
@@ -45,8 +45,8 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 
 For step-by-step installation and workspace reset instructions, see the [End-User Guide](USER_GUIDE.md).
 
-- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.29`, version code `80`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
-- **Windows installer:** [Download FinanceManager.exe](https://drive.usercontent.google.com/download?id=1Y18vk_IxfLap2ODRSvFcrzanyV46rbOr) — version `7.29`, includes a bundled runtime.
+- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.30`, version code `81`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
+- **Windows installer:** [Download FinanceManager.exe](https://drive.usercontent.google.com/download?id=1Y18vk_IxfLap2ODRSvFcrzanyV46rbOr) — version `7.30`, includes a bundled runtime.
 - **Windows app launcher:** After installing, launch from the Start Menu or run `%LOCALAPPDATA%\Programs\FinanceManagerApp\FinanceManager.exe`. The repository-root `FinanceManager.exe` is the installer, not the installed app launcher.
 - The Drive links are stable: a release replaces the file contents while keeping each link and file ID unchanged.
 
