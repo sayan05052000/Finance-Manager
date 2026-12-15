@@ -3,8 +3,10 @@ package com.samiy.financemanager
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +49,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.samiy.financemanager.auth.BiometricLockHelper
 import com.samiy.financemanager.auth.GoogleAuthManager
 import com.samiy.financemanager.core.AppPinSecurity
+import com.samiy.financemanager.core.AppUpdateChecker
 import com.samiy.financemanager.core.PeerSyncProtocol
 import com.samiy.financemanager.core.SyncProtocol
 import com.samiy.financemanager.data.FinanceRepository
@@ -60,6 +64,8 @@ import com.samiy.financemanager.ui.model.FinMngrHostCallbacks
 import com.samiy.financemanager.ui.model.FinMngrHostState
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.model.UiUpdateInfo
+import java.io.File
 import com.samiy.financemanager.util.FinMngrToast
 import com.samiy.financemanager.util.HapticHelper
 import com.samiy.financemanager.util.ReminderNotificationManager
@@ -82,6 +88,36 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
     private var pendingCsvContent: String? = null
     private var peerHostServer: PeerSyncProtocol.HostServer? = null
+    private var pendingInstallApkFile: File? = null
+
+    private val installPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val apk = pendingInstallApkFile
+        if (apk != null && apk.exists() && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls())) {
+            pendingInstallApkFile = null
+            launchApkInstaller(apk)
+        }
+    }
+
+    private fun launchApkInstaller(apkFile: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            pendingInstallApkFile = apkFile
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")
+            )
+            installPermissionLauncher.launch(permIntent)
+            viewModel.showToast("Turn on 'Allow from this source' once, then come back to finish updating!", FinMngrToast.Type.INFO)
+            return
+        }
+        val contentUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(contentUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(installIntent)
+    }
 
     private val signInLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -240,6 +276,80 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+            var availableUpdate by remember { mutableStateOf<UiUpdateInfo?>(null) }
+            var dismissedUpdateVer by remember { mutableStateOf<String?>(null) }
+            var isCheckingUpdate by remember { mutableStateOf(false) }
+            var updateProgress by remember { mutableStateOf<Int?>(null) }
+            var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+            var updateError by remember { mutableStateOf<String?>(null) }
+
+            fun checkForUpdates(manual: Boolean) {
+                if (isCheckingUpdate) return
+                lifecycleScope.launch {
+                    isCheckingUpdate = true
+                    if (manual) updateError = null
+                    val found = withContext(Dispatchers.IO) {
+                        runCatching {
+                            AppUpdateChecker.fetchLatestUpdate(
+                                currentVersion = BuildConfig.VERSION_NAME,
+                                currentAndroidCode = BuildConfig.VERSION_CODE,
+                                isAndroid = true
+                            )
+                        }.getOrNull()
+                    }
+                    isCheckingUpdate = false
+                    if (found != null) {
+                        availableUpdate = UiUpdateInfo(
+                            latestVersion = found.latestVersion,
+                            releaseNotes = found.releaseNotes,
+                            downloadUrl = found.downloadUrl,
+                            fallbackUrl = found.fallbackUrl,
+                            isWindows = false
+                        )
+                        if (manual) dismissedUpdateVer = null
+                    } else if (manual) {
+                        viewModel.showToast("You're on the latest version (v${BuildConfig.VERSION_NAME})", FinMngrToast.Type.SUCCESS)
+                    }
+                }
+            }
+
+            fun downloadAndInstallUpdate(upd: UiUpdateInfo) {
+                if (updateProgress != null) return
+                lifecycleScope.launch {
+                    updateError = null
+                    updateProgress = 0
+                    updateStatusMessage = "Downloading v${upd.latestVersion}…"
+                    val targetFile = File(cacheDir, "updates/FinanceManager-${upd.latestVersion}.apk")
+                    val res = withContext(Dispatchers.IO) {
+                        runCatching {
+                            AppUpdateChecker.downloadInstallerFile(
+                                primaryUrl = upd.downloadUrl,
+                                fallbackUrl = upd.fallbackUrl,
+                                destFile = targetFile,
+                                expectedMinBytes = 1_000_000L,
+                                onProgress = { pct ->
+                                    runOnUiThread { updateProgress = pct }
+                                }
+                            )
+                        }
+                    }
+                    updateProgress = null
+                    res.onSuccess { file ->
+                        updateStatusMessage = "Tap Install when Android prompts you"
+                        runCatching { launchApkInstaller(file) }.onFailure { err ->
+                            updateError = "Could not open installer: ${err.message}"
+                        }
+                    }.onFailure { err ->
+                        updateStatusMessage = null
+                        updateError = err.message ?: "Download failed — use browser download below"
+                    }
+                }
+            }
+
+            LaunchedEffect(Unit) {
+                checkForUpdates(manual = false)
+            }
+
             LaunchedEffect(uiState.darkTheme) {
                 updateSystemBarAppearance(uiState.darkTheme)
             }
@@ -377,7 +487,12 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                     peerPairingCode = uiState.peerPairingCode,
                     signedInEmail = uiState.currentAccountEmail.orEmpty(),
                     sheetSyncEnabled = uiState.isSheetSyncEnabled,
-                    driveSyncEnabled = uiState.driveSyncEnabled
+                    driveSyncEnabled = uiState.driveSyncEnabled,
+                    availableUpdate = availableUpdate?.takeUnless { it.latestVersion == dismissedUpdateVer },
+                    isCheckingUpdate = isCheckingUpdate,
+                    updateProgress = updateProgress,
+                    updateStatusMessage = updateStatusMessage,
+                    updateError = updateError
                 ),
                 callbacks = FinMngrHostCallbacks(
                     onUnauthorizedAction = {
@@ -507,7 +622,17 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                     },
                     onSyncGoogleDrive = { viewModel.performGoogleDriveSync() },
                     onOpenGoogleSetup = { viewModel.setShowAccountModal(true) },
-                    onToggleDriveSync = { viewModel.setDriveSyncEnabled(it) }
+                    onToggleDriveSync = { viewModel.setDriveSyncEnabled(it) },
+                    onCheckForUpdate = { checkForUpdates(manual = true) },
+                    onInstallUpdate = { upd -> downloadAndInstallUpdate(upd) },
+                    onDismissUpdate = { ver -> dismissedUpdateVer = ver },
+                    onOpenUpdateFallbackUrl = { url ->
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }.onFailure { err ->
+                            viewModel.showToast("Could not open link: ${err.message}", FinMngrToast.Type.ERROR)
+                        }
+                    }
                 ),
                 actions = uiActions
             )

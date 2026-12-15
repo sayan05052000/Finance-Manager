@@ -65,6 +65,7 @@ import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiInsurance
 import com.samiy.financemanager.ui.model.UiReminderItem
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.model.UiUpdateInfo
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -89,6 +90,13 @@ fun OverviewScreen(
     onOpenAccountSettings: () -> Unit = {},
     onOpenGuide: () -> Unit = {},
     onStartTour: () -> Unit = {},
+    availableUpdate: UiUpdateInfo? = null,
+    updateProgress: Int? = null,
+    updateStatusMessage: String? = null,
+    updateError: String? = null,
+    onInstallUpdate: (UiUpdateInfo) -> Unit = {},
+    onDismissUpdate: (String) -> Unit = {},
+    onOpenUpdateFallbackUrl: (String) -> Unit = {},
     onInspectTx: (UiTransaction) -> Unit = { onNavigateTab(FinMngrTab.LEDGER) },
     onPayCard: (UiCreditCard) -> Unit,
     onMarkPolicyPaid: (UiInsurance) -> Unit,
@@ -112,6 +120,101 @@ fun OverviewScreen(
             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (availableUpdate != null) {
+                item("app_update", contentType = "update") {
+                    val isDownloading = updateProgress != null
+                    GlassCard(tone = CardTone.EMERALD, contentPadding = 14.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Update Ready — v${availableUpdate.latestVersion}",
+                                color = p.mint,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            PillChip(
+                                label = if (isDownloading) "Downloading" else "New",
+                                textColor = p.onAccent,
+                                containerColor = p.accentCyan
+                            )
+                        }
+                        if (availableUpdate.releaseNotes.isNotBlank()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(availableUpdate.releaseNotes, color = p.textSecondary, fontSize = 12.sp)
+                        }
+                        if (isDownloading) {
+                            Spacer(Modifier.height(8.dp))
+                            val frac = if (updateProgress in 0..100) updateProgress / 100f else 0.35f
+                            AnimatedLinearProgressBar(
+                                progress = frac,
+                                color = p.accentCyan,
+                                trackColor = p.bgPill,
+                                modifier = Modifier.fillMaxWidth().height(5.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                updateStatusMessage?.takeIf { it.isNotBlank() }
+                                    ?: if (updateProgress in 0..100) "Downloading update… $updateProgress%" else "Downloading update…",
+                                color = p.mint,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        } else if (!updateStatusMessage.isNullOrBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(updateStatusMessage, color = p.mint, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (!updateError.isNullOrBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(updateError, color = p.rose, fontSize = 11.5.sp)
+                        }
+                        if (availableUpdate.isWindows) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Note: If Windows asks 'Windows protected your PC', click More info → Run anyway.",
+                                color = p.textMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                enabled = !isDownloading,
+                                onClick = { onInstallUpdate(availableUpdate) },
+                                shape = RoundedCornerShape(100.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
+                            ) {
+                                Text(
+                                    if (isDownloading) "Downloading…" else "Update Now",
+                                    color = p.onAccent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (!updateError.isNullOrBlank() && availableUpdate.fallbackUrl.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = { onOpenUpdateFallbackUrl(availableUpdate.fallbackUrl) },
+                                    shape = RoundedCornerShape(100.dp)
+                                ) {
+                                    Text("Open Download Page", color = p.sky, fontSize = 12.sp)
+                                }
+                            }
+                            if (!isDownloading) {
+                                OutlinedButton(
+                                    onClick = { onDismissUpdate(availableUpdate.latestVersion) },
+                                    shape = RoundedCornerShape(100.dp)
+                                ) {
+                                    Text("Not Now", color = p.textMuted, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item("hero", contentType = "hero") {
                 GlassCard(tone = CardTone.VIOLET, contentPadding = 16.dp) {
                     Row(

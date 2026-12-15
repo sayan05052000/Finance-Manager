@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -64,8 +65,12 @@ import com.samiy.financemanager.core.PeerDiscoveryInfo
 import com.samiy.financemanager.core.PeerSyncProtocol
 import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.ConfirmActionDialog
+import com.samiy.financemanager.ui.components.LocalTourAnchors
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.TourAnchorRegistry
+import com.samiy.financemanager.ui.components.TourTarget
+import com.samiy.financemanager.ui.components.tourAnchor
 import com.samiy.financemanager.ui.dialogs.AccountFormDialog
 import com.samiy.financemanager.ui.dialogs.AccountTransactionsDialog
 import com.samiy.financemanager.ui.dialogs.AddMfTransactionDialog
@@ -109,6 +114,7 @@ import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.model.UiSip
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.model.UiUpdateInfo
 import com.samiy.financemanager.ui.screens.AccountsPlanningScreen
 import com.samiy.financemanager.ui.screens.CycleBudgetScreen
 import com.samiy.financemanager.ui.screens.HoldingsScreen
@@ -143,10 +149,11 @@ private class FinMngrModalState {
     var guidedTourActive by mutableStateOf(false)
     var guidedTourStep by mutableIntStateOf(0)
 
-    fun startTour(onSelectTab: (FinMngrTab) -> Unit) {
-        guidedTourStep = 0
+    fun startTour(onSelectTab: (FinMngrTab) -> Unit, startStep: Int = 0) {
+        val clamped = startStep.coerceIn(0, FINMNGR_GUIDED_TOUR_STEPS.lastIndex)
+        guidedTourStep = clamped
         guidedTourActive = true
-        onSelectTab(FINMNGR_GUIDED_TOUR_STEPS.first().tab)
+        onSelectTab(FINMNGR_GUIDED_TOUR_STEPS[clamped].tab)
     }
 
     var showAddMfDialog by mutableStateOf(false)
@@ -292,7 +299,16 @@ fun FinMngrApp(
         driveSyncEnabled = hostState.driveSyncEnabled,
         onToggleDriveSync = callbacks.onToggleDriveSync,
         onSyncGoogleDrive = callbacks.onSyncGoogleDrive,
-        onOpenGoogleSetup = callbacks.onOpenGoogleSetup
+        onOpenGoogleSetup = callbacks.onOpenGoogleSetup,
+        availableUpdate = hostState.availableUpdate,
+        isCheckingUpdate = hostState.isCheckingUpdate,
+        updateProgress = hostState.updateProgress,
+        updateStatusMessage = hostState.updateStatusMessage,
+        updateError = hostState.updateError,
+        onCheckForUpdate = callbacks.onCheckForUpdate,
+        onInstallUpdate = callbacks.onInstallUpdate,
+        onDismissUpdate = callbacks.onDismissUpdate,
+        onOpenUpdateFallbackUrl = callbacks.onOpenUpdateFallbackUrl
     )
 }
 
@@ -344,9 +360,20 @@ fun FinMngrApp(
     driveSyncEnabled: Boolean = true,
     onToggleDriveSync: ((Boolean) -> Unit)? = null,
     onSyncGoogleDrive: (suspend () -> Result<String>)? = null,
-    onOpenGoogleSetup: (() -> Unit)? = null
+    onOpenGoogleSetup: (() -> Unit)? = null,
+    availableUpdate: UiUpdateInfo? = null,
+    isCheckingUpdate: Boolean = false,
+    updateProgress: Int? = null,
+    updateStatusMessage: String? = null,
+    updateError: String? = null,
+    onCheckForUpdate: (() -> Unit)? = null,
+    onInstallUpdate: ((UiUpdateInfo) -> Unit)? = null,
+    onDismissUpdate: ((String) -> Unit)? = null,
+    onOpenUpdateFallbackUrl: ((String) -> Unit)? = null
 ) {
+    val tourAnchors = remember { TourAnchorRegistry() }
     FinMngrTheme(darkTheme = darkTheme) {
+        CompositionLocalProvider(LocalTourAnchors provides tourAnchors) {
         val p = FinMngrThemeTokens.palette
         val modal = remember { FinMngrModalState() }
         val tabStateHolder = rememberSaveableStateHolder()
@@ -531,6 +558,10 @@ fun FinMngrApp(
                                         actions.onHapticTick()
                                         modal.startTour(onSelectTab)
                                     },
+                                    availableUpdate = availableUpdate,
+                                    isCheckingUpdate = isCheckingUpdate,
+                                    onInstallUpdateClick = { upd -> onInstallUpdate?.invoke(upd) },
+                                    onCheckForUpdateClick = { onCheckForUpdate?.invoke() },
                                     onAuthClick = actions::onOpenAccountDialog
                                 )
                             },
@@ -553,7 +584,8 @@ fun FinMngrApp(
                                         containerColor = p.accentCyan,
                                         contentColor = p.onAccent,
                                         shape = CircleShape,
-                                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp)
+                                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                                        modifier = Modifier.tourAnchor(TourTarget.ADD_BUTTON)
                                     ) {
                                         Icon(Icons.Rounded.Add, "Quick Add")
                                     }
@@ -612,6 +644,13 @@ fun FinMngrApp(
                                                 onOpenAccountSettings = { onOpenGoogleSetup?.invoke() ?: run { modal.showPeerSyncDialog = true } },
                                                 onOpenGuide = { modal.showGuideDialog = true },
                                                 onStartTour = { modal.startTour(onSelectTab) },
+                                                availableUpdate = availableUpdate,
+                                                updateProgress = updateProgress,
+                                                updateStatusMessage = updateStatusMessage,
+                                                updateError = updateError,
+                                                onInstallUpdate = { upd -> onInstallUpdate?.invoke(upd) },
+                                                onDismissUpdate = { ver -> onDismissUpdate?.invoke(ver) },
+                                                onOpenUpdateFallbackUrl = { url -> onOpenUpdateFallbackUrl?.invoke(url) },
                                                 onInspectTx = { tx -> modal.inspectingTx = tx },
                                                 onPayCard = { card -> actions.onMarkCardPaid(card) },
                                                 onMarkPolicyPaid = { pol ->
@@ -890,10 +929,12 @@ fun FinMngrApp(
                         allowVitalTableManagement = allowVitalTableManagement,
                         onToggleDriveSync = onToggleDriveSync,
                         onSyncGoogleDrive = onSyncGoogleDrive,
-                        onOpenGoogleSetup = onOpenGoogleSetup
+                        onOpenGoogleSetup = onOpenGoogleSetup,
+                        onCheckForUpdate = onCheckForUpdate
                     )
                 }
             }
+        }
         }
     }
 }
@@ -925,7 +966,8 @@ private fun FinMngrDialogsHost(
     allowVitalTableManagement: Boolean,
     onToggleDriveSync: ((Boolean) -> Unit)?,
     onSyncGoogleDrive: (suspend () -> Result<String>)?,
-    onOpenGoogleSetup: (() -> Unit)?
+    onOpenGoogleSetup: (() -> Unit)?,
+    onCheckForUpdate: (() -> Unit)? = null
 ) {
     if (modal.showTxDialog) {
         TransactionFormDialog(
@@ -1004,12 +1046,13 @@ private fun FinMngrDialogsHost(
             sampleAccount = snapshot.accounts.firstOrNull()?.name.orEmpty(),
             sampleCard = snapshot.creditCards.firstOrNull()?.cardName.orEmpty(),
             sampleSip = snapshot.sips.firstOrNull()?.fundName.orEmpty(),
-            onStartInteractiveTour = { modal.startTour(onSelectTab) },
+            onStartInteractiveTour = { stepIdx -> modal.startTour(onSelectTab, stepIdx) },
             onTryInChat = { prompt ->
                 modal.chatInitialPrompt = prompt
                 modal.showChatDialog = true
             },
             onOpenTab = onSelectTab,
+            onCheckForUpdate = onCheckForUpdate,
             onDismiss = { modal.showGuideDialog = false }
         )
     }

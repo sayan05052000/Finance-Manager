@@ -501,6 +501,15 @@ interface FinMngrUiActions {
     fun onRefreshHoldingsNav() {}
 }
 
+@Immutable
+data class UiUpdateInfo(
+    val latestVersion: String,
+    val releaseNotes: String = "",
+    val downloadUrl: String,
+    val fallbackUrl: String = "",
+    val isWindows: Boolean = false
+)
+
 @androidx.compose.runtime.Immutable
 data class FinMngrHostState(
     val snapshot: UiDatabaseSnapshot,
@@ -529,7 +538,12 @@ data class FinMngrHostState(
     val peerPairingCode: String = "",
     val signedInEmail: String = "",
     val sheetSyncEnabled: Boolean = true,
-    val driveSyncEnabled: Boolean = true
+    val driveSyncEnabled: Boolean = true,
+    val availableUpdate: UiUpdateInfo? = null,
+    val isCheckingUpdate: Boolean = false,
+    val updateProgress: Int? = null,
+    val updateStatusMessage: String? = null,
+    val updateError: String? = null
 )
 
 @Stable
@@ -551,7 +565,11 @@ data class FinMngrHostCallbacks(
     val onSyncWithPeer: suspend (hostIp: String, port: Int, pairingCode: String?) -> Result<String> = { _, _, _ -> Result.success("Synced") },
     val onSyncGoogleDrive: (suspend () -> Result<String>)? = null,
     val onOpenGoogleSetup: (() -> Unit)? = null,
-    val onToggleDriveSync: ((Boolean) -> Unit)? = null
+    val onToggleDriveSync: ((Boolean) -> Unit)? = null,
+    val onCheckForUpdate: (() -> Unit)? = null,
+    val onInstallUpdate: ((UiUpdateInfo) -> Unit)? = null,
+    val onDismissUpdate: ((String) -> Unit)? = null,
+    val onOpenUpdateFallbackUrl: ((String) -> Unit)? = null
 )
 
 object FinMngrFormat {

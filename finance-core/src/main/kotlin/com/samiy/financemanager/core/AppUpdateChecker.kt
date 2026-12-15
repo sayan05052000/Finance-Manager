@@ -1,0 +1,242 @@
+package com.samiy.financemanager.core
+
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+@Serializable
+data class AppUpdateManifest(
+    val latestVersion: SafeString = "",
+    val androidVersionCode: SafeInt = 0,
+    val releaseNotes: SafeString = "",
+    val androidUrl: SafeString = "",
+    val windowsUrl: SafeString = "",
+    val androidFallbackUrl: SafeString = "",
+    val windowsFallbackUrl: SafeString = ""
+)
+
+data class AvailableAppUpdate(
+    val latestVersion: String,
+    val androidVersionCode: Int,
+    val releaseNotes: String,
+    val downloadUrl: String,
+    val fallbackUrl: String
+)
+
+object AppUpdateChecker {
+    const val DEFAULT_MANIFEST_URL =
+        "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/version.json"
+    const val DEFAULT_ANDROID_FALLBACK_URL =
+        "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ"
+    const val DEFAULT_WINDOWS_FALLBACK_URL =
+        "https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr"
+    const val CHECK_COOLDOWN_MS = 12L * 60L * 60L * 1000L
+
+    @JvmStatic
+    fun compareVersions(remote: String, current: String): Int {
+        val rParts = remote.trim().removePrefix("v").split('.').map {
+            it.takeWhile(Char::isDigit).toIntOrNull() ?: 0
+        }
+        val cParts = current.trim().removePrefix("v").split('.').map {
+            it.takeWhile(Char::isDigit).toIntOrNull() ?: 0
+        }
+        val maxLen = maxOf(rParts.size, cParts.size)
+        for (i in 0 until maxLen) {
+            val rv = rParts.getOrElse(i) { 0 }
+            val cv = cParts.getOrElse(i) { 0 }
+            if (rv != cv) return rv.compareTo(cv)
+        }
+        return 0
+    }
+
+    @JvmStatic
+    fun parseManifest(rawJson: String): AppUpdateManifest? {
+        if (rawJson.isBlank()) return null
+        return FinanceCoreJson.decodeOrNull<AppUpdateManifest>(rawJson)
+    }
+
+    @JvmStatic
+    fun checkManifest(
+        rawJson: String,
+        currentVersion: String,
+        currentAndroidCode: Int,
+        isAndroid: Boolean
+    ): AvailableAppUpdate? {
+        val m = parseManifest(rawJson) ?: return null
+        val remoteVer = m.latestVersion.trim()
+        if (remoteVer.isEmpty()) return null
+
+        val hasNewerVersion = compareVersions(remoteVer, currentVersion) > 0
+        val hasNewerCode = isAndroid && m.androidVersionCode > 0 && currentAndroidCode > 0 &&
+            m.androidVersionCode > currentAndroidCode
+        if (!hasNewerVersion && !hasNewerCode) return null
+
+        val primary = if (isAndroid) m.androidUrl.trim() else m.windowsUrl.trim()
+        val fallback = if (isAndroid) {
+            m.androidFallbackUrl.trim().ifBlank { DEFAULT_ANDROID_FALLBACK_URL }
+        } else {
+            m.windowsFallbackUrl.trim().ifBlank { DEFAULT_WINDOWS_FALLBACK_URL }
+        }
+        val chosenUrl = primary.ifBlank { fallback }
+        if (chosenUrl.isBlank()) return null
+
+        return AvailableAppUpdate(
+            latestVersion = remoteVer,
+            androidVersionCode = m.androidVersionCode,
+            releaseNotes = m.releaseNotes.trim(),
+            downloadUrl = chosenUrl,
+            fallbackUrl = fallback
+        )
+    }
+
+    @JvmStatic
+    fun fetchLatestUpdate(
+        currentVersion: String,
+        currentAndroidCode: Int = 0,
+        isAndroid: Boolean,
+        manifestUrl: String = DEFAULT_MANIFEST_URL
+    ): AvailableAppUpdate? {
+        val sep = if (manifestUrl.contains('?')) "&" else "?"
+        val rawJson = readTextWithRedirects("$manifestUrl${sep}_t=${System.currentTimeMillis()}")
+        return checkManifest(
+            rawJson = rawJson,
+            currentVersion = currentVersion,
+            currentAndroidCode = currentAndroidCode,
+            isAndroid = isAndroid
+        )
+    }
+
+    @JvmStatic
+    fun downloadInstallerFile(
+        primaryUrl: String,
+        fallbackUrl: String?,
+        destFile: File,
+        expectedMinBytes: Long = 200_000L,
+        onProgress: (Int) -> Unit = {}
+    ): File {
+        destFile.parentFile?.mkdirs()
+        val urlsToTry = listOfNotNull(
+            primaryUrl.trim().takeIf { it.isNotEmpty() },
+            fallbackUrl?.trim()?.takeIf { it.isNotEmpty() && it != primaryUrl.trim() }
+        )
+        var lastError: Exception? = null
+        for (url in urlsToTry) {
+            try {
+                return downloadSingleUrl(url, destFile, expectedMinBytes, onProgress)
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IllegalStateException("No download URL configured")
+    }
+
+    private fun downloadSingleUrl(
+        startUrl: String,
+        destFile: File,
+        expectedMinBytes: Long,
+        onProgress: (Int) -> Unit
+    ): File {
+        val conn = openFollowingRedirects(startUrl)
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("Download failed (HTTP $code)")
+            }
+            val contentType = conn.contentType.orEmpty().lowercase()
+            if (contentType.contains("text/html")) {
+                throw IllegalStateException("Server returned a web page instead of the installer file")
+            }
+            val totalBytes = conn.contentLengthLong
+            val partFile = File(destFile.parentFile, "${destFile.name}.part")
+            if (partFile.exists()) partFile.delete()
+
+            conn.inputStream.use { input ->
+                FileOutputStream(partFile).use { output ->
+                    val buf = ByteArray(32 * 1024)
+                    var downloaded = 0L
+                    var firstChunkChecked = false
+                    var lastReportedPct = -1
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read < 0) break
+                        if (read == 0) continue
+                        if (!firstChunkChecked && read >= 4) {
+                            firstChunkChecked = true
+                            val head = String(buf, 0, minOf(read, 16), Charsets.ISO_8859_1).trimStart()
+                            if (head.startsWith("<html", true) || head.startsWith("<!DOCTYPE", true)) {
+                                throw IllegalStateException("Download returned an HTML page instead of binary")
+                            }
+                        }
+                        output.write(buf, 0, read)
+                        downloaded += read
+                        if (totalBytes > 0L) {
+                            val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                            if (pct != lastReportedPct) {
+                                lastReportedPct = pct
+                                onProgress(pct)
+                            }
+                        } else if (lastReportedPct != -1) {
+                            lastReportedPct = -1
+                            onProgress(-1)
+                        }
+                    }
+                    output.flush()
+                    if (downloaded < expectedMinBytes) {
+                        partFile.delete()
+                        throw IllegalStateException("Downloaded file looks incomplete ($downloaded bytes)")
+                    }
+                }
+            }
+
+            if (destFile.exists() && !destFile.delete()) {
+                throw IllegalStateException("Could not replace previous installer file")
+            }
+            if (!partFile.renameTo(destFile)) {
+                partFile.copyTo(destFile, overwrite = true)
+                partFile.delete()
+            }
+            onProgress(100)
+            return destFile
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun readTextWithRedirects(startUrl: String): String {
+        val conn = openFollowingRedirects(startUrl)
+        return try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("Update check failed (HTTP $code)")
+            }
+            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun openFollowingRedirects(startUrl: String): HttpURLConnection {
+        var current = startUrl
+        repeat(6) {
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8_000
+                readTimeout = 20_000
+                instanceFollowRedirects = false
+                setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                setRequestProperty("User-Agent", "FinanceManager-Updater")
+            }
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 303, 307, 308)) {
+                val loc = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (loc.isNullOrBlank()) throw IllegalStateException("Empty redirect URL")
+                current = URL(URL(current), loc).toString()
+            } else {
+                return conn
+            }
+        }
+        throw IllegalStateException("Too many redirects while contacting update server")
+    }
+}

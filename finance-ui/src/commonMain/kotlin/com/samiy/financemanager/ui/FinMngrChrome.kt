@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -76,10 +77,13 @@ import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformTooltip
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.TourTarget
 import com.samiy.financemanager.ui.components.platformHandPointer
+import com.samiy.financemanager.ui.components.tourAnchor
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.model.UiUpdateInfo
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
 @Composable
@@ -104,6 +108,10 @@ internal fun FinMngrTopBar(
     onAssistantClick: () -> Unit = {},
     onOpenGuideClick: () -> Unit = {},
     onStartTourClick: () -> Unit = {},
+    availableUpdate: UiUpdateInfo? = null,
+    isCheckingUpdate: Boolean = false,
+    onInstallUpdateClick: (UiUpdateInfo) -> Unit = {},
+    onCheckForUpdateClick: () -> Unit = {},
     onAuthClick: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
@@ -178,6 +186,7 @@ internal fun FinMngrTopBar(
                             color = p.accentBg,
                             border = BorderStroke(1.dp, p.mint.copy(alpha = 0.6f)),
                             modifier = Modifier
+                                .tourAnchor(TourTarget.CHAT_BUTTON)
                                 .clip(chatShape)
                                 .platformHandPointer()
                                 .clickable(onClick = onAssistantClick)
@@ -209,18 +218,29 @@ internal fun FinMngrTopBar(
 
                     val iconBtnSize = if (compactHeader) 34.dp else 38.dp
                     var overflowOpen by remember { mutableStateOf(false) }
-                    Box {
+                    Box(modifier = Modifier.tourAnchor(TourTarget.MENU_BUTTON)) {
                         PlatformTooltip("More actions & settings") {
                             IconButton(
                                 onClick = { overflowOpen = true },
                                 modifier = Modifier.size(iconBtnSize).platformHandPointer()
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = "More tools",
-                                    tint = p.textSecondary,
-                                    modifier = Modifier.size(19.dp)
-                                )
+                                Box {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = "More tools",
+                                        tint = p.textSecondary,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    if (availableUpdate != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(7.dp)
+                                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                                .background(p.accentCyan)
+                                        )
+                                    }
+                                }
                             }
                         }
                         DropdownMenu(
@@ -228,6 +248,19 @@ internal fun FinMngrTopBar(
                             onDismissRequest = { overflowOpen = false },
                             containerColor = p.bgCard
                         ) {
+                            if (availableUpdate != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Update to v${availableUpdate.latestVersion}", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
+                                    leadingIcon = { Icon(Icons.Rounded.SystemUpdate, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                    onClick = { overflowOpen = false; onInstallUpdateClick(availableUpdate) }
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text(if (isCheckingUpdate) "Checking updates…" else "Check for Updates", color = p.textPrimary, fontSize = 13.sp) },
+                                    leadingIcon = { Icon(Icons.Rounded.SystemUpdate, null, tint = p.mint, modifier = Modifier.size(18.dp)) },
+                                    onClick = { overflowOpen = false; onCheckForUpdateClick() }
+                                )
+                            }
                             if (sheetSyncEnabled || driveSyncEnabled) {
                                 DropdownMenuItem(
                                     text = {
@@ -404,11 +437,18 @@ internal fun MobileBottomBar(
         ) {
             visibleTabs.forEach { tab ->
                 val selected = tab == activeTab
+                val anchorMod = when (tab) {
+                    FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
+                    FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
+                    FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
+                    else -> Modifier
+                }
                 NavigationBarItem(
                     selected = selected,
                     onClick = { onSelectTab(tab) },
                     icon = { Icon(tabIcon(tab), contentDescription = tab.label, modifier = Modifier.size(20.dp)) },
                     label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                    modifier = anchorMod,
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = p.accentCyan,
                         selectedTextColor = p.accentCyan,
@@ -464,7 +504,7 @@ internal fun DesktopNavRail(
                         contentColor = p.onAccent,
                         shape = RoundedCornerShape(14.dp),
                         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
-                        modifier = Modifier.platformHandPointer()
+                        modifier = Modifier.tourAnchor(TourTarget.ADD_BUTTON).platformHandPointer()
                     ) {
                         Icon(Icons.Rounded.Add, "Quick Add")
                     }
@@ -495,12 +535,18 @@ internal fun DesktopNavRail(
     ) {
         visibleTabs.forEach { tab ->
             val selected = tab == activeTab
+            val anchorMod = when (tab) {
+                FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
+                FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
+                FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
+                else -> Modifier
+            }
             NavigationRailItem(
                 selected = selected,
                 onClick = { onSelectTab(tab) },
                 icon = { Icon(tabIcon(tab), contentDescription = tab.label) },
                 label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
-                modifier = Modifier.platformHandPointer(),
+                modifier = anchorMod.platformHandPointer(),
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = p.accentCyan,
                     selectedTextColor = p.accentCyan,

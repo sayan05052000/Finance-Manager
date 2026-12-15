@@ -45,16 +45,21 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import com.samiy.financemanager.core.AppPinSecurity
+import com.samiy.financemanager.core.AppUpdateChecker
 import com.samiy.financemanager.core.DriveLockBusyException
 import com.samiy.financemanager.core.PeerSyncProtocol
 import com.samiy.financemanager.core.PinCredential
 import com.samiy.financemanager.core.SyncProtocol
+import java.awt.Desktop
+import java.io.File
+import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 import com.samiy.financemanager.ui.FinMngrApp
 import com.samiy.financemanager.ui.model.FinMngrHostCallbacks
 import com.samiy.financemanager.ui.model.FinMngrHostState
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.model.UiUpdateInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -129,11 +134,96 @@ fun main() {
         var peerHostPort by remember { mutableIntStateOf(PeerSyncProtocol.DEFAULT_TCP_PORT) }
         val peerHostIps = remember { PeerSyncProtocol.getLocalLanAddresses() }
 
+        var availableUpdate by remember { mutableStateOf<UiUpdateInfo?>(null) }
+        var dismissedUpdateVer by remember { mutableStateOf<String?>(null) }
+        var isCheckingUpdate by remember { mutableStateOf(false) }
+        var updateProgress by remember { mutableStateOf<Int?>(null) }
+        var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+        var updateError by remember { mutableStateOf<String?>(null) }
+
         val scope = rememberCoroutineScope()
 
         fun showToast(msg: String, isError: Boolean = false) {
             toastMessage = msg
             toastIsError = isError
+        }
+
+        fun checkForUpdates(manual: Boolean) {
+            if (isCheckingUpdate) return
+            scope.launch {
+                isCheckingUpdate = true
+                if (manual) updateError = null
+                val found = withContext(Dispatchers.IO) {
+                    runCatching {
+                        AppUpdateChecker.fetchLatestUpdate(
+                            currentVersion = DesktopUiMapper.APP_VERSION,
+                            currentAndroidCode = 0,
+                            isAndroid = false
+                        )
+                    }.getOrNull()
+                }
+                isCheckingUpdate = false
+                if (found != null) {
+                    availableUpdate = UiUpdateInfo(
+                        latestVersion = found.latestVersion,
+                        releaseNotes = found.releaseNotes,
+                        downloadUrl = found.downloadUrl,
+                        fallbackUrl = found.fallbackUrl,
+                        isWindows = true
+                    )
+                    if (manual) dismissedUpdateVer = null
+                } else if (manual) {
+                    showToast("You're already on the latest version (v${DesktopUiMapper.APP_VERSION})", false)
+                }
+            }
+        }
+
+        fun downloadAndInstallWindowsUpdate(upd: UiUpdateInfo) {
+            if (updateProgress != null) return
+            scope.launch {
+                updateError = null
+                updateProgress = 0
+                updateStatusMessage = "Downloading v${upd.latestVersion}…"
+                val tempDir = File(System.getProperty("java.io.tmpdir"), "FinanceManagerUpdate")
+                val destExe = File(tempDir, "FinanceManager-${upd.latestVersion}.exe")
+                val res = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val downloaded = AppUpdateChecker.downloadInstallerFile(
+                            primaryUrl = upd.downloadUrl,
+                            fallbackUrl = upd.fallbackUrl,
+                            destFile = destExe,
+                            expectedMinBytes = 10_000_000L,
+                            onProgress = { pct -> SwingUtilities.invokeLater { updateProgress = pct } }
+                        )
+                        val magic = ByteArray(2)
+                        downloaded.inputStream().use { it.read(magic) }
+                        if (magic[0] != 'M'.code.toByte() || magic[1] != 'Z'.code.toByte()) {
+                            downloaded.delete()
+                            throw IllegalStateException("Download was blocked or incomplete — click Open Download Page below")
+                        }
+                        downloaded
+                    }
+                }
+                updateProgress = null
+                res.onSuccess { exeFile ->
+                    updateStatusMessage = "Opening installer and closing Finance Manager…"
+                    runCatching {
+                        ProcessBuilder(exeFile.absolutePath).start()
+                    }.onSuccess {
+                        delay(350L)
+                        exitApplication()
+                    }.onFailure { err ->
+                        updateError = "Could not launch installer: ${err.message}"
+                    }
+                }.onFailure { err ->
+                    updateStatusMessage = null
+                    updateError = err.message ?: "Download failed — click Open Download Page below"
+                }
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            checkForUpdates(manual = false)
         }
 
         fun startGoogleSignIn() {
@@ -641,7 +731,12 @@ fun main() {
                     peerPairingCode = pairingCode,
                     signedInEmail = signedInEmail,
                     sheetSyncEnabled = sheetSyncEnabled,
-                    driveSyncEnabled = driveSyncEnabled
+                    driveSyncEnabled = driveSyncEnabled,
+                    availableUpdate = availableUpdate?.takeUnless { it.latestVersion == dismissedUpdateVer },
+                    isCheckingUpdate = isCheckingUpdate,
+                    updateProgress = updateProgress,
+                    updateStatusMessage = updateStatusMessage,
+                    updateError = updateError
                 ),
                 callbacks = FinMngrHostCallbacks(
                     onUnauthorizedAction = { startGoogleSignIn() },
@@ -778,7 +873,14 @@ fun main() {
                     },
                     onSyncGoogleDrive = { syncViaGoogleDrive() },
                     onOpenGoogleSetup = { showGoogleAccountDialog = true },
-                    onToggleDriveSync = { toggleDriveSyncOptIn(it) }
+                    onToggleDriveSync = { toggleDriveSyncOptIn(it) },
+                    onCheckForUpdate = { checkForUpdates(manual = true) },
+                    onInstallUpdate = { upd -> downloadAndInstallWindowsUpdate(upd) },
+                    onDismissUpdate = { ver -> dismissedUpdateVer = ver },
+                    onOpenUpdateFallbackUrl = { url ->
+                        runCatching { Desktop.getDesktop().browse(URI(url)) }
+                            .onFailure { showToast("Could not open browser: ${it.message}", true) }
+                    }
                 ),
                 actions = actions
             )

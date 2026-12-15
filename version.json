@@ -1,0 +1,9 @@
+{
+  "latestVersion": "7.23",
+  "androidVersionCode": 74,
+  "releaseNotes": "1-tap in-app updater (Android APK & Windows EXE), real element-pointing Spotlight Tour, and plain-language User Guide.",
+  "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
+  "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
+  "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",
+  "windowsFallbackUrl": "https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr"
+}

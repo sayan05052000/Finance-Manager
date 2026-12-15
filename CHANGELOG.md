@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.23] - 2026-12-15
+
+### 1-Tap In-App Self-Updater & Element-Pointing Spotlight Tour (`versionCode 74`)
+- **1-Tap In-App Self-Updater (`AppUpdateChecker.kt`, `version.json`, `MainActivity.kt`, `Main.kt`, `OverviewScreen.kt`, `FinMngrChrome.kt`, `FinMngrApp.kt`):** Checks `version.json` on startup and on demand (`Check for Updates` in the `⋮` top-bar menu) to notify users with an actionable update banner when a newer release is live, then downloads and installs the update in one tap—streaming the APK via `FileProvider` + `REQUEST_INSTALL_PACKAGES` (`installPermissionLauncher`) on Android and streaming + verifying the `MZ` `.exe` installer and exiting cleanly on Windows.
+- **Coordinate-Based Spotlight Tour & Plain-Language User Guide (`TourAnchors.kt`, `UserGuideDialog.kt`):** Replaced the card-only tour with `GuidedTourOverlay` using `BlendMode.Clear` cutouts and triangular pointer arrows anchored directly to live UI controls (`CHAT_BUTTON`, `ADD_BUTTON`, `CYCLE_TAB`, `LEDGER_TAB`, `ACCOUNTS_TAB`, `MENU_BUTTON`), paired with everyday non-technical walkthrough copy across both the tour and `UserGuideDialog`.
+- Bump Android (`7.23`, `versionCode 74`) and Windows (`7.23`) versions across `build.gradle.kts`, `package-windows.ps1`, `DesktopUiAdapter.kt`, `DesktopModelsTest.kt`, `version.json`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`50`), `finance-ui` (`10` desktop + `10` Android debug), `finance-windows` (`16`), and `finance-android` (`39`) tests passed (`0` failures, `0` errors, `0` skipped); `lintDebug` (`0` errors in `:app` and `:finance-ui`) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 74`, `versionName "7.23"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,414,046` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,334,336` bytes) updated in place.
+
+---
+
 ## [v7.22] - 2026-12-15
 
 ### Aurora Obsidian Theme, Continuous Chat Suggestions & In-App User Guide (`versionCode 73`)
