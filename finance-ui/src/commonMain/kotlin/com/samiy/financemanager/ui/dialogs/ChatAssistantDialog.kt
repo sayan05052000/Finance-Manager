@@ -68,9 +68,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.core.OfflineChatAction
 import com.samiy.financemanager.core.OfflineChatContext
 import com.samiy.financemanager.core.OfflineChatDraft
 import com.samiy.financemanager.core.OfflineChatEngine
+import com.samiy.financemanager.core.OfflineChatGoalSummary
+import com.samiy.financemanager.core.OfflineChatHoldingSummary
+import com.samiy.financemanager.core.OfflineChatPolicySummary
+import com.samiy.financemanager.core.OfflineChatSipSummary
 import com.samiy.financemanager.core.OfflineChatTxSummary
 import com.samiy.financemanager.core.OfflineSourceOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -78,7 +83,18 @@ import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.optionalFocusRequester
 import com.samiy.financemanager.ui.components.platformHandPointer
 import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
+import com.samiy.financemanager.ui.model.AccountDraft
+import com.samiy.financemanager.ui.model.BudgetDraft
+import com.samiy.financemanager.ui.model.CardDraft
+import com.samiy.financemanager.ui.model.CategoryDraft
 import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.FinMngrTab
+import com.samiy.financemanager.ui.model.FinMngrUiActions
+import com.samiy.financemanager.ui.model.GoalDraft
+import com.samiy.financemanager.ui.model.LoanDraft
+import com.samiy.financemanager.ui.model.MfTxDraft
+import com.samiy.financemanager.ui.model.PolicyDraft
+import com.samiy.financemanager.ui.model.SipDraft
 import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
@@ -89,6 +105,7 @@ data class OfflineChatUiMessage(
     val isUser: Boolean,
     val text: String,
     val draft: OfflineChatDraft? = null,
+    val action: OfflineChatAction? = null,
     val suggestedSources: List<OfflineSourceOption> = emptyList(),
     val isSaved: Boolean = false,
     val isDismissed: Boolean = false
@@ -137,9 +154,17 @@ fun OfflineChatDraft.toTxDraft(): TxDraft = TxDraft(
 fun ChatAssistantDialog(
     snapshot: UiDatabaseSnapshot,
     privacyMasked: Boolean,
+    sheetSyncEnabled: Boolean,
+    holdingsEnabled: Boolean,
+    allowVitalTableManagement: Boolean,
     session: OfflineChatSessionState,
-    onSaveTransaction: (TxDraft) -> Unit,
+    actions: FinMngrUiActions,
     onEditDraftInForm: (TxDraft) -> Unit,
+    onNavigateTab: (FinMngrTab) -> Unit,
+    onOpenQueue: () -> Unit,
+    onOpenCategories: () -> Unit,
+    onOpenPeerSync: () -> Unit,
+    onLockNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
@@ -147,59 +172,282 @@ fun ChatAssistantDialog(
     val listState = rememberLazyListState()
     val inputFocus = rememberAutoFocusRequester(key = "offline_chat_input")
 
-    val chatContext = remember(snapshot, privacyMasked) {
+    val chatContext = remember(snapshot, privacyMasked, sheetSyncEnabled, holdingsEnabled, allowVitalTableManagement) {
         val historicalNotes = snapshot.transactions
             .filter { it.description.isNotBlank() && it.subCategory.isNotBlank() }
             .take(150)
             .associate { it.description to it.subCategory }
         val cycleYear = snapshot.currentCycle.cycleYear
         val cycleMonth = snapshot.currentCycle.cycleMonthNumber
-        val currentCycleTxs = snapshot.transactions
-            .filter {
-                !it.isPairedDestination &&
-                    (cycleYear <= 0 || cycleMonth <= 0 || (it.cycleYear == cycleYear && it.cycleMonth == cycleMonth))
-            }
-            .map { tx ->
-                OfflineChatTxSummary(
-                    formattedDate = tx.formattedDate,
-                    cycleYear = tx.cycleYear,
-                    cycleMonth = tx.cycleMonth,
-                    type = tx.type,
-                    subCategory = tx.subCategory,
-                    description = tx.description,
-                    effectiveAmount = tx.effectiveAmount,
-                    account = tx.account,
-                    loans = tx.loans,
-                    taggedCreditCard = tx.taggedCreditCard
-                )
-            }
+        val toSummary: (com.samiy.financemanager.ui.model.UiTransaction) -> OfflineChatTxSummary = { tx ->
+            OfflineChatTxSummary(
+                formattedDate = tx.formattedDate,
+                cycleYear = tx.cycleYear,
+                cycleMonth = tx.cycleMonth,
+                type = tx.type,
+                subCategory = tx.subCategory,
+                description = tx.description,
+                effectiveAmount = tx.effectiveAmount,
+                account = tx.account,
+                loans = tx.loans,
+                taggedCreditCard = tx.taggedCreditCard,
+                id = tx.id,
+                syncId = tx.syncId
+            )
+        }
+        val nonPairedTxs = snapshot.transactions.filter { !it.isPairedDestination }
+        val currentCycleTxs = nonPairedTxs
+            .filter { cycleYear <= 0 || cycleMonth <= 0 || (it.cycleYear == cycleYear && it.cycleMonth == cycleMonth) }
+            .map(toSummary)
+        val recentTxs = nonPairedTxs.take(60).map(toSummary)
+
         OfflineChatContext(
             accountNames = snapshot.accounts.map { it.name },
             loanNames = snapshot.loans.map { it.name },
             creditCardNames = snapshot.creditCards.map { it.cardName },
             subCategories = snapshot.allSubCategories,
+            categoryGroups = snapshot.categories.associate { it.name to it.subCategories },
             historicalNotesToSubCat = historicalNotes,
             cycleStartDay = snapshot.currentCycle.cycleStartDay,
             privacyMasked = privacyMasked,
+            sheetSyncEnabled = sheetSyncEnabled,
+            holdingsEnabled = holdingsEnabled,
+            allowVitalTableManagement = allowVitalTableManagement,
             estimatedNetWorth = snapshot.estimatedNetWorth,
             totalBankBalance = snapshot.totalBankBalance,
             creditCardDueAmount = snapshot.creditCardDueAmount,
             totalLoanDebt = snapshot.totalLoanDebt,
+            totalHoldingsInvested = snapshot.totalHoldingsInvested,
+            totalHoldingsCurrent = snapshot.totalHoldingsCurrent,
+            totalHoldingsReturns = snapshot.totalHoldingsReturns,
+            totalHoldingsOneDayChange = snapshot.totalHoldingsOneDayChange,
+            totalSipMonthly = snapshot.totalSipMonthly,
             cycleLabel = snapshot.currentCycle.cycleMonth,
+            cycleYear = cycleYear,
+            cycleMonthNumber = cycleMonth,
             cycleBudget = snapshot.currentCycle.budget,
             cycleSpend = snapshot.currentCycle.totalSpend,
             cycleRemainder = snapshot.currentCycle.remainder,
             canSpendPerDay = snapshot.currentCycle.canSpendPerDay,
             daysLeft = snapshot.currentCycle.daysLeft,
             accountBalances = snapshot.accounts.associate { it.name to it.currentBalance },
+            loanBalances = snapshot.loans.associate { it.name to it.outstanding },
             cardDues = snapshot.creditCards.associate { it.cardName to (it.billedAmount to it.unbilledAmount) },
-            currentCycleTransactions = currentCycleTxs
+            currentCycleTransactions = currentCycleTxs,
+            recentTransactions = recentTxs,
+            expenseTracker = snapshot.expenseTracker.associate { it.subCategory to it.currentMonthCost },
+            sips = snapshot.sips.map {
+                OfflineChatSipSummary(
+                    fundName = it.fundName,
+                    role = it.role,
+                    currentSip = it.currentSip,
+                    currentMonth = it.currentMonth,
+                    currentStatus = it.currentStatus,
+                    nextSip = it.nextSip,
+                    nextMonth = it.nextMonth,
+                    nextStatus = it.nextStatus,
+                    bankAccount = it.bankAccount,
+                    platform = it.platform
+                )
+            },
+            goals = snapshot.goals.map {
+                OfflineChatGoalSummary(
+                    name = it.name,
+                    targetAmount = it.targetAmount,
+                    currentAmount = it.currentAmount,
+                    resolvedCurrent = it.resolvedCurrent,
+                    achievedPercent = it.achievedPercent,
+                    contributionJson = it.contributionJson
+                )
+            },
+            policies = snapshot.insurance.map {
+                OfflineChatPolicySummary(
+                    policyNumber = it.policyNumber,
+                    subCategory = it.subCategory,
+                    category = it.category,
+                    premiumAmount = it.premiumAmount,
+                    sumAssured = it.sumAssured,
+                    formattedDueDate = it.formattedDueDate,
+                    dueDate = it.dueDate,
+                    lastPaid = it.lastPaid,
+                    installmentsRemaining = it.installmentsRemaining,
+                    daysRemaining = it.daysRemaining,
+                    isMatured = it.isMatured
+                )
+            },
+            holdings = snapshot.holdings.map {
+                OfflineChatHoldingSummary(
+                    schemeName = it.schemeName,
+                    schemeCode = it.schemeCode,
+                    schemeId = it.schemeId,
+                    units = it.units,
+                    investedValue = it.investedValue,
+                    currentValue = it.currentValue,
+                    returns = it.returns,
+                    absReturn = it.absReturn,
+                    oneDayChange = it.oneDayChange
+                )
+            }
         )
     }
 
     LaunchedEffect(session.messages.size) {
         if (session.messages.isNotEmpty()) {
             listState.animateScrollToItem(session.messages.lastIndex)
+        }
+    }
+
+    fun executeAction(act: OfflineChatAction) {
+        actions.onHapticConfirm()
+        when (act) {
+            is OfflineChatAction.DeleteTransaction -> {
+                val tx = snapshot.transactions.firstOrNull {
+                    (act.txSyncId.isNotBlank() && it.syncId == act.txSyncId) || (act.txId != 0L && it.id == act.txId)
+                }
+                if (tx != null) actions.onDeleteTransaction(tx)
+            }
+            is OfflineChatAction.UpdateSipStatus -> {
+                val sip = snapshot.sips.firstOrNull { it.fundName.equals(act.fundName, true) }
+                if (sip != null) actions.onUpdateSipStatus(sip, act.whichMonth, act.status)
+            }
+            is OfflineChatAction.AdvanceSipCycle -> {
+                val sip = snapshot.sips.firstOrNull { it.fundName.equals(act.fundName, true) }
+                if (sip != null) actions.onAdvanceSipCycle(sip)
+            }
+            is OfflineChatAction.AddSip -> {
+                actions.onSaveSip(
+                    SipDraft(
+                        fundName = act.fundName,
+                        role = act.role,
+                        currentSip = act.monthlyAmount,
+                        currentMonth = snapshot.currentCycle.cycleMonth.ifBlank { "Current" },
+                        currentStatus = "Not Paid",
+                        nextSip = act.monthlyAmount,
+                        nextMonth = "",
+                        nextStatus = "Not Paid",
+                        bankAccount = act.bankAccount,
+                        platform = act.platform
+                    ),
+                    isEdit = false
+                )
+            }
+            is OfflineChatAction.DeleteSip -> actions.onDeleteSip(act.fundName)
+            is OfflineChatAction.MarkCardPaid -> {
+                val card = snapshot.creditCards.firstOrNull { it.cardName.equals(act.cardName, true) }
+                if (card != null) actions.onMarkCardPaid(card)
+            }
+            is OfflineChatAction.MarkCardBilled -> {
+                val card = snapshot.creditCards.firstOrNull { it.cardName.equals(act.cardName, true) }
+                if (card != null) actions.onMarkCardBilled(card)
+            }
+            is OfflineChatAction.SaveCreditCard -> {
+                val existing = snapshot.creditCards.firstOrNull { it.cardName.equals(act.cardName, true) }
+                val draft = CardDraft(
+                    cardName = existing?.cardName ?: act.cardName,
+                    billedAmount = if (act.billedAmount > 0 || !act.isEdit) act.billedAmount else (existing?.billedAmount ?: 0.0),
+                    unbilledAmount = existing?.unbilledAmount ?: act.unbilledAmount,
+                    dueDate = act.dueDate.ifBlank { existing?.dueDate.orEmpty() },
+                    status = if (act.billedAmount <= 0.01 && !act.isEdit) "Paid" else "Unpaid"
+                )
+                if (existing != null || act.isEdit) actions.onUpdateCreditCard(draft)
+                else actions.onAddCreditCard(draft)
+            }
+            is OfflineChatAction.SaveGoal -> {
+                actions.onSaveGoal(
+                    GoalDraft(
+                        oldName = act.oldName,
+                        name = act.name,
+                        targetAmount = act.targetAmount,
+                        currentAmount = act.currentAmount,
+                        contributionJson = act.contributionJson
+                    )
+                )
+            }
+            is OfflineChatAction.DeleteGoal -> actions.onDeleteGoal(act.goalName)
+            is OfflineChatAction.MarkPolicyPaid -> {
+                val pol = snapshot.insurance.firstOrNull { it.policyNumber.equals(act.policyNumber, true) }
+                val curRem = pol?.installmentsRemaining?.trim()?.toIntOrNull()
+                val nextRem = if (curRem != null && curRem > 0) (curRem - 1).toString() else pol?.installmentsRemaining.orEmpty()
+                actions.onUpdatePolicy(
+                    PolicyDraft(
+                        policyNumber = act.policyNumber,
+                        birthDate = pol?.birthDate.orEmpty(),
+                        subCategory = pol?.subCategory ?: act.policyTitle,
+                        category = pol?.category.orEmpty(),
+                        premiumAmount = pol?.premiumAmount ?: act.premiumAmount,
+                        sumAssured = pol?.sumAssured ?: 0.0,
+                        dueDate = act.nextDueDate,
+                        lastPaid = FinanceCoreMath.todayIstString(),
+                        lastDate = pol?.lastDate.orEmpty(),
+                        installmentsRemaining = nextRem,
+                        notes = pol?.notes.orEmpty()
+                    )
+                )
+            }
+            is OfflineChatAction.AddPolicy -> {
+                actions.onAddPolicy(
+                    PolicyDraft(
+                        policyNumber = act.policyNumber,
+                        birthDate = "",
+                        subCategory = act.subCategory,
+                        category = act.category,
+                        premiumAmount = act.premiumAmount,
+                        sumAssured = act.sumAssured,
+                        dueDate = act.dueDate,
+                        lastPaid = "",
+                        lastDate = "",
+                        installmentsRemaining = "",
+                        notes = ""
+                    )
+                )
+            }
+            is OfflineChatAction.AddCategory -> actions.onAddCategory(CategoryDraft(act.categoryName, act.subCategory))
+            is OfflineChatAction.DeleteCategory -> actions.onDeleteCategory(act.categoryName, act.subCategory)
+            is OfflineChatAction.SaveAccount -> actions.onSaveAccount(AccountDraft(act.oldName, act.name, act.openingBalance))
+            is OfflineChatAction.DeleteAccount -> actions.onDeleteAccount(act.name)
+            is OfflineChatAction.SaveLoan -> actions.onSaveLoan(LoanDraft(act.oldName, act.name, act.openingBalance, act.interestRate, act.isDebt))
+            is OfflineChatAction.DeleteLoan -> actions.onDeleteLoan(act.name)
+            is OfflineChatAction.SaveCycleBudget -> {
+                actions.onSaveCycleBudget(BudgetDraft(act.year, act.monthNumber, act.monthName, act.budget, act.cycleStartDay))
+            }
+            is OfflineChatAction.AddMfTrade -> {
+                actions.onAddMfTransaction(
+                    MfTxDraft(
+                        schemeName = act.schemeName,
+                        schemeCode = act.schemeCode,
+                        schemeId = act.schemeId,
+                        date = act.date,
+                        fundCategory = "Equity",
+                        fundSubCategory = "",
+                        platform = act.platform,
+                        subCategory = "Mutual Fund",
+                        folioNumber = "",
+                        amount = act.amount,
+                        actualInvested = if (act.units < 0) 0.0 else act.amount,
+                        units = act.units,
+                        nav = act.nav
+                    )
+                )
+            }
+            is OfflineChatAction.AppUtility -> {
+                when (act.command) {
+                    "SYNC" -> {
+                        if (sheetSyncEnabled) actions.onSync(true)
+                        else { onDismiss(); onOpenPeerSync() }
+                    }
+                    "PRIVACY" -> actions.onTogglePrivacy()
+                    "THEME" -> actions.onToggleTheme()
+                    "LOCK" -> { onDismiss(); onLockNow() }
+                    "TAB_OVERVIEW" -> { onDismiss(); onNavigateTab(FinMngrTab.OVERVIEW) }
+                    "TAB_CYCLE" -> { onDismiss(); onNavigateTab(FinMngrTab.CYCLE) }
+                    "TAB_HOLDINGS" -> { onDismiss(); onNavigateTab(if (holdingsEnabled) FinMngrTab.HOLDINGS else FinMngrTab.OVERVIEW) }
+                    "TAB_LEDGER" -> { onDismiss(); onNavigateTab(FinMngrTab.LEDGER) }
+                    "TAB_ACCOUNTS" -> { onDismiss(); onNavigateTab(FinMngrTab.ACCOUNTS) }
+                    "OPEN_QUEUE" -> { onDismiss(); onOpenQueue() }
+                    "OPEN_CATEGORIES" -> { onDismiss(); onOpenCategories() }
+                    "OPEN_PEER_SYNC" -> { onDismiss(); onOpenPeerSync() }
+                }
+            }
         }
     }
 
@@ -220,6 +468,7 @@ fun ChatAssistantDialog(
                 isUser = false,
                 text = reply.message,
                 draft = reply.draft,
+                action = reply.action,
                 suggestedSources = reply.suggestedSources
             )
         )
@@ -287,13 +536,16 @@ fun ChatAssistantDialog(
                 if (session.messages.isEmpty()) {
                     val sampleAcc = snapshot.accounts.firstOrNull()?.name ?: "HDFC"
                     val secondAcc = snapshot.accounts.getOrNull(1)?.name ?: "SBI"
-                    val starters = remember(sampleAcc, secondAcc) {
-                        listOf(
-                            "450 swiggy $sampleAcc",
-                            "Transfer 5k from $sampleAcc to $secondAcc",
-                            "How much left in budget?",
-                            "Credit card due?"
-                        )
+                    val firstSip = snapshot.sips.firstOrNull()?.fundName?.split(" ")?.take(2)?.joinToString(" ")
+                    val starters = remember(sampleAcc, secondAcc, firstSip, holdingsEnabled) {
+                        buildList {
+                            add("450 swiggy $sampleAcc")
+                            add("Transfer 5k from $sampleAcc to $secondAcc")
+                            if (!firstSip.isNullOrBlank()) add("Mark $firstSip sip paid")
+                            if (holdingsEnabled) add("Holdings summary?")
+                            add("Top spending?")
+                            add("Set budget 50k")
+                        }.take(6)
                     }
                     Column(
                         modifier = Modifier
@@ -304,13 +556,13 @@ fun ChatAssistantDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            "Log expenses, income, transfers, or ask about balances privately.",
+                            "Log transactions, manage SIPs/cards/goals/budget, or ask anything offline.",
                             color = p.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "No external AI or servers are used — parsing happens locally against your accounts and categories.",
+                            "100% local & private — zero external AI or cloud calls. Type \"help\" for all commands.",
                             color = p.textMuted,
                             fontSize = 11.5.sp
                         )
@@ -382,7 +634,8 @@ fun ChatAssistantDialog(
                                                     )
                                                 },
                                                 onConfirmSave = {
-                                                    onSaveTransaction(draft.toTxDraft())
+                                                    actions.onHapticConfirm()
+                                                    actions.onSaveTransaction(draft.toTxDraft())
                                                     session.messages[idx] = msg.copy(
                                                         isSaved = true,
                                                         suggestedSources = emptyList()
@@ -393,6 +646,21 @@ fun ChatAssistantDialog(
                                                     onEditDraftInForm(draft.toTxDraft())
                                                 },
                                                 onDismissDraft = {
+                                                    session.messages[idx] = msg.copy(isDismissed = true)
+                                                }
+                                            )
+                                        }
+
+                                        val act = msg.action
+                                        if (act != null && !msg.isDismissed) {
+                                            ChatActionConfirmCard(
+                                                action = act,
+                                                isApplied = msg.isSaved,
+                                                onConfirm = {
+                                                    executeAction(act)
+                                                    session.messages[idx] = msg.copy(isSaved = true)
+                                                },
+                                                onDismissAction = {
                                                     session.messages[idx] = msg.copy(isDismissed = true)
                                                 }
                                             )
@@ -587,6 +855,73 @@ private fun ChatDraftPreviewCard(
                     }
                     OutlinedButton(
                         onClick = onDismissDraft,
+                        shape = RoundedCornerShape(100.dp)
+                    ) {
+                        Text("Dismiss", color = p.textMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChatActionConfirmCard(
+    action: OfflineChatAction,
+    isApplied: Boolean,
+    onConfirm: () -> Unit,
+    onDismissAction: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val accent = if (action.isDestructive) p.rose else p.mint
+    val badgeBg = if (action.isDestructive) p.redBg else p.greenBg
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = p.bgCard,
+        border = BorderStroke(1.dp, if (isApplied) p.mint.copy(alpha = 0.55f) else p.borderLuminous),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PillChip(
+                    label = action.badge,
+                    textColor = accent,
+                    containerColor = badgeBg
+                )
+            }
+            Text(action.title, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            if (action.subtitle.isNotBlank()) {
+                Text(action.subtitle, color = p.textSecondary, fontSize = 11.5.sp)
+            }
+            if (isApplied) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = p.mint, modifier = Modifier.size(16.dp))
+                    Text("Applied", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = onConfirm,
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (action.isDestructive) p.rose else p.accentCyan
+                        )
+                    ) {
+                        Text(
+                            text = if (action.isDestructive) "Confirm Delete" else "Confirm",
+                            color = p.onAccent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onDismissAction,
                         shape = RoundedCornerShape(100.dp)
                     ) {
                         Text("Dismiss", color = p.textMuted, fontSize = 12.sp)

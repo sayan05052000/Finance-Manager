@@ -127,7 +127,9 @@ class OfflineSyncBridgeRoomTest {
             isCurrentAccount = { true }
         )
 
-        assertEquals(2, OfflineSyncBridge.getPendingStateSnapshot(context).dirtyTransactions.size)
+        val remaining = OfflineSyncBridge.getPendingStateSnapshot(context).dirtyTransactions
+        assertEquals(1, remaining.size)
+        assertEquals("in-flight-2", FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(remaining[0]), "syncId"))
     }
 
     @Test

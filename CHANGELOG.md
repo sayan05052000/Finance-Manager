@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.21] - 2026-12-15
+
+### Top Bar Chat Access, Queue Flush Reliability & Expanded Offline Chat (`versionCode 72`)
+- **Direct Top-Bar Chat & Triple-Dot Action Menu (`FinMngrChrome.kt`):** Surfaced a direct **Chat** pill button (`Icons.Rounded.AutoAwesome`) on `FinMngrTopBar` across both mobile and desktop viewports, and consolidated Sync Sheet/Drive, Drive & LAN Peer Sync, Privacy Mask, Categories & Vital Tables, Lock App / PIN setup, and Dark/Light Theme into the triple-dot (`MoreVert`) dropdown menu.
+- **Queue Flush-Token & Mid-Sync Race Fixes (`SyncProtocol.kt`, `PeerSyncEngine.kt`, `OfflineSyncBridge.kt`, `FinanceRepository.kt`, `DesktopRepository.kt`):**
+  - Stamped each staged `dirtyTransactions`, `tombstones`, and `rawActions` item with a unique `mutationId` (`txFlushToken`, `tombstoneFlushToken`, `rawActionFlushToken`) so re-editing an already-synced transaction or repeating identical raw actions (`updateSipStatus`, `markCreditCardPaid`, `upsertBudget`, `updatePolicy`, etc.) is never dropped by prior `flushedSyncIds` during Drive or LAN peer merges.
+  - Replaced full-queue wipes (`savePendingState(PendingSyncState())` on desktop and strict state equality rejection on Android `commitFlushedState`) with atomic `SyncProtocol.removeSentItems` and `DesktopRepository.pendingQueueLock` synchronization so tasks staged while a Sheet request is in flight are preserved, and re-applied remaining local pending deltas onto fresh Sheet responses in `FinanceRepository.applyFreshDatabase`, `DesktopRepository.syncAll`, and `DesktopRepository.fetchGetSync`. Also fixed `updateSipStatus` (`targetMonth`/`status`) in `DesktopRepository.applyRawActionToDatabase`.
+- **Expanded 100% Offline Chat Capabilities (`OfflineChatModels.kt`, `OfflineChatCommands.kt`, `OfflineChatQueries.kt`, `OfflineChatEngine.kt`, `ChatAssistantDialog.kt`, `FinMngrApp.kt`):** Expanded zero-network on-device chat with confirmation cards (`ChatActionConfirmCard`) covering Delete Transaction, SIP status/advance/add/delete, Credit Card paid/billed/add/update, Goal add/update/progress/delete, Insurance Policy paid (+1 yr)/add, Category add/delete, Bank Account & Loan setup/delete (non-master accounts), Cycle Budget & Start Day, Mutual Fund trade staging (owner account), app controls/navigation (`sync`, `privacy`, `theme`, `lock`, `open <tab/queue/categories/peer sync>`), plus rich local Q&A for holdings, SIPs, goals, insurance, top spending, and recent transactions.
+- Bump Android (`7.21`, `versionCode 72`) and Windows (`7.21`) versions across Gradle, packaging script, `DesktopUiMapper`, `DesktopModelsTest`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`46`, including new `SyncProtocolTest` & `OfflineChatEngineTest` cases), `finance-ui` (`10` desktop / Android tests passed), `finance-android` (`39`), `finance-windows` (`16`) tests passed (`0` failures); `lintDebug` (`0` errors); Android Debug/Release APKs (`versionCode 72`, `versionName "7.21"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,302,974` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,092,672` bytes) updated in place.
+
+---
+
 ## [v7.20] - 2026-12-14
 
 ### Queue Discard Persistence & Drive Peer Lock Waiting (`versionCode 71`)

@@ -117,7 +117,7 @@ object OfflineSyncBridge {
     @Synchronized
     fun stageAddTransaction(context: Context, txObjJson: String, syncId: String) {
         val state = loadPendingState(context)
-        state.dirtyTransactions.add(txObjJson)
+        state.dirtyTransactions.add(SyncProtocol.ensureMutationId(txObjJson))
         savePendingState(context, state)
         Log.d(TAG, "Staged local addTransaction syncId=$syncId (pending=${state.totalPendingCount()})")
     }
@@ -131,7 +131,7 @@ object OfflineSyncBridge {
                 FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == syncId
             }
         }
-        state.dirtyTransactions.add(txObjJson)
+        state.dirtyTransactions.add(SyncProtocol.ensureMutationId(txObjJson))
         savePendingState(context, state)
         Log.d(TAG, "Staged local editTransaction syncId=$syncId (pending=${state.totalPendingCount()})")
     }
@@ -147,7 +147,8 @@ object OfflineSyncBridge {
                 .filter { raw ->
                     FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == tx.syncId
                 }
-                .map { SyncProtocol.transactionItemId(it) }
+                .flatMap { listOf(SyncProtocol.txFlushToken(it), SyncProtocol.transactionItemId(it)) }
+                .distinct()
         } else {
             emptyList()
         }
@@ -170,7 +171,8 @@ object OfflineSyncBridge {
                     debit = tx.debit,
                     net = tx.net,
                     isEffectingUnbilled = tx.isOffsetUnbilled,
-                    ccOffsetTarget = tx.ccOffsetTarget ?: ""
+                    ccOffsetTarget = tx.ccOffsetTarget ?: "",
+                    mutationId = SyncProtocol.newSyncId()
                 )
             )
         } else if (canceledIds.isNotEmpty()) {
@@ -185,7 +187,7 @@ object OfflineSyncBridge {
     @Synchronized
     fun stageRawAction(context: Context, actionJson: String) {
         val state = loadPendingState(context)
-        state.rawActions.add(actionJson)
+        state.rawActions.add(SyncProtocol.ensureMutationId(actionJson))
         savePendingState(context, state)
         Log.d(TAG, "Staged rawAction (pending=${state.totalPendingCount()})")
     }
@@ -214,7 +216,7 @@ object OfflineSyncBridge {
             }
         }
         if (!cancelledLocalAdd) {
-            state.rawActions.add(fallbackActionJson)
+            state.rawActions.add(SyncProtocol.ensureMutationId(fallbackActionJson))
         }
         savePendingState(context, state)
         Log.d(
@@ -267,7 +269,7 @@ object OfflineSyncBridge {
     @JvmStatic
     @Synchronized
     fun clearAllQueued(context: Context) {
-        val prevIds = SyncProtocol.collectPendingIds(loadPendingState(context))
+        val prevIds = SyncProtocol.collectFlushTokens(loadPendingState(context))
         savePendingState(context, PendingSyncState())
         if (prevIds.isNotEmpty()) {
             EncryptedCacheHelper.appendFlushedSyncIds(context, prevIds)
@@ -348,9 +350,9 @@ object OfflineSyncBridge {
     ): Boolean = synchronized(this) {
         if (!isCurrentAccount()) return@synchronized false
         val currentState = loadPendingState(context)
-        if (FinanceCoreJson.encode(currentState) != FinanceCoreJson.encode(state)) return@synchronized false
-        savePendingState(context, PendingSyncState())
-        EncryptedCacheHelper.appendFlushedSyncIds(context, SyncProtocol.collectPendingIds(state))
+        val remaining = SyncProtocol.removeSentItems(currentState, state)
+        savePendingState(context, remaining)
+        EncryptedCacheHelper.appendFlushedSyncIds(context, SyncProtocol.collectFlushTokens(state))
         true
     }
 

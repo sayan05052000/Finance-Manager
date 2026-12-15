@@ -106,10 +106,12 @@ class DesktopRepository(
         return FinanceCoreJson.decodeOrNull<List<DesktopPendingMutation>>(raw)?.toMutableList() ?: mutableListOf()
     }
 
-    internal fun loadPendingState(): PendingSyncState {
+    private val pendingQueueLock = Any()
+
+    internal fun loadPendingState(): PendingSyncState = synchronized(pendingQueueLock) {
         val raw = DesktopSecurity.readPendingMutations()
-        if (raw.isNullOrBlank()) return PendingSyncState()
-        return try {
+        if (raw.isNullOrBlank()) return@synchronized PendingSyncState()
+        return@synchronized try {
             val el = FinanceCoreJson.parseElementOrNull(raw)
             when (el) {
                 is JsonObject -> FinanceCoreJson.decodeOrNull<PendingSyncState>(raw) ?: PendingSyncState()
@@ -129,7 +131,7 @@ class DesktopRepository(
         }
     }
 
-    internal fun savePendingState(state: PendingSyncState) {
+    internal fun savePendingState(state: PendingSyncState) = synchronized(pendingQueueLock) {
         DesktopSecurity.writePendingMutations(FinanceCoreJson.encode(state))
     }
 
@@ -137,16 +139,16 @@ class DesktopRepository(
 
     fun getQueuedItems() = SyncProtocol.describePendingState(loadPendingState())
 
-    fun discardQueuedItem(category: String, index: Int): Boolean {
+    fun discardQueuedItem(category: String, index: Int): Boolean = synchronized(pendingQueueLock) {
         val state = loadPendingState()
-        val removedId = SyncProtocol.removeQueuedItemWithId(state, category, index) ?: return false
+        val removedId = SyncProtocol.removeQueuedItemWithId(state, category, index) ?: return@synchronized false
         savePendingState(state)
         DesktopSecurity.appendFlushedSyncIds(listOf(removedId))
-        return true
+        true
     }
 
-    fun clearAllQueued() {
-        val prevIds = SyncProtocol.collectPendingIds(loadPendingState())
+    fun clearAllQueued() = synchronized(pendingQueueLock) {
+        val prevIds = SyncProtocol.collectFlushTokens(loadPendingState())
         savePendingState(PendingSyncState())
         if (prevIds.isNotEmpty()) {
             DesktopSecurity.appendFlushedSyncIds(prevIds)
@@ -163,11 +165,14 @@ class DesktopRepository(
             put("syncId", syncId)
             put("syncUpdatedAt", nowIso)
             put("op", "add")
+            put("mutationId", SyncProtocol.newSyncId())
         }
 
-        val state = loadPendingState()
-        state.dirtyTransactions.add(FinanceCoreJson.encodeMap(fullMap))
-        savePendingState(state)
+        synchronized(pendingQueueLock) {
+            val state = loadPendingState()
+            state.dirtyTransactions.add(FinanceCoreJson.encodeMap(fullMap))
+            savePendingState(state)
+        }
 
         val dateStr = txInput["date"]?.toString() ?: FinanceCoreMath.todayIstString()
         val parsed = FinanceCoreMath.parseFlexibleDate(dateStr) ?: FinanceCoreMath.currentIstDate()
@@ -224,15 +229,18 @@ class DesktopRepository(
             put("syncId", syncId)
             put("syncUpdatedAt", nowIso)
             put("op", if (existing.id > 1L) "edit" else "add")
+            put("mutationId", SyncProtocol.newSyncId())
         }
 
-        val state = loadPendingState()
-        // Replace previous staged entry with the same syncId so we send only the latest edit
-        state.dirtyTransactions.removeAll { raw ->
-            FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == syncId
+        synchronized(pendingQueueLock) {
+            val state = loadPendingState()
+            // Replace previous staged entry with the same syncId so we send only the latest edit
+            state.dirtyTransactions.removeAll { raw ->
+                FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == syncId
+            }
+            state.dirtyTransactions.add(FinanceCoreJson.encodeMap(fullMap))
+            savePendingState(state)
         }
-        state.dirtyTransactions.add(FinanceCoreJson.encodeMap(fullMap))
-        savePendingState(state)
 
         val creditVal = (txInput["credit"] as? Number)?.toDouble() ?: 0.0
         val dwsVal = (txInput["debitWithoutSign"] as? Number)?.toDouble() ?: 0.0
@@ -281,43 +289,47 @@ class DesktopRepository(
     }
 
     fun stageDeleteTransaction(currentDb: DesktopDatabase, existing: DesktopTransaction): DesktopDatabase {
-        val state = loadPendingState()
-        val hasValidSyncId = SyncProtocol.isValidSyncId(existing.syncId)
-        val isRemoteSheetRow = existing.id > 1L
-        val canceledIds = if (hasValidSyncId) {
-            state.dirtyTransactions
-                .filter { raw -> FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == existing.syncId }
-                .map { SyncProtocol.transactionItemId(it) }
-        } else {
-            emptyList()
-        }
-        if (hasValidSyncId) {
-            state.dirtyTransactions.removeAll { raw ->
-                FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == existing.syncId
+        synchronized(pendingQueueLock) {
+            val state = loadPendingState()
+            val hasValidSyncId = SyncProtocol.isValidSyncId(existing.syncId)
+            val isRemoteSheetRow = existing.id > 1L
+            val canceledIds = if (hasValidSyncId) {
+                state.dirtyTransactions
+                    .filter { raw -> FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == existing.syncId }
+                    .flatMap { listOf(SyncProtocol.txFlushToken(it), SyncProtocol.transactionItemId(it)) }
+                    .distinct()
+            } else {
+                emptyList()
             }
-        }
+            if (hasValidSyncId) {
+                state.dirtyTransactions.removeAll { raw ->
+                    FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(raw), "syncId") == existing.syncId
+                }
+            }
 
-        if (isRemoteSheetRow) {
-            state.tombstones.add(
-                SyncTombstone(
-                    entityType = "transaction",
-                    syncId = existing.syncId,
-                    id = existing.id,
-                    date = existing.formattedDate(),
-                    subCategory = existing.subCategory,
-                    taggedCreditCard = existing.taggedCreditCard,
-                    credit = existing.credit,
-                    debitWithoutSign = existing.debitWithoutSign,
-                    debit = existing.debit,
-                    net = existing.net,
-                    isEffectingUnbilled = existing.isEffectingUnbilled,
-                    ccOffsetTarget = existing.ccOffsetTarget
+            if (isRemoteSheetRow) {
+                state.tombstones.add(
+                    SyncTombstone(
+                        entityType = "transaction",
+                        syncId = existing.syncId,
+                        id = existing.id,
+                        date = existing.formattedDate(),
+                        subCategory = existing.subCategory,
+                        taggedCreditCard = existing.taggedCreditCard,
+                        credit = existing.credit,
+                        debitWithoutSign = existing.debitWithoutSign,
+                        debit = existing.debit,
+                        net = existing.net,
+                        isEffectingUnbilled = existing.isEffectingUnbilled,
+                        ccOffsetTarget = existing.ccOffsetTarget,
+                        mutationId = SyncProtocol.newSyncId()
+                    )
                 )
-            )
-        } else if (canceledIds.isNotEmpty()) {
-            DesktopSecurity.appendFlushedSyncIds(canceledIds)
+            } else if (canceledIds.isNotEmpty()) {
+                DesktopSecurity.appendFlushedSyncIds(canceledIds)
+            }
+            savePendingState(state)
         }
-        savePendingState(state)
 
         val afterReverse = applyBalanceDelta(currentDb, existing, sign = -1)
         val updated = afterReverse.copy(
@@ -335,9 +347,11 @@ class DesktopRepository(
         optimisticTransform: (DesktopDatabase) -> DesktopDatabase = { it }
     ): DesktopDatabase {
         val enrichedPayload = enrichPayloadWithSyncId(actionPayload)
-        val state = loadPendingState()
-        state.rawActions.add(FinanceCoreJson.encodeMap(enrichedPayload))
-        savePendingState(state)
+        synchronized(pendingQueueLock) {
+            val state = loadPendingState()
+            state.rawActions.add(FinanceCoreJson.encodeMap(enrichedPayload))
+            savePendingState(state)
+        }
 
         val updated = optimisticTransform(currentDb)
         saveCache(updated)
@@ -347,9 +361,11 @@ class DesktopRepository(
     fun stageAddMfTransaction(currentDb: DesktopDatabase, rawTx: Map<String, Any?>): DesktopDatabase {
         val enrichedPayload = enrichPayloadWithSyncId(mapOf("action" to "addMutualFundTransaction", "transaction" to rawTx))
         val txMap = enrichedPayload["transaction"] as? Map<*, *> ?: rawTx
-        val state = loadPendingState()
-        state.rawActions.add(FinanceCoreJson.encodeMap(enrichedPayload))
-        savePendingState(state)
+        synchronized(pendingQueueLock) {
+            val state = loadPendingState()
+            state.rawActions.add(FinanceCoreJson.encodeMap(enrichedPayload))
+            savePendingState(state)
+        }
 
         val units = (txMap["units"] as? Number)?.toDouble() ?: 0.0
         val nav = (txMap["nav"] as? Number)?.toDouble() ?: 0.0
@@ -379,49 +395,52 @@ class DesktopRepository(
     }
 
     fun stageDeleteMfTransaction(currentDb: DesktopDatabase, mfTx: DesktopMfTransaction): DesktopDatabase {
-        val state = loadPendingState()
         val cleanSyncId = mfTx.syncId.trim()
-        var cancelledLocalAdd = false
-        if (SyncProtocol.isValidSyncId(cleanSyncId)) {
-            val it = state.rawActions.iterator()
-            while (it.hasNext()) {
-                val raw = it.next()
-                val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
-                if (FinanceCoreJson.str(obj, "action").equals("addMutualFundTransaction", ignoreCase = true)) {
-                    val txObj = FinanceCoreJson.obj(obj, "transaction")
-                    val stagedSyncId = FinanceCoreJson.str(txObj, "syncId").trim().ifBlank {
-                        FinanceCoreJson.str(obj, "syncId").trim()
-                    }
-                    if (stagedSyncId == cleanSyncId) {
-                        it.remove()
-                        cancelledLocalAdd = true
-                        break
+        synchronized(pendingQueueLock) {
+            val state = loadPendingState()
+            var cancelledLocalAdd = false
+            if (SyncProtocol.isValidSyncId(cleanSyncId)) {
+                val it = state.rawActions.iterator()
+                while (it.hasNext()) {
+                    val raw = it.next()
+                    val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
+                    if (FinanceCoreJson.str(obj, "action").equals("addMutualFundTransaction", ignoreCase = true)) {
+                        val txObj = FinanceCoreJson.obj(obj, "transaction")
+                        val stagedSyncId = FinanceCoreJson.str(txObj, "syncId").trim().ifBlank {
+                            FinanceCoreJson.str(obj, "syncId").trim()
+                        }
+                        if (stagedSyncId == cleanSyncId) {
+                            it.remove()
+                            cancelledLocalAdd = true
+                            break
+                        }
                     }
                 }
             }
-        }
-        if (!cancelledLocalAdd) {
-            val payload = linkedMapOf<String, Any?>(
-                "action" to "deleteMutualFundTransaction",
-                "id" to mfTx.id,
-                "transaction" to mapOf(
+            if (!cancelledLocalAdd) {
+                val payload = linkedMapOf<String, Any?>(
+                    "action" to "deleteMutualFundTransaction",
                     "id" to mfTx.id,
-                    "syncId" to cleanSyncId,
-                    "schemeName" to mfTx.schemeName,
-                    "schemeId" to mfTx.schemeId,
-                    "schemeCode" to mfTx.schemeCode,
-                    "date" to mfTx.formattedDate(),
-                    "folioNumber" to mfTx.folioNumber,
-                    "units" to mfTx.units,
-                    "nav" to mfTx.nav,
-                    "amount" to mfTx.amount,
-                    "actualInvested" to mfTx.actualInvested
+                    "mutationId" to SyncProtocol.newSyncId(),
+                    "transaction" to mapOf(
+                        "id" to mfTx.id,
+                        "syncId" to cleanSyncId,
+                        "schemeName" to mfTx.schemeName,
+                        "schemeId" to mfTx.schemeId,
+                        "schemeCode" to mfTx.schemeCode,
+                        "date" to mfTx.formattedDate(),
+                        "folioNumber" to mfTx.folioNumber,
+                        "units" to mfTx.units,
+                        "nav" to mfTx.nav,
+                        "amount" to mfTx.amount,
+                        "actualInvested" to mfTx.actualInvested
+                    )
                 )
-            )
-            if (cleanSyncId.isNotBlank()) payload["syncId"] = cleanSyncId
-            state.rawActions.add(FinanceCoreJson.encodeMap(payload))
+                if (cleanSyncId.isNotBlank()) payload["syncId"] = cleanSyncId
+                state.rawActions.add(FinanceCoreJson.encodeMap(payload))
+            }
+            savePendingState(state)
         }
-        savePendingState(state)
 
         var removed = false
         val remainingTx = currentDb.mutualFundTransactions.filterNot { cur ->
@@ -542,6 +561,9 @@ class DesktopRepository(
         val nestedKeys = listOf("transaction", "policy", "sip", "card", "goal")
         val syncId = SyncProtocol.newSyncId()
         val nowIso = SyncProtocol.nowIsoUtc()
+        if (copy["mutationId"]?.toString().isNullOrBlank()) {
+            copy["mutationId"] = SyncProtocol.newSyncId()
+        }
         for (key in nestedKeys) {
             val nested = copy[key]
             if (nested is Map<*, *>) {
@@ -712,7 +734,7 @@ class DesktopRepository(
         if (!DesktopSecurity.isSheetSyncAllowed()) {
             throw IllegalStateException("Google Sheet sync is enabled only for samiyasti@gmail.com — use Google Drive or LAN Sync")
         }
-        val state = loadPendingState()
+        val state = synchronized(pendingQueueLock) { loadPendingState() }
         val cached = loadCache()
 
         if (!state.isEmpty()) {
@@ -726,10 +748,14 @@ class DesktopRepository(
                 sinceYear = batchSinceYear
             )
             return try {
-                val flushedIds = SyncProtocol.collectPendingIds(state)
+                val flushedTokens = SyncProtocol.collectFlushTokens(state)
                 val respBody = executePostRaw(batchPayload)
-                savePendingState(PendingSyncState())
-                DesktopSecurity.appendFlushedSyncIds(flushedIds)
+                val remainingAfterFlush = synchronized(pendingQueueLock) {
+                    val next = SyncProtocol.removeSentItems(loadPendingState(), state)
+                    savePendingState(next)
+                    next
+                }
+                DesktopSecurity.appendFlushedSyncIds(flushedTokens)
                 DesktopSecurity.writeLastSheetSyncAtMs(System.currentTimeMillis())
                 val rootEl = FinanceCoreJson.LENIENT_JSON.parseToJsonElement(respBody)
                 val root = (rootEl as? kotlinx.serialization.json.JsonObject) ?: return fetchGetSync(force = true, cached = cached)
@@ -748,15 +774,23 @@ class DesktopRepository(
                     }
                     fresh = fresh.copy(transactions = mergedTx)
                 }
+                val latestPending = synchronized(pendingQueueLock) { loadPendingState() }.let { cur ->
+                    if (cur.isEmpty()) remainingAfterFlush else cur
+                }
+                if (!latestPending.isEmpty()) {
+                    fresh = applyPendingDeltaToDatabase(fresh, latestPending)
+                }
                 saveCache(fresh)
                 fresh
             } catch (ex: IllegalStateException) {
                 // Graceful fallback if remote Apps Script hasn't been re-deployed with batchPushAndPull yet
                 if (ex.message?.contains("Unsupported POST action", ignoreCase = true) == true) {
-                    val flushedIds = SyncProtocol.collectPendingIds(state)
+                    val flushedTokens = SyncProtocol.collectFlushTokens(state)
                     replayLegacyIndividually(state)
-                    savePendingState(PendingSyncState())
-                    DesktopSecurity.appendFlushedSyncIds(flushedIds)
+                    synchronized(pendingQueueLock) {
+                        savePendingState(SyncProtocol.removeSentItems(loadPendingState(), state))
+                    }
+                    DesktopSecurity.appendFlushedSyncIds(flushedTokens)
                     DesktopSecurity.writeLastSheetSyncAtMs(System.currentTimeMillis())
                     fetchGetSync(force = true, cached = cached)
                 } else {
@@ -866,6 +900,10 @@ class DesktopRepository(
                 }
                 fresh = fresh.copy(transactions = mergedTx)
             }
+            val latestPending = synchronized(pendingQueueLock) { loadPendingState() }
+            if (!latestPending.isEmpty()) {
+                fresh = applyPendingDeltaToDatabase(fresh, latestPending)
+            }
             saveCache(fresh)
             DesktopSecurity.writeLastSheetSyncAtMs(System.currentTimeMillis())
             return fresh
@@ -938,17 +976,23 @@ class DesktopRepository(
                     if (DesktopSecurity.isSheetSyncAllowed(expectedEmail)) {
                         bundle
                     } else {
-                        val compacted = SyncProtocol.compactSyncedPendingState(bundle.pendingState)
-                        if (!compacted.didCompact) {
+                        val (retained, compactedIds, didCompact) = synchronized(pendingQueueLock) {
+                            val live = loadPendingState()
+                            val res = SyncProtocol.compactSyncedPendingState(live)
+                            if (res.didCompact) {
+                                savePendingState(res.retainedPendingState)
+                                DesktopSecurity.appendFlushedSyncIds(res.compactedIds)
+                            }
+                            Triple(res.retainedPendingState, res.compactedIds, res.didCompact)
+                        }
+                        if (!didCompact) {
                             bundle
                         } else {
-                            savePendingState(compacted.retainedPendingState)
-                            DesktopSecurity.appendFlushedSyncIds(compacted.compactedIds)
                             val prevCompacted = DesktopSecurity.readLastCompactedAtMs(expectedEmail)
                             val nextCompacted = maxOf(System.currentTimeMillis(), prevCompacted + 1L)
                             DesktopSecurity.writeLastCompactedAtMs(nextCompacted, expectedEmail)
                             bundle.copy(
-                                pendingState = compacted.retainedPendingState,
+                                pendingState = retained,
                                 flushedSyncIds = DesktopSecurity.readFlushedSyncIds(expectedEmail),
                                 lastCompactedAtMs = nextCompacted
                             )
@@ -967,10 +1011,13 @@ class DesktopRepository(
         currentDb: DesktopDatabase,
         remote: PeerSyncBundle
     ): Pair<DesktopDatabase, PeerSyncMergeResult> {
-        val localBundle = buildPeerBundle(currentDb)
-        val merge = PeerSyncProtocol.mergeBundles(localBundle, remote)
-        savePendingState(merge.mergedPendingState)
-        DesktopSecurity.writeFlushedSyncIds(merge.mergedFlushedIds)
+        val merge = synchronized(pendingQueueLock) {
+            val localBundle = buildPeerBundle(currentDb)
+            val m = PeerSyncProtocol.mergeBundles(localBundle, remote)
+            savePendingState(m.mergedPendingState)
+            DesktopSecurity.writeFlushedSyncIds(m.mergedFlushedIds)
+            m
+        }
         val activeEmail = DesktopSecurity.readGoogleSession()?.email.orEmpty().trim()
         if (activeEmail.isNotEmpty()) {
             merge.resolvedPin?.let { DesktopSecurity.writePinCredential(activeEmail, it) }
@@ -1165,14 +1212,21 @@ class DesktopRepository(
             }
             "updateSipStatus" -> {
                 val name = FinanceCoreJson.str(obj, "fundName")
+                val targetMonth = FinanceCoreJson.str(obj, "targetMonth")
+                val status = FinanceCoreJson.str(obj, "status")
                 val cur = FinanceCoreJson.str(obj, "currentStatus")
                 val nxt = FinanceCoreJson.str(obj, "nextStatus")
                 db.copy(sips = db.sips.map {
                     if (it.fundName.equals(name, true)) {
-                        it.copy(
-                            currentStatus = cur.ifBlank { it.currentStatus },
-                            nextStatus = nxt.ifBlank { it.nextStatus }
-                        )
+                        if (status.isNotBlank()) {
+                            if ("next".equals(targetMonth, true)) it.copy(nextStatus = status)
+                            else it.copy(currentStatus = status)
+                        } else {
+                            it.copy(
+                                currentStatus = cur.ifBlank { it.currentStatus },
+                                nextStatus = nxt.ifBlank { it.nextStatus }
+                            )
+                        }
                     } else it
                 })
             }

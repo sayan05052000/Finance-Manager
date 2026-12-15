@@ -117,4 +117,65 @@ class SyncProtocolTest {
         val merged = PeerSyncProtocol.mergeBundles(localBundle, remoteCopy)
         assertTrue(merged.mergedPendingState.isEmpty())
     }
+
+    @Test
+    fun `re-edited tx and repeated rawActions with mutationId survive peer merge despite prior flush`() {
+        val rawEdit1 = SyncProtocol.ensureMutationId(
+            """{"op":"edit","syncId":"sync-reedit-1","type":"Expense","subCategory":"Food","debitWithoutSign":100.0,"syncUpdatedAt":"2026-12-10T10:00:00Z"}"""
+        )
+        val rawAct1 = SyncProtocol.ensureMutationId(
+            """{"action":"updateSipStatus","fundName":"Nifty 50","targetMonth":"current","status":"Paid"}"""
+        )
+        val firstFlushed = SyncProtocol.collectFlushTokens(
+            PendingSyncState(
+                dirtyTransactions = mutableListOf(rawEdit1),
+                rawActions = mutableListOf(rawAct1)
+            )
+        ).toList() + "tx:sync-reedit-1" // even legacy tx token from initial add
+
+        // User edits the same synced transaction again and runs the same action in next cycle
+        val rawEdit2 = SyncProtocol.ensureMutationId(
+            """{"op":"edit","syncId":"sync-reedit-1","type":"Expense","subCategory":"Food","debitWithoutSign":250.0,"syncUpdatedAt":"2026-12-15T10:00:00Z"}"""
+        )
+        val rawAct2 = SyncProtocol.ensureMutationId(
+            """{"action":"updateSipStatus","fundName":"Nifty 50","targetMonth":"current","status":"Paid"}"""
+        )
+        val localBundle = PeerSyncBundle(
+            deviceId = "local-dev",
+            flushedSyncIds = firstFlushed,
+            pendingState = PendingSyncState(
+                dirtyTransactions = mutableListOf(rawEdit2),
+                rawActions = mutableListOf(rawAct2)
+            ),
+            databaseJson = "{}"
+        )
+        val remoteStale = PeerSyncBundle(
+            deviceId = "remote-peer",
+            flushedSyncIds = firstFlushed,
+            pendingState = PendingSyncState(),
+            databaseJson = "{}"
+        )
+
+        val merged = PeerSyncProtocol.mergeBundles(localBundle, remoteStale)
+        assertEquals(1, merged.mergedPendingState.dirtyTransactions.size)
+        assertEquals(1, merged.mergedPendingState.rawActions.size)
+    }
+
+    @Test
+    fun `removeSentItems clears flushed items while preserving mid-flight staged mutations`() {
+        val txSent = SyncProtocol.ensureMutationId("""{"op":"add","syncId":"sync-sent-1"}""")
+        val txMidFlight = SyncProtocol.ensureMutationId("""{"op":"add","syncId":"sync-inflight-2"}""")
+        val actMidFlight = SyncProtocol.ensureMutationId("""{"action":"markCreditCardPaid","cardName":"Amex"}""")
+
+        val sentSnapshot = PendingSyncState(dirtyTransactions = mutableListOf(txSent))
+        val currentLive = PendingSyncState(
+            dirtyTransactions = mutableListOf(txSent, txMidFlight),
+            rawActions = mutableListOf(actMidFlight)
+        )
+
+        val remaining = SyncProtocol.removeSentItems(currentLive, sentSnapshot)
+        assertEquals(1, remaining.dirtyTransactions.size)
+        assertEquals("sync-inflight-2", FinanceCoreJson.str(FinanceCoreJson.parseObjectOrNull(remaining.dirtyTransactions[0]), "syncId"))
+        assertEquals(1, remaining.rawActions.size)
+    }
 }

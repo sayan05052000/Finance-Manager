@@ -129,16 +129,18 @@ object PeerSyncProtocol {
         val localTombIds = local.pendingState.tombstones.map { SyncProtocol.tombstoneItemId(it) }.toHashSet()
         val localActIds = local.pendingState.rawActions.map { SyncProtocol.rawActionItemId(it) }.toHashSet()
 
-        // Merge tombstones first (deduped and excluding anything already flushed to Sheet)
+        // Merge tombstones first (deduped and excluding anything whose flush token was already flushed to Sheet)
         val tombMap = LinkedHashMap<String, SyncTombstone>()
         for (t in local.pendingState.tombstones) {
             val tid = SyncProtocol.tombstoneItemId(t)
-            if (!combinedFlushed.contains(tid)) tombMap[tid] = t
+            val token = SyncProtocol.tombstoneFlushToken(t)
+            if (!combinedFlushed.contains(token)) tombMap[tid] = t
         }
         val incomingTombs = mutableListOf<SyncTombstone>()
         for (t in remote.pendingState.tombstones) {
             val tid = SyncProtocol.tombstoneItemId(t)
-            if (!combinedFlushed.contains(tid)) {
+            val token = SyncProtocol.tombstoneFlushToken(t)
+            if (!combinedFlushed.contains(token)) {
                 val existed = tombMap.containsKey(tid)
                 tombMap[tid] = t
                 if (!existed && !localTombIds.contains(tid)) {
@@ -155,7 +157,8 @@ object PeerSyncProtocol {
         val txMap = LinkedHashMap<String, Pair<String, String>>() // id -> (rawJson, syncUpdatedAt)
         fun acceptTx(raw: String, isRemote: Boolean) {
             val id = SyncProtocol.transactionItemId(raw)
-            if (combinedFlushed.contains(id)) return
+            val token = SyncProtocol.txFlushToken(raw)
+            if (combinedFlushed.contains(token)) return
             val obj = FinanceCoreJson.parseObjectOrNull(raw)
             val syncId = FinanceCoreJson.str(obj, "syncId").trim()
             if (syncId.isNotEmpty() && tombTxSyncIds.contains(syncId)) return
@@ -171,12 +174,13 @@ object PeerSyncProtocol {
         val incomingTxs = mutableListOf<String>()
         remote.pendingState.dirtyTransactions.forEach { raw ->
             val id = SyncProtocol.transactionItemId(raw)
+            val token = SyncProtocol.txFlushToken(raw)
             val prev = txMap[id]
             acceptTx(raw, isRemote = true)
             val after = txMap[id]
-            if (!combinedFlushed.contains(id) && after != null && !localTxIds.contains(id) && prev?.first != after.first) {
+            if (!combinedFlushed.contains(token) && after != null && !localTxIds.contains(id) && prev?.first != after.first) {
                 incomingTxs.add(raw)
-            } else if (!combinedFlushed.contains(id) && after != null && prev != null && prev.first != after.first && after.first == raw) {
+            } else if (!combinedFlushed.contains(token) && after != null && prev != null && prev.first != after.first && after.first == raw) {
                 incomingTxs.add(raw)
             }
         }
@@ -185,12 +189,14 @@ object PeerSyncProtocol {
         val actMap = LinkedHashMap<String, String>()
         local.pendingState.rawActions.forEach { raw ->
             val aid = SyncProtocol.rawActionItemId(raw)
-            if (!combinedFlushed.contains(aid)) actMap[aid] = raw
+            val token = SyncProtocol.rawActionFlushToken(raw)
+            if (!combinedFlushed.contains(token)) actMap[aid] = raw
         }
         val incomingActs = mutableListOf<String>()
         remote.pendingState.rawActions.forEach { raw ->
             val aid = SyncProtocol.rawActionItemId(raw)
-            if (!combinedFlushed.contains(aid) && !actMap.containsKey(aid)) {
+            val token = SyncProtocol.rawActionFlushToken(raw)
+            if (!combinedFlushed.contains(token) && !actMap.containsKey(aid)) {
                 actMap[aid] = raw
                 if (!localActIds.contains(aid)) incomingActs.add(raw)
             }

@@ -930,14 +930,21 @@ private fun FinMngrDialogsHost(
         ChatAssistantDialog(
             snapshot = snapshot,
             privacyMasked = privacyMasked,
+            sheetSyncEnabled = sheetSyncEnabled,
+            holdingsEnabled = sheetSyncEnabled,
+            allowVitalTableManagement = allowVitalTableManagement,
             session = modal.chatSession,
-            onSaveTransaction = { draft ->
-                actions.onHapticConfirm()
-                actions.onSaveTransaction(draft)
-            },
+            actions = actions,
             onEditDraftInForm = { draft ->
                 modal.openDraftTx(draft)
             },
+            onNavigateTab = { tab ->
+                onSelectTab(tab)
+            },
+            onOpenQueue = { modal.showQueueDialog = true },
+            onOpenCategories = { modal.showCategoryManager = true },
+            onOpenPeerSync = { modal.showPeerSyncDialog = true },
+            onLockNow = onLockNow,
             onDismiss = { modal.showChatDialog = false }
         )
     }

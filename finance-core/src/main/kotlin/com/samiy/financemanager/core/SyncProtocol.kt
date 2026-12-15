@@ -24,7 +24,8 @@ data class SyncTombstone(
     val debit: SafeDouble = 0.0,
     val net: SafeDouble = 0.0,
     val isEffectingUnbilled: SafeBool = true,
-    val ccOffsetTarget: SafeString = ""
+    val ccOffsetTarget: SafeString = "",
+    val mutationId: SafeString = ""
 )
 
 @Serializable
@@ -94,10 +95,67 @@ object SyncProtocol {
     }
 
     @JvmStatic
+    fun ensureMutationId(rawJson: String): String {
+        val obj = FinanceCoreJson.parseObjectOrNull(rawJson) ?: return rawJson
+        if (FinanceCoreJson.str(obj, "mutationId").trim().isNotEmpty()) return rawJson
+        val stamped = buildJsonObject {
+            obj.forEach { (k, v) -> put(k, v) }
+            put("mutationId", newSyncId())
+        }
+        return stamped.toString()
+    }
+
+    @JvmStatic
+    fun txFlushToken(rawJson: String): String {
+        val obj = FinanceCoreJson.parseObjectOrNull(rawJson)
+        val mid = FinanceCoreJson.str(obj, "mutationId").trim()
+        return if (mid.isNotEmpty()) "mut:$mid" else transactionItemId(rawJson)
+    }
+
+    @JvmStatic
+    fun tombstoneFlushToken(t: SyncTombstone): String {
+        val mid = t.mutationId.trim()
+        return if (mid.isNotEmpty()) "mut:$mid" else tombstoneItemId(t)
+    }
+
+    @JvmStatic
+    fun rawActionFlushToken(rawJson: String): String {
+        val obj = FinanceCoreJson.parseObjectOrNull(rawJson)
+        val mid = FinanceCoreJson.str(obj, "mutationId").trim()
+        return if (mid.isNotEmpty()) "mut:$mid" else rawActionItemId(rawJson)
+    }
+
+    @JvmStatic
     fun collectPendingIds(state: PendingSyncState): Set<String> = buildSet {
         state.dirtyTransactions.forEach { add(transactionItemId(it)) }
         state.tombstones.forEach { add(tombstoneItemId(it)) }
         state.rawActions.forEach { add(rawActionItemId(it)) }
+    }
+
+    @JvmStatic
+    fun collectFlushTokens(state: PendingSyncState): Set<String> = buildSet {
+        state.dirtyTransactions.forEach { add(txFlushToken(it)) }
+        state.tombstones.forEach { add(tombstoneFlushToken(it)) }
+        state.rawActions.forEach { add(rawActionFlushToken(it)) }
+    }
+
+    @JvmStatic
+    fun removeSentItems(currentState: PendingSyncState, sentState: PendingSyncState): PendingSyncState {
+        if (currentState.isEmpty() || sentState.isEmpty()) return currentState
+        val sentTxTokens = sentState.dirtyTransactions.mapTo(HashSet()) { txFlushToken(it) }
+        val sentTombTokens = sentState.tombstones.mapTo(HashSet()) { tombstoneFlushToken(it) }
+        val sentActTokens = sentState.rawActions.mapTo(HashSet()) { rawActionFlushToken(it) }
+        return PendingSyncState(
+            dirtyTransactions = currentState.dirtyTransactions
+                .filterNot { txFlushToken(it) in sentTxTokens }
+                .toMutableList(),
+            tombstones = currentState.tombstones
+                .filterNot { tombstoneFlushToken(it) in sentTombTokens }
+                .toMutableList(),
+            rawActions = currentState.rawActions
+                .filterNot { rawActionFlushToken(it) in sentActTokens }
+                .toMutableList()
+        )
     }
 
     fun sha256Hex(input: String): String {
@@ -239,13 +297,13 @@ object SyncProtocol {
     fun removeQueuedItemWithId(state: PendingSyncState, category: String, index: Int): String? {
         return when (category) {
             "tx" -> if (index in state.dirtyTransactions.indices) {
-                transactionItemId(state.dirtyTransactions.removeAt(index))
+                txFlushToken(state.dirtyTransactions.removeAt(index))
             } else null
             "tombstone" -> if (index in state.tombstones.indices) {
-                tombstoneItemId(state.tombstones.removeAt(index))
+                tombstoneFlushToken(state.tombstones.removeAt(index))
             } else null
             "raw" -> if (index in state.rawActions.indices) {
-                rawActionItemId(state.rawActions.removeAt(index))
+                rawActionFlushToken(state.rawActions.removeAt(index))
             } else null
             else -> null
         }
@@ -310,9 +368,9 @@ object SyncProtocol {
         }
 
         val compactedIds = buildList {
-            state.dirtyTransactions.take(dropTxCount).forEach { add(transactionItemId(it)) }
-            state.tombstones.take(dropTombCount).forEach { add(tombstoneItemId(it)) }
-            state.rawActions.take(dropRawCount).forEach { add(rawActionItemId(it)) }
+            state.dirtyTransactions.take(dropTxCount).forEach { add(txFlushToken(it)) }
+            state.tombstones.take(dropTombCount).forEach { add(tombstoneFlushToken(it)) }
+            state.rawActions.take(dropRawCount).forEach { add(rawActionFlushToken(it)) }
         }
         val retained = PendingSyncState(
             dirtyTransactions = state.dirtyTransactions.drop(dropTxCount).toMutableList(),

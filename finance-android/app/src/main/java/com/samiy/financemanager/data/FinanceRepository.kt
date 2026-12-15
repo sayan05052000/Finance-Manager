@@ -411,6 +411,10 @@ class FinanceRepository private constructor(context: Context) {
                 }
                 mergeRecentLocalTransactions(prev, freshDb)
             }
+            val pendingLocal = OfflineSyncBridge.getPendingStateSnapshot(appContext)
+            if (!pendingLocal.isEmpty()) {
+                applyPendingDeltaToDatabase(freshDb, pendingLocal)
+            }
             freshDb.transactions?.let { Collections.sort(it, Transaction.DATE_DESC_COMPARATOR) }
             CalculationEngine.recalculate(freshDb)
             hasLiveDatabase.set(true)

@@ -3,120 +3,10 @@ package com.samiy.financemanager.core
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
-
-enum class OfflineChatIntentKind {
-    TRANSACTION_DRAFT,
-    ANSWER,
-    CLARIFICATION
-}
-
-enum class OfflineSourceKind {
-    ACCOUNT,
-    CREDIT_CARD,
-    LOAN
-}
-
-data class OfflineSourceOption(
-    val label: String,
-    val account: String = "",
-    val loan: String = "",
-    val taggedCard: String = "",
-    val kind: OfflineSourceKind
-)
-
-data class OfflineChatTxSummary(
-    val formattedDate: String,
-    val cycleYear: Int,
-    val cycleMonth: Int,
-    val type: String,
-    val subCategory: String,
-    val description: String,
-    val effectiveAmount: Double,
-    val account: String = "",
-    val loans: String = "",
-    val taggedCreditCard: String = ""
-)
-
-data class OfflineChatContext(
-    val accountNames: List<String> = emptyList(),
-    val loanNames: List<String> = emptyList(),
-    val creditCardNames: List<String> = emptyList(),
-    val subCategories: List<String> = emptyList(),
-    val historicalNotesToSubCat: Map<String, String> = emptyMap(),
-    val cycleStartDay: Int = FinanceCoreMath.DEFAULT_CYCLE_START_DAY,
-    val referenceDate: LocalDate = FinanceCoreMath.currentIstDate(),
-    val privacyMasked: Boolean = false,
-    val estimatedNetWorth: Double = 0.0,
-    val totalBankBalance: Double = 0.0,
-    val creditCardDueAmount: Double = 0.0,
-    val totalLoanDebt: Double = 0.0,
-    val cycleLabel: String = "",
-    val cycleBudget: Double = 0.0,
-    val cycleSpend: Double = 0.0,
-    val cycleRemainder: Double = 0.0,
-    val canSpendPerDay: Double = 0.0,
-    val daysLeft: Int = 0,
-    val accountBalances: Map<String, Double> = emptyMap(),
-    val cardDues: Map<String, Pair<Double, Double>> = emptyMap(),
-    val currentCycleTransactions: List<OfflineChatTxSummary> = emptyList()
-)
-
-data class OfflineChatDraft(
-    val date: String,
-    val year: Int,
-    val month: Int,
-    val type: String,
-    val subCategory: String,
-    val description: String,
-    val amount: Double,
-    val credit: Double,
-    val debitWithoutSign: Double,
-    val debit: Double,
-    val net: Double,
-    val account: String = "",
-    val loans: String = "",
-    val taggedCreditCard: String = "",
-    val isEffectingUnbilled: Boolean = true,
-    val destinationAccount: String = "",
-    val destinationLoans: String = "",
-    val destinationTaggedCreditCard: String = "",
-    val destinationIsEffectingUnbilled: Boolean = true
-) {
-    val hasSource: Boolean
-        get() = account.isNotBlank() || loans.isNotBlank()
-
-    val hasDestination: Boolean
-        get() = destinationAccount.isNotBlank() || destinationLoans.isNotBlank()
-
-    val sourceDisplay: String
-        get() = when {
-            loans.isNotBlank() && taggedCreditCard.isNotBlank() -> "$loans ($taggedCreditCard)"
-            loans.isNotBlank() -> loans
-            account.isNotBlank() -> account
-            else -> "Not selected"
-        }
-
-    val destinationDisplay: String
-        get() = when {
-            destinationLoans.isNotBlank() && destinationTaggedCreditCard.isNotBlank() ->
-                "$destinationLoans ($destinationTaggedCreditCard)"
-            destinationLoans.isNotBlank() -> destinationLoans
-            destinationAccount.isNotBlank() -> destinationAccount
-            else -> ""
-        }
-}
-
-data class OfflineChatReply(
-    val kind: OfflineChatIntentKind,
-    val message: String,
-    val draft: OfflineChatDraft? = null,
-    val suggestedSources: List<OfflineSourceOption> = emptyList()
-)
 
 /**
- * Pure on-device, zero-network assistant that parses natural-language transaction entries
- * and answers local snapshot questions strictly from in-memory data.
+ * Pure on-device, zero-network assistant that parses natural-language transaction entries,
+ * executes structured offline commands, and answers local snapshot queries strictly from in-memory data.
  */
 object OfflineChatEngine {
     private val displayFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US)
@@ -159,12 +49,14 @@ object OfflineChatEngine {
 
     private val HELP_EXAMPLES =
         "Everything runs 100% offline on this device. Try:\n" +
-            "• \"450 swiggy hdfc\"\n" +
-            "• \"paid 1200 uber on amex yesterday\"\n" +
-            "• \"split 1800/2 dinner with friends icici\"\n" +
-            "• \"received 50000 salary in hdfc\"\n" +
-            "• \"transfer 5k from hdfc to sbi\"\n" +
-            "• \"How much spent on Food this cycle?\" or \"Credit card due?\""
+            "• Transactions: \"450 swiggy hdfc\", \"split 1800/2 dinner icici\", \"transfer 5k from hdfc to sbi\", \"delete last transaction\"\n" +
+            "• SIPs & Cards: \"mark parag parikh sip paid\", \"advance sip nifty\", \"add sip 5000 Nifty 50 via hdfc\", \"mark amex paid\", \"generate bill sbi\"\n" +
+            "• Goals & Insurance: \"add goal Vacation target 2L\", \"add 10k to goal Emergency Fund\", \"mark policy 438739536 paid\"\n" +
+            "• Setup & Budget: \"add category Lifestyle / Gym\", \"set budget 45000\", \"add account Kotak balance 25000\"\n" +
+            "• Questions & Controls: \"holdings?\", \"show sips\", \"top spending?\", \"budget left?\", \"sync\", \"toggle privacy\", \"open ledger\""
+
+    internal data class ExtractedDate(val date: LocalDate, val remainingText: String)
+    internal data class ExtractedAmount(val amount: Double, val remainingText: String)
 
     @JvmStatic
     fun buildSourceOptions(ctx: OfflineChatContext): List<OfflineSourceOption> {
@@ -195,28 +87,33 @@ object OfflineChatEngine {
         if (message.isEmpty()) {
             return OfflineChatReply(
                 kind = OfflineChatIntentKind.CLARIFICATION,
-                message = "Type a transaction (e.g. \"450 swiggy hdfc\") or ask about your balances or cycle spend."
+                message = "Type a transaction (e.g. \"450 swiggy hdfc\"), an action (\"mark sip paid\", \"set budget 45k\"), or ask a question."
             )
         }
 
         val lower = message.lowercase(Locale.ROOT)
-        if (lower == "help" || lower == "examples" || lower == "?") {
+        if (lower == "help" || lower == "examples" || lower == "?" || lower == "what can you do" || lower == "what can you do?") {
             return OfflineChatReply(kind = OfflineChatIntentKind.ANSWER, message = HELP_EXAMPLES)
         }
 
-        // Check Q&A before attempting transaction parsing when the query looks informational
-        val answer = tryAnswerOfflineQuery(message, lower, ctx)
-        if (answer != null) {
+        // 1. Read-only Q&A queries
+        OfflineChatQueries.tryAnswerOfflineQuery(message, lower, ctx)?.let { answer ->
             return OfflineChatReply(kind = OfflineChatIntentKind.ANSWER, message = answer)
         }
 
+        // 2. Structured app commands (SIP, Cards, Goals, Policies, Categories, Accounts, Loans, Budget, MF, Utilities, Delete tx)
+        OfflineChatCommands.tryParseCommand(message, lower, ctx)?.let { cmdReply ->
+            return cmdReply
+        }
+
+        // 3. Natural-language transaction parser fallback
         val sources = buildSourceOptions(ctx)
-        val dateResult = extractDate(message, ctx.referenceDate)
-        val amountResult = extractAmount(dateResult.remainingText)
+        val dateResult = extractDateInternal(message, ctx.referenceDate)
+        val amountResult = extractAmountInternal(dateResult.remainingText)
         if (amountResult == null || amountResult.amount <= 0.0) {
             return OfflineChatReply(
                 kind = OfflineChatIntentKind.CLARIFICATION,
-                message = "I couldn't find an amount in \"$message\". Try something like \"450 coffee hdfc\" or ask \"how much left in budget?\"."
+                message = "I couldn't match a command or amount in \"$message\". Try \"help\" to see everything I can do offline."
             )
         }
 
@@ -266,7 +163,6 @@ object OfflineChatEngine {
             }
         }
 
-        // Auto-select if user only has a single source configured
         val autoSingleSource = if (pickedSource == null && sources.size == 1 && txType != "Do not Consider") {
             sources.first()
         } else {
@@ -274,38 +170,19 @@ object OfflineChatEngine {
         }
 
         val mentionsBilled = Regex("\\b(billed|statement)\\b").containsMatchIn(lower)
-        val isEffectingUnbilled = when {
-            isCardBillIntent -> false
-            mentionsBilled -> false
-            else -> true
-        }
-        val destEffectingUnbilled = when {
-            isCardBillIntent -> false
-            mentionsBilled -> false
-            else -> true
-        }
+        val isEffectingUnbilled = !isCardBillIntent && !mentionsBilled
+        val destEffectingUnbilled = !isCardBillIntent && !mentionsBilled
 
         val amt = amountResult.amount
         val (debitVal, creditVal) = when (txType) {
             "Income" -> 0.0 to amt
-            "Do not Consider" -> amt to 0.0
             else -> amt to 0.0
         }
         val netVal = creditVal - debitVal
 
         val matchedEntityNames = buildList {
-            autoSingleSource?.let {
-                add(it.account)
-                add(it.loan)
-                add(it.taggedCard)
-                add(it.label)
-            }
-            pickedDest?.let {
-                add(it.account)
-                add(it.loan)
-                add(it.taggedCard)
-                add(it.label)
-            }
+            autoSingleSource?.let { addAll(listOf(it.account, it.loan, it.taggedCard, it.label)) }
+            pickedDest?.let { addAll(listOf(it.account, it.loan, it.taggedCard, it.label)) }
         }.filter { it.isNotBlank() }
 
         val rawDescription = extractDescription(cleanedForMatching, matchedEntityNames)
@@ -353,114 +230,7 @@ object OfflineChatEngine {
         )
     }
 
-    private fun tryAnswerOfflineQuery(raw: String, lower: String, ctx: OfflineChatContext): String? {
-        val hasQuestionShape = raw.contains('?') ||
-            lower.startsWith("how much") ||
-            lower.startsWith("what") ||
-            lower.startsWith("which") ||
-            lower.startsWith("check ") ||
-            lower.startsWith("show ") ||
-            lower.startsWith("tell ") ||
-            lower.contains("how much spent") ||
-            lower.contains("total spent") ||
-            lower.contains("remaining budget") ||
-            lower.contains("budget left")
-
-        val hasTxActionVerb = Regex("\\b(spent|paid|pay|bought|buy|received|transfer|transferred|moved|credited|log|add)\\b")
-            .containsMatchIn(lower)
-        val hasAmountToken = extractAmount(extractDate(raw, ctx.referenceDate).remainingText) != null
-
-        // Avoid hijacking transaction logs like "paid 450 balance for wifi"
-        if (!hasQuestionShape && (hasTxActionVerb || hasAmountToken)) {
-            return null
-        }
-
-        fun fmt(v: Double): String = if (ctx.privacyMasked) "₹••••" else FinanceCoreMath.formatInrCompact(v)
-
-        // Category or merchant spend query in current cycle
-        val spendTrigger = Regex("\\b(how much|spent|spend|total)\\b").containsMatchIn(lower)
-        if (spendTrigger && (lower.contains("on ") || lower.contains("for ") || lower.contains("in "))) {
-            val matchedSubCat = ctx.subCategories.firstOrNull { lower.contains(it.lowercase(Locale.ROOT)) }
-            val queryKeyword = matchedSubCat ?: Regex("(?:on|for)\\s+([a-zA-Z0-9 &_-]{2,30})")
-                .find(lower)?.groupValues?.getOrNull(1)
-                ?.replace(Regex("\\b(this cycle|this month|today|yesterday)\\b"), "")
-                ?.trim()
-
-            if (!queryKeyword.isNullOrBlank() &&
-                !queryKeyword.equals("budget", true) &&
-                !queryKeyword.equals("cycle", true) &&
-                !queryKeyword.equals("card", true)
-            ) {
-                val matching = ctx.currentCycleTransactions.filter { tx ->
-                    tx.type.equals("Expense", ignoreCase = true) && (
-                        (matchedSubCat != null && tx.subCategory.equals(matchedSubCat, ignoreCase = true)) ||
-                            tx.subCategory.contains(queryKeyword, ignoreCase = true) ||
-                            tx.description.contains(queryKeyword, ignoreCase = true)
-                        )
-                }
-                val total = matching.sumOf { abs(it.effectiveAmount) }
-                val cycleName = ctx.cycleLabel.ifBlank { "this cycle" }
-                return if (matching.isEmpty()) {
-                    "No expenses matching \"$queryKeyword\" recorded in $cycleName."
-                } else {
-                    "You spent ${fmt(total)} across ${matching.size} transaction${if (matching.size == 1) "" else "s"} matching \"$queryKeyword\" in $cycleName."
-                }
-            }
-        }
-
-        if (lower.contains("card") || lower.contains("cc due")) {
-            val sb = StringBuilder("Total Credit Card Due: ${fmt(ctx.creditCardDueAmount)}")
-            if (ctx.cardDues.isNotEmpty()) {
-                ctx.cardDues.entries.take(5).forEach { (name, pair) ->
-                    sb.append("\n• $name — Billed: ${fmt(pair.first)}, Unbilled: ${fmt(pair.second)}")
-                }
-            }
-            return sb.toString()
-        }
-
-        if (lower.contains("budget") || lower.contains("cycle") || lower.contains("can spend") || lower.contains("left")) {
-            val label = ctx.cycleLabel.ifBlank { "Active Cycle" }
-            return "$label Summary:\n" +
-                "• Spent: ${fmt(ctx.cycleSpend)} / ${fmt(ctx.cycleBudget)}\n" +
-                "• Remaining: ${fmt(ctx.cycleRemainder)} (${ctx.daysLeft}d left)\n" +
-                "• Daily limit: ${fmt(ctx.canSpendPerDay)}/day"
-        }
-
-        if (lower.contains("net worth") || lower.contains("worth") || lower.contains("debt") || lower.contains("loan")) {
-            return "Overview Snapshot:\n" +
-                "• Net Worth: ${fmt(ctx.estimatedNetWorth)}\n" +
-                "• Total Bank Balance: ${fmt(ctx.totalBankBalance)}\n" +
-                "• Credit Card Due: ${fmt(ctx.creditCardDueAmount)}\n" +
-                "• Loan Debt: ${fmt(ctx.totalLoanDebt)}"
-        }
-
-        val askedAccount = ctx.accountNames.firstOrNull { lower.contains(it.lowercase(Locale.ROOT)) }
-        if (askedAccount != null) {
-            val bal = ctx.accountBalances[askedAccount]
-            if (bal != null) {
-                return "$askedAccount current balance: ${fmt(bal)}"
-            }
-        }
-
-        if (lower.contains("balance") || lower.contains("bank")) {
-            if (ctx.accountBalances.isEmpty()) {
-                return "Total Bank Balance: ${fmt(ctx.totalBankBalance)}"
-            }
-            val sb = StringBuilder("Total Bank Balance: ${fmt(ctx.totalBankBalance)}")
-            ctx.accountBalances.entries.take(6).forEach { (acc, bal) ->
-                sb.append("\n• $acc: ${fmt(bal)}")
-            }
-            return sb.toString()
-        }
-
-        return null
-    }
-
-    private data class ExtractedDate(val date: LocalDate, val remainingText: String)
-    private data class ExtractedAmount(val amount: Double, val remainingText: String)
-
-    private fun extractDate(message: String, ref: LocalDate): ExtractedDate {
-        // Explicit yyyy-MM-dd
+    internal fun extractDateInternal(message: String, ref: LocalDate): ExtractedDate {
         Regex("\\b(\\d{4})-(\\d{1,2})-(\\d{1,2})\\b").find(message)?.let { m ->
             val parsed = runCatching {
                 LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
@@ -468,7 +238,6 @@ object OfflineChatEngine {
             if (parsed != null) return ExtractedDate(parsed, message.removeRange(m.range).cleanSpaces())
         }
 
-        // dd/MM/yyyy or dd-MM-yyyy
         Regex("\\b(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})\\b").find(message)?.let { m ->
             val rawYear = m.groupValues[3].toInt()
             val y = if (rawYear < 100) 2000 + rawYear else rawYear
@@ -476,15 +245,11 @@ object OfflineChatEngine {
             if (parsed != null) return ExtractedDate(parsed, message.removeRange(m.range).cleanSpaces())
         }
 
-        // dd/MM or dd-MM (no year)
         Regex("\\b(\\d{1,2})[/-](\\d{1,2})\\b").find(message)?.let { m ->
-            val day = m.groupValues[1].toInt()
-            val mon = m.groupValues[2].toInt()
-            val parsed = resolveYearlessDate(day, mon, ref)
+            val parsed = resolveYearlessDate(m.groupValues[1].toInt(), m.groupValues[2].toInt(), ref)
             if (parsed != null) return ExtractedDate(parsed, message.removeRange(m.range).cleanSpaces())
         }
 
-        // "14 dec" or "14 december 2026"
         Regex("(?i)\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+([a-z]{3,9})(?:\\s+(\\d{4}))?\\b").find(message)?.let { m ->
             val mon = MONTH_MAP[m.groupValues[2].lowercase(Locale.ROOT)]
             if (mon != null) {
@@ -499,7 +264,6 @@ object OfflineChatEngine {
             }
         }
 
-        // "dec 14"
         Regex("(?i)\\b([a-z]{3,9})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b").find(message)?.let { m ->
             val mon = MONTH_MAP[m.groupValues[1].lowercase(Locale.ROOT)]
             if (mon != null) {
@@ -514,18 +278,14 @@ object OfflineChatEngine {
             }
         }
 
-        // Relative keywords
-        val dayBefore = Regex("(?i)\\bday\\s+before\\s+yesterday\\b").find(message)
-        if (dayBefore != null) {
-            return ExtractedDate(ref.minusDays(2), message.removeRange(dayBefore.range).cleanSpaces())
+        Regex("(?i)\\bday\\s+before\\s+yesterday\\b").find(message)?.let {
+            return ExtractedDate(ref.minusDays(2), message.removeRange(it.range).cleanSpaces())
         }
-        val yest = Regex("(?i)\\byesterday\\b").find(message)
-        if (yest != null) {
-            return ExtractedDate(ref.minusDays(1), message.removeRange(yest.range).cleanSpaces())
+        Regex("(?i)\\byesterday\\b").find(message)?.let {
+            return ExtractedDate(ref.minusDays(1), message.removeRange(it.range).cleanSpaces())
         }
-        val tod = Regex("(?i)\\btoday\\b").find(message)
-        if (tod != null) {
-            return ExtractedDate(ref, message.removeRange(tod.range).cleanSpaces())
+        Regex("(?i)\\btoday\\b").find(message)?.let {
+            return ExtractedDate(ref, message.removeRange(it.range).cleanSpaces())
         }
 
         return ExtractedDate(ref, message)
@@ -540,14 +300,12 @@ object OfflineChatEngine {
         }
     }
 
-    private fun extractAmount(text: String): ExtractedAmount? {
-        // 1. Half of X
+    internal fun extractAmountInternal(text: String): ExtractedAmount? {
         Regex("(?i)\\bhalf\\s+of\\s+(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\b").find(text)?.let { m ->
             val v = m.groupValues[1].replace(",", "").toDoubleOrNull()?.div(2.0)
             if (v != null && v > 0.0) return ExtractedAmount(roundCurrency(v), text.removeRange(m.range).cleanSpaces())
         }
 
-        // 2. Division split: 1800 / 2
         Regex("(?i)(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*/\\s*(\\d+(?:\\.\\d+)?)").find(text)?.let { m ->
             val num = m.groupValues[1].replace(",", "").toDoubleOrNull()
             val den = m.groupValues[2].toDoubleOrNull()
@@ -556,7 +314,6 @@ object OfflineChatEngine {
             }
         }
 
-        // 3. Sum: 400 + 150
         Regex("(?i)(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*\\+\\s*(\\d[\\d,]*(?:\\.\\d+)?)").find(text)?.let { m ->
             val a = m.groupValues[1].replace(",", "").toDoubleOrNull()
             val b = m.groupValues[2].replace(",", "").toDoubleOrNull()
@@ -565,12 +322,12 @@ object OfflineChatEngine {
             }
         }
 
-        // 4. Single number with optional ₹/Rs and k/l/lakh suffix
-        Regex("(?i)(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|lakhs?|l)?\\b").find(text)?.let { m ->
+        Regex("(?i)(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|lakhs?|l|cr)?\\b").find(text)?.let { m ->
             val base = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return@let
             val mult = when (m.groupValues[2].lowercase(Locale.ROOT)) {
                 "k" -> 1_000.0
                 "l", "lakh", "lakhs" -> 100_000.0
+                "cr" -> 10_000_000.0
                 else -> 1.0
             }
             return ExtractedAmount(roundCurrency(base * mult), text.removeRange(m.range).cleanSpaces())
@@ -639,7 +396,6 @@ object OfflineChatEngine {
             if (bestHit != null) hits.add(bestHit)
         }
 
-        // Prefer longer matches when overlapping, then order chronologically by position in text
         val accepted = ArrayList<Hit>()
         for (h in hits.sortedWith(compareByDescending<Hit> { it.matchLen }.thenBy { it.range.first })) {
             val overlaps = accepted.any { it.range.first <= h.range.last && h.range.first <= it.range.last }
@@ -680,7 +436,6 @@ object OfflineChatEngine {
         if (cats.isEmpty()) return "General"
 
         val msgLower = message.lowercase(Locale.ROOT)
-        // Prefer direct word-boundary match of any sub-category present in the message
         val directMatch = cats
             .filter { it.isNotBlank() }
             .sortedByDescending { it.length }

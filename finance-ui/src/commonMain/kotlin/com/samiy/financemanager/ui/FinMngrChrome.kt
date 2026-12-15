@@ -151,96 +151,62 @@ internal fun FinMngrTopBar(
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (sheetSyncEnabled && snapshot.pendingQueueCount > 0) {
                         PlatformTooltip("Pending offline mutations (${snapshot.pendingQueueCount})") {
                             PillChip(
                                 label = "${snapshot.pendingQueueCount}Q",
                                 textColor = p.amber,
                                 containerColor = p.amberBg,
-                                onClick = onQueueClick,
-                                modifier = Modifier.padding(end = 4.dp)
+                                onClick = onQueueClick
                             )
                         }
                     }
-                    val iconBtnSize = if (compactHeader) 34.dp else 38.dp
-                    if (sheetSyncEnabled || driveSyncEnabled) {
-                        PlatformTooltip(if (sheetSyncEnabled) "Sync Sheet & Drive (F5)" else "Sync Google Drive (F5)") {
-                            IconButton(onClick = onSyncClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
-                                SyncSpinningIcon(isSyncing = isSyncing, p = p)
-                            }
+                    if (isSyncing && (sheetSyncEnabled || driveSyncEnabled)) {
+                        Box(modifier = Modifier.padding(horizontal = 2.dp)) {
+                            SyncSpinningIcon(isSyncing = true, p = p)
                         }
                     }
-                    PlatformTooltip("Drive & LAN Peer Sync") {
-                        IconButton(onClick = onPeerSyncClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
-                            Icon(
-                                imageVector = Icons.Rounded.Devices,
-                                contentDescription = "LAN Peer Sync",
-                                tint = p.sky,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    PlatformTooltip(if (privacyMasked) "Show balances (Ctrl+H)" else "Hide balances (Ctrl+H)") {
-                        IconButton(onClick = onPrivacyClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
-                            Icon(
-                                imageVector = if (privacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = "Privacy Mask",
-                                tint = if (privacyMasked) p.amber else p.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    if (!compactHeader) {
-                        PlatformTooltip("Private Offline Chat Assistant (100% Local)") {
-                            IconButton(
-                                onClick = onAssistantClick,
-                                modifier = Modifier.size(iconBtnSize).platformHandPointer()
+                    val chatShape = RoundedCornerShape(100.dp)
+                    PlatformTooltip("Private Offline Chat Assistant (100% Local)") {
+                        Surface(
+                            shape = chatShape,
+                            color = p.accentBg,
+                            border = BorderStroke(1.dp, p.mint.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .clip(chatShape)
+                                .platformHandPointer()
+                                .clickable(onClick = onAssistantClick)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(
+                                    horizontal = if (compactHeader) 9.dp else 11.dp,
+                                    vertical = 6.dp
+                                )
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.AutoAwesome,
                                     contentDescription = "Offline Chat Assistant",
                                     tint = p.mint,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Chat",
+                                    color = p.mint,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
                                 )
                             }
                         }
-                        PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
-                            IconButton(
-                                onClick = onCategoriesClick,
-                                modifier = Modifier.size(iconBtnSize).platformHandPointer()
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Category,
-                                    contentDescription = "Manage Categories",
-                                    tint = p.accentCyan,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        PlatformTooltip(if (hasPin) "Lock App" else "Set Security PIN") {
-                            IconButton(onClick = onLockClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = if (hasPin) "Lock App" else "Set Security PIN",
-                                    tint = if (hasPin) p.textSecondary else p.amber,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        PlatformTooltip("Toggle dark/light theme (Ctrl+T)") {
-                            IconButton(onClick = onThemeClick, modifier = Modifier.size(iconBtnSize).platformHandPointer()) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Brightness6,
-                                    contentDescription = "Toggle Theme",
-                                    tint = p.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        var overflowOpen by remember { mutableStateOf(false) }
-                        Box {
+                    }
+
+                    val iconBtnSize = if (compactHeader) 34.dp else 38.dp
+                    var overflowOpen by remember { mutableStateOf(false) }
+                    Box {
+                        PlatformTooltip("More actions & settings") {
                             IconButton(
                                 onClick = { overflowOpen = true },
                                 modifier = Modifier.size(iconBtnSize).platformHandPointer()
@@ -249,38 +215,64 @@ internal fun FinMngrTopBar(
                                     imageVector = Icons.Rounded.MoreVert,
                                     contentDescription = "More tools",
                                     tint = p.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = overflowOpen,
-                                onDismissRequest = { overflowOpen = false },
-                                containerColor = p.bgCard
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Offline Chat Assistant", color = p.mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                                    leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = p.mint, modifier = Modifier.size(18.dp)) },
-                                    onClick = { overflowOpen = false; onAssistantClick() }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (hasPin) "Lock App" else "Set Security PIN", color = if (hasPin) p.textPrimary else p.amber, fontSize = 13.sp) },
-                                    leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = if (hasPin) p.textSecondary else p.amber, modifier = Modifier.size(18.dp)) },
-                                    onClick = { overflowOpen = false; onLockClick() }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories", color = p.textPrimary, fontSize = 13.sp) },
-                                    leadingIcon = { Icon(Icons.Rounded.Category, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
-                                    onClick = { overflowOpen = false; onCategoriesClick() }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Toggle Dark / Light Theme", color = p.textPrimary, fontSize = 13.sp) },
-                                    leadingIcon = { Icon(Icons.Rounded.Brightness6, null, tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
-                                    onClick = { overflowOpen = false; onThemeClick() }
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
+                        DropdownMenu(
+                            expanded = overflowOpen,
+                            onDismissRequest = { overflowOpen = false },
+                            containerColor = p.bgCard
+                        ) {
+                            if (sheetSyncEnabled || driveSyncEnabled) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (sheetSyncEnabled) "Sync Sheet & Drive" else "Sync Google Drive",
+                                            color = p.textPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    },
+                                    leadingIcon = { SyncSpinningIcon(isSyncing = isSyncing, p = p) },
+                                    onClick = { overflowOpen = false; onSyncClick() }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Drive & LAN Peer Sync", color = p.textPrimary, fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Rounded.Devices, null, tint = p.sky, modifier = Modifier.size(18.dp)) },
+                                onClick = { overflowOpen = false; onPeerSyncClick() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (privacyMasked) "Show Balances" else "Hide Balances", color = p.textPrimary, fontSize = 13.sp) },
+                                leadingIcon = {
+                                    Icon(
+                                        if (privacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        null,
+                                        tint = if (privacyMasked) p.amber else p.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = { overflowOpen = false; onPrivacyClick() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories", color = p.textPrimary, fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Rounded.Category, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                onClick = { overflowOpen = false; onCategoriesClick() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (hasPin) "Lock App" else "Set Security PIN", color = if (hasPin) p.textPrimary else p.amber, fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = if (hasPin) p.textSecondary else p.amber, modifier = Modifier.size(18.dp)) },
+                                onClick = { overflowOpen = false; onLockClick() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Toggle Dark / Light Theme", color = p.textPrimary, fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Rounded.Brightness6, null, tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
+                                onClick = { overflowOpen = false; onThemeClick() }
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(4.dp))
+
                     val authShape = RoundedCornerShape(100.dp)
                     val displayAuth = if (compactHeader) {
                         val handle = authLabel.substringBefore('@').trim()
