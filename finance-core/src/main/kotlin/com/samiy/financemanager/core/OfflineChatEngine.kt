@@ -230,6 +230,81 @@ object OfflineChatEngine {
         )
     }
 
+    @JvmStatic
+    fun followUpSuggestions(reply: OfflineChatReply?, ctx: OfflineChatContext): List<String> {
+        val acc1 = ctx.accountNames.firstOrNull()?.takeIf { it.isNotBlank() } ?: "HDFC"
+        val acc2 = ctx.accountNames.drop(1).firstOrNull()?.takeIf { it.isNotBlank() } ?: "SBI"
+        val firstSipShort = ctx.sips.firstOrNull()?.fundName
+            ?.split(Regex("\\s+"))?.take(2)?.joinToString(" ")?.takeIf { it.isNotBlank() }
+        val firstCard = ctx.creditCardNames.firstOrNull()?.takeIf { it.isNotBlank() }
+        val firstGoal = ctx.goals.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+
+        val suggestions = LinkedHashSet<String>()
+        when {
+            reply?.kind == OfflineChatIntentKind.TRANSACTION_DRAFT -> {
+                suggestions.add("How much left in budget?")
+                suggestions.add("Top spending?")
+                suggestions.add("Recent transactions?")
+                if (firstCard != null) suggestions.add("Credit card due?")
+                suggestions.add("Delete last transaction")
+                suggestions.add("Sync now")
+            }
+            reply?.action is OfflineChatAction.UpdateSipStatus || reply?.action is OfflineChatAction.AdvanceSipCycle || reply?.action is OfflineChatAction.AddSip -> {
+                if (firstSipShort != null) suggestions.add("Advance $firstSipShort sip")
+                suggestions.add("Show sips")
+                suggestions.add("How much left in budget?")
+                if (ctx.holdingsEnabled) suggestions.add("Holdings summary?")
+                suggestions.add("Sync now")
+            }
+            reply?.action is OfflineChatAction.MarkCardPaid || reply?.action is OfflineChatAction.MarkCardBilled || reply?.action is OfflineChatAction.SaveCreditCard -> {
+                suggestions.add("Credit card due?")
+                if (firstCard != null) suggestions.add("Pay card bill from $acc1 to $firstCard")
+                suggestions.add("Top spending?")
+                suggestions.add("Budget left?")
+            }
+            reply?.action is OfflineChatAction.SaveGoal || reply?.action is OfflineChatAction.MarkPolicyPaid || reply?.action is OfflineChatAction.AddPolicy -> {
+                suggestions.add("Goals?")
+                suggestions.add("Insurance policies?")
+                suggestions.add("Show sips")
+                suggestions.add("Net worth?")
+            }
+            reply?.kind == OfflineChatIntentKind.ANSWER -> {
+                if (firstSipShort != null) suggestions.add("Mark $firstSipShort sip paid")
+                if (firstCard != null) suggestions.add("Mark $firstCard card paid")
+                if (firstGoal != null) suggestions.add("Add 5k to goal $firstGoal")
+                suggestions.add("450 swiggy $acc1")
+                suggestions.add("Budget left?")
+                if (ctx.holdingsEnabled) suggestions.add("Holdings summary?")
+                suggestions.add("Open user guide")
+            }
+            else -> {
+                suggestions.add("450 swiggy $acc1")
+                suggestions.add("Transfer 5k from $acc1 to $acc2")
+                if (firstSipShort != null) suggestions.add("Mark $firstSipShort sip paid")
+                if (ctx.holdingsEnabled) suggestions.add("Holdings summary?")
+                suggestions.add("Top spending?")
+                suggestions.add("How much left in budget?")
+                suggestions.add("Open user guide")
+            }
+        }
+
+        // Fill up to 6 helpful suggestions consistently so the bar always feels useful
+        val fallbackPool = listOfNotNull(
+            "450 swiggy $acc1",
+            "How much left in budget?",
+            "Top spending?",
+            if (firstCard != null) "Credit card due?" else "Bank balances?",
+            if (firstSipShort != null) "Show sips" else "Set budget 50k",
+            if (ctx.holdingsEnabled) "Holdings summary?" else "Goals?",
+            "Help"
+        )
+        for (item in fallbackPool) {
+            if (suggestions.size >= 6) break
+            suggestions.add(item)
+        }
+        return suggestions.take(6)
+    }
+
     internal fun extractDateInternal(message: String, ref: LocalDate): ExtractedDate {
         Regex("\\b(\\d{4})-(\\d{1,2})-(\\d{1,2})\\b").find(message)?.let { m ->
             val parsed = runCatching {

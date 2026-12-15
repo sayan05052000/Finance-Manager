@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -107,6 +109,7 @@ data class OfflineChatUiMessage(
     val draft: OfflineChatDraft? = null,
     val action: OfflineChatAction? = null,
     val suggestedSources: List<OfflineSourceOption> = emptyList(),
+    val followUpSuggestions: List<String> = emptyList(),
     val isSaved: Boolean = false,
     val isDismissed: Boolean = false
 )
@@ -159,11 +162,15 @@ fun ChatAssistantDialog(
     allowVitalTableManagement: Boolean,
     session: OfflineChatSessionState,
     actions: FinMngrUiActions,
+    initialPrompt: String? = null,
+    onConsumeInitialPrompt: () -> Unit = {},
     onEditDraftInForm: (TxDraft) -> Unit,
     onNavigateTab: (FinMngrTab) -> Unit,
     onOpenQueue: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenPeerSync: () -> Unit,
+    onOpenGuide: () -> Unit = {},
+    onStartTour: () -> Unit = {},
     onLockNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -446,6 +453,8 @@ fun ChatAssistantDialog(
                     "OPEN_QUEUE" -> { onDismiss(); onOpenQueue() }
                     "OPEN_CATEGORIES" -> { onDismiss(); onOpenCategories() }
                     "OPEN_PEER_SYNC" -> { onDismiss(); onOpenPeerSync() }
+                    "OPEN_GUIDE" -> { onDismiss(); onOpenGuide() }
+                    "START_TOUR" -> { onDismiss(); onStartTour() }
                 }
             }
         }
@@ -462,6 +471,7 @@ fun ChatAssistantDialog(
             )
         )
         val reply = OfflineChatEngine.parseAndRespond(trimmed, chatContext)
+        val nextSuggestions = OfflineChatEngine.followUpSuggestions(reply, chatContext)
         session.messages.add(
             OfflineChatUiMessage(
                 id = session.nextMessageId(),
@@ -469,10 +479,19 @@ fun ChatAssistantDialog(
                 text = reply.message,
                 draft = reply.draft,
                 action = reply.action,
-                suggestedSources = reply.suggestedSources
+                suggestedSources = reply.suggestedSources,
+                followUpSuggestions = nextSuggestions
             )
         )
         input = ""
+    }
+
+    LaunchedEffect(initialPrompt) {
+        val prompt = initialPrompt?.trim().orEmpty()
+        if (prompt.isNotEmpty()) {
+            sendText(prompt)
+            onConsumeInitialPrompt()
+        }
     }
 
     Dialog(
@@ -666,6 +685,37 @@ fun ChatAssistantDialog(
                                             )
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    val latestSuggestions = remember(session.messages.size, chatContext) {
+                        session.messages.lastOrNull { !it.isUser }?.followUpSuggestions
+                            ?.takeIf { it.isNotEmpty() }
+                            ?: OfflineChatEngine.followUpSuggestions(null, chatContext)
+                    }
+                    if (latestSuggestions.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(
+                                "Suggested next",
+                                color = p.textMuted,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(latestSuggestions, key = { it }) { sample ->
+                                    PillChip(
+                                        label = sample,
+                                        textColor = p.accentCyan,
+                                        containerColor = p.bgPill,
+                                        borderColor = p.borderLuminous,
+                                        onClick = { sendText(sample) }
+                                    )
                                 }
                             }
                         }

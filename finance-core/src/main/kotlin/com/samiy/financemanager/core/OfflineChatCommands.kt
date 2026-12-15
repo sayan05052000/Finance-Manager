@@ -70,6 +70,10 @@ internal object OfflineChatCommands {
                 OfflineChatAction.AppUtility("OPEN_CATEGORIES", "Open Categories & Tables", "Manage categories, accounts, loans & budget cycle", "SETUP")
             Regex("^(open|show)\\s+(peer sync|drive sync|lan sync)$").matches(normalized) ->
                 OfflineChatAction.AppUtility("OPEN_PEER_SYNC", "Open Drive & LAN Sync", "Sync directly with Google Drive or LAN peer", "SYNC")
+            normalized in setOf("guide", "user guide", "open guide", "open user guide", "show guide", "how to use") ->
+                OfflineChatAction.AppUtility("OPEN_GUIDE", "Open User Guide", "Browse interactive workflows, tips & examples", "GUIDE")
+            normalized in setOf("tour", "app tour", "start tour", "walkthrough", "start walkthrough") ->
+                OfflineChatAction.AppUtility("START_TOUR", "Start App Tour", "Launch step-by-step walkthrough across tabs", "TOUR")
             else -> null
         }
         return util?.let { confirm("Ready to run: ${it.title}.", it) }

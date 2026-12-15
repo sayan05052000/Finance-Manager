@@ -209,13 +209,13 @@ fun ShimmerPlaceholderCard(
     }
 }
 
-private val DefaultGlassCardShape = RoundedCornerShape(18.dp)
+private val DefaultGlassCardShape = RoundedCornerShape(20.dp)
 
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     tone: CardTone = CardTone.NEUTRAL,
-    cornerRadius: Dp = 18.dp,
+    cornerRadius: Dp = 20.dp,
     contentPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -230,7 +230,7 @@ fun GlassCard(
         CardTone.ROSE -> styles.rose
         CardTone.AMBER -> styles.amber
     }
-    val shape = if (cornerRadius == 18.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val shape = if (cornerRadius == 20.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val interactionModifier = if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
@@ -411,19 +411,30 @@ fun MetricKpiCard(
 ) {
     val p = FinMngrThemeTokens.palette
     GlassCard(modifier = modifier, tone = tone, contentPadding = 14.dp, onClick = onClick) {
-        Text(
-            text = title,
-            color = p.textSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(4.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.5.dp)
+                    .clip(CircleShape)
+                    .background(valueColor)
+            )
+            Text(
+                text = title,
+                color = p.textSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.height(6.dp))
         TnumText(
             text = value,
             color = valueColor,
-            fontSize = 17.sp,
+            fontSize = 17.5.sp,
             fontWeight = FontWeight.ExtraBold
         )
         Spacer(Modifier.height(3.dp))

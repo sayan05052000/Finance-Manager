@@ -232,6 +232,25 @@ class OfflineChatEngineTest {
 
         val util = OfflineChatEngine.parseAndRespond("open ledger", ctx)
         assertEquals("TAB_LEDGER", (util.action as OfflineChatAction.AppUtility).command)
+
+        val guide = OfflineChatEngine.parseAndRespond("open user guide", ctx)
+        assertEquals("OPEN_GUIDE", (guide.action as OfflineChatAction.AppUtility).command)
+
+        val tour = OfflineChatEngine.parseAndRespond("start tour", ctx)
+        assertEquals("START_TOUR", (tour.action as OfflineChatAction.AppUtility).command)
+    }
+
+    @Test
+    fun followUpSuggestions_alwaysProvideContextualNextSteps() {
+        val ctx = sampleContext()
+        val txReply = OfflineChatEngine.parseAndRespond("450 swiggy HDFC", ctx)
+        val afterTx = OfflineChatEngine.followUpSuggestions(txReply, ctx)
+        assertTrue(afterTx.size >= 5)
+        assertTrue(afterTx.any { it.contains("budget", ignoreCase = true) })
+
+        val sipReply = OfflineChatEngine.parseAndRespond("mark parag parikh sip paid", ctx)
+        val afterSip = OfflineChatEngine.followUpSuggestions(sipReply, ctx)
+        assertTrue(afterSip.any { it.contains("sip", ignoreCase = true) })
     }
 
     @Test

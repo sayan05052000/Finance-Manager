@@ -77,8 +77,10 @@ import com.samiy.financemanager.ui.dialogs.ChangePinDialog
 import com.samiy.financemanager.ui.dialogs.ChatAssistantDialog
 import com.samiy.financemanager.ui.dialogs.OfflineChatSessionState
 import com.samiy.financemanager.ui.dialogs.CommandPaletteDialog
+import com.samiy.financemanager.ui.dialogs.FINMNGR_GUIDED_TOUR_STEPS
 import com.samiy.financemanager.ui.dialogs.GoalContributionsDialog
 import com.samiy.financemanager.ui.dialogs.GoalFormDialog
+import com.samiy.financemanager.ui.dialogs.GuidedTourOverlay
 import com.samiy.financemanager.ui.dialogs.LoanFormDialog
 import com.samiy.financemanager.ui.dialogs.LoanTransactionsDialog
 import com.samiy.financemanager.ui.dialogs.MfHistoryDialog
@@ -90,6 +92,7 @@ import com.samiy.financemanager.ui.dialogs.ShortcutsHelpDialog
 import com.samiy.financemanager.ui.dialogs.SipFormDialog
 import com.samiy.financemanager.ui.dialogs.TransactionDetailsDialog
 import com.samiy.financemanager.ui.dialogs.TransactionFormDialog
+import com.samiy.financemanager.ui.dialogs.UserGuideDialog
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.FinMngrHostCallbacks
 import com.samiy.financemanager.ui.model.FinMngrHostState
@@ -134,7 +137,17 @@ private class FinMngrModalState {
     var inspectingTx by mutableStateOf<UiTransaction?>(null)
     var confirmDeleteTx by mutableStateOf<UiTransaction?>(null)
     var showChatDialog by mutableStateOf(false)
+    var chatInitialPrompt by mutableStateOf<String?>(null)
     val chatSession = OfflineChatSessionState()
+    var showGuideDialog by mutableStateOf(false)
+    var guidedTourActive by mutableStateOf(false)
+    var guidedTourStep by mutableIntStateOf(0)
+
+    fun startTour(onSelectTab: (FinMngrTab) -> Unit) {
+        guidedTourStep = 0
+        guidedTourActive = true
+        onSelectTab(FINMNGR_GUIDED_TOUR_STEPS.first().tab)
+    }
 
     var showAddMfDialog by mutableStateOf(false)
     var mfPreselectScheme by mutableStateOf<String?>(null)
@@ -353,6 +366,8 @@ fun FinMngrApp(
         LaunchedEffect(isAuthorized, isPinLocked) {
             if (!isAuthorized || isPinLocked) {
                 modal.showChatDialog = false
+                modal.showGuideDialog = false
+                modal.guidedTourActive = false
                 modal.chatSession.clear()
             }
         }
@@ -441,6 +456,10 @@ fun FinMngrApp(
                                 onOpenAssistant = {
                                     actions.onHapticTick()
                                     modal.showChatDialog = true
+                                },
+                                onOpenGuide = {
+                                    actions.onHapticTick()
+                                    modal.showGuideDialog = true
                                 }
                             )
                         }
@@ -503,6 +522,14 @@ fun FinMngrApp(
                                     onAssistantClick = {
                                         actions.onHapticTick()
                                         modal.showChatDialog = true
+                                    },
+                                    onOpenGuideClick = {
+                                        actions.onHapticTick()
+                                        modal.showGuideDialog = true
+                                    },
+                                    onStartTourClick = {
+                                        actions.onHapticTick()
+                                        modal.startTour(onSelectTab)
                                     },
                                     onAuthClick = actions::onOpenAccountDialog
                                 )
@@ -583,6 +610,8 @@ fun FinMngrApp(
                                                 onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
                                                 onEditBudget = { modal.showBudgetDialog = true },
                                                 onOpenAccountSettings = { onOpenGoogleSetup?.invoke() ?: run { modal.showPeerSyncDialog = true } },
+                                                onOpenGuide = { modal.showGuideDialog = true },
+                                                onStartTour = { modal.startTour(onSelectTab) },
                                                 onInspectTx = { tx -> modal.inspectingTx = tx },
                                                 onPayCard = { card -> actions.onMarkCardPaid(card) },
                                                 onMarkPolicyPaid = { pol ->
@@ -821,6 +850,20 @@ fun FinMngrApp(
                         }
                     }
 
+                    if (modal.guidedTourActive) {
+                        GuidedTourOverlay(
+                            stepIndex = modal.guidedTourStep,
+                            onStepChange = { nextIdx ->
+                                val clamped = nextIdx.coerceIn(0, FINMNGR_GUIDED_TOUR_STEPS.lastIndex)
+                                modal.guidedTourStep = clamped
+                                onSelectTab(FINMNGR_GUIDED_TOUR_STEPS[clamped].tab)
+                            },
+                            onOpenGuide = { modal.showGuideDialog = true },
+                            onFinish = { modal.guidedTourActive = false },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
                     FinMngrDialogsHost(
                         modal = modal,
                         snapshot = snapshot,
@@ -935,6 +978,8 @@ private fun FinMngrDialogsHost(
             allowVitalTableManagement = allowVitalTableManagement,
             session = modal.chatSession,
             actions = actions,
+            initialPrompt = modal.chatInitialPrompt,
+            onConsumeInitialPrompt = { modal.chatInitialPrompt = null },
             onEditDraftInForm = { draft ->
                 modal.openDraftTx(draft)
             },
@@ -944,8 +989,28 @@ private fun FinMngrDialogsHost(
             onOpenQueue = { modal.showQueueDialog = true },
             onOpenCategories = { modal.showCategoryManager = true },
             onOpenPeerSync = { modal.showPeerSyncDialog = true },
+            onOpenGuide = { modal.showGuideDialog = true },
+            onStartTour = { modal.startTour(onSelectTab) },
             onLockNow = onLockNow,
             onDismiss = { modal.showChatDialog = false }
+        )
+    }
+
+    if (modal.showGuideDialog) {
+        UserGuideDialog(
+            sheetSyncEnabled = sheetSyncEnabled,
+            holdingsEnabled = sheetSyncEnabled,
+            allowVitalTableManagement = allowVitalTableManagement,
+            sampleAccount = snapshot.accounts.firstOrNull()?.name.orEmpty(),
+            sampleCard = snapshot.creditCards.firstOrNull()?.cardName.orEmpty(),
+            sampleSip = snapshot.sips.firstOrNull()?.fundName.orEmpty(),
+            onStartInteractiveTour = { modal.startTour(onSelectTab) },
+            onTryInChat = { prompt ->
+                modal.chatInitialPrompt = prompt
+                modal.showChatDialog = true
+            },
+            onOpenTab = onSelectTab,
+            onDismiss = { modal.showGuideDialog = false }
         )
     }
 

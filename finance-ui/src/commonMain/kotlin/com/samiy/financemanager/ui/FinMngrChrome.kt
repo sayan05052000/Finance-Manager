@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Schedule
@@ -100,6 +102,8 @@ internal fun FinMngrTopBar(
     onPrivacyClick: () -> Unit,
     onThemeClick: () -> Unit,
     onAssistantClick: () -> Unit = {},
+    onOpenGuideClick: () -> Unit = {},
+    onStartTourClick: () -> Unit = {},
     onAuthClick: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
@@ -270,6 +274,16 @@ internal fun FinMngrTopBar(
                                 leadingIcon = { Icon(Icons.Rounded.Brightness6, null, tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onThemeClick() }
                             )
+                            DropdownMenuItem(
+                                text = { Text("User Guide & Examples", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                onClick = { overflowOpen = false; onOpenGuideClick() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Interactive App Tour", color = p.violet, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = { Icon(Icons.Rounded.Explore, null, tint = p.violet, modifier = Modifier.size(18.dp)) },
+                                onClick = { overflowOpen = false; onStartTourClick() }
+                            )
                         }
                     }
 
@@ -418,7 +432,8 @@ internal fun DesktopNavRail(
     onQuickAdd: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenCommandPalette: () -> Unit,
-    onOpenAssistant: () -> Unit = {}
+    onOpenAssistant: () -> Unit = {},
+    onOpenGuide: () -> Unit = {}
 ) {
     val p = FinMngrThemeTokens.palette
     val visibleTabs = remember(holdingsEnabled) {
@@ -468,6 +483,11 @@ internal fun DesktopNavRail(
                 PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
                     IconButton(onClick = onOpenCategories, modifier = Modifier.platformHandPointer()) {
                         Icon(Icons.Rounded.Category, "Manage Categories", tint = p.sky)
+                    }
+                }
+                PlatformTooltip("User Guide & Interactive Tour") {
+                    IconButton(onClick = onOpenGuide, modifier = Modifier.platformHandPointer()) {
+                        Icon(Icons.AutoMirrored.Rounded.MenuBook, "User Guide", tint = p.violet)
                     }
                 }
             }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -86,6 +87,8 @@ fun OverviewScreen(
     onOpenAddLoan: () -> Unit = {},
     onEditBudget: () -> Unit = {},
     onOpenAccountSettings: () -> Unit = {},
+    onOpenGuide: () -> Unit = {},
+    onStartTour: () -> Unit = {},
     onInspectTx: (UiTransaction) -> Unit = { onNavigateTab(FinMngrTab.LEDGER) },
     onPayCard: (UiCreditCard) -> Unit,
     onMarkPolicyPaid: (UiInsurance) -> Unit,
@@ -140,6 +143,34 @@ fun OverviewScreen(
                         color = p.textMuted,
                         fontSize = 11.5.sp
                     )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PillChip(
+                            label = "Cash ${FinMngrFormat.formatCompactInr(snapshot.totalBankBalance, privacyMasked)}",
+                            textColor = p.mint,
+                            containerColor = p.greenBg,
+                            onClick = { onNavigateTab(FinMngrTab.ACCOUNTS) }
+                        )
+                        if (snapshot.creditCardDueAmount > 0.01) {
+                            PillChip(
+                                label = "Cards ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}",
+                                textColor = p.amber,
+                                containerColor = p.amberBg,
+                                onClick = onOpenCards
+                            )
+                        }
+                        if (snapshot.totalLoanDebt > 0.01) {
+                            PillChip(
+                                label = "Loans ${FinMngrFormat.formatCompactInr(snapshot.totalLoanDebt, privacyMasked)}",
+                                textColor = p.rose,
+                                containerColor = p.redBg,
+                                onClick = { onNavigateTab(FinMngrTab.ACCOUNTS) }
+                            )
+                        }
+                    }
                     if (cyc.budget > 0) {
                         val cycFrac = (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f)
                         Spacer(Modifier.height(8.dp))
@@ -213,6 +244,15 @@ fun OverviewScreen(
                             Spacer(Modifier.width(4.dp))
                             Text("Categories ($subCount)", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
+                        OutlinedButton(
+                            onClick = onOpenGuide,
+                            shape = RoundedCornerShape(100.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = p.violet, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("App Guide", color = p.violet, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -221,12 +261,26 @@ fun OverviewScreen(
                 item("workspace_setup", contentType = "setup") {
                     val subCount = snapshot.categories.sumOf { it.subCategories.size }
                     GlassCard(tone = CardTone.SKY, contentPadding = 14.dp) {
-                        Text(
-                            "Start From Scratch — Build Your Workspace",
-                            color = p.sky,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Start From Scratch — Build Your Workspace",
+                                color = p.sky,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            PillChip(
+                                label = "30s Tour →",
+                                textColor = p.accentCyan,
+                                containerColor = p.accentBg,
+                                borderColor = p.accentCyan.copy(alpha = 0.5f),
+                                onClick = onStartTour
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(
                             if (driveSyncEnabled) {

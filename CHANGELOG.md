@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.22] - 2026-12-15
+
+### Aurora Obsidian Theme, Continuous Chat Suggestions & In-App User Guide (`versionCode 73`)
+- **Whole-Theme Redesign & UI/UX Modernization (`FinMngrTheme.kt`, `FinMngrComponents.kt`, `OverviewScreen.kt`):** Introduced the **Aurora Obsidian** dark palette (`#060608` OLED canvas, `#101015` cards, `#17171F` secondary surfaces, `#333344` luminous borders) and **Alabaster Emerald** light palette (`#F3F6FA` canvas, `#FFFFFF` cards), switching the signature primary accent to high-contrast Aurora Mint/Emerald (`#00E5A3` dark / `#059669` light); refined `buildCardStyles` directional glass washes, `20.dp` `GlassCard` shape, `MetricKpiCard` semantic indicator dots, and `OverviewScreen` Hero Net Worth card with interactive Cash/Cards/Loans pills and an **App Guide** shortcut.
+- **Persistent Follow-Up Chat Suggestions (`OfflineChatEngine.kt`, `OfflineChatCommands.kt`, `ChatAssistantDialog.kt`):** Added `OfflineChatEngine.followUpSuggestions` and a scrollable `"Suggested next"` chip strip above the input box after every bot response, keeping tailored 1-tap actions and follow-up queries visible throughout the conversation (plus `"open user guide"` and `"start tour"` voice/text commands).
+- **In-App User Guide Center & 6-Step Interactive Tour (`UserGuideDialog.kt`, `FinMngrChrome.kt`, `FinMngrApp.kt`):** Added a tabbed Help Center (`Quick Start`, `Transactions`, `Offline Chat`, `Cycle & Budget`, `Cards, SIPs & Goals`, `Sync & Security`) featuring 1-tap **Try in Offline Chat** pills and **Open <Tab> →** deep links, plus `GuidedTourOverlay` stepping across live screens—accessible from **Overview**, the **`⋮`** top-bar menu, Desktop Nav Rail, and Chat.
+- Bump Android (`7.22`, `versionCode 73`) and Windows (`7.22`) versions across Gradle, packaging script, `DesktopUiMapper`, `DesktopModelsTest`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`47`, including new `followUpSuggestions` and guide/tour command tests in `OfflineChatEngineTest`), `finance-ui` (`10` desktop / `10` Android tests passed), `finance-android` (`39`), `finance-windows` (`16`) tests passed (`0` failures); `lintDebug` (`0` errors) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 73`, `versionName "7.22"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,360,314` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,227,840` bytes) updated in place.
+
+---
+
 ## [v7.21] - 2026-12-15
 
 ### Top Bar Chat Access, Queue Flush Reliability & Expanded Offline Chat (`versionCode 72`)
