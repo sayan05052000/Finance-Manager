@@ -27,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -279,12 +281,14 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             var availableUpdate by remember { mutableStateOf<UiUpdateInfo?>(null) }
             var dismissedUpdateVer by remember { mutableStateOf<String?>(null) }
             var isCheckingUpdate by remember { mutableStateOf(false) }
+            var lastUpdateCheckAtMs by remember { mutableStateOf(0L) }
             var updateProgress by remember { mutableStateOf<Int?>(null) }
             var updateStatusMessage by remember { mutableStateOf<String?>(null) }
             var updateError by remember { mutableStateOf<String?>(null) }
 
             fun checkForUpdates(manual: Boolean) {
                 if (isCheckingUpdate) return
+                lastUpdateCheckAtMs = System.currentTimeMillis()
                 lifecycleScope.launch {
                     isCheckingUpdate = true
                     if (manual) updateError = null
@@ -348,6 +352,24 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
             LaunchedEffect(Unit) {
                 checkForUpdates(manual = false)
+                delay(5_000L)
+                if (availableUpdate == null && !isCheckingUpdate) {
+                    checkForUpdates(manual = false)
+                }
+            }
+
+            DisposableEffect(this@MainActivity) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME &&
+                        availableUpdate == null &&
+                        !isCheckingUpdate &&
+                        System.currentTimeMillis() - lastUpdateCheckAtMs >= 10 * 60 * 1000L
+                    ) {
+                        checkForUpdates(manual = false)
+                    }
+                }
+                lifecycle.addObserver(observer)
+                onDispose { lifecycle.removeObserver(observer) }
             }
 
             LaunchedEffect(uiState.darkTheme) {

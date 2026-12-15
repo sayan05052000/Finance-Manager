@@ -74,6 +74,7 @@ import com.samiy.financemanager.ui.components.tourAnchor
 import com.samiy.financemanager.ui.dialogs.AccountFormDialog
 import com.samiy.financemanager.ui.dialogs.AccountTransactionsDialog
 import com.samiy.financemanager.ui.dialogs.AddMfTransactionDialog
+import com.samiy.financemanager.ui.dialogs.AppUpdateDialog
 import com.samiy.financemanager.ui.dialogs.BudgetFormDialog
 import com.samiy.financemanager.ui.dialogs.CardFormDialog
 import com.samiy.financemanager.ui.dialogs.CardTransactionsDialog
@@ -149,6 +150,7 @@ private class FinMngrModalState {
     var showGuideDialog by mutableStateOf(false)
     var guideMandatoryPending by mutableStateOf(false)
     var guidedTourActive by mutableStateOf(false)
+    var snoozedUpdatePopupVer by mutableStateOf<String?>(null)
     var guidedTourStep by mutableIntStateOf(0)
 
     fun startTour(
@@ -614,7 +616,10 @@ fun FinMngrApp(
                                     availableUpdate = availableUpdate,
                                     isCheckingUpdate = isCheckingUpdate,
                                     onInstallUpdateClick = { upd -> onInstallUpdate?.invoke(upd) },
-                                    onCheckForUpdateClick = { onCheckForUpdate?.invoke() },
+                                    onCheckForUpdateClick = {
+                                        modal.snoozedUpdatePopupVer = null
+                                        onCheckForUpdate?.invoke()
+                                    },
                                     onAuthClick = actions::onOpenAccountDialog
                                 )
                             },
@@ -996,6 +1001,12 @@ fun FinMngrApp(
                         onSyncGoogleDrive = onSyncGoogleDrive,
                         onOpenGoogleSetup = onOpenGoogleSetup,
                         onMarkUserGuideSeen = onMarkUserGuideSeen,
+                        availableUpdate = availableUpdate,
+                        updateProgress = updateProgress,
+                        updateStatusMessage = updateStatusMessage,
+                        updateError = updateError,
+                        onInstallUpdate = onInstallUpdate,
+                        onOpenUpdateFallbackUrl = onOpenUpdateFallbackUrl,
                         onCheckForUpdate = onCheckForUpdate
                     )
                 }
@@ -1036,6 +1047,12 @@ private fun FinMngrDialogsHost(
     onSyncGoogleDrive: (suspend () -> Result<String>)?,
     onOpenGoogleSetup: (() -> Unit)?,
     onMarkUserGuideSeen: () -> Unit = {},
+    availableUpdate: UiUpdateInfo? = null,
+    updateProgress: Int? = null,
+    updateStatusMessage: String? = null,
+    updateError: String? = null,
+    onInstallUpdate: ((UiUpdateInfo) -> Unit)? = null,
+    onOpenUpdateFallbackUrl: ((String) -> Unit)? = null,
     onCheckForUpdate: (() -> Unit)? = null
 ) {
     if (modal.showTxDialog) {
@@ -1104,6 +1121,24 @@ private fun FinMngrDialogsHost(
             onStartTour = { modal.startTour(tourSteps, onSelectTab) },
             onLockNow = onLockNow,
             onDismiss = { modal.showChatDialog = false }
+        )
+    }
+
+    if (
+        availableUpdate != null &&
+        availableUpdate.latestVersion != modal.snoozedUpdatePopupVer &&
+        !modal.showGuideDialog &&
+        !modal.guidedTourActive
+    ) {
+        AppUpdateDialog(
+            update = availableUpdate,
+            currentVersion = snapshot.appVersion,
+            updateProgress = updateProgress,
+            updateStatusMessage = updateStatusMessage,
+            updateError = updateError,
+            onInstallUpdate = { upd -> onInstallUpdate?.invoke(upd) },
+            onOpenFallbackUrl = { url -> onOpenUpdateFallbackUrl?.invoke(url) },
+            onSnooze = { modal.snoozedUpdatePopupVer = availableUpdate.latestVersion }
         )
     }
 

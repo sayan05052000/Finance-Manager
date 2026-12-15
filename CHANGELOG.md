@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.25] - 2026-12-15
+
+### Automatic Upfront App Update Popup & Foreground Resume/Retry Checks (`versionCode 76`)
+- **Upfront App Update Dialog Across All Tabs (`AppUpdateDialog.kt`, `FinMngrApp.kt`):** Instead of only showing an inline banner inside the scrollable Overview tab (and waiting for manual `Check for Updates`), a **New Update Available** dialog (`AppUpdateDialog`) now automatically pops upfront on top of whichever tab the user is on as soon as an update is detected (waiting cleanly if a mandatory first-time welcome guide is still open), featuring release notes, live download `%` progress bar, Windows SmartScreen note, **Open Download Page** fallback on error, and 1-tap **Update Now** install (tapping **Later** closes the popup while keeping the Overview card & `⋮` dot active).
+- **Reliable Auto-Check on Launch, Retry & Foreground Resume (`AppUpdateChecker.kt`, `MainActivity.kt`, `Main.kt`):** Disabled HTTP cache reuse (`useCaches = false`, `Pragma: no-cache`), added a 5-second cold-start retry if the first check finds nothing (handles slow network startup), added Android `Lifecycle.Event.ON_RESUME` foreground checks (throttled to 10-minute intervals when no update is queued), and added 15-minute periodic background checks on Windows.
+- Bump Android (`7.25`, `versionCode 76`) and Windows (`7.25`) versions across `build.gradle.kts`, `package-windows.ps1`, `DesktopUiAdapter.kt`, `DesktopModelsTest.kt`, `version.json`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`50`), `finance-ui` (`13` desktop + Android debug suite), `finance-windows` (`16`), and `finance-android` (`40`) tests passed (`0` failures, `0` errors, `0` skipped); `lintDebug` (`:app`: `0` errors / `30` warnings) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 76`, `versionName "7.25"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,446,814` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,395,776` bytes) updated in place.
+
+---
+
 ## [v7.24] - 2026-12-15
 
 ### Mandatory Per-User Upfront Guide, Visible Android Guide Button & Full Personalized Tour (`versionCode 75`)

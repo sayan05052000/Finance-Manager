@@ -227,6 +227,16 @@ fun main() {
 
         LaunchedEffect(Unit) {
             checkForUpdates(manual = false)
+            delay(5_000L)
+            if (availableUpdate == null && !isCheckingUpdate) {
+                checkForUpdates(manual = false)
+            }
+            while (true) {
+                delay(15 * 60 * 1000L)
+                if (availableUpdate == null && !isCheckingUpdate) {
+                    checkForUpdates(manual = false)
+                }
+            }
         }
 
         fun startGoogleSignIn() {

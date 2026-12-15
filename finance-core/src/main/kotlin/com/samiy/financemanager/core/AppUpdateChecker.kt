@@ -224,7 +224,9 @@ object AppUpdateChecker {
                 connectTimeout = 8_000
                 readTimeout = 20_000
                 instanceFollowRedirects = false
+                useCaches = false
                 setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                setRequestProperty("Pragma", "no-cache")
                 setRequestProperty("User-Agent", "FinanceManager-Updater")
             }
             val code = conn.responseCode
