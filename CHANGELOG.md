@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.26] - 2026-12-15
+
+### GitHub API Update Fallback & Honest Network Error Reporting (`versionCode 77`)
+- **GitHub API Fallback & Honest Error Surfacing (`AppUpdateChecker.kt`, `MainActivity.kt`, `Main.kt`):** Added `DEFAULT_API_MANIFEST_URL` (`api.github.com/repos/.../contents/version.json?ref=master` with `Accept: application/vnd.github.raw`) as an automatic fallback whenever `raw.githubusercontent.com` hits Fastly CDN cache lag (`max-age=300`) or mobile carrier blocks; replaced `.getOrNull()` exception swallowing in `MainActivity` and `Main` so manual update checks report the actual connection error instead of falsely displaying `"You're on the latest version"`.
+- Bump Android (`7.26`, `versionCode 77`) and Windows (`7.26`) versions across `build.gradle.kts`, `package-windows.ps1`, `DesktopUiAdapter.kt`, `DesktopModelsTest.kt`, `version.json`, `README.md`, and `USER_GUIDE.md` (with `v7.26` EXE installer uploaded to Drive so existing `v7.25` installs can test live auto-update).
+- **Verification:** `finance-core` (`50`), `finance-ui` (`13` desktop + `:finance-ui:testDebugUnitTest`), `finance-windows` (`16`), and `finance-android` (`40`) tests passed (`0` failures, `0` errors, `0` skipped); `lintDebug` (`:app`: `0` errors / `30` warnings) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 77`, `versionName "7.26"`) and Windows `.exe` installer (`FinanceManager-7.26.exe`) built.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,446,814` bytes) and [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,395,776` bytes) updated in place.
+
+---
+
 ## [v7.25] - 2026-12-15
 
 ### Automatic Upfront App Update Popup & Foreground Resume/Retry Checks (`versionCode 76`)

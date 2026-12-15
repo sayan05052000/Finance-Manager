@@ -28,6 +28,8 @@ data class AvailableAppUpdate(
 object AppUpdateChecker {
     const val DEFAULT_MANIFEST_URL =
         "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/version.json"
+    const val DEFAULT_API_MANIFEST_URL =
+        "https://api.github.com/repos/sayan05052000/Finance-Manager/contents/version.json?ref=master"
     const val DEFAULT_ANDROID_FALLBACK_URL =
         "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ"
     const val DEFAULT_WINDOWS_FALLBACK_URL =
@@ -98,14 +100,35 @@ object AppUpdateChecker {
         isAndroid: Boolean,
         manifestUrl: String = DEFAULT_MANIFEST_URL
     ): AvailableAppUpdate? {
-        val sep = if (manifestUrl.contains('?')) "&" else "?"
-        val rawJson = readTextWithRedirects("$manifestUrl${sep}_t=${System.currentTimeMillis()}")
-        return checkManifest(
-            rawJson = rawJson,
-            currentVersion = currentVersion,
-            currentAndroidCode = currentAndroidCode,
-            isAndroid = isAndroid
-        )
+        val urlsToCheck = if (manifestUrl == DEFAULT_MANIFEST_URL) {
+            listOf(DEFAULT_MANIFEST_URL to null, DEFAULT_API_MANIFEST_URL to "application/vnd.github.raw")
+        } else {
+            listOf(manifestUrl to null)
+        }
+        var lastError: Exception? = null
+        var anyParsed = false
+        for ((url, acceptHeader) in urlsToCheck) {
+            try {
+                val sep = if (url.contains('?')) "&" else "?"
+                val rawJson = readTextWithRedirects("$url${sep}_t=${System.currentTimeMillis()}", acceptHeader)
+                if (parseManifest(rawJson) != null) {
+                    anyParsed = true
+                }
+                val found = checkManifest(
+                    rawJson = rawJson,
+                    currentVersion = currentVersion,
+                    currentAndroidCode = currentAndroidCode,
+                    isAndroid = isAndroid
+                )
+                if (found != null) return found
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        if (!anyParsed && lastError != null) {
+            throw lastError
+        }
+        return null
     }
 
     @JvmStatic
@@ -204,8 +227,8 @@ object AppUpdateChecker {
         }
     }
 
-    private fun readTextWithRedirects(startUrl: String): String {
-        val conn = openFollowingRedirects(startUrl)
+    private fun readTextWithRedirects(startUrl: String, acceptHeader: String? = null): String {
+        val conn = openFollowingRedirects(startUrl, acceptHeader)
         return try {
             val code = conn.responseCode
             if (code !in 200..299) {
@@ -217,7 +240,7 @@ object AppUpdateChecker {
         }
     }
 
-    private fun openFollowingRedirects(startUrl: String): HttpURLConnection {
+    private fun openFollowingRedirects(startUrl: String, acceptHeader: String? = null): HttpURLConnection {
         var current = startUrl
         repeat(6) {
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
@@ -227,6 +250,9 @@ object AppUpdateChecker {
                 useCaches = false
                 setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
                 setRequestProperty("Pragma", "no-cache")
+                if (!acceptHeader.isNullOrBlank()) {
+                    setRequestProperty("Accept", acceptHeader)
+                }
                 setRequestProperty("User-Agent", "FinanceManager-Updater")
             }
             val code = conn.responseCode

@@ -292,27 +292,33 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 lifecycleScope.launch {
                     isCheckingUpdate = true
                     if (manual) updateError = null
-                    val found = withContext(Dispatchers.IO) {
+                    val checkResult = withContext(Dispatchers.IO) {
                         runCatching {
                             AppUpdateChecker.fetchLatestUpdate(
                                 currentVersion = BuildConfig.VERSION_NAME,
                                 currentAndroidCode = BuildConfig.VERSION_CODE,
                                 isAndroid = true
                             )
-                        }.getOrNull()
+                        }
                     }
                     isCheckingUpdate = false
-                    if (found != null) {
-                        availableUpdate = UiUpdateInfo(
-                            latestVersion = found.latestVersion,
-                            releaseNotes = found.releaseNotes,
-                            downloadUrl = found.downloadUrl,
-                            fallbackUrl = found.fallbackUrl,
-                            isWindows = false
-                        )
-                        if (manual) dismissedUpdateVer = null
-                    } else if (manual) {
-                        viewModel.showToast("You're on the latest version (v${BuildConfig.VERSION_NAME})", FinMngrToast.Type.SUCCESS)
+                    checkResult.onSuccess { found ->
+                        if (found != null) {
+                            availableUpdate = UiUpdateInfo(
+                                latestVersion = found.latestVersion,
+                                releaseNotes = found.releaseNotes,
+                                downloadUrl = found.downloadUrl,
+                                fallbackUrl = found.fallbackUrl,
+                                isWindows = false
+                            )
+                            if (manual) dismissedUpdateVer = null
+                        } else if (manual) {
+                            viewModel.showToast("You're on the latest version (v${BuildConfig.VERSION_NAME})", FinMngrToast.Type.SUCCESS)
+                        }
+                    }.onFailure { err ->
+                        if (manual) {
+                            viewModel.showToast("Update check failed: ${err.message ?: "Check internet connection"}", FinMngrToast.Type.ERROR)
+                        }
                     }
                 }
             }

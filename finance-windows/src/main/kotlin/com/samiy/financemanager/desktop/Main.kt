@@ -156,27 +156,33 @@ fun main() {
             scope.launch {
                 isCheckingUpdate = true
                 if (manual) updateError = null
-                val found = withContext(Dispatchers.IO) {
+                val checkResult = withContext(Dispatchers.IO) {
                     runCatching {
                         AppUpdateChecker.fetchLatestUpdate(
                             currentVersion = DesktopUiMapper.APP_VERSION,
                             currentAndroidCode = 0,
                             isAndroid = false
                         )
-                    }.getOrNull()
+                    }
                 }
                 isCheckingUpdate = false
-                if (found != null) {
-                    availableUpdate = UiUpdateInfo(
-                        latestVersion = found.latestVersion,
-                        releaseNotes = found.releaseNotes,
-                        downloadUrl = found.downloadUrl,
-                        fallbackUrl = found.fallbackUrl,
-                        isWindows = true
-                    )
-                    if (manual) dismissedUpdateVer = null
-                } else if (manual) {
-                    showToast("You're already on the latest version (v${DesktopUiMapper.APP_VERSION})", false)
+                checkResult.onSuccess { found ->
+                    if (found != null) {
+                        availableUpdate = UiUpdateInfo(
+                            latestVersion = found.latestVersion,
+                            releaseNotes = found.releaseNotes,
+                            downloadUrl = found.downloadUrl,
+                            fallbackUrl = found.fallbackUrl,
+                            isWindows = true
+                        )
+                        if (manual) dismissedUpdateVer = null
+                    } else if (manual) {
+                        showToast("You're already on the latest version (v${DesktopUiMapper.APP_VERSION})", false)
+                    }
+                }.onFailure { err ->
+                    if (manual) {
+                        showToast("Update check failed: ${err.message ?: "Check internet connection"}", true)
+                    }
                 }
             }
         }
