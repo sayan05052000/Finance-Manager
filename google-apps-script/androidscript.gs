@@ -110,7 +110,7 @@ function processTransactionsRows() {
         const key = yearFinal + "-" + monthFinal;
         if (!existingBudgetKeys.has(key)) {
           existingBudgetKeys.add(key);
-          newBudgetRows.push([yearFinal, getMonthName(monthFinal), monthFinal, 51400]);
+          newBudgetRows.push([yearFinal, getMonthName(monthFinal), monthFinal, ""]);
         }
 
         row[yearColIdx] = yearFinal;
@@ -342,6 +342,7 @@ function calculateDailyInterest() {
 
     if (balance < 0 && interestRate > 0) {
       const interestAmount = +(Math.abs(balance) * interestRate / 365).toFixed(2);
+      if(balance<0){
       newRows.push([
         dateStr,           // Date
         "",                // Credit
@@ -361,7 +362,28 @@ function calculateDailyInterest() {
         "",                // Scanned For Budget Analisys
         Utilities.getUuid(), // Sync ID
         syncTimestamp      // Sync Updated At
+      ]);}else if(balance>0){
+        newRows.push([
+        dateStr,           // Date
+        interestAmount,                // Credit
+        "",                // Debit
+        "",                // NET
+        "",                // Remainder
+        "Interest",        // Sub Category
+        "Do not Consider", // Type
+        accountName,       // Loans
+        "",                // Account
+        "",                // Category
+        "",                // Year
+        "",                // Month
+        "",                // Debit without Sign
+        "",                // Tagged Credit Card
+        "FALSE",           // Is effecting unbilled amount
+        "",                // Scanned For Budget Analisys
+        Utilities.getUuid(), // Sync ID
+        syncTimestamp      // Sync Updated At
       ]);
+      }
       console.log("Queued interest for " + accountName + ": " + interestAmount);
     }
   }
