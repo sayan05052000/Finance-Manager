@@ -148,7 +148,7 @@ function processTransactionsRows() {
       : (numDebit === 0 ? 0 : -numDebit);
     if (row[debitColIdx] !== debitSigned) {
       hasDebitColUpdates = true;
-  }
+    }
     debitColUpdates.push([debitSigned]);
 
     const netVal = (creditVal === "" && debitSigned === "")
@@ -215,7 +215,7 @@ function processTransactionsRows() {
 function onEdit(e) {
   try {
     invalidateDbCacheAndBumpRevision();
-  } catch (ignored) {}
+  } catch (ignored) { }
 }
 
 function onOpen() {
@@ -340,12 +340,12 @@ function calculateDailyInterest() {
     const balance = loanData[i][1];
     const interestRate = loanData[i][2] / 100;
 
-    if (balance < 0 && interestRate > 0) {
+    if (balance !== 0 && interestRate > 0) {
       const interestAmount = +(Math.abs(balance) * interestRate / 365).toFixed(2);
-      if(balance<0){
+
       newRows.push([
         dateStr,           // Date
-        "",                // Credit
+        balance > 0 ? interestAmount : "",                // Credit
         "",                // Debit
         "",                // NET
         "",                // Remainder
@@ -356,34 +356,14 @@ function calculateDailyInterest() {
         "",                // Category
         "",                // Year
         "",                // Month
-        interestAmount,    // Debit without Sign
-        "",                // Tagged Credit Card
-        "FALSE",           // Is effecting unbilled amount
-        "",                // Scanned For Budget Analisys
-        Utilities.getUuid(), // Sync ID
-        syncTimestamp      // Sync Updated At
-      ]);}else if(balance>0){
-        newRows.push([
-        dateStr,           // Date
-        interestAmount,                // Credit
-        "",                // Debit
-        "",                // NET
-        "",                // Remainder
-        "Interest",        // Sub Category
-        "Do not Consider", // Type
-        accountName,       // Loans
-        "",                // Account
-        "",                // Category
-        "",                // Year
-        "",                // Month
-        "",                // Debit without Sign
+        balance < 0 ? interestAmount : "",    // Debit without Sign
         "",                // Tagged Credit Card
         "FALSE",           // Is effecting unbilled amount
         "",                // Scanned For Budget Analisys
         Utilities.getUuid(), // Sync ID
         syncTimestamp      // Sync Updated At
       ]);
-      }
+
       console.log("Queued interest for " + accountName + ": " + interestAmount);
     }
   }
@@ -1758,7 +1738,7 @@ function doPost(e) {
     if (hasLock) {
       try {
         lock.releaseLock();
-      } catch (ignored) {}
+      } catch (ignored) { }
     }
   }
 }
@@ -1769,7 +1749,7 @@ function sliceDatabaseSinceYear_(db, sinceYear) {
   if (sinceYear > 1900 && db && Array.isArray(db.transactions)) {
     partialTransactions = true;
     result = Object.assign({}, db, {
-      transactions: db.transactions.filter(function(tx) {
+      transactions: db.transactions.filter(function (tx) {
         const y = parseInt(tx && (tx.resolvedYear || tx.year), 10) || 0;
         return y === 0 || y >= sinceYear;
       })
@@ -1846,1237 +1826,1237 @@ function findSheetRowBySyncId_(sheet, syncId) {
 }
 
 function dispatchDoPostAction(ss, action, data) {
-    if (action === 'resync' || action === 'all') {
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        data: getFullDatabase(ss)
-      });
+  if (action === 'resync' || action === 'all') {
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'addTransaction') {
+    const sheet = ss.getSheetByName('Transactions');
+    if (!sheet) throw new Error('Transactions sheet not found');
+
+    const tx = data.transaction || {};
+    const date = tx.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy');
+    const credit = (tx.credit !== undefined && tx.credit !== null && tx.credit !== '' && Number(tx.credit) > 0) ? Number(tx.credit) : 0;
+    const debitWithoutSign = (tx.debitWithoutSign !== undefined && tx.debitWithoutSign !== null && tx.debitWithoutSign !== '') ? Number(tx.debitWithoutSign) : 0;
+    const subCategory = tx.subCategory || '';
+    const type = tx.type || 'Expense';
+    const loans = tx.loans || '';
+    const account = tx.account || '';
+
+    if (isValidSyncId(tx.syncId)) {
+      const dupRow = findTransactionRowBySyncIdOrId(sheet, tx.syncId, 0);
+      if (dupRow >= 2) {
+        return dispatchDoPostAction(ss, 'editTransaction', { id: dupRow, syncId: tx.syncId, transaction: tx });
+      }
     }
 
-    if (action === 'addTransaction') {
-      const sheet = ss.getSheetByName('Transactions');
-      if (!sheet) throw new Error('Transactions sheet not found');
+    const lastCol = sheet.getLastColumn();
+    const transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
+    const cols = findTransactionsColumnIndices(transHeaders);
 
-      const tx = data.transaction || {};
-      const date = tx.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy');
-      const credit = (tx.credit !== undefined && tx.credit !== null && tx.credit !== '' && Number(tx.credit) > 0) ? Number(tx.credit) : 0;
-      const debitWithoutSign = (tx.debitWithoutSign !== undefined && tx.debitWithoutSign !== null && tx.debitWithoutSign !== '') ? Number(tx.debitWithoutSign) : 0;
-      const subCategory = tx.subCategory || '';
-      const type = tx.type || 'Expense';
-      const loans = tx.loans || '';
-      const account = tx.account || '';
+    let ccCtx = null;
+    const getCcCtx = () => {
+      if (!ccCtx) ccCtx = getCreditCardContext(ss);
+      return ccCtx;
+    };
 
-      if (isValidSyncId(tx.syncId)) {
-        const dupRow = findTransactionRowBySyncIdOrId(sheet, tx.syncId, 0);
-        if (dupRow >= 2) {
-          return dispatchDoPostAction(ss, 'editTransaction', { id: dupRow, syncId: tx.syncId, transaction: tx });
+    let taggedCard = String(tx.taggedCreditCard || tx.creditCard || '').trim();
+    if (!taggedCard) {
+      const ctx = getCcCtx();
+      if (ctx && ctx.values.length >= 2) {
+        const checkLoan = String(loans || '').trim().toLowerCase();
+        const checkAccount = String(account || '').trim().toLowerCase();
+        for (let i = 1; i < ctx.values.length; i++) {
+          const cName = String(ctx.values[i][ctx.cols.colCardName - 1] || '').trim();
+          if (cName && (cName.toLowerCase() === checkLoan || cName.toLowerCase() === checkAccount)) {
+            taggedCard = cName;
+            break;
+          }
         }
       }
+    }
 
-      const lastCol = sheet.getLastColumn();
-      const transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
-      const cols = findTransactionsColumnIndices(transHeaders);
+    const txNet = (tx.net !== undefined && tx.net !== '') ? (Number(tx.net) || 0) : (credit - debitWithoutSign);
+    const creditAmount = (credit > 0 ? credit : (txNet > 0 ? txNet : 0));
 
-      let ccCtx = null;
-      const getCcCtx = () => {
-        if (!ccCtx) ccCtx = getCreditCardContext(ss);
-        return ccCtx;
-      };
+    const isEffectingUnbilled = resolveTransactionOffsetTarget(tx, creditAmount === 0 && (debitWithoutSign > 0 || txNet < 0));
 
-      let taggedCard = String(tx.taggedCreditCard || tx.creditCard || '').trim();
-      if (!taggedCard) {
+    if (cols.colTaggedCard > lastCol || !transHeaders[cols.colTaggedCard - 1]) {
+      sheet.getRange(1, cols.colTaggedCard).setValue('Tagged Credit Card');
+    }
+    if (cols.colCcOffsetTarget > lastCol || !transHeaders[cols.colCcOffsetTarget - 1]) {
+      sheet.getRange(1, cols.colCcOffsetTarget).setValue('Is Effecting Unbilled Amount');
+    }
+
+    const maxCol = Math.max(
+      lastCol,
+      cols.colDate, cols.colCredit, cols.colDebit, cols.colNet,
+      cols.colRemainder, cols.colSubCategory, cols.colType, cols.colLoans,
+      cols.colAccount, cols.colCategory, cols.colYear, cols.colMonth,
+      cols.colDebitWithoutSign, cols.colProcessed, cols.colTaggedCard,
+      cols.colCcOffsetTarget, cols.colSyncId, cols.colSyncUpdatedAt
+    );
+    const newRow = new Array(maxCol).fill('');
+
+    if (cols.colDate > 0) newRow[cols.colDate - 1] = date;
+    if (cols.colCredit > 0 && credit > 0) newRow[cols.colCredit - 1] = credit;
+    if (cols.colSubCategory > 0) newRow[cols.colSubCategory - 1] = subCategory;
+    if (cols.colType > 0) newRow[cols.colType - 1] = type;
+    if (cols.colLoans > 0) newRow[cols.colLoans - 1] = loans;
+    if (cols.colAccount > 0) newRow[cols.colAccount - 1] = account;
+    if (cols.colDebitWithoutSign > 0) newRow[cols.colDebitWithoutSign - 1] = debitWithoutSign;
+    if (cols.colTaggedCard > 0 && taggedCard) newRow[cols.colTaggedCard - 1] = taggedCard;
+    if (cols.colCcOffsetTarget > 0) {
+      if (taggedCard || String(loans).toUpperCase() === 'CREDIT CARD' || tx.isEffectingUnbilled !== undefined) {
+        newRow[cols.colCcOffsetTarget - 1] = isEffectingUnbilled;
+      } else {
+        newRow[cols.colCcOffsetTarget - 1] = '';
+      }
+    }
+    if (cols.colSyncId > 0) {
+      newRow[cols.colSyncId - 1] = String(tx.syncId || '').trim() || Utilities.getUuid();
+    }
+    if (cols.colSyncUpdatedAt > 0) {
+      newRow[cols.colSyncUpdatedAt - 1] = String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp();
+    }
+
+    const usedIncrementalFastPath = tryPrepareIncrementalAppendRow_(
+      ss, sheet, cols, newRow, date, credit, debitWithoutSign, subCategory, account, loans
+    );
+    sheet.appendRow(newRow);
+
+    // If tagged to a credit card, update its Unbilled Amount or Billed Amount in 'Credit Cards' sheet
+    if (taggedCard) {
+      try {
         const ctx = getCcCtx();
         if (ctx && ctx.values.length >= 2) {
-          const checkLoan = String(loans || '').trim().toLowerCase();
-          const checkAccount = String(account || '').trim().toLowerCase();
-          for (let i = 1; i < ctx.values.length; i++) {
-            const cName = String(ctx.values[i][ctx.cols.colCardName - 1] || '').trim();
-            if (cName && (cName.toLowerCase() === checkLoan || cName.toLowerCase() === checkAccount)) {
-              taggedCard = cName;
+          const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
+          const targetName = String(taggedCard).toLowerCase().trim();
+          for (let i = 1; i < ccValues.length; i++) {
+            const rowCardName = String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim();
+            if (rowCardName === targetName) {
+              const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
+              const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
+
+              if (!isEffectingUnbilled && creditAmount > 0) {
+                // Offset Billed Amount with credit/payment
+                const newBilled = currBilled - creditAmount;
+                if (currBilled > 0 && (newBilled <= 0 || Math.abs(creditAmount - currBilled) < 0.01)) {
+                  applyMarkCreditCardPaid(ccSheet, ccCols, i + 1, ccValues);
+                } else {
+                  ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round(newBilled * 100) / 100);
+                  if (newBilled > 0 && ccCols.colStatus > 0) {
+                    ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
+                  }
+                  if (ccCols.colSyncUpdatedAt > 0) {
+                    ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+                  }
+                }
+              } else {
+                // Offset Unbilled Amount (for all debit/expense transactions, or credit transactions targeting unbilled)
+                let delta = 0;
+                if (debitWithoutSign > 0) delta += debitWithoutSign;
+                if (credit > 0) delta -= credit;
+                if (delta === 0 && tx.net !== undefined) {
+                  delta = -Number(tx.net) || 0;
+                }
+                let newUnbilled = currUnbilled + delta;
+                if (currUnbilled >= 0 && newUnbilled < 0) newUnbilled = 0;
+                ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(Math.round(newUnbilled * 100) / 100);
+                if (ccCols.colSyncUpdatedAt > 0) {
+                  ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+                }
+              }
               break;
             }
           }
         }
+      } catch (ccErr) {
+        console.warn('Error updating credit card amount: ' + ccErr);
       }
-
-      const txNet = (tx.net !== undefined && tx.net !== '') ? (Number(tx.net) || 0) : (credit - debitWithoutSign);
-      const creditAmount = (credit > 0 ? credit : (txNet > 0 ? txNet : 0));
-
-      const isEffectingUnbilled = resolveTransactionOffsetTarget(tx, creditAmount === 0 && (debitWithoutSign > 0 || txNet < 0));
-
-      if (cols.colTaggedCard > lastCol || !transHeaders[cols.colTaggedCard - 1]) {
-        sheet.getRange(1, cols.colTaggedCard).setValue('Tagged Credit Card');
-      }
-      if (cols.colCcOffsetTarget > lastCol || !transHeaders[cols.colCcOffsetTarget - 1]) {
-        sheet.getRange(1, cols.colCcOffsetTarget).setValue('Is Effecting Unbilled Amount');
-      }
-
-      const maxCol = Math.max(
-        lastCol,
-        cols.colDate, cols.colCredit, cols.colDebit, cols.colNet,
-        cols.colRemainder, cols.colSubCategory, cols.colType, cols.colLoans,
-        cols.colAccount, cols.colCategory, cols.colYear, cols.colMonth,
-        cols.colDebitWithoutSign, cols.colProcessed, cols.colTaggedCard,
-        cols.colCcOffsetTarget, cols.colSyncId, cols.colSyncUpdatedAt
-      );
-      const newRow = new Array(maxCol).fill('');
-
-      if (cols.colDate > 0) newRow[cols.colDate - 1] = date;
-      if (cols.colCredit > 0 && credit > 0) newRow[cols.colCredit - 1] = credit;
-      if (cols.colSubCategory > 0) newRow[cols.colSubCategory - 1] = subCategory;
-      if (cols.colType > 0) newRow[cols.colType - 1] = type;
-      if (cols.colLoans > 0) newRow[cols.colLoans - 1] = loans;
-      if (cols.colAccount > 0) newRow[cols.colAccount - 1] = account;
-      if (cols.colDebitWithoutSign > 0) newRow[cols.colDebitWithoutSign - 1] = debitWithoutSign;
-      if (cols.colTaggedCard > 0 && taggedCard) newRow[cols.colTaggedCard - 1] = taggedCard;
-      if (cols.colCcOffsetTarget > 0) {
-        if (taggedCard || String(loans).toUpperCase() === 'CREDIT CARD' || tx.isEffectingUnbilled !== undefined) {
-          newRow[cols.colCcOffsetTarget - 1] = isEffectingUnbilled;
-        } else {
-          newRow[cols.colCcOffsetTarget - 1] = '';
-        }
-      }
-      if (cols.colSyncId > 0) {
-        newRow[cols.colSyncId - 1] = String(tx.syncId || '').trim() || Utilities.getUuid();
-      }
-      if (cols.colSyncUpdatedAt > 0) {
-        newRow[cols.colSyncUpdatedAt - 1] = String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp();
-      }
-
-      const usedIncrementalFastPath = tryPrepareIncrementalAppendRow_(
-        ss, sheet, cols, newRow, date, credit, debitWithoutSign, subCategory, account, loans
-      );
-      sheet.appendRow(newRow);
-
-      // If tagged to a credit card, update its Unbilled Amount or Billed Amount in 'Credit Cards' sheet
-      if (taggedCard) {
-        try {
-          const ctx = getCcCtx();
-          if (ctx && ctx.values.length >= 2) {
-            const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
-            const targetName = String(taggedCard).toLowerCase().trim();
-            for (let i = 1; i < ccValues.length; i++) {
-              const rowCardName = String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim();
-              if (rowCardName === targetName) {
-                const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
-                const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
-
-                if (!isEffectingUnbilled && creditAmount > 0) {
-                  // Offset Billed Amount with credit/payment
-                  const newBilled = currBilled - creditAmount;
-                  if (currBilled > 0 && (newBilled <= 0 || Math.abs(creditAmount - currBilled) < 0.01)) {
-                    applyMarkCreditCardPaid(ccSheet, ccCols, i + 1, ccValues);
-                  } else {
-                    ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round(newBilled * 100) / 100);
-                    if (newBilled > 0 && ccCols.colStatus > 0) {
-                      ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
-                    }
-                    if (ccCols.colSyncUpdatedAt > 0) {
-                      ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
-                    }
-                  }
-                } else {
-                  // Offset Unbilled Amount (for all debit/expense transactions, or credit transactions targeting unbilled)
-                  let delta = 0;
-                  if (debitWithoutSign > 0) delta += debitWithoutSign;
-                  if (credit > 0) delta -= credit;
-                  if (delta === 0 && tx.net !== undefined) {
-                    delta = -Number(tx.net) || 0;
-                  }
-                  let newUnbilled = currUnbilled + delta;
-                  if (currUnbilled >= 0 && newUnbilled < 0) newUnbilled = 0;
-                  ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(Math.round(newUnbilled * 100) / 100);
-                  if (ccCols.colSyncUpdatedAt > 0) {
-                    ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
-                  }
-                }
-                break;
-              }
-            }
-          }
-        } catch (ccErr) {
-          console.warn('Error updating credit card amount: ' + ccErr);
-        }
-      }
-
-      if (usedIncrementalFastPath) {
-        if (typeof updateGoalsOccurredTillDate === 'function') {
-          try { updateGoalsOccurredTillDate(); } catch (eGoal) { console.warn('Goal update err: ' + eGoal); }
-        }
-        SpreadsheetApp.flush();
-        invalidateDbCacheAndBumpRevision();
-      } else {
-        runCalculationScriptsAndFlush();
-      }
-      return jsonResponse({
-        status: 'success',
-        message: 'Transaction added successfully',
-        data: getFullDatabase(ss)
-      });
     }
 
-    if (action === 'deleteTransaction') {
-      const sheet = ss.getSheetByName('Transactions');
-      if (!sheet) throw new Error('Transactions sheet not found');
-
-      const tx = data.transaction || {};
-      let rowId = findTransactionRowBySyncIdOrId(sheet, data.syncId || tx.syncId || '', data.id || tx.id);
-      const lastRow = sheet.getLastRow();
-      const lastCol = sheet.getLastColumn();
-
-      let transHeaders;
-      let cols;
-      let rowValues = null;
-
-      // Fallback row matching if both syncId and rowId are invalid
-      if (rowId < 2 || rowId > lastRow) {
-        const vals = sheet.getDataRange().getValues();
-        transHeaders = vals[0] || [];
-        cols = findTransactionsColumnIndices(transHeaders);
-        for (let i = vals.length - 1; i >= 1; i--) {
-          const rDate = cols.colDate > 0 ? (vals[i][cols.colDate - 1] instanceof Date ? Utilities.formatDate(vals[i][cols.colDate - 1], 'Asia/Kolkata', 'dd/MM/yyyy') : String(vals[i][cols.colDate - 1] || '').trim()) : '';
-          const rSub = cols.colSubCategory > 0 ? String(vals[i][cols.colSubCategory - 1] || '').trim() : '';
-          if (tx.date && rDate === String(tx.date).trim() && (!tx.subCategory || rSub === String(tx.subCategory).trim())) {
-            rowId = i + 1;
-            rowValues = vals[i];
-            break;
-          }
-        }
-      } else {
-        transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
-        cols = findTransactionsColumnIndices(transHeaders);
+    if (usedIncrementalFastPath) {
+      if (typeof updateGoalsOccurredTillDate === 'function') {
+        try { updateGoalsOccurredTillDate(); } catch (eGoal) { console.warn('Goal update err: ' + eGoal); }
       }
-
-      if (!rowId || rowId < 2 || rowId > lastRow) {
-        throw new Error('Invalid transaction row ID: ' + (data.id || tx.id));
-      }
-
-      // Read row values before deleting to reverse credit card effect if tagged
-      if (!rowValues) {
-        const readCols = Math.max(lastCol, cols.colTaggedCard, cols.colDebitWithoutSign, cols.colCredit, cols.colDebit, cols.colLoans, cols.colCcOffsetTarget);
-        rowValues = sheet.getRange(rowId, 1, 1, readCols).getValues()[0];
-      }
-
-      const rowCredit = cols.colCredit > 0 ? (Number(rowValues[cols.colCredit - 1]) || 0) : 0;
-      const rowDebitWithoutSign = cols.colDebitWithoutSign > 0 ? (Number(rowValues[cols.colDebitWithoutSign - 1]) || 0) : 0;
-      const rowDebit = cols.colDebit > 0 ? (Number(rowValues[cols.colDebit - 1]) || 0) : 0;
-      const rowLoan = cols.colLoans > 0 ? String(rowValues[cols.colLoans - 1] || '').trim() : '';
-      let rowTaggedCard = (cols.colTaggedCard > 0 && rowValues.length >= cols.colTaggedCard && rowValues[cols.colTaggedCard - 1]) ? String(rowValues[cols.colTaggedCard - 1]).trim() : '';
-      if (!rowTaggedCard && tx.taggedCreditCard) {
-        rowTaggedCard = String(tx.taggedCreditCard).trim();
-      }
-      if (!rowTaggedCard && (data.taggedCreditCard || data.creditCard)) {
-        rowTaggedCard = String(data.taggedCreditCard || data.creditCard).trim();
-      }
-
-      let ccCtx = null;
-      const getCcCtx = () => {
-        if (!ccCtx) ccCtx = getCreditCardContext(ss);
-        return ccCtx;
-      };
-
-      let cr = rowCredit;
-      if (cr === 0 && tx.credit) cr = Number(tx.credit) || 0;
-      if (cr === 0 && tx.net && Number(tx.net) > 0) cr = Number(tx.net);
-
-      const rawOffsetVal = (cols.colCcOffsetTarget > 0 && rowValues.length >= cols.colCcOffsetTarget) ? rowValues[cols.colCcOffsetTarget - 1] : '';
-      let isEffectingUnbilled = true;
-      if (cr === 0 && (rowDebitWithoutSign > 0 || rowDebit < 0 || Number(tx.debitWithoutSign) > 0 || Number(tx.debit) < 0)) {
-        isEffectingUnbilled = true;
-      } else if (rawOffsetVal !== '' && rawOffsetVal !== null && rawOffsetVal !== undefined) {
-        if (typeof rawOffsetVal === 'boolean') {
-          isEffectingUnbilled = rawOffsetVal;
-        } else {
-          const s = String(rawOffsetVal).toLowerCase().trim();
-          isEffectingUnbilled = !(s === 'false' || s === 'billed' || s === 'no' || s === '0');
-        }
-      } else if (tx.isEffectingUnbilled !== undefined && tx.isEffectingUnbilled !== null) {
-        isEffectingUnbilled = (tx.isEffectingUnbilled === true || String(tx.isEffectingUnbilled).toLowerCase().trim() === 'true');
-      } else if (tx.ccOffsetTarget) {
-        isEffectingUnbilled = String(tx.ccOffsetTarget).toLowerCase().trim() !== 'billed';
-      }
-
-      // Reverse effect on target Credit Card
-      if (rowTaggedCard) {
-        try {
-          const ctx = getCcCtx();
-          if (ctx && ctx.values.length >= 2) {
-            const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
-            const targetName = rowTaggedCard.toLowerCase().trim();
-            for (let i = 1; i < ccValues.length; i++) {
-              const rowCardName = String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim();
-              if (rowCardName === targetName) {
-                if (!isEffectingUnbilled && cr > 0) {
-                  // Reverse Billed Amount
-                  const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
-                  const currStatus = String(ccValues[i][ccCols.colStatus - 1] || '').trim();
-                  const restoredBilled = Math.round((currBilled + cr) * 100) / 100;
-                  ccSheet.getRange(i + 1, ccCols.colBilled).setValue(restoredBilled);
-                  if (currBilled === 0 || currStatus.toLowerCase() === 'paid') {
-                    // Roll back due date by 1 month and mark Unpaid
-                    let currDueDate = ccValues[i][ccCols.colDueDate - 1];
-                    if (currDueDate instanceof Date) {
-                      currDueDate = Utilities.formatDate(currDueDate, 'Asia/Kolkata', 'dd/MM/yyyy');
-                    } else {
-                      currDueDate = String(currDueDate || '').trim();
-                    }
-                    const rolledBackDate = rollbackDateByOneMonth(currDueDate);
-                    if (rolledBackDate && ccCols.colDueDate > 0) {
-                      ccSheet.getRange(i + 1, ccCols.colDueDate).setValue(rolledBackDate);
-                    }
-                    if (ccCols.colStatus > 0) {
-                      ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
-                    }
-                  }
-                  if (ccCols.colSyncUpdatedAt > 0) {
-                    ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
-                  }
-                } else {
-                  // Reverse Unbilled Amount
-                  const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
-                  let dws = rowDebitWithoutSign;
-                  if (dws === 0 && tx.debitWithoutSign) dws = Number(tx.debitWithoutSign) || 0;
-                  let delta = 0;
-                  if (dws > 0) delta += dws;
-                  if (cr > 0) delta -= cr;
-                  if (delta === 0 && (rowDebit !== 0 || tx.debit || tx.net)) {
-                    delta = -Number(rowDebit || tx.debit || tx.net || 0);
-                  }
-                  let newUnbilled = currUnbilled - delta;
-                  if (newUnbilled < 0) newUnbilled = 0;
-                  newUnbilled = Math.round(newUnbilled * 100) / 100;
-                  ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(newUnbilled);
-                  if (ccCols.colSyncUpdatedAt > 0) {
-                    ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
-                  }
-                }
-                break;
-              }
-            }
-          }
-        } catch (ccErr) {
-          console.warn('Error reversing credit card amount on delete: ' + ccErr);
-        }
-      }
-
-      sheet.deleteRow(rowId);
+      SpreadsheetApp.flush();
+      invalidateDbCacheAndBumpRevision();
+    } else {
       runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Transaction deleted successfully',
-        data: getFullDatabase(ss)
-      });
+    }
+    return jsonResponse({
+      status: 'success',
+      message: 'Transaction added successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'deleteTransaction') {
+    const sheet = ss.getSheetByName('Transactions');
+    if (!sheet) throw new Error('Transactions sheet not found');
+
+    const tx = data.transaction || {};
+    let rowId = findTransactionRowBySyncIdOrId(sheet, data.syncId || tx.syncId || '', data.id || tx.id);
+    const lastRow = sheet.getLastRow();
+    const lastCol = sheet.getLastColumn();
+
+    let transHeaders;
+    let cols;
+    let rowValues = null;
+
+    // Fallback row matching if both syncId and rowId are invalid
+    if (rowId < 2 || rowId > lastRow) {
+      const vals = sheet.getDataRange().getValues();
+      transHeaders = vals[0] || [];
+      cols = findTransactionsColumnIndices(transHeaders);
+      for (let i = vals.length - 1; i >= 1; i--) {
+        const rDate = cols.colDate > 0 ? (vals[i][cols.colDate - 1] instanceof Date ? Utilities.formatDate(vals[i][cols.colDate - 1], 'Asia/Kolkata', 'dd/MM/yyyy') : String(vals[i][cols.colDate - 1] || '').trim()) : '';
+        const rSub = cols.colSubCategory > 0 ? String(vals[i][cols.colSubCategory - 1] || '').trim() : '';
+        if (tx.date && rDate === String(tx.date).trim() && (!tx.subCategory || rSub === String(tx.subCategory).trim())) {
+          rowId = i + 1;
+          rowValues = vals[i];
+          break;
+        }
+      }
+    } else {
+      transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
+      cols = findTransactionsColumnIndices(transHeaders);
     }
 
-    if (action === 'editTransaction') {
-      const sheet = ss.getSheetByName('Transactions');
-      if (!sheet) throw new Error('Transactions sheet not found');
+    if (!rowId || rowId < 2 || rowId > lastRow) {
+      throw new Error('Invalid transaction row ID: ' + (data.id || tx.id));
+    }
 
-      const tx = data.transaction || {};
-      const rowId = findTransactionRowBySyncIdOrId(sheet, data.syncId || tx.syncId || '', data.id || tx.id);
-      const lastRow = sheet.getLastRow();
-      const lastCol = sheet.getLastColumn();
-      if (rowId < 2 || rowId > lastRow) {
-        throw new Error('Invalid transaction row ID: ' + (data.syncId || tx.syncId || data.id || tx.id));
+    // Read row values before deleting to reverse credit card effect if tagged
+    if (!rowValues) {
+      const readCols = Math.max(lastCol, cols.colTaggedCard, cols.colDebitWithoutSign, cols.colCredit, cols.colDebit, cols.colLoans, cols.colCcOffsetTarget);
+      rowValues = sheet.getRange(rowId, 1, 1, readCols).getValues()[0];
+    }
+
+    const rowCredit = cols.colCredit > 0 ? (Number(rowValues[cols.colCredit - 1]) || 0) : 0;
+    const rowDebitWithoutSign = cols.colDebitWithoutSign > 0 ? (Number(rowValues[cols.colDebitWithoutSign - 1]) || 0) : 0;
+    const rowDebit = cols.colDebit > 0 ? (Number(rowValues[cols.colDebit - 1]) || 0) : 0;
+    const rowLoan = cols.colLoans > 0 ? String(rowValues[cols.colLoans - 1] || '').trim() : '';
+    let rowTaggedCard = (cols.colTaggedCard > 0 && rowValues.length >= cols.colTaggedCard && rowValues[cols.colTaggedCard - 1]) ? String(rowValues[cols.colTaggedCard - 1]).trim() : '';
+    if (!rowTaggedCard && tx.taggedCreditCard) {
+      rowTaggedCard = String(tx.taggedCreditCard).trim();
+    }
+    if (!rowTaggedCard && (data.taggedCreditCard || data.creditCard)) {
+      rowTaggedCard = String(data.taggedCreditCard || data.creditCard).trim();
+    }
+
+    let ccCtx = null;
+    const getCcCtx = () => {
+      if (!ccCtx) ccCtx = getCreditCardContext(ss);
+      return ccCtx;
+    };
+
+    let cr = rowCredit;
+    if (cr === 0 && tx.credit) cr = Number(tx.credit) || 0;
+    if (cr === 0 && tx.net && Number(tx.net) > 0) cr = Number(tx.net);
+
+    const rawOffsetVal = (cols.colCcOffsetTarget > 0 && rowValues.length >= cols.colCcOffsetTarget) ? rowValues[cols.colCcOffsetTarget - 1] : '';
+    let isEffectingUnbilled = true;
+    if (cr === 0 && (rowDebitWithoutSign > 0 || rowDebit < 0 || Number(tx.debitWithoutSign) > 0 || Number(tx.debit) < 0)) {
+      isEffectingUnbilled = true;
+    } else if (rawOffsetVal !== '' && rawOffsetVal !== null && rawOffsetVal !== undefined) {
+      if (typeof rawOffsetVal === 'boolean') {
+        isEffectingUnbilled = rawOffsetVal;
+      } else {
+        const s = String(rawOffsetVal).toLowerCase().trim();
+        isEffectingUnbilled = !(s === 'false' || s === 'billed' || s === 'no' || s === '0');
       }
+    } else if (tx.isEffectingUnbilled !== undefined && tx.isEffectingUnbilled !== null) {
+      isEffectingUnbilled = (tx.isEffectingUnbilled === true || String(tx.isEffectingUnbilled).toLowerCase().trim() === 'true');
+    } else if (tx.ccOffsetTarget) {
+      isEffectingUnbilled = String(tx.ccOffsetTarget).toLowerCase().trim() !== 'billed';
+    }
 
-      const transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
-      const cols = findTransactionsColumnIndices(transHeaders);
-      const readCols = Math.max(lastCol, cols.colDate, cols.colCredit, cols.colDebit, cols.colSubCategory, cols.colType, cols.colLoans, cols.colAccount, cols.colDebitWithoutSign, cols.colTaggedCard, cols.colCcOffsetTarget, cols.colSyncId, cols.colSyncUpdatedAt);
-      const oldValues = sheet.getRange(rowId, 1, 1, readCols).getValues()[0];
-
-      // Reverse prior credit card offset if old row was tagged
-      const oldTaggedCard = (cols.colTaggedCard > 0 && oldValues[cols.colTaggedCard - 1]) ? String(oldValues[cols.colTaggedCard - 1]).trim() : '';
-      if (oldTaggedCard) {
-        try {
-          const ctx = getCreditCardContext(ss);
-          if (ctx && ctx.values.length >= 2) {
-            const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
-            const targetName = oldTaggedCard.toLowerCase().trim();
-            const oldCr = cols.colCredit > 0 ? (Number(oldValues[cols.colCredit - 1]) || 0) : 0;
-            const oldDws = cols.colDebitWithoutSign > 0 ? (Number(oldValues[cols.colDebitWithoutSign - 1]) || 0) : 0;
-            const oldDebit = cols.colDebit > 0 ? (Number(oldValues[cols.colDebit - 1]) || 0) : 0;
-            const rawOldOffset = cols.colCcOffsetTarget > 0 ? oldValues[cols.colCcOffsetTarget - 1] : '';
-            let oldUnbilled = true;
-            if (oldCr === 0 && (oldDws > 0 || oldDebit < 0)) {
-              oldUnbilled = true;
-            } else if (rawOldOffset !== '' && rawOldOffset !== null && rawOldOffset !== undefined) {
-              const s = String(rawOldOffset).toLowerCase().trim();
-              oldUnbilled = !(s === 'false' || s === 'billed' || s === 'no' || s === '0');
-            }
-            for (let i = 1; i < ccValues.length; i++) {
-              if (String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim() === targetName) {
-                if (!oldUnbilled && oldCr > 0) {
-                  const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
-                  ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round((currBilled + oldCr) * 100) / 100);
-                  if (ccCols.colStatus > 0) ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
-                } else {
-                  const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
-                  let delta = 0;
-                  if (oldDws > 0) delta += oldDws;
-                  if (oldCr > 0) delta -= oldCr;
-                  if (delta === 0 && oldDebit !== 0) delta = -oldDebit;
-                  let restored = Math.round((currUnbilled - delta) * 100) / 100;
-                  if (restored < 0) restored = 0;
-                  ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(restored);
+    // Reverse effect on target Credit Card
+    if (rowTaggedCard) {
+      try {
+        const ctx = getCcCtx();
+        if (ctx && ctx.values.length >= 2) {
+          const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
+          const targetName = rowTaggedCard.toLowerCase().trim();
+          for (let i = 1; i < ccValues.length; i++) {
+            const rowCardName = String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim();
+            if (rowCardName === targetName) {
+              if (!isEffectingUnbilled && cr > 0) {
+                // Reverse Billed Amount
+                const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
+                const currStatus = String(ccValues[i][ccCols.colStatus - 1] || '').trim();
+                const restoredBilled = Math.round((currBilled + cr) * 100) / 100;
+                ccSheet.getRange(i + 1, ccCols.colBilled).setValue(restoredBilled);
+                if (currBilled === 0 || currStatus.toLowerCase() === 'paid') {
+                  // Roll back due date by 1 month and mark Unpaid
+                  let currDueDate = ccValues[i][ccCols.colDueDate - 1];
+                  if (currDueDate instanceof Date) {
+                    currDueDate = Utilities.formatDate(currDueDate, 'Asia/Kolkata', 'dd/MM/yyyy');
+                  } else {
+                    currDueDate = String(currDueDate || '').trim();
+                  }
+                  const rolledBackDate = rollbackDateByOneMonth(currDueDate);
+                  if (rolledBackDate && ccCols.colDueDate > 0) {
+                    ccSheet.getRange(i + 1, ccCols.colDueDate).setValue(rolledBackDate);
+                  }
+                  if (ccCols.colStatus > 0) {
+                    ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
+                  }
                 }
                 if (ccCols.colSyncUpdatedAt > 0) {
                   ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
                 }
-                break;
+              } else {
+                // Reverse Unbilled Amount
+                const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
+                let dws = rowDebitWithoutSign;
+                if (dws === 0 && tx.debitWithoutSign) dws = Number(tx.debitWithoutSign) || 0;
+                let delta = 0;
+                if (dws > 0) delta += dws;
+                if (cr > 0) delta -= cr;
+                if (delta === 0 && (rowDebit !== 0 || tx.debit || tx.net)) {
+                  delta = -Number(rowDebit || tx.debit || tx.net || 0);
+                }
+                let newUnbilled = currUnbilled - delta;
+                if (newUnbilled < 0) newUnbilled = 0;
+                newUnbilled = Math.round(newUnbilled * 100) / 100;
+                ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(newUnbilled);
+                if (ccCols.colSyncUpdatedAt > 0) {
+                  ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+                }
               }
+              break;
             }
           }
-        } catch (revErr) {
-          console.warn('Error reversing card on editTransaction: ' + revErr);
         }
+      } catch (ccErr) {
+        console.warn('Error reversing credit card amount on delete: ' + ccErr);
       }
+    }
 
-      const newDate = tx.date || oldValues[cols.colDate - 1];
-      const newCredit = (tx.credit !== undefined && tx.credit !== null && tx.credit !== '' && Number(tx.credit) > 0) ? Number(tx.credit) : 0;
-      const newDws = (tx.debitWithoutSign !== undefined && tx.debitWithoutSign !== null && tx.debitWithoutSign !== '') ? Number(tx.debitWithoutSign) : 0;
-      const newSubCat = tx.subCategory !== undefined ? tx.subCategory : (cols.colSubCategory > 0 ? oldValues[cols.colSubCategory - 1] : '');
-      const newType = tx.type || (cols.colType > 0 ? oldValues[cols.colType - 1] : 'Expense');
-      const newLoans = tx.loans !== undefined ? tx.loans : '';
-      const newAccount = tx.account !== undefined ? tx.account : '';
-      const newTaggedCard = String(tx.taggedCreditCard || '').trim();
-      const newEffectingUnbilled = resolveTransactionOffsetTarget(tx, newCredit === 0 && newDws > 0);
+    sheet.deleteRow(rowId);
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Transaction deleted successfully',
+      data: getFullDatabase(ss)
+    });
+  }
 
-      if (cols.colDate > 0) sheet.getRange(rowId, cols.colDate).setValue(newDate);
-      if (cols.colCredit > 0) sheet.getRange(rowId, cols.colCredit).setValue(newCredit > 0 ? newCredit : '');
-      if (cols.colDebitWithoutSign > 0) sheet.getRange(rowId, cols.colDebitWithoutSign).setValue(newDws);
-      if (cols.colSubCategory > 0) sheet.getRange(rowId, cols.colSubCategory).setValue(newSubCat);
-      if (cols.colType > 0) sheet.getRange(rowId, cols.colType).setValue(newType);
-      if (cols.colLoans > 0) sheet.getRange(rowId, cols.colLoans).setValue(newLoans);
-      if (cols.colAccount > 0) sheet.getRange(rowId, cols.colAccount).setValue(newAccount);
-      if (cols.colTaggedCard > 0) sheet.getRange(rowId, cols.colTaggedCard).setValue(newTaggedCard);
-      if (cols.colCcOffsetTarget > 0) {
-        if (newTaggedCard || String(newLoans).toUpperCase() === 'CREDIT CARD') {
-          sheet.getRange(rowId, cols.colCcOffsetTarget).setValue(newEffectingUnbilled);
-        } else {
-          sheet.getRange(rowId, cols.colCcOffsetTarget).setValue('');
-        }
-      }
-      if (cols.colSyncId > 0) {
-        const existingSyncId = String(oldValues[cols.colSyncId - 1] || '').trim();
-        const nextSyncId = String(tx.syncId || '').trim() || existingSyncId || Utilities.getUuid();
-        sheet.getRange(rowId, cols.colSyncId).setValue(nextSyncId);
-      }
-      if (cols.colSyncUpdatedAt > 0) {
-        sheet.getRange(rowId, cols.colSyncUpdatedAt).setValue(String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp());
-      }
+  if (action === 'editTransaction') {
+    const sheet = ss.getSheetByName('Transactions');
+    if (!sheet) throw new Error('Transactions sheet not found');
 
-      // Re-apply credit card effect for new tagged card
-      if (newTaggedCard) {
-        try {
-          const ctx = getCreditCardContext(ss);
-          if (ctx && ctx.values.length >= 2) {
-            const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
-            const targetName = newTaggedCard.toLowerCase().trim();
-            for (let i = 1; i < ccValues.length; i++) {
-              if (String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim() === targetName) {
-                const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
+    const tx = data.transaction || {};
+    const rowId = findTransactionRowBySyncIdOrId(sheet, data.syncId || tx.syncId || '', data.id || tx.id);
+    const lastRow = sheet.getLastRow();
+    const lastCol = sheet.getLastColumn();
+    if (rowId < 2 || rowId > lastRow) {
+      throw new Error('Invalid transaction row ID: ' + (data.syncId || tx.syncId || data.id || tx.id));
+    }
+
+    const transHeaders = sheet.getRange(1, 1, 1, Math.max(18, lastCol)).getValues()[0];
+    const cols = findTransactionsColumnIndices(transHeaders);
+    const readCols = Math.max(lastCol, cols.colDate, cols.colCredit, cols.colDebit, cols.colSubCategory, cols.colType, cols.colLoans, cols.colAccount, cols.colDebitWithoutSign, cols.colTaggedCard, cols.colCcOffsetTarget, cols.colSyncId, cols.colSyncUpdatedAt);
+    const oldValues = sheet.getRange(rowId, 1, 1, readCols).getValues()[0];
+
+    // Reverse prior credit card offset if old row was tagged
+    const oldTaggedCard = (cols.colTaggedCard > 0 && oldValues[cols.colTaggedCard - 1]) ? String(oldValues[cols.colTaggedCard - 1]).trim() : '';
+    if (oldTaggedCard) {
+      try {
+        const ctx = getCreditCardContext(ss);
+        if (ctx && ctx.values.length >= 2) {
+          const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
+          const targetName = oldTaggedCard.toLowerCase().trim();
+          const oldCr = cols.colCredit > 0 ? (Number(oldValues[cols.colCredit - 1]) || 0) : 0;
+          const oldDws = cols.colDebitWithoutSign > 0 ? (Number(oldValues[cols.colDebitWithoutSign - 1]) || 0) : 0;
+          const oldDebit = cols.colDebit > 0 ? (Number(oldValues[cols.colDebit - 1]) || 0) : 0;
+          const rawOldOffset = cols.colCcOffsetTarget > 0 ? oldValues[cols.colCcOffsetTarget - 1] : '';
+          let oldUnbilled = true;
+          if (oldCr === 0 && (oldDws > 0 || oldDebit < 0)) {
+            oldUnbilled = true;
+          } else if (rawOldOffset !== '' && rawOldOffset !== null && rawOldOffset !== undefined) {
+            const s = String(rawOldOffset).toLowerCase().trim();
+            oldUnbilled = !(s === 'false' || s === 'billed' || s === 'no' || s === '0');
+          }
+          for (let i = 1; i < ccValues.length; i++) {
+            if (String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim() === targetName) {
+              if (!oldUnbilled && oldCr > 0) {
                 const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
-                if (!newEffectingUnbilled && newCredit > 0) {
-                  const updatedBilled = currBilled - newCredit;
-                  if (currBilled > 0 && (updatedBilled <= 0 || Math.abs(newCredit - currBilled) < 0.01)) {
-                    applyMarkCreditCardPaid(ccSheet, ccCols, i + 1, ccValues);
-                  } else {
-                    ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round(updatedBilled * 100) / 100);
-                    if (updatedBilled > 0 && ccCols.colStatus > 0) ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
-                    if (ccCols.colSyncUpdatedAt > 0) ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
-                  }
+                ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round((currBilled + oldCr) * 100) / 100);
+                if (ccCols.colStatus > 0) ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
+              } else {
+                const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
+                let delta = 0;
+                if (oldDws > 0) delta += oldDws;
+                if (oldCr > 0) delta -= oldCr;
+                if (delta === 0 && oldDebit !== 0) delta = -oldDebit;
+                let restored = Math.round((currUnbilled - delta) * 100) / 100;
+                if (restored < 0) restored = 0;
+                ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(restored);
+              }
+              if (ccCols.colSyncUpdatedAt > 0) {
+                ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+              }
+              break;
+            }
+          }
+        }
+      } catch (revErr) {
+        console.warn('Error reversing card on editTransaction: ' + revErr);
+      }
+    }
+
+    const newDate = tx.date || oldValues[cols.colDate - 1];
+    const newCredit = (tx.credit !== undefined && tx.credit !== null && tx.credit !== '' && Number(tx.credit) > 0) ? Number(tx.credit) : 0;
+    const newDws = (tx.debitWithoutSign !== undefined && tx.debitWithoutSign !== null && tx.debitWithoutSign !== '') ? Number(tx.debitWithoutSign) : 0;
+    const newSubCat = tx.subCategory !== undefined ? tx.subCategory : (cols.colSubCategory > 0 ? oldValues[cols.colSubCategory - 1] : '');
+    const newType = tx.type || (cols.colType > 0 ? oldValues[cols.colType - 1] : 'Expense');
+    const newLoans = tx.loans !== undefined ? tx.loans : '';
+    const newAccount = tx.account !== undefined ? tx.account : '';
+    const newTaggedCard = String(tx.taggedCreditCard || '').trim();
+    const newEffectingUnbilled = resolveTransactionOffsetTarget(tx, newCredit === 0 && newDws > 0);
+
+    if (cols.colDate > 0) sheet.getRange(rowId, cols.colDate).setValue(newDate);
+    if (cols.colCredit > 0) sheet.getRange(rowId, cols.colCredit).setValue(newCredit > 0 ? newCredit : '');
+    if (cols.colDebitWithoutSign > 0) sheet.getRange(rowId, cols.colDebitWithoutSign).setValue(newDws);
+    if (cols.colSubCategory > 0) sheet.getRange(rowId, cols.colSubCategory).setValue(newSubCat);
+    if (cols.colType > 0) sheet.getRange(rowId, cols.colType).setValue(newType);
+    if (cols.colLoans > 0) sheet.getRange(rowId, cols.colLoans).setValue(newLoans);
+    if (cols.colAccount > 0) sheet.getRange(rowId, cols.colAccount).setValue(newAccount);
+    if (cols.colTaggedCard > 0) sheet.getRange(rowId, cols.colTaggedCard).setValue(newTaggedCard);
+    if (cols.colCcOffsetTarget > 0) {
+      if (newTaggedCard || String(newLoans).toUpperCase() === 'CREDIT CARD') {
+        sheet.getRange(rowId, cols.colCcOffsetTarget).setValue(newEffectingUnbilled);
+      } else {
+        sheet.getRange(rowId, cols.colCcOffsetTarget).setValue('');
+      }
+    }
+    if (cols.colSyncId > 0) {
+      const existingSyncId = String(oldValues[cols.colSyncId - 1] || '').trim();
+      const nextSyncId = String(tx.syncId || '').trim() || existingSyncId || Utilities.getUuid();
+      sheet.getRange(rowId, cols.colSyncId).setValue(nextSyncId);
+    }
+    if (cols.colSyncUpdatedAt > 0) {
+      sheet.getRange(rowId, cols.colSyncUpdatedAt).setValue(String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp());
+    }
+
+    // Re-apply credit card effect for new tagged card
+    if (newTaggedCard) {
+      try {
+        const ctx = getCreditCardContext(ss);
+        if (ctx && ctx.values.length >= 2) {
+          const { sheet: ccSheet, cols: ccCols, values: ccValues } = ctx;
+          const targetName = newTaggedCard.toLowerCase().trim();
+          for (let i = 1; i < ccValues.length; i++) {
+            if (String(ccValues[i][ccCols.colCardName - 1] || '').toLowerCase().trim() === targetName) {
+              const currUnbilled = Number(ccValues[i][ccCols.colUnbilled - 1]) || 0;
+              const currBilled = Number(ccValues[i][ccCols.colBilled - 1]) || 0;
+              if (!newEffectingUnbilled && newCredit > 0) {
+                const updatedBilled = currBilled - newCredit;
+                if (currBilled > 0 && (updatedBilled <= 0 || Math.abs(newCredit - currBilled) < 0.01)) {
+                  applyMarkCreditCardPaid(ccSheet, ccCols, i + 1, ccValues);
                 } else {
-                  let delta = 0;
-                  if (newDws > 0) delta += newDws;
-                  if (newCredit > 0) delta -= newCredit;
-                  let updatedUnbilled = currUnbilled + delta;
-                  if (currUnbilled >= 0 && updatedUnbilled < 0) updatedUnbilled = 0;
-                  ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(Math.round(updatedUnbilled * 100) / 100);
+                  ccSheet.getRange(i + 1, ccCols.colBilled).setValue(Math.round(updatedBilled * 100) / 100);
+                  if (updatedBilled > 0 && ccCols.colStatus > 0) ccSheet.getRange(i + 1, ccCols.colStatus).setValue('Unpaid');
                   if (ccCols.colSyncUpdatedAt > 0) ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
                 }
-                break;
+              } else {
+                let delta = 0;
+                if (newDws > 0) delta += newDws;
+                if (newCredit > 0) delta -= newCredit;
+                let updatedUnbilled = currUnbilled + delta;
+                if (currUnbilled >= 0 && updatedUnbilled < 0) updatedUnbilled = 0;
+                ccSheet.getRange(i + 1, ccCols.colUnbilled).setValue(Math.round(updatedUnbilled * 100) / 100);
+                if (ccCols.colSyncUpdatedAt > 0) ccSheet.getRange(i + 1, ccCols.colSyncUpdatedAt).setValue(getIsoTimestamp());
               }
+              break;
             }
           }
-        } catch (applyErr) {
-          console.warn('Error applying card on editTransaction: ' + applyErr);
         }
+      } catch (applyErr) {
+        console.warn('Error applying card on editTransaction: ' + applyErr);
       }
+    }
 
-      runCalculationScriptsAndFlush();
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Transaction updated successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'updateSipStatus') {
+    const sheet = ss.getSheetByName('SIP Tracer');
+    if (!sheet) throw new Error('SIP Tracer sheet not found');
+
+    const fundName = (data.fundName || '').toLowerCase().trim();
+    const targetMonth = data.targetMonth || 'current';
+    const status = data.status || 'Paid';
+    const col = targetMonth === 'next' ? 8 : 5; // Column E = 5, Column H = 8
+
+    const values = sheet.getDataRange().getValues();
+    let matchedRow = -1;
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][0]).toLowerCase().trim() === fundName) {
+        matchedRow = i + 1;
+        break;
+      }
+    }
+
+    if (matchedRow === -1) {
+      throw new Error('Fund not found in SIP Tracer: ' + fundName);
+    }
+
+    sheet.getRange(matchedRow, col).setValue(status);
+    if (!String(values[matchedRow - 1][10] || '').trim()) {
+      sheet.getRange(matchedRow, 11).setValue(Utilities.getUuid());
+    }
+    sheet.getRange(matchedRow, 12).setValue(getIsoTimestamp());
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'SIP status updated to ' + status,
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'updatePolicy') {
+    const sheet = ss.getSheetByName('LIC AND TATA AIA');
+    if (!sheet) throw new Error('LIC AND TATA AIA sheet not found');
+
+    const p = data.policy || {};
+    const policyNumber = String(p.policyNumber || '').trim();
+    if (!policyNumber) throw new Error('Policy number is required');
+
+    const values = sheet.getDataRange().getValues();
+    let matchedRow = -1;
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][0]).trim() === policyNumber) {
+        matchedRow = i + 1;
+        break;
+      }
+    }
+
+    if (matchedRow === -1) {
+      throw new Error('Policy not found: ' + policyNumber);
+    }
+
+    // Only Last Paid and Due Date can be modified
+    const hasLastPaid = p.lastPaid !== undefined && p.lastPaid !== null;
+    const hasDueDate = p.dueDate !== undefined && p.dueDate !== null;
+    if (hasLastPaid && hasDueDate) {
+      sheet.getRange(matchedRow, 4, 1, 2).setValues([[String(p.lastPaid).trim(), String(p.dueDate).trim()]]);
+    } else {
+      if (hasLastPaid) {
+        sheet.getRange(matchedRow, 4).setValue(String(p.lastPaid).trim());
+      }
+      if (hasDueDate) {
+        sheet.getRange(matchedRow, 5).setValue(String(p.dueDate).trim());
+      }
+    }
+    if (p.installmentsRemaining !== undefined && p.installmentsRemaining !== null && String(p.installmentsRemaining).trim() === '0') {
+      sheet.getRange(matchedRow, 7).setValue('0');
+    }
+    if (!String(values[matchedRow - 1][13] || '').trim()) {
+      sheet.getRange(matchedRow, 14).setValue(String(p.syncId || '').trim() || Utilities.getUuid());
+    }
+    sheet.getRange(matchedRow, 15).setValue(String(p.syncUpdatedAt || '').trim() || getIsoTimestamp());
+
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Policy dates updated successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'addPolicy') {
+    const sheet = ss.getSheetByName('LIC AND TATA AIA');
+    if (!sheet) throw new Error('LIC AND TATA AIA sheet not found');
+
+    const p = data.policy || {};
+    const policyNumber = String(p.policyNumber || '').trim();
+    if (!policyNumber) throw new Error('Policy number is required');
+    if (findSheetRowBySyncId_(sheet, p.syncId || data.syncId) >= 2) {
+      return jsonResponse({ status: 'success', message: 'Policy already added', data: getFullDatabase(ss) });
+    }
+
+    const birthDate = p.birthDate || '05/05/2000';
+    const amount = Number(p.amount) || Number(p.premiumAmount) || 0;
+    const lastPaid = p.lastPaid || '';
+    const dueDate = p.dueDate || '';
+    const lastDate = p.lastDate || p.maturityDate || ''; // Maturity Date in Last Date column
+    const subCategory = p.subCategory || 'LIC Policies';
+    const id = p.id || '';
+    const password = p.password || '';
+    const sumAssured = Number(p.sumAssured) || 0;
+    const notes = p.notes || '';
+    const syncId = String(p.syncId || '').trim() || Utilities.getUuid();
+    const syncUpdatedAt = String(p.syncUpdatedAt || '').trim() || getIsoTimestamp();
+
+    sheet.appendRow([
+      policyNumber,    // Col 1: Policy Number
+      birthDate,       // Col 2: Birth Date
+      amount,          // Col 3: Amount
+      lastPaid,        // Col 4: Last Paid
+      dueDate,         // Col 5: Due Date
+      lastDate,        // Col 6: Last Date (Maturity Date)
+      '',              // Col 7: Installment Remains (auto-calculated by sheet formula)
+      subCategory,     // Col 8: Sub Category
+      '',              // Col 9: Category
+      id,              // Col 10: Id
+      password,        // Col 11: Password
+      sumAssured,      // Col 12: Sum Assured
+      notes,           // Col 13: Notes / Remarks
+      syncId,          // Col 14: Sync ID
+      syncUpdatedAt    // Col 15: Sync Updated At
+    ]);
+
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Policy added successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'updateSip') {
+    const sheet = ss.getSheetByName('SIP Tracer');
+    if (!sheet) throw new Error('SIP Tracer sheet not found');
+
+    const sip = data.sip || {};
+    const fundName = (sip.fundName || '').toLowerCase().trim();
+
+    const values = sheet.getDataRange().getValues();
+    let matchedRow = -1;
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][0]).toLowerCase().trim() === fundName) {
+        matchedRow = i + 1;
+        break;
+      }
+    }
+
+    if (matchedRow === -1) {
+      throw new Error('Fund not found in SIP Tracer: ' + fundName);
+    }
+
+    const rawRow = values[matchedRow - 1] || [];
+    const row = new Array(11);
+    for (let c = 0; c < 11; c++) {
+      row[c] = (rawRow[c + 1] !== undefined && rawRow[c + 1] !== null) ? rawRow[c + 1] : '';
+    }
+    if (sip.role !== undefined && sip.role !== null) row[0] = String(sip.role).trim();
+    if (sip.currentSip !== undefined && sip.currentSip !== null) row[1] = Number(sip.currentSip) || 0;
+    if (sip.currentMonth !== undefined && sip.currentMonth !== null) row[2] = String(sip.currentMonth).trim();
+    if (sip.currentStatus !== undefined && sip.currentStatus !== null) row[3] = String(sip.currentStatus).trim();
+    if (sip.nextSip !== undefined && sip.nextSip !== null) row[4] = Number(sip.nextSip) || 0;
+    if (sip.nextMonth !== undefined && sip.nextMonth !== null) row[5] = String(sip.nextMonth).trim();
+    if (sip.nextStatus !== undefined && sip.nextStatus !== null) row[6] = String(sip.nextStatus).trim();
+    if (sip.bankAccount !== undefined && sip.bankAccount !== null) row[7] = String(sip.bankAccount).trim();
+    if (sip.platform !== undefined && sip.platform !== null) row[8] = String(sip.platform).trim();
+    row[9] = String(sip.syncId || '').trim() || String(row[9] || '').trim() || Utilities.getUuid();
+    row[10] = String(sip.syncUpdatedAt || '').trim() || getIsoTimestamp();
+
+    sheet.getRange(matchedRow, 2, 1, 11).setValues([row]);
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'SIP updated successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'addSip') {
+    const sheet = ss.getSheetByName('SIP Tracer');
+    if (!sheet) throw new Error('SIP Tracer sheet not found');
+
+    const sip = data.sip || {};
+    const fundName = String(sip.fundName || '').trim();
+    if (!fundName) throw new Error('Fund Name is required');
+    if (findSheetRowBySyncId_(sheet, sip.syncId || data.syncId) >= 2) {
+      return jsonResponse({ status: 'success', message: 'SIP already added', data: getFullDatabase(ss) });
+    }
+
+    const role = String(sip.role || '').trim();
+    const currentSip = Number(sip.currentSip) || 0;
+    const currentMonth = String(sip.currentMonth || '').trim();
+    const currentStatus = String(sip.currentStatus || 'Not Paid').trim();
+    const nextSip = Number(sip.nextSip) || currentSip;
+    const nextMonth = String(sip.nextMonth || '').trim();
+    const nextStatus = String(sip.nextStatus || 'Not Paid').trim();
+    const bankAccount = String(sip.bankAccount || '').trim();
+    const platform = String(sip.platform || '').trim();
+    const syncId = String(sip.syncId || '').trim() || Utilities.getUuid();
+    const syncUpdatedAt = String(sip.syncUpdatedAt || '').trim() || getIsoTimestamp();
+
+    sheet.appendRow([
+      fundName,       // 1: Fund Name
+      role,           // 2: Role in Architecture
+      currentSip,     // 3: This Month's SIP
+      currentMonth,   // 4: This Month
+      currentStatus,  // 5: Payment Status
+      nextSip,        // 6: Next SIP (Final)
+      nextMonth,      // 7: Next Month
+      nextStatus,     // 8: Next Month's Payment Status
+      bankAccount,    // 9: Linked Bank Account
+      platform,       // 10: Platform
+      syncId,         // 11: Sync ID
+      syncUpdatedAt   // 12: Sync Updated At
+    ]);
+
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'SIP added successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'deleteSip') {
+    const sheet = ss.getSheetByName('SIP Tracer');
+    if (!sheet) throw new Error('SIP Tracer sheet not found');
+
+    const fundName = String(data.fundName || (data.sip && data.sip.fundName) || '').toLowerCase().trim();
+    if (!fundName) throw new Error('Fund Name is required to delete SIP');
+
+    const values = sheet.getDataRange().getValues();
+    let matchedRow = -1;
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][0]).toLowerCase().trim() === fundName) {
+        matchedRow = i + 1;
+        break;
+      }
+    }
+
+    if (matchedRow === -1) {
+      throw new Error('Fund not found in SIP Tracer: ' + fundName);
+    }
+
+    sheet.deleteRow(matchedRow);
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'SIP deleted successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'addMutualFundTransaction') {
+    const sheet = ss.getSheetByName('Mutual Fund Transactions');
+    if (!sheet) throw new Error('Mutual Fund Transactions sheet not found');
+
+    const tx = data.transaction || {};
+    const incomingSyncId = String(tx.syncId || data.syncId || '').trim();
+    if (findSheetRowBySyncId_(sheet, incomingSyncId) >= 2) {
       return jsonResponse({
         status: 'success',
-        message: 'Transaction updated successfully',
+        message: 'Mutual Fund transaction already recorded',
+        data: getFullDatabase(ss)
+      });
+    }
+    const date = tx.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy');
+    const schemeId = tx.schemeId || '';
+    const schemeCode = tx.schemeCode || '';
+    const fundCategory = tx.fundCategory || 'Equity';
+    const fundSubCategory = tx.fundSubCategory || 'Mutual Fund';
+    const platform = tx.platform || 'Groww';
+    const subCategory = tx.subCategory || 'Mutual Fund';
+    const folioNumber = tx.folioNumber || '';
+    const isRedeem = tx.isRedeem === true || (tx.units && Number(tx.units) < 0);
+    const units = isRedeem ? -Math.abs(Number(tx.units) || 0) : Math.abs(Number(tx.units) || 0);
+    const nav = Number(tx.nav) || 0;
+    const actualInvested = isRedeem ? '' : (tx.actualInvested !== undefined && tx.actualInvested !== null && tx.actualInvested !== '' ? Number(tx.actualInvested) : (Number(tx.amount) || ''));
+    const syncId = String(tx.syncId || '').trim() || Utilities.getUuid();
+    const syncUpdatedAt = String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp();
+
+    const nextRow = Math.max(2, sheet.getLastRow() + 1);
+    // Write only input columns so Row 2 =MAP(...) formulas in A, I, K, O, P stay untouched
+    sheet.getRange(nextRow, 2, 1, 7).setValues([[
+      schemeId,        // 2: Scheme Id
+      date,            // 3: Date
+      fundCategory,    // 4: Fund Category
+      fundSubCategory, // 5: Fund Sub Category
+      platform,        // 6: Platform
+      subCategory,     // 7: Sub Category
+      folioNumber      // 8: Folio Number
+    ]]);
+    sheet.getRange(nextRow, 10).setValue(actualInvested); // 10: Actual Invested
+    sheet.getRange(nextRow, 12, 1, 3).setValues([[
+      units,           // 12: Units
+      nav,             // 13: Buy NAV/Redeem NAV
+      nav              // 14: Current NAV
+    ]]);
+    sheet.getRange(nextRow, 18, 1, 3).setValues([[
+      schemeCode,      // 18: Scheme Code
+      syncId,          // 19: Sync ID
+      syncUpdatedAt    // 20: Sync Updated At
+    ]]);
+
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Mutual Fund transaction recorded successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'deleteMutualFundTransaction') {
+    const sheet = ss.getSheetByName('Mutual Fund Transactions');
+    if (!sheet) throw new Error('Mutual Fund Transactions sheet not found');
+
+    const tx = data.transaction || {};
+    const incomingSyncId = String(data.syncId || tx.syncId || '').trim();
+    const lastRow = sheet.getLastRow();
+    const lastCol = Math.max(1, sheet.getLastColumn());
+    if (lastRow < 2) {
+      return jsonResponse({
+        status: 'success',
+        message: 'Mutual Fund transaction already deleted',
         data: getFullDatabase(ss)
       });
     }
 
-    if (action === 'updateSipStatus') {
-      const sheet = ss.getSheetByName('SIP Tracer');
-      if (!sheet) throw new Error('SIP Tracer sheet not found');
+    const vals = sheet.getDataRange().getValues();
+    const headers = vals[0] || [];
+    const processedColIdx = headers.findIndex(h => {
+      const lower = String(h || '').toLowerCase().trim();
+      return lower === 'processed' || lower === 'processed at sheet';
+    });
 
-      const fundName = (data.fundName || '').toLowerCase().trim();
-      const targetMonth = data.targetMonth || 'current';
-      const status = data.status || 'Paid';
-      const col = targetMonth === 'next' ? 8 : 5; // Column E = 5, Column H = 8
-
-      const values = sheet.getDataRange().getValues();
-      let matchedRow = -1;
-      for (let i = 1; i < values.length; i++) {
-        if (String(values[i][0]).toLowerCase().trim() === fundName) {
-          matchedRow = i + 1;
-          break;
-        }
-      }
-
-      if (matchedRow === -1) {
-        throw new Error('Fund not found in SIP Tracer: ' + fundName);
-      }
-
-      sheet.getRange(matchedRow, col).setValue(status);
-      if (!String(values[matchedRow - 1][10] || '').trim()) {
-        sheet.getRange(matchedRow, 11).setValue(Utilities.getUuid());
-      }
-      sheet.getRange(matchedRow, 12).setValue(getIsoTimestamp());
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'SIP status updated to ' + status,
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'updatePolicy') {
-      const sheet = ss.getSheetByName('LIC AND TATA AIA');
-      if (!sheet) throw new Error('LIC AND TATA AIA sheet not found');
-
-      const p = data.policy || {};
-      const policyNumber = String(p.policyNumber || '').trim();
-      if (!policyNumber) throw new Error('Policy number is required');
-
-      const values = sheet.getDataRange().getValues();
-      let matchedRow = -1;
-      for (let i = 1; i < values.length; i++) {
-        if (String(values[i][0]).trim() === policyNumber) {
-          matchedRow = i + 1;
-          break;
-        }
-      }
-
-      if (matchedRow === -1) {
-        throw new Error('Policy not found: ' + policyNumber);
-      }
-
-      // Only Last Paid and Due Date can be modified
-      const hasLastPaid = p.lastPaid !== undefined && p.lastPaid !== null;
-      const hasDueDate = p.dueDate !== undefined && p.dueDate !== null;
-      if (hasLastPaid && hasDueDate) {
-        sheet.getRange(matchedRow, 4, 1, 2).setValues([[String(p.lastPaid).trim(), String(p.dueDate).trim()]]);
-      } else {
-        if (hasLastPaid) {
-          sheet.getRange(matchedRow, 4).setValue(String(p.lastPaid).trim());
-        }
-        if (hasDueDate) {
-          sheet.getRange(matchedRow, 5).setValue(String(p.dueDate).trim());
-        }
-      }
-      if (p.installmentsRemaining !== undefined && p.installmentsRemaining !== null && String(p.installmentsRemaining).trim() === '0') {
-        sheet.getRange(matchedRow, 7).setValue('0');
-      }
-      if (!String(values[matchedRow - 1][13] || '').trim()) {
-        sheet.getRange(matchedRow, 14).setValue(String(p.syncId || '').trim() || Utilities.getUuid());
-      }
-      sheet.getRange(matchedRow, 15).setValue(String(p.syncUpdatedAt || '').trim() || getIsoTimestamp());
-
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Policy dates updated successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'addPolicy') {
-      const sheet = ss.getSheetByName('LIC AND TATA AIA');
-      if (!sheet) throw new Error('LIC AND TATA AIA sheet not found');
-
-      const p = data.policy || {};
-      const policyNumber = String(p.policyNumber || '').trim();
-      if (!policyNumber) throw new Error('Policy number is required');
-      if (findSheetRowBySyncId_(sheet, p.syncId || data.syncId) >= 2) {
-        return jsonResponse({ status: 'success', message: 'Policy already added', data: getFullDatabase(ss) });
-      }
-
-      const birthDate = p.birthDate || '05/05/2000';
-      const amount = Number(p.amount) || Number(p.premiumAmount) || 0;
-      const lastPaid = p.lastPaid || '';
-      const dueDate = p.dueDate || '';
-      const lastDate = p.lastDate || p.maturityDate || ''; // Maturity Date in Last Date column
-      const subCategory = p.subCategory || 'LIC Policies';
-      const id = p.id || '';
-      const password = p.password || '';
-      const sumAssured = Number(p.sumAssured) || 0;
-      const notes = p.notes || '';
-      const syncId = String(p.syncId || '').trim() || Utilities.getUuid();
-      const syncUpdatedAt = String(p.syncUpdatedAt || '').trim() || getIsoTimestamp();
-
-      sheet.appendRow([
-        policyNumber,    // Col 1: Policy Number
-        birthDate,       // Col 2: Birth Date
-        amount,          // Col 3: Amount
-        lastPaid,        // Col 4: Last Paid
-        dueDate,         // Col 5: Due Date
-        lastDate,        // Col 6: Last Date (Maturity Date)
-        '',              // Col 7: Installment Remains (auto-calculated by sheet formula)
-        subCategory,     // Col 8: Sub Category
-        '',              // Col 9: Category
-        id,              // Col 10: Id
-        password,        // Col 11: Password
-        sumAssured,      // Col 12: Sum Assured
-        notes,           // Col 13: Notes / Remarks
-        syncId,          // Col 14: Sync ID
-        syncUpdatedAt    // Col 15: Sync Updated At
-      ]);
-
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Policy added successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'updateSip') {
-      const sheet = ss.getSheetByName('SIP Tracer');
-      if (!sheet) throw new Error('SIP Tracer sheet not found');
-
-      const sip = data.sip || {};
-      const fundName = (sip.fundName || '').toLowerCase().trim();
-
-      const values = sheet.getDataRange().getValues();
-      let matchedRow = -1;
-      for (let i = 1; i < values.length; i++) {
-        if (String(values[i][0]).toLowerCase().trim() === fundName) {
-          matchedRow = i + 1;
-          break;
-        }
-      }
-
-      if (matchedRow === -1) {
-        throw new Error('Fund not found in SIP Tracer: ' + fundName);
-      }
-
-      const rawRow = values[matchedRow - 1] || [];
-      const row = new Array(11);
-      for (let c = 0; c < 11; c++) {
-        row[c] = (rawRow[c + 1] !== undefined && rawRow[c + 1] !== null) ? rawRow[c + 1] : '';
-      }
-      if (sip.role !== undefined && sip.role !== null) row[0] = String(sip.role).trim();
-      if (sip.currentSip !== undefined && sip.currentSip !== null) row[1] = Number(sip.currentSip) || 0;
-      if (sip.currentMonth !== undefined && sip.currentMonth !== null) row[2] = String(sip.currentMonth).trim();
-      if (sip.currentStatus !== undefined && sip.currentStatus !== null) row[3] = String(sip.currentStatus).trim();
-      if (sip.nextSip !== undefined && sip.nextSip !== null) row[4] = Number(sip.nextSip) || 0;
-      if (sip.nextMonth !== undefined && sip.nextMonth !== null) row[5] = String(sip.nextMonth).trim();
-      if (sip.nextStatus !== undefined && sip.nextStatus !== null) row[6] = String(sip.nextStatus).trim();
-      if (sip.bankAccount !== undefined && sip.bankAccount !== null) row[7] = String(sip.bankAccount).trim();
-      if (sip.platform !== undefined && sip.platform !== null) row[8] = String(sip.platform).trim();
-      row[9] = String(sip.syncId || '').trim() || String(row[9] || '').trim() || Utilities.getUuid();
-      row[10] = String(sip.syncUpdatedAt || '').trim() || getIsoTimestamp();
-
-      sheet.getRange(matchedRow, 2, 1, 11).setValues([row]);
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'SIP updated successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'addSip') {
-      const sheet = ss.getSheetByName('SIP Tracer');
-      if (!sheet) throw new Error('SIP Tracer sheet not found');
-
-      const sip = data.sip || {};
-      const fundName = String(sip.fundName || '').trim();
-      if (!fundName) throw new Error('Fund Name is required');
-      if (findSheetRowBySyncId_(sheet, sip.syncId || data.syncId) >= 2) {
-        return jsonResponse({ status: 'success', message: 'SIP already added', data: getFullDatabase(ss) });
-      }
-
-      const role = String(sip.role || '').trim();
-      const currentSip = Number(sip.currentSip) || 0;
-      const currentMonth = String(sip.currentMonth || '').trim();
-      const currentStatus = String(sip.currentStatus || 'Not Paid').trim();
-      const nextSip = Number(sip.nextSip) || currentSip;
-      const nextMonth = String(sip.nextMonth || '').trim();
-      const nextStatus = String(sip.nextStatus || 'Not Paid').trim();
-      const bankAccount = String(sip.bankAccount || '').trim();
-      const platform = String(sip.platform || '').trim();
-      const syncId = String(sip.syncId || '').trim() || Utilities.getUuid();
-      const syncUpdatedAt = String(sip.syncUpdatedAt || '').trim() || getIsoTimestamp();
-
-      sheet.appendRow([
-        fundName,       // 1: Fund Name
-        role,           // 2: Role in Architecture
-        currentSip,     // 3: This Month's SIP
-        currentMonth,   // 4: This Month
-        currentStatus,  // 5: Payment Status
-        nextSip,        // 6: Next SIP (Final)
-        nextMonth,      // 7: Next Month
-        nextStatus,     // 8: Next Month's Payment Status
-        bankAccount,    // 9: Linked Bank Account
-        platform,       // 10: Platform
-        syncId,         // 11: Sync ID
-        syncUpdatedAt   // 12: Sync Updated At
-      ]);
-
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'SIP added successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'deleteSip') {
-      const sheet = ss.getSheetByName('SIP Tracer');
-      if (!sheet) throw new Error('SIP Tracer sheet not found');
-
-      const fundName = String(data.fundName || (data.sip && data.sip.fundName) || '').toLowerCase().trim();
-      if (!fundName) throw new Error('Fund Name is required to delete SIP');
-
-      const values = sheet.getDataRange().getValues();
-      let matchedRow = -1;
-      for (let i = 1; i < values.length; i++) {
-        if (String(values[i][0]).toLowerCase().trim() === fundName) {
-          matchedRow = i + 1;
-          break;
-        }
-      }
-
-      if (matchedRow === -1) {
-        throw new Error('Fund not found in SIP Tracer: ' + fundName);
-      }
-
-      sheet.deleteRow(matchedRow);
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'SIP deleted successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'addMutualFundTransaction') {
-      const sheet = ss.getSheetByName('Mutual Fund Transactions');
-      if (!sheet) throw new Error('Mutual Fund Transactions sheet not found');
-
-      const tx = data.transaction || {};
-      const incomingSyncId = String(tx.syncId || data.syncId || '').trim();
-      if (findSheetRowBySyncId_(sheet, incomingSyncId) >= 2) {
-        return jsonResponse({
-          status: 'success',
-          message: 'Mutual Fund transaction already recorded',
-          data: getFullDatabase(ss)
-        });
-      }
-      const date = tx.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy');
-      const schemeId = tx.schemeId || '';
-      const schemeCode = tx.schemeCode || '';
-      const fundCategory = tx.fundCategory || 'Equity';
-      const fundSubCategory = tx.fundSubCategory || 'Mutual Fund';
-      const platform = tx.platform || 'Groww';
-      const subCategory = tx.subCategory || 'Mutual Fund';
-      const folioNumber = tx.folioNumber || '';
-      const isRedeem = tx.isRedeem === true || (tx.units && Number(tx.units) < 0);
-      const units = isRedeem ? -Math.abs(Number(tx.units) || 0) : Math.abs(Number(tx.units) || 0);
-      const nav = Number(tx.nav) || 0;
-      const actualInvested = isRedeem ? '' : (tx.actualInvested !== undefined && tx.actualInvested !== null && tx.actualInvested !== '' ? Number(tx.actualInvested) : (Number(tx.amount) || ''));
-      const syncId = String(tx.syncId || '').trim() || Utilities.getUuid();
-      const syncUpdatedAt = String(tx.syncUpdatedAt || '').trim() || getIsoTimestamp();
-
-      const nextRow = Math.max(2, sheet.getLastRow() + 1);
-      // Write only input columns so Row 2 =MAP(...) formulas in A, I, K, O, P stay untouched
-      sheet.getRange(nextRow, 2, 1, 7).setValues([[
-        schemeId,        // 2: Scheme Id
-        date,            // 3: Date
-        fundCategory,    // 4: Fund Category
-        fundSubCategory, // 5: Fund Sub Category
-        platform,        // 6: Platform
-        subCategory,     // 7: Sub Category
-        folioNumber      // 8: Folio Number
-      ]]);
-      sheet.getRange(nextRow, 10).setValue(actualInvested); // 10: Actual Invested
-      sheet.getRange(nextRow, 12, 1, 3).setValues([[
-        units,           // 12: Units
-        nav,             // 13: Buy NAV/Redeem NAV
-        nav              // 14: Current NAV
-      ]]);
-      sheet.getRange(nextRow, 18, 1, 3).setValues([[
-        schemeCode,      // 18: Scheme Code
-        syncId,          // 19: Sync ID
-        syncUpdatedAt    // 20: Sync Updated At
-      ]]);
-
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Mutual Fund transaction recorded successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'deleteMutualFundTransaction') {
-      const sheet = ss.getSheetByName('Mutual Fund Transactions');
-      if (!sheet) throw new Error('Mutual Fund Transactions sheet not found');
-
-      const tx = data.transaction || {};
-      const incomingSyncId = String(data.syncId || tx.syncId || '').trim();
-      const lastRow = sheet.getLastRow();
-      const lastCol = Math.max(1, sheet.getLastColumn());
-      if (lastRow < 2) {
+    let rowToDelete = -1;
+    if (isValidSyncId(incomingSyncId)) {
+      rowToDelete = findSheetRowBySyncId_(sheet, incomingSyncId);
+      if (rowToDelete < 2) {
         return jsonResponse({
           status: 'success',
           message: 'Mutual Fund transaction already deleted',
           data: getFullDatabase(ss)
         });
       }
+    } else {
+      const tz = 'Asia/Kolkata';
+      const targetScheme = String(tx.schemeName || '').trim().toLowerCase();
+      const targetSchemeId = String(tx.schemeId || '').trim().toLowerCase();
+      const targetSchemeCode = String(tx.schemeCode || '').trim().toLowerCase();
+      const targetDate = String(tx.date || '').trim();
+      const targetFolio = String(tx.folioNumber || '').trim().toLowerCase();
+      const targetUnits = Number(tx.units);
+      const hasUnits = tx.units !== undefined && tx.units !== null && !isNaN(targetUnits);
+      const rowIdHint = Number(data.id || tx.id);
 
-      const vals = sheet.getDataRange().getValues();
-      const headers = vals[0] || [];
-      const processedColIdx = headers.findIndex(h => {
-        const lower = String(h || '').toLowerCase().trim();
-        return lower === 'processed' || lower === 'processed at sheet';
-      });
+      for (let i = vals.length - 1; i >= 1; i--) {
+        const r = vals[i];
+        const rScheme = String(r[0] || '').trim().toLowerCase();
+        const rSchemeId = String(r[1] || '').trim().toLowerCase();
+        const rSchemeCode = String(r[17] || '').trim().toLowerCase();
+        const rDate = r[2] instanceof Date ? Utilities.formatDate(r[2], tz, 'dd/MM/yyyy') : String(r[2] || '').trim();
+        const rFolio = String(r[7] || '').trim().toLowerCase();
+        const rUnits = Number(r[11]);
 
-      let rowToDelete = -1;
-      if (isValidSyncId(incomingSyncId)) {
-        rowToDelete = findSheetRowBySyncId_(sheet, incomingSyncId);
-        if (rowToDelete < 2) {
-          return jsonResponse({
-            status: 'success',
-            message: 'Mutual Fund transaction already deleted',
-            data: getFullDatabase(ss)
-          });
-        }
-      } else {
-        const tz = 'Asia/Kolkata';
-        const targetScheme = String(tx.schemeName || '').trim().toLowerCase();
-        const targetSchemeId = String(tx.schemeId || '').trim().toLowerCase();
-        const targetSchemeCode = String(tx.schemeCode || '').trim().toLowerCase();
-        const targetDate = String(tx.date || '').trim();
-        const targetFolio = String(tx.folioNumber || '').trim().toLowerCase();
-        const targetUnits = Number(tx.units);
-        const hasUnits = tx.units !== undefined && tx.units !== null && !isNaN(targetUnits);
-        const rowIdHint = Number(data.id || tx.id);
+        const schemeMatch = (targetSchemeCode && rSchemeCode === targetSchemeCode)
+          || (targetSchemeId && rSchemeId === targetSchemeId)
+          || (targetScheme && rScheme === targetScheme);
+        const dateMatch = !targetDate || rDate === targetDate;
+        const folioMatch = !targetFolio || rFolio === targetFolio;
+        const unitsMatch = !hasUnits || (!isNaN(rUnits) && Math.abs(rUnits - targetUnits) <= 0.001);
 
-        for (let i = vals.length - 1; i >= 1; i--) {
-          const r = vals[i];
-          const rScheme = String(r[0] || '').trim().toLowerCase();
-          const rSchemeId = String(r[1] || '').trim().toLowerCase();
-          const rSchemeCode = String(r[17] || '').trim().toLowerCase();
-          const rDate = r[2] instanceof Date ? Utilities.formatDate(r[2], tz, 'dd/MM/yyyy') : String(r[2] || '').trim();
-          const rFolio = String(r[7] || '').trim().toLowerCase();
-          const rUnits = Number(r[11]);
-
-          const schemeMatch = (targetSchemeCode && rSchemeCode === targetSchemeCode)
-            || (targetSchemeId && rSchemeId === targetSchemeId)
-            || (targetScheme && rScheme === targetScheme);
-          const dateMatch = !targetDate || rDate === targetDate;
-          const folioMatch = !targetFolio || rFolio === targetFolio;
-          const unitsMatch = !hasUnits || (!isNaN(rUnits) && Math.abs(rUnits - targetUnits) <= 0.001);
-
-          if (schemeMatch && dateMatch && folioMatch && unitsMatch) {
-            rowToDelete = i + 1;
-            break;
-          }
-        }
-        // Optional rowId hint from getMutualFundTransactions (`idx + 1` in values slice) if still unmatched
-        if (rowToDelete < 2 && !isNaN(rowIdHint) && rowIdHint >= 1 && (rowIdHint + 1) <= lastRow && !targetScheme && !targetDate) {
-          rowToDelete = rowIdHint + 1;
-        }
-        if (rowToDelete < 2) {
-          return jsonResponse({
-            status: 'success',
-            message: 'Mutual Fund transaction already deleted',
-            data: getFullDatabase(ss)
-          });
-        }
-      }
-
-      const txRow = vals[rowToDelete - 1];
-      reverseMfTransactionOnHoldings_(ss, txRow, processedColIdx, tx);
-      deleteMfTransactionRowPreservingMap_(sheet, rowToDelete, lastRow, lastCol);
-
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Mutual Fund transaction deleted and holdings reversed successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'addCreditCard') {
-      const ctx = getCreditCardContext(ss);
-      if (!ctx) throw new Error('Credit Cards sheet not found');
-      const { sheet, cols, values } = ctx;
-
-      const c = data.card || {};
-      const cardName = String(c.cardName || '').trim();
-      if (!cardName) throw new Error('Card name is mandatory');
-      if (findSheetRowBySyncId_(sheet, c.syncId || data.syncId) >= 2) {
-        return jsonResponse({ status: 'success', message: 'Credit card already added', data: getFullDatabase(ss) });
-      }
-
-      const targetLower = cardName.toLowerCase();
-      for (let i = 1; i < values.length; i++) {
-        if (String(values[i][cols.colCardName - 1] || '').toLowerCase().trim() === targetLower) {
-          throw new Error('A credit card named "' + cardName + '" already exists');
-        }
-      }
-
-      const billedAmount = Number(c.billedAmount) || 0;
-      const unbilledAmount = 0; // Unbilled amount not taken during creation, defaults to 0
-      const dueDate = String(c.dueDate || '').trim();
-      const lastPaid = '';
-      const status = billedAmount > 0 ? 'Unpaid' : 'Paid';
-      const syncId = String(c.syncId || '').trim() || Utilities.getUuid();
-      const syncUpdatedAt = String(c.syncUpdatedAt || '').trim() || getIsoTimestamp();
-
-      const rowLen = Math.max(values[0].length, cols.colCardName, cols.colBilled, cols.colUnbilled, cols.colDueDate, cols.colLastPaid, cols.colStatus, cols.colSyncId, cols.colSyncUpdatedAt);
-      const newRow = new Array(rowLen).fill('');
-      newRow[cols.colCardName - 1] = cardName;
-      newRow[cols.colBilled - 1] = billedAmount;
-      newRow[cols.colUnbilled - 1] = unbilledAmount;
-      newRow[cols.colDueDate - 1] = dueDate;
-      if (cols.colLastPaid > 0) newRow[cols.colLastPaid - 1] = lastPaid;
-      if (cols.colStatus > 0) newRow[cols.colStatus - 1] = status;
-      if (cols.colSyncId > 0) newRow[cols.colSyncId - 1] = syncId;
-      if (cols.colSyncUpdatedAt > 0) newRow[cols.colSyncUpdatedAt - 1] = syncUpdatedAt;
-
-      sheet.appendRow(newRow);
-      runCalculationScriptsAndFlush();
-
-      return jsonResponse({
-        status: 'success',
-        message: 'Credit card ' + cardName + ' added successfully',
-        data: getFullDatabase(ss),
-        card: {
-          id: sheet.getLastRow() - 1,
-          cardName: cardName,
-          billedAmount: billedAmount,
-          unbilledAmount: unbilledAmount,
-          dueDate: dueDate,
-          lastPaid: lastPaid,
-          status: status,
-          syncId: syncId,
-          syncUpdatedAt: syncUpdatedAt
-        }
-      });
-    }
-
-    if (action === 'updateCreditCard') {
-      const ctx = getCreditCardContext(ss);
-      if (!ctx) throw new Error('Credit Cards sheet not found');
-      const { sheet, cols, values } = ctx;
-
-      const c = data.card || {};
-      const cardName = String(c.cardName || '').trim();
-      if (!cardName) throw new Error('Card name is required');
-
-      const matchedRow = findCreditCardRowIndex(values, cols.colCardName, cardName);
-      if (matchedRow === -1) {
-        throw new Error('Credit Card not found: ' + cardName);
-      }
-
-      // User constraint: from the update option user CANNOT mark it as paid.
-      // Only Due Date and Billed Amount can be updated.
-      if (c.dueDate !== undefined && c.dueDate !== null) {
-        sheet.getRange(matchedRow, cols.colDueDate).setValue(String(c.dueDate).trim());
-      }
-      if (c.billedAmount !== undefined && c.billedAmount !== null) {
-        const bAmt = Number(c.billedAmount) || 0;
-        sheet.getRange(matchedRow, cols.colBilled).setValue(bAmt);
-        if (bAmt > 0 && cols.colStatus > 0) {
-          sheet.getRange(matchedRow, cols.colStatus).setValue('Unpaid');
-        }
-      }
-      if (cols.colSyncId > 0 && !String(values[matchedRow - 1][cols.colSyncId - 1] || '').trim()) {
-        sheet.getRange(matchedRow, cols.colSyncId).setValue(String(c.syncId || '').trim() || Utilities.getUuid());
-      }
-      if (cols.colSyncUpdatedAt > 0) {
-        sheet.getRange(matchedRow, cols.colSyncUpdatedAt).setValue(String(c.syncUpdatedAt || '').trim() || getIsoTimestamp());
-      }
-
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Credit card details updated successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'markCreditCardPaid') {
-      const ctx = getCreditCardContext(ss);
-      if (!ctx) throw new Error('Credit Cards sheet not found');
-      const { sheet, cols, values } = ctx;
-
-      const c = data.card || {};
-      const cardName = String(c.cardName || '').trim();
-      if (!cardName) throw new Error('Card name is required');
-
-      const matchedRow = findCreditCardRowIndex(values, cols.colCardName, cardName);
-      if (matchedRow === -1) {
-        throw new Error('Credit Card not found: ' + cardName);
-      }
-
-      const nextDueDate = applyMarkCreditCardPaid(sheet, cols, matchedRow, values);
-
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: cardName + ' marked as paid! Next due date moved 1 month to ' + nextDueDate,
-        nextDueDate: nextDueDate,
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'markCreditCardBillGenerated') {
-      const ctx = getCreditCardContext(ss);
-      if (!ctx) throw new Error('Credit Cards sheet not found');
-      const { sheet, cols, values } = ctx;
-
-      const c = data.card || {};
-      const cardName = String(c.cardName || '').trim();
-      if (!cardName) throw new Error('Card name is required');
-
-      const matchedRow = findCreditCardRowIndex(values, cols.colCardName, cardName);
-      if (matchedRow === -1) {
-        throw new Error('Credit Card not found: ' + cardName);
-      }
-
-      let unbilledVal = Number(values[matchedRow - 1][cols.colUnbilled - 1]) || 0;
-      if (c.unbilledAmount !== undefined && Number(c.unbilledAmount) > 0 && unbilledVal === 0) {
-        unbilledVal = Number(c.unbilledAmount);
-      }
-
-      sheet.getRange(matchedRow, cols.colBilled).setValue(unbilledVal);
-      sheet.getRange(matchedRow, cols.colUnbilled).setValue(0);
-
-      if (cols.colStatus > 0) {
-        sheet.getRange(matchedRow, cols.colStatus).setValue(unbilledVal > 0 ? 'Unpaid' : 'Paid');
-      }
-      if (cols.colSyncId > 0 && !String(values[matchedRow - 1][cols.colSyncId - 1] || '').trim()) {
-        sheet.getRange(matchedRow, cols.colSyncId).setValue(Utilities.getUuid());
-      }
-      if (cols.colSyncUpdatedAt > 0) {
-        sheet.getRange(matchedRow, cols.colSyncUpdatedAt).setValue(getIsoTimestamp());
-      }
-
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: cardName + ' bill generated: ₹' + unbilledVal + ' billed, unbilled reset to ₹0',
-        billedAmount: unbilledVal,
-        unbilledAmount: 0,
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'addGoal') {
-      const sheet = ss.getSheetByName('Goals');
-      if (!sheet) throw new Error('Goals sheet not found');
-
-      const g = data.goal || {};
-      const goalName = String(g.name || g.goalName || '').trim();
-      if (!goalName) throw new Error('Goal Name is required');
-      if (findSheetRowBySyncId_(sheet, g.syncId || data.syncId) >= 2) {
-        return jsonResponse({ status: 'success', message: 'Goal already added', data: getFullDatabase(ss) });
-      }
-
-      const goalAmount = Number(g.targetAmount || g.goalAmount) || 0;
-      const currentAmount = Number(g.currentAmount || g.occuredTillDate) || 0;
-      const contributionJson = typeof g.contributionJson === 'object' ? JSON.stringify(g.contributionJson, null, 2) : String(g.contributionJson || '{}').trim();
-      const syncId = String(g.syncId || '').trim() || Utilities.getUuid();
-      const syncUpdatedAt = String(g.syncUpdatedAt || '').trim() || getIsoTimestamp();
-
-      const rows = sheet.getDataRange().getValues();
-      validateGoalAllocations(rows, contributionJson, -1);
-
-      sheet.appendRow([
-        goalName,
-        goalAmount,
-        currentAmount,
-        '',
-        contributionJson,
-        syncId,
-        syncUpdatedAt
-      ]);
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Goal "' + goalName + '" added successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    if (action === 'updateGoal' || action === 'editGoal') {
-      const sheet = ss.getSheetByName('Goals');
-      if (!sheet) throw new Error('Goals sheet not found');
-
-      const oldName = String(data.oldName || data.oldGoalName || (data.goal && data.goal.oldName) || (data.goal && data.goal.name) || '').trim();
-      const g = data.goal || {};
-      const newName = String(g.name || g.goalName || oldName).trim();
-      if (!oldName && !newName) throw new Error('Goal Name is required');
-
-      const goalAmount = Number(g.targetAmount || g.goalAmount) || 0;
-      const currentAmount = Number(g.currentAmount || g.occuredTillDate) || 0;
-      const contributionJson = typeof g.contributionJson === 'object' ? JSON.stringify(g.contributionJson, null, 2) : String(g.contributionJson || '{}').trim();
-
-      const values = sheet.getDataRange().getValues();
-      const oldLower = oldName.toLowerCase();
-      const newLower = newName.toLowerCase();
-      let matchedRow = -1;
-      for (let i = 1; i < values.length; i++) {
-        const rowName = String(values[i][0] || '').trim().toLowerCase();
-        if (rowName === oldLower || rowName === newLower) {
-          matchedRow = i + 1;
-          break;
-        }
-      }
-
-      if (matchedRow === -1) {
-        throw new Error('Goal not found: ' + (oldName || newName));
-      }
-
-      validateGoalAllocations(values, contributionJson, matchedRow);
-
-      // Batch-update columns A-C without overwriting Column D formula, then update Column E and Sync columns
-      sheet.getRange(matchedRow, 1, 1, 3).setValues([[newName, goalAmount, currentAmount]]);
-      sheet.getRange(matchedRow, 5).setValue(contributionJson);
-      if (!String(values[matchedRow - 1][5] || '').trim()) {
-        sheet.getRange(matchedRow, 6).setValue(String(g.syncId || '').trim() || Utilities.getUuid());
-      }
-      sheet.getRange(matchedRow, 7).setValue(String(g.syncUpdatedAt || '').trim() || getIsoTimestamp());
-      runCalculationScriptsAndFlush();
-
-      return jsonResponse({
-        status: 'success',
-        message: 'Goal "' + newName + '" updated successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-    if (action === 'sortByDateASC' || action === 'sortByDate') {
-      fallbackSortTransactionsByDateASC(ss);
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Transactions sorted by date successfully',
-        data: getFullDatabase(ss)
-      });
-    }
-    if (action === 'deleteGoal') {
-      const sheet = ss.getSheetByName('Goals');
-      if (!sheet) throw new Error('Goals sheet not found');
-
-      const goalName = String(data.name || (data.goal && data.goal.name) || '').trim();
-      if (!goalName) throw new Error('Goal Name is required to delete');
-
-      const vals = sheet.getDataRange().getValues();
-      const targetLower = goalName.toLowerCase();
-      let rowToDelete = -1;
-      for (let i = 1; i < vals.length; i++) {
-        if (String(vals[i][0] || '').trim().toLowerCase() === targetLower) {
+        if (schemeMatch && dateMatch && folioMatch && unitsMatch) {
           rowToDelete = i + 1;
           break;
         }
       }
-
-      if (rowToDelete === -1) {
-        throw new Error('Goal not found: ' + goalName);
+      // Optional rowId hint from getMutualFundTransactions (`idx + 1` in values slice) if still unmatched
+      if (rowToDelete < 2 && !isNaN(rowIdHint) && rowIdHint >= 1 && (rowIdHint + 1) <= lastRow && !targetScheme && !targetDate) {
+        rowToDelete = rowIdHint + 1;
       }
-
-      sheet.deleteRow(rowToDelete);
-      runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Goal "' + goalName + '" deleted successfully',
-        data: getFullDatabase(ss)
-      });
+      if (rowToDelete < 2) {
+        return jsonResponse({
+          status: 'success',
+          message: 'Mutual Fund transaction already deleted',
+          data: getFullDatabase(ss)
+        });
+      }
     }
 
-    if (action === 'addCategory') {
-      const c = data.category || data;
-      const catName = String(c.categoryName || c.name || '').trim();
-      const subName = String(c.subCategory || '').trim();
-      if (!catName || !subName) {
-        throw new Error('Category Name and SubCategory are required');
+    const txRow = vals[rowToDelete - 1];
+    reverseMfTransactionOnHoldings_(ss, txRow, processedColIdx, tx);
+    deleteMfTransactionRowPreservingMap_(sheet, rowToDelete, lastRow, lastCol);
+
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Mutual Fund transaction deleted and holdings reversed successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'addCreditCard') {
+    const ctx = getCreditCardContext(ss);
+    if (!ctx) throw new Error('Credit Cards sheet not found');
+    const { sheet, cols, values } = ctx;
+
+    const c = data.card || {};
+    const cardName = String(c.cardName || '').trim();
+    if (!cardName) throw new Error('Card name is mandatory');
+    if (findSheetRowBySyncId_(sheet, c.syncId || data.syncId) >= 2) {
+      return jsonResponse({ status: 'success', message: 'Credit card already added', data: getFullDatabase(ss) });
+    }
+
+    const targetLower = cardName.toLowerCase();
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][cols.colCardName - 1] || '').toLowerCase().trim() === targetLower) {
+        throw new Error('A credit card named "' + cardName + '" already exists');
       }
-      let catSheet = ss.getSheetByName('Category Tables');
-      if (!catSheet) {
-        catSheet = ss.insertSheet('Category Tables');
-        catSheet.appendRow(['Category Name', 'SubCategory']);
+    }
+
+    const billedAmount = Number(c.billedAmount) || 0;
+    const unbilledAmount = 0; // Unbilled amount not taken during creation, defaults to 0
+    const dueDate = String(c.dueDate || '').trim();
+    const lastPaid = '';
+    const status = billedAmount > 0 ? 'Unpaid' : 'Paid';
+    const syncId = String(c.syncId || '').trim() || Utilities.getUuid();
+    const syncUpdatedAt = String(c.syncUpdatedAt || '').trim() || getIsoTimestamp();
+
+    const rowLen = Math.max(values[0].length, cols.colCardName, cols.colBilled, cols.colUnbilled, cols.colDueDate, cols.colLastPaid, cols.colStatus, cols.colSyncId, cols.colSyncUpdatedAt);
+    const newRow = new Array(rowLen).fill('');
+    newRow[cols.colCardName - 1] = cardName;
+    newRow[cols.colBilled - 1] = billedAmount;
+    newRow[cols.colUnbilled - 1] = unbilledAmount;
+    newRow[cols.colDueDate - 1] = dueDate;
+    if (cols.colLastPaid > 0) newRow[cols.colLastPaid - 1] = lastPaid;
+    if (cols.colStatus > 0) newRow[cols.colStatus - 1] = status;
+    if (cols.colSyncId > 0) newRow[cols.colSyncId - 1] = syncId;
+    if (cols.colSyncUpdatedAt > 0) newRow[cols.colSyncUpdatedAt - 1] = syncUpdatedAt;
+
+    sheet.appendRow(newRow);
+    runCalculationScriptsAndFlush();
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Credit card ' + cardName + ' added successfully',
+      data: getFullDatabase(ss),
+      card: {
+        id: sheet.getLastRow() - 1,
+        cardName: cardName,
+        billedAmount: billedAmount,
+        unbilledAmount: unbilledAmount,
+        dueDate: dueDate,
+        lastPaid: lastPaid,
+        status: status,
+        syncId: syncId,
+        syncUpdatedAt: syncUpdatedAt
       }
+    });
+  }
+
+  if (action === 'updateCreditCard') {
+    const ctx = getCreditCardContext(ss);
+    if (!ctx) throw new Error('Credit Cards sheet not found');
+    const { sheet, cols, values } = ctx;
+
+    const c = data.card || {};
+    const cardName = String(c.cardName || '').trim();
+    if (!cardName) throw new Error('Card name is required');
+
+    const matchedRow = findCreditCardRowIndex(values, cols.colCardName, cardName);
+    if (matchedRow === -1) {
+      throw new Error('Credit Card not found: ' + cardName);
+    }
+
+    // User constraint: from the update option user CANNOT mark it as paid.
+    // Only Due Date and Billed Amount can be updated.
+    if (c.dueDate !== undefined && c.dueDate !== null) {
+      sheet.getRange(matchedRow, cols.colDueDate).setValue(String(c.dueDate).trim());
+    }
+    if (c.billedAmount !== undefined && c.billedAmount !== null) {
+      const bAmt = Number(c.billedAmount) || 0;
+      sheet.getRange(matchedRow, cols.colBilled).setValue(bAmt);
+      if (bAmt > 0 && cols.colStatus > 0) {
+        sheet.getRange(matchedRow, cols.colStatus).setValue('Unpaid');
+      }
+    }
+    if (cols.colSyncId > 0 && !String(values[matchedRow - 1][cols.colSyncId - 1] || '').trim()) {
+      sheet.getRange(matchedRow, cols.colSyncId).setValue(String(c.syncId || '').trim() || Utilities.getUuid());
+    }
+    if (cols.colSyncUpdatedAt > 0) {
+      sheet.getRange(matchedRow, cols.colSyncUpdatedAt).setValue(String(c.syncUpdatedAt || '').trim() || getIsoTimestamp());
+    }
+
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Credit card details updated successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'markCreditCardPaid') {
+    const ctx = getCreditCardContext(ss);
+    if (!ctx) throw new Error('Credit Cards sheet not found');
+    const { sheet, cols, values } = ctx;
+
+    const c = data.card || {};
+    const cardName = String(c.cardName || '').trim();
+    if (!cardName) throw new Error('Card name is required');
+
+    const matchedRow = findCreditCardRowIndex(values, cols.colCardName, cardName);
+    if (matchedRow === -1) {
+      throw new Error('Credit Card not found: ' + cardName);
+    }
+
+    const nextDueDate = applyMarkCreditCardPaid(sheet, cols, matchedRow, values);
+
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: cardName + ' marked as paid! Next due date moved 1 month to ' + nextDueDate,
+      nextDueDate: nextDueDate,
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'markCreditCardBillGenerated') {
+    const ctx = getCreditCardContext(ss);
+    if (!ctx) throw new Error('Credit Cards sheet not found');
+    const { sheet, cols, values } = ctx;
+
+    const c = data.card || {};
+    const cardName = String(c.cardName || '').trim();
+    if (!cardName) throw new Error('Card name is required');
+
+    const matchedRow = findCreditCardRowIndex(values, cols.colCardName, cardName);
+    if (matchedRow === -1) {
+      throw new Error('Credit Card not found: ' + cardName);
+    }
+
+    let unbilledVal = Number(values[matchedRow - 1][cols.colUnbilled - 1]) || 0;
+    if (c.unbilledAmount !== undefined && Number(c.unbilledAmount) > 0 && unbilledVal === 0) {
+      unbilledVal = Number(c.unbilledAmount);
+    }
+
+    sheet.getRange(matchedRow, cols.colBilled).setValue(unbilledVal);
+    sheet.getRange(matchedRow, cols.colUnbilled).setValue(0);
+
+    if (cols.colStatus > 0) {
+      sheet.getRange(matchedRow, cols.colStatus).setValue(unbilledVal > 0 ? 'Unpaid' : 'Paid');
+    }
+    if (cols.colSyncId > 0 && !String(values[matchedRow - 1][cols.colSyncId - 1] || '').trim()) {
+      sheet.getRange(matchedRow, cols.colSyncId).setValue(Utilities.getUuid());
+    }
+    if (cols.colSyncUpdatedAt > 0) {
+      sheet.getRange(matchedRow, cols.colSyncUpdatedAt).setValue(getIsoTimestamp());
+    }
+
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: cardName + ' bill generated: ₹' + unbilledVal + ' billed, unbilled reset to ₹0',
+      billedAmount: unbilledVal,
+      unbilledAmount: 0,
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'addGoal') {
+    const sheet = ss.getSheetByName('Goals');
+    if (!sheet) throw new Error('Goals sheet not found');
+
+    const g = data.goal || {};
+    const goalName = String(g.name || g.goalName || '').trim();
+    if (!goalName) throw new Error('Goal Name is required');
+    if (findSheetRowBySyncId_(sheet, g.syncId || data.syncId) >= 2) {
+      return jsonResponse({ status: 'success', message: 'Goal already added', data: getFullDatabase(ss) });
+    }
+
+    const goalAmount = Number(g.targetAmount || g.goalAmount) || 0;
+    const currentAmount = Number(g.currentAmount || g.occuredTillDate) || 0;
+    const contributionJson = typeof g.contributionJson === 'object' ? JSON.stringify(g.contributionJson, null, 2) : String(g.contributionJson || '{}').trim();
+    const syncId = String(g.syncId || '').trim() || Utilities.getUuid();
+    const syncUpdatedAt = String(g.syncUpdatedAt || '').trim() || getIsoTimestamp();
+
+    const rows = sheet.getDataRange().getValues();
+    validateGoalAllocations(rows, contributionJson, -1);
+
+    sheet.appendRow([
+      goalName,
+      goalAmount,
+      currentAmount,
+      '',
+      contributionJson,
+      syncId,
+      syncUpdatedAt
+    ]);
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Goal "' + goalName + '" added successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'updateGoal' || action === 'editGoal') {
+    const sheet = ss.getSheetByName('Goals');
+    if (!sheet) throw new Error('Goals sheet not found');
+
+    const oldName = String(data.oldName || data.oldGoalName || (data.goal && data.goal.oldName) || (data.goal && data.goal.name) || '').trim();
+    const g = data.goal || {};
+    const newName = String(g.name || g.goalName || oldName).trim();
+    if (!oldName && !newName) throw new Error('Goal Name is required');
+
+    const goalAmount = Number(g.targetAmount || g.goalAmount) || 0;
+    const currentAmount = Number(g.currentAmount || g.occuredTillDate) || 0;
+    const contributionJson = typeof g.contributionJson === 'object' ? JSON.stringify(g.contributionJson, null, 2) : String(g.contributionJson || '{}').trim();
+
+    const values = sheet.getDataRange().getValues();
+    const oldLower = oldName.toLowerCase();
+    const newLower = newName.toLowerCase();
+    let matchedRow = -1;
+    for (let i = 1; i < values.length; i++) {
+      const rowName = String(values[i][0] || '').trim().toLowerCase();
+      if (rowName === oldLower || rowName === newLower) {
+        matchedRow = i + 1;
+        break;
+      }
+    }
+
+    if (matchedRow === -1) {
+      throw new Error('Goal not found: ' + (oldName || newName));
+    }
+
+    validateGoalAllocations(values, contributionJson, matchedRow);
+
+    // Batch-update columns A-C without overwriting Column D formula, then update Column E and Sync columns
+    sheet.getRange(matchedRow, 1, 1, 3).setValues([[newName, goalAmount, currentAmount]]);
+    sheet.getRange(matchedRow, 5).setValue(contributionJson);
+    if (!String(values[matchedRow - 1][5] || '').trim()) {
+      sheet.getRange(matchedRow, 6).setValue(String(g.syncId || '').trim() || Utilities.getUuid());
+    }
+    sheet.getRange(matchedRow, 7).setValue(String(g.syncUpdatedAt || '').trim() || getIsoTimestamp());
+    runCalculationScriptsAndFlush();
+
+    return jsonResponse({
+      status: 'success',
+      message: 'Goal "' + newName + '" updated successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+  if (action === 'sortByDateASC' || action === 'sortByDate') {
+    fallbackSortTransactionsByDateASC(ss);
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Transactions sorted by date successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+  if (action === 'deleteGoal') {
+    const sheet = ss.getSheetByName('Goals');
+    if (!sheet) throw new Error('Goals sheet not found');
+
+    const goalName = String(data.name || (data.goal && data.goal.name) || '').trim();
+    if (!goalName) throw new Error('Goal Name is required to delete');
+
+    const vals = sheet.getDataRange().getValues();
+    const targetLower = goalName.toLowerCase();
+    let rowToDelete = -1;
+    for (let i = 1; i < vals.length; i++) {
+      if (String(vals[i][0] || '').trim().toLowerCase() === targetLower) {
+        rowToDelete = i + 1;
+        break;
+      }
+    }
+
+    if (rowToDelete === -1) {
+      throw new Error('Goal not found: ' + goalName);
+    }
+
+    sheet.deleteRow(rowToDelete);
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Goal "' + goalName + '" deleted successfully',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'addCategory') {
+    const c = data.category || data;
+    const catName = String(c.categoryName || c.name || '').trim();
+    const subName = String(c.subCategory || '').trim();
+    if (!catName || !subName) {
+      throw new Error('Category Name and SubCategory are required');
+    }
+    let catSheet = ss.getSheetByName('Category Tables');
+    if (!catSheet) {
+      catSheet = ss.insertSheet('Category Tables');
+      catSheet.appendRow(['Category Name', 'SubCategory']);
+    }
+    const values = catSheet.getDataRange().getValues();
+    const headers = (values[0] || []).map(h => String(h || '').trim().toLowerCase());
+    const colCat = Math.max(1, headers.indexOf('category name') + 1);
+    const colSub = Math.max(2, headers.indexOf('subcategory') + 1);
+    const catLower = catName.toLowerCase();
+    const subLower = subName.toLowerCase();
+    let exists = false;
+    for (let i = 1; i < values.length; i++) {
+      const rCat = String(values[i][colCat - 1] || '').trim().toLowerCase();
+      const rSub = String(values[i][colSub - 1] || '').trim().toLowerCase();
+      if (rCat === catLower && rSub === subLower) {
+        exists = true;
+        break;
+      }
+    }
+    if (!exists) {
+      const newRow = new Array(Math.max(colCat, colSub)).fill('');
+      newRow[colCat - 1] = catName;
+      newRow[colSub - 1] = subName;
+      catSheet.appendRow(newRow);
+    }
+    runCalculationScriptsAndFlush();
+    return jsonResponse({
+      status: 'success',
+      message: 'Category "' + catName + ' / ' + subName + '" saved',
+      data: getFullDatabase(ss)
+    });
+  }
+
+  if (action === 'deleteCategory') {
+    const c = data.category || data;
+    const catName = String(c.categoryName || c.name || '').trim();
+    const subName = String(c.subCategory || '').trim();
+    const catSheet = ss.getSheetByName('Category Tables');
+    if (catSheet && catName && subName) {
       const values = catSheet.getDataRange().getValues();
       const headers = (values[0] || []).map(h => String(h || '').trim().toLowerCase());
       const colCat = Math.max(1, headers.indexOf('category name') + 1);
       const colSub = Math.max(2, headers.indexOf('subcategory') + 1);
       const catLower = catName.toLowerCase();
       const subLower = subName.toLowerCase();
-      let exists = false;
-      for (let i = 1; i < values.length; i++) {
+      for (let i = values.length - 1; i >= 1; i--) {
         const rCat = String(values[i][colCat - 1] || '').trim().toLowerCase();
         const rSub = String(values[i][colSub - 1] || '').trim().toLowerCase();
         if (rCat === catLower && rSub === subLower) {
-          exists = true;
-          break;
+          catSheet.deleteRow(i + 1);
         }
-      }
-      if (!exists) {
-        const newRow = new Array(Math.max(colCat, colSub)).fill('');
-        newRow[colCat - 1] = catName;
-        newRow[colSub - 1] = subName;
-        catSheet.appendRow(newRow);
       }
       runCalculationScriptsAndFlush();
-      return jsonResponse({
-        status: 'success',
-        message: 'Category "' + catName + ' / ' + subName + '" saved',
-        data: getFullDatabase(ss)
-      });
     }
+    return jsonResponse({
+      status: 'success',
+      message: 'Category "' + catName + ' / ' + subName + '" removed',
+      data: getFullDatabase(ss)
+    });
+  }
 
-    if (action === 'deleteCategory') {
-      const c = data.category || data;
-      const catName = String(c.categoryName || c.name || '').trim();
-      const subName = String(c.subCategory || '').trim();
-      const catSheet = ss.getSheetByName('Category Tables');
-      if (catSheet && catName && subName) {
-        const values = catSheet.getDataRange().getValues();
-        const headers = (values[0] || []).map(h => String(h || '').trim().toLowerCase());
-        const colCat = Math.max(1, headers.indexOf('category name') + 1);
-        const colSub = Math.max(2, headers.indexOf('subcategory') + 1);
-        const catLower = catName.toLowerCase();
-        const subLower = subName.toLowerCase();
-        for (let i = values.length - 1; i >= 1; i--) {
-          const rCat = String(values[i][colCat - 1] || '').trim().toLowerCase();
-          const rSub = String(values[i][colSub - 1] || '').trim().toLowerCase();
-          if (rCat === catLower && rSub === subLower) {
-            catSheet.deleteRow(i + 1);
-          }
-        }
-        runCalculationScriptsAndFlush();
-      }
-      return jsonResponse({
-        status: 'success',
-        message: 'Category "' + catName + ' / ' + subName + '" removed',
-        data: getFullDatabase(ss)
-      });
-    }
-
-    return jsonResponse({ status: 'error', message: 'Unsupported POST action: ' + action });
+  return jsonResponse({ status: 'error', message: 'Unsupported POST action: ' + action });
 }
 
 function jsonResponse(obj) {
@@ -4196,7 +4176,7 @@ function fallbackSortTransactionsByDateASC(ss) {
       return isNaN(t) ? 0 : t;
     }
 
-    data.sort(function(a, b) {
+    data.sort(function (a, b) {
       const tA = parseToTime(a[colDate - 1]);
       const tB = parseToTime(b[colDate - 1]);
       return tA - tB;

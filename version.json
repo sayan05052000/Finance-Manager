@@ -1,6 +1,6 @@
 {
-  "latestVersion": "7.30",
-  "androidVersionCode": 81,
+  "latestVersion": "7.31",
+  "androidVersionCode": 82,
   "releaseNotes": "Separated Banks and Loans into dedicated Accounts tabs, updated Overview/Chat/Tour deep links, KPI shortcuts, and documentation.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
