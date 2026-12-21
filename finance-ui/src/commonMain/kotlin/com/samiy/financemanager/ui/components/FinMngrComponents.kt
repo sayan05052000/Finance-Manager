@@ -107,12 +107,17 @@ enum class CardTone {
     AMBER
 }
 
-fun formatEditableNumber(v: Double): String {
-    if (abs(v) < 0.0001) return ""
-    val scaled = (v * 100.0).roundToLong()
-    return if (scaled % 100L == 0L) (scaled / 100L).toString()
-    else v.toString().trimEnd('0').trimEnd('.')
+fun formatEditableNumber(v: Double, maxDecimals: Int = 4): String {
+    val safeDecimals = maxDecimals.coerceIn(0, 6)
+    var factor = 1.0
+    repeat(safeDecimals) { factor *= 10.0 }
+    val rounded = kotlin.math.round(v * factor) / factor
+    if (abs(rounded) < (0.5 / factor)) return ""
+    val normalized = if (rounded == -0.0) 0.0 else rounded
+    return java.math.BigDecimal.valueOf(normalized).stripTrailingZeros().toPlainString()
 }
+
+fun formatLedgerNumber(v: Double): String = formatEditableNumber(v, maxDecimals = 2)
 
 /**
  * Generates index-independent stable keys for LazyColumn items while ensuring uniqueness

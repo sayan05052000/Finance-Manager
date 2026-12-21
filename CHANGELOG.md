@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.35] - 2026-12-21
+
+### Target Balance Mode & 4-Decimal Calculator / 2-Decimal Ledger Precision (`versionCode 90`)
+- **Target Balance Transaction Mode (`TransactionDialogs.kt`, `FinanceCoreMath.kt`):** Added a **Target Bal** transaction mode in `Log Transaction`. Selecting a Source Bank Account or Loan and entering a target balance (including negative values and inline math expressions) displays the live delta preview (`Deduct ₹… (Auto: Expense)` or `Add ₹… (Auto: Income)`) plus a 1-tap `Current` prefill pill and saves the exact adjustment automatically.
+- **4-Decimal Calculator & Editable Inputs (`FinanceCoreMath.kt`, `FinMngrComponents.kt`, `MfDialogs.kt`):** Upgraded `FinanceCoreMath.evaluateAmountExpression` and `formatEditableNumber` to preserve up to **4 decimal places** (`round(x * 10_000) / 10_000`, trailing zeros stripped without scientific notation), and wired expression evaluation into Mutual Fund `NAV`, `Amount`, and `Units` inputs.
+- **2-Decimal Ledger Rounding & Negative Allowance Preserved (`FinanceCoreMath.kt`, `FinanceCoreMathTest.kt`):** `resolveTransactionAmounts` and `resolveTargetBalanceTransaction` round final Ledger debit/credit amounts to **up to 2 decimal places**, while keeping negative `Expense` reversals/adjustments allowed (`Income` and `Do not Consider` still reject negative inputs).
+
 ## [v7.34.4] - 2026-12-21
 
 ### Edge-to-Edge Full-Width Mobile Calculator, Cursor Movement & Percentage (`%`) Math (`versionCode 89`)

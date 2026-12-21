@@ -62,8 +62,8 @@ android {
         applicationId = "com.samiy.financemanager"
         minSdk = 26
         targetSdk = configuredSdk
-        versionCode = 89
-        versionName = "7.34.4"
+        versionCode = 90
+        versionName = "7.35"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GAS_URL", "\"$gasUrl\"")
         buildConfigField("String", "GAS_API_SECRET", "\"$gasApiSecret\"")

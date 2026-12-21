@@ -199,16 +199,16 @@ fun AddMfTransactionDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ObsidianTextField("NAV (₹)", navText, { n ->
                             navText = n
-                            val navV = n.toDoubleOrNull() ?: 0.0
-                            val amtV = amountText.toDoubleOrNull() ?: 0.0
+                            val navV = FinanceCoreMath.evaluateAmountExpression(n) ?: 0.0
+                            val amtV = FinanceCoreMath.evaluateAmountExpression(amountText) ?: 0.0
                             if (navV > 0 && amtV > 0) {
                                 unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
                             }
                         }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
                         ObsidianTextField("Amount (₹)", amountText, { a ->
                             amountText = a
-                            val navV = navText.toDoubleOrNull() ?: 0.0
-                            val amtV = a.toDoubleOrNull() ?: 0.0
+                            val navV = FinanceCoreMath.evaluateAmountExpression(navText) ?: 0.0
+                            val amtV = FinanceCoreMath.evaluateAmountExpression(a) ?: 0.0
                             if (navV > 0 && amtV > 0) {
                                 unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
                             }
@@ -217,8 +217,8 @@ fun AddMfTransactionDialog(
 
                     ObsidianTextField("Units", unitsText, { u ->
                         unitsText = u
-                        val navV = navText.toDoubleOrNull() ?: 0.0
-                        val uV = u.toDoubleOrNull() ?: 0.0
+                        val navV = FinanceCoreMath.evaluateAmountExpression(navText) ?: 0.0
+                        val uV = FinanceCoreMath.evaluateAmountExpression(u) ?: 0.0
                         if (navV > 0 && uV > 0) {
                             amountText = FinMngrFormat.formatDecimal(uV * navV, 2)
                         }
@@ -292,9 +292,9 @@ fun AddMfTransactionDialog(
                                 errorMsg = "Enter a valid date (dd/MM/yyyy)"
                                 return@Button
                             }
-                            val rawUnits = abs(unitsText.toDoubleOrNull() ?: 0.0)
-                            val navVal = navText.toDoubleOrNull() ?: 0.0
-                            val amtVal = amountText.toDoubleOrNull() ?: (rawUnits * navVal)
+                            val rawUnits = abs(FinanceCoreMath.evaluateAmountExpression(unitsText) ?: 0.0)
+                            val navVal = FinanceCoreMath.evaluateAmountExpression(navText) ?: 0.0
+                            val amtVal = FinanceCoreMath.evaluateAmountExpression(amountText) ?: (rawUnits * navVal)
                             if (rawUnits <= 0.0) {
                                 errorMsg = "Units must be greater than zero"
                                 return@Button

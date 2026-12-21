@@ -174,11 +174,45 @@ class FinanceCoreMathTest {
         assertEquals(180.0, FinanceCoreMath.evaluateAmountExpression("(500+500)*18%")!!, 0.001)
         assertEquals(0.5, FinanceCoreMath.evaluateAmountExpression("50%")!!, 0.001)
         assertEquals(1000.0, FinanceCoreMath.evaluateAmountExpression("2(450+50)")!!, 0.001)
+        // Calculator preserves up to 4 decimal places
+        assertEquals(33.3333, FinanceCoreMath.evaluateAmountExpression("100/3")!!, 0.00001)
+        assertEquals(0.1235, FinanceCoreMath.evaluateAmountExpression("0.12346")!!, 0.00001)
         assertNull(FinanceCoreMath.evaluateAmountExpression("100/0"))
         assertNull(FinanceCoreMath.evaluateAmountExpression("450+"))
 
         val (debit, credit) = FinanceCoreMath.resolveTransactionAmounts("Expense", "450+120", "")
         assertEquals(570.0, debit, 0.001)
         assertEquals(0.0, credit, 0.001)
+
+        // Ledger amounts round to 2 decimals while preserving negative Expense allowance
+        val (roundedDebit, _) = FinanceCoreMath.resolveTransactionAmounts("Expense", "100/3", "")
+        assertEquals(33.33, roundedDebit, 0.001)
+        val (negExpenseDebit, _) = FinanceCoreMath.resolveTransactionAmounts("Expense", "-50.256", "")
+        assertEquals(-50.26, negExpenseDebit, 0.001)
+        assertTrue(runCatching {
+            FinanceCoreMath.resolveTransactionAmounts("Income", "", "-50")
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            FinanceCoreMath.resolveTransactionAmounts("Do not Consider", "-10", "")
+        }.exceptionOrNull() is IllegalArgumentException)
+
+        // Target Balance auto-decides Expense (deduct) vs Income (add), supports negative targets & expressions
+        val (deductType, deductD, deductC) = FinanceCoreMath.resolveTargetBalanceTransaction("500", 1250.75)
+        assertEquals("Expense", deductType)
+        assertEquals(750.75, deductD, 0.001)
+        assertEquals(0.0, deductC, 0.001)
+
+        val (addType, addD, addC) = FinanceCoreMath.resolveTargetBalanceTransaction("2000+10%", 1500.0)
+        assertEquals("Income", addType)
+        assertEquals(0.0, addD, 0.001)
+        assertEquals(700.0, addC, 0.001)
+
+        val (negTargetType, negD, _) = FinanceCoreMath.resolveTargetBalanceTransaction("-500.556", -100.0)
+        assertEquals("Expense", negTargetType)
+        assertEquals(400.56, negD, 0.001)
+
+        assertTrue(runCatching {
+            FinanceCoreMath.resolveTargetBalanceTransaction("500.00", 500.0)
+        }.exceptionOrNull() is IllegalArgumentException)
     }
 }

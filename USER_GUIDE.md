@@ -21,8 +21,8 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.34.4 (version code 89), debug-signed.
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.34.4, includes a runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.35 (version code 90), debug-signed.
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.35, includes a runtime.
 
 > **In-App Help & Upfront 1-Tap Updates:** The first time you sign in with an account, the **Welcome User Guide & Tour** appears upfront automatically—covering how to add Bank Accounts (`+ Account`), Loans & Receivables (`+ Loan / Ledger`), Categories, Credit Cards, SIPs, Savings Goals, Insurance policies, and Budget/Cycle Dates. Afterward, reopen it anytime directly from the visible **Book (Guide)** button on the top bar (or **App Guide** on Overview). Whenever a newer version is published, a **New Update Available** dialog pops up upfront automatically with a 1-tap **Update Now** button.
 
@@ -92,7 +92,7 @@ From **Accounts → Cards**, review card details and transactions. **Bill Genera
 ## Adding a transaction
 
 1. Open **Ledger** (or tap `+`) — the primary amount field auto-focuses immediately.
-2. Choose the transaction type, amount(s) (inline math like `450+120` or `1800/2` supported), optional notes, and sub-category (from quick chips or the searchable picker).
+2. Choose the transaction type (`Expense`, `Income`, `Transfer / DNC`, or `Target Bal`), amount or target balance (calculator evaluates up to 4 decimals with inline math like `450+120` or `1000+18%`, while saved ledger amounts round cleanly to 2 decimals), optional notes, and sub-category (from quick chips or the searchable picker). In **Target Bal**, pick a Bank Account or Loan and enter any target (even negative) so the app auto-decides whether to deduct or add.
 3. Under **Paid From**, choose **Bank Account** or **Loan / Credit Pool** and tap a frequent source chip or pick from the list. A source is required.
 4. Optionally expand **+ Add Destination / Transfer** and choose the destination **Bank Account** or **Loan / Credit Pool**.
 5. If either side uses the `CREDIT CARD` loan, select its card and set its billed/unbilled impact independently.

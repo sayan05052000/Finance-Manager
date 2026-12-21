@@ -261,7 +261,9 @@ object FinanceCoreMath {
             .replace("−", "-")
             .filterNot { it.isWhitespace() }
         if (cleaned.isEmpty()) return null
-        cleaned.toDoubleOrNull()?.let { return if (it.isFinite()) it else null }
+        cleaned.toDoubleOrNull()?.let {
+            return if (it.isFinite()) kotlin.math.round(it * 10_000.0) / 10_000.0 else null
+        }
 
         var pos = 0
         // Define mutually recursive functions via local object to avoid Kotlin forward-ref restrictions
@@ -341,11 +343,12 @@ object FinanceCoreMath {
             }
         }.expr()?.first ?: return null
         if (pos != cleaned.length || !result.isFinite()) return null
-        return kotlin.math.round(result * 100.0) / 100.0
+        return kotlin.math.round(result * 10_000.0) / 10_000.0
     }
 
     /**
      * Validates and resolves (debitVal, creditVal) for Expense, Income, or Do not Consider.
+     * Ledger amounts are always rounded to up to 2 decimal places while preserving negative Expense allowance.
      */
     @JvmStatic
     fun resolveTransactionAmounts(
@@ -356,32 +359,59 @@ object FinanceCoreMath {
         fun parse(raw: String, fieldName: String, negativeCheckShouldBeDone: Boolean): Double {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return 0.0
-            val v = evaluateAmountExpression(trimmed)
+            val evaluated = evaluateAmountExpression(trimmed)
                 ?: throw IllegalArgumentException("Invalid $fieldName amount.")
-            if (v < 0 && negativeCheckShouldBeDone) throw IllegalArgumentException("$fieldName amount cannot be negative.")
-            return v
+            val rounded = kotlin.math.round(evaluated * 100.0) / 100.0
+            if (rounded < 0 && negativeCheckShouldBeDone) throw IllegalArgumentException("$fieldName amount cannot be negative.")
+            return rounded
         }
 
         val normalized = type.trim()
         return when {
             normalized.equals("Expense", ignoreCase = true) -> {
-                val debitVal = parse(debitText, "debit",false)
+                val debitVal = parse(debitText, "debit", false)
                 if (debitVal == 0.0) throw IllegalArgumentException("Please enter a valid positive debit amount.")
                 debitVal to 0.0
             }
             normalized.equals("Income", ignoreCase = true) -> {
-                val creditVal = parse(creditText, "credit",true)
+                val creditVal = parse(creditText, "credit", true)
                 if (creditVal <= 0.0) throw IllegalArgumentException("Please enter a valid positive credit amount.")
                 0.0 to creditVal
             }
             else -> {
-                val debitVal = parse(debitText, "debit",true)
-                val creditVal = parse(creditText, "credit",true)
+                val debitVal = parse(debitText, "debit", true)
+                val creditVal = parse(creditText, "credit", true)
                 if (debitVal <= 0.0 && creditVal <= 0.0) {
                     throw IllegalArgumentException("Please enter a positive debit amount, credit amount, or both.")
                 }
                 debitVal to creditVal
             }
+        }
+    }
+
+    /**
+     * Computes the transaction (type, debitVal, creditVal) required to move [currentBalance]
+     * to the user-entered [targetText] expression (negative targets allowed, ledger values rounded to 2 decimals).
+     */
+    @JvmStatic
+    fun resolveTargetBalanceTransaction(
+        targetText: String,
+        currentBalance: Double
+    ): Triple<String, Double, Double> {
+        val trimmed = targetText.trim()
+        if (trimmed.isEmpty()) throw IllegalArgumentException("Please enter a target balance.")
+        val evaluated = evaluateAmountExpression(trimmed)
+            ?: throw IllegalArgumentException("Invalid target balance.")
+        val targetVal = kotlin.math.round(evaluated * 100.0) / 100.0
+        val currentRounded = kotlin.math.round(currentBalance * 100.0) / 100.0
+        val delta = kotlin.math.round((targetVal - currentRounded) * 100.0) / 100.0
+        if (kotlin.math.abs(delta) < 0.005) {
+            throw IllegalArgumentException("Target balance already matches current balance.")
+        }
+        return if (delta < 0.0) {
+            Triple("Expense", kotlin.math.abs(delta), 0.0)
+        } else {
+            Triple("Income", 0.0, delta)
         }
     }
 

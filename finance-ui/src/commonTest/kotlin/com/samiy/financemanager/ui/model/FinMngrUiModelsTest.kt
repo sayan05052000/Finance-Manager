@@ -3,6 +3,8 @@ package com.samiy.financemanager.ui.model
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.formatLedgerNumber
 import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.dialogs.applyAmountMathToken
 import com.samiy.financemanager.ui.dialogs.applyAmountMathTokenWithCursor
@@ -125,5 +127,17 @@ class FinMngrUiModelsTest {
         val evaluated = applyAmountMathTokenWithCursor(deleted, "=")
         assertEquals("620", evaluated.text)
         assertEquals(TextRange(3), evaluated.selection)
+    }
+
+    @Test
+    fun formatEditableNumberKeepsFourDecimalsWhileLedgerUsesTwo() {
+        assertEquals("33.3333", formatEditableNumber(100.0 / 3.0))
+        assertEquals("0.0005", formatEditableNumber(0.0005))
+        assertEquals("-50", formatEditableNumber(-50.0))
+        assertEquals("-12.3456", formatEditableNumber(-12.34564))
+        assertEquals("", formatEditableNumber(0.00001))
+
+        assertEquals("33.33", formatLedgerNumber(100.0 / 3.0))
+        assertEquals("33.34", formatLedgerNumber(33.336))
     }
 }
