@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.35.1] - 2026-12-21
+
+### Target Balance Respects User-Selected Transaction Type (`versionCode 91`)
+- **User-Selected Transaction Type (`TransactionDialogs.kt`, `FinanceCoreMath.kt`):** Kept the transaction type selector strictly as **`Expense` | `Income` | `Transfer / DNC`** chosen by the user (instead of overriding or auto-switching type), and moved Target Balance into an optional **`Target Bal ▾`** toggle/field right below the type bar.
+- **`resolveTargetBalanceForType` (`FinanceCoreMath.kt`, `FinanceCoreMathTest.kt`):** Live-syncs `Debit` / `Credit` amounts from any `Target Balance (₹)` input under your selected type — supporting `Expense` deductions and negative `Expense` debit reversals (when target > current), `Income` additions (validating against negative credits), and `Transfer / DNC` (with full destination transfer support preserved).
+
 ## [v7.35] - 2026-12-21
 
 ### Target Balance Mode & 4-Decimal Calculator / 2-Decimal Ledger Precision (`versionCode 90`)

@@ -196,23 +196,39 @@ class FinanceCoreMathTest {
             FinanceCoreMath.resolveTransactionAmounts("Do not Consider", "-10", "")
         }.exceptionOrNull() is IllegalArgumentException)
 
-        // Target Balance auto-decides Expense (deduct) vs Income (add), supports negative targets & expressions
-        val (deductType, deductD, deductC) = FinanceCoreMath.resolveTargetBalanceTransaction("500", 1250.75)
-        assertEquals("Expense", deductType)
-        assertEquals(750.75, deductD, 0.001)
-        assertEquals(0.0, deductC, 0.001)
+        // Target Balance preserves user-selected transaction type (`Expense`, `Income`, or `Do not Consider`)
+        val (expDeductD, expDeductC) = FinanceCoreMath.resolveTargetBalanceForType("Expense", "500", 1250.75)
+        assertEquals(750.75, expDeductD, 0.001)
+        assertEquals(0.0, expDeductC, 0.001)
 
-        val (addType, addD, addC) = FinanceCoreMath.resolveTargetBalanceTransaction("2000+10%", 1500.0)
-        assertEquals("Income", addType)
-        assertEquals(0.0, addD, 0.001)
-        assertEquals(700.0, addC, 0.001)
+        // Expense permits negative debit when target > current (e.g., reversal/refund)
+        val (expNegD, expNegC) = FinanceCoreMath.resolveTargetBalanceForType("Expense", "1500", 1250.0)
+        assertEquals(-250.0, expNegD, 0.001)
+        assertEquals(0.0, expNegC, 0.001)
 
-        val (negTargetType, negD, _) = FinanceCoreMath.resolveTargetBalanceTransaction("-500.556", -100.0)
-        assertEquals("Expense", negTargetType)
-        assertEquals(400.56, negD, 0.001)
+        val (incAddD, incAddC) = FinanceCoreMath.resolveTargetBalanceForType("Income", "2000+10%", 1500.0)
+        assertEquals(0.0, incAddD, 0.001)
+        assertEquals(700.0, incAddC, 0.001)
+
+        // Income allows negative target as long as delta is positive (net add)
+        val (_, incNegTargetC) = FinanceCoreMath.resolveTargetBalanceForType("Income", "-100", -500.0)
+        assertEquals(400.0, incNegTargetC, 0.001)
+
+        // Income rejects target below current (negative credit disallowed)
+        assertTrue(runCatching {
+            FinanceCoreMath.resolveTargetBalanceForType("Income", "1000", 1500.0)
+        }.exceptionOrNull() is IllegalArgumentException)
+
+        // Transfer / DNC sets Debit when deducting and Credit when adding
+        val (dncDeductD, dncDeductC) = FinanceCoreMath.resolveTargetBalanceForType("Do not Consider", "-500.556", -100.0)
+        assertEquals(400.56, dncDeductD, 0.001)
+        assertEquals(0.0, dncDeductC, 0.001)
+        val (dncAddD, dncAddC) = FinanceCoreMath.resolveTargetBalanceForType("Do not Consider", "2000", 1500.0)
+        assertEquals(0.0, dncAddD, 0.001)
+        assertEquals(500.0, dncAddC, 0.001)
 
         assertTrue(runCatching {
-            FinanceCoreMath.resolveTargetBalanceTransaction("500.00", 500.0)
+            FinanceCoreMath.resolveTargetBalanceForType("Expense", "500.00", 500.0)
         }.exceptionOrNull() is IllegalArgumentException)
     }
 }

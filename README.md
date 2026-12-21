@@ -2,7 +2,7 @@
 
 Finance Manager is a Kotlin multiplatform personal-finance application for Android and Windows. It combines a shared Compose UI and domain core with platform-specific storage, authentication, and synchronization adapters. Google Sheets remains the ledger backend for the configured owner account; other signed-in accounts can use local data and optional Google Drive or LAN synchronization.
 
-**Current release:** `7.35` — Android `versionCode 90`
+**Current release:** `7.35.1` — Android `versionCode 91`
 
 **Platforms:** Android 8.0+ (`minSdk 26`), Windows 10/11, JDK 17
 **Primary modules:** `finance-core`, `finance-ui`, `finance-android`, `finance-windows`
@@ -45,8 +45,8 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 
 For step-by-step installation and workspace reset instructions, see the [End-User Guide](USER_GUIDE.md).
 
-- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.35`, version code `90`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
-- **Windows installer:** [Download FinanceManager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.35`, includes a bundled runtime.
+- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `7.35.1`, version code `91`, debug-signed. Android may ask you to allow installation from the browser or file manager used to open it.
+- **Windows installer:** [Download FinanceManager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `7.35.1`, includes a bundled runtime.
 - **Windows app launcher:** After installing, launch from the Start Menu or run `%LOCALAPPDATA%\Programs\FinanceManagerApp\FinanceManager.exe`. The repository-root `FinanceManager.exe` is the installer, not the installed app launcher.
 - The Drive links are stable: a release replaces the file contents while keeping each link and file ID unchanged.
 
@@ -95,7 +95,7 @@ The UI is responsive: wide windows/tablets can show multi-column cards/charts, w
 ### Add a transaction
 
 1. Open **Ledger** (or press `Ctrl+N` / tap `+`) — the primary amount input auto-focuses immediately.
-2. Choose the transaction type (`Expense`, `Income`, `Transfer / DNC`, or `Target Bal`) and enter the amount or target balance (calculator evaluates up to 4 decimals with inline math like `450+120`, `1000+18%`, or `(450+150)/2`; saved Ledger amounts round cleanly to 2 decimals while preserving negative `Expense` reversals and negative targets). With `Target Bal`, picking any Bank Account or Loan automatically decides whether to deduct (`Expense`) or add (`Income`) to reach your target. Optional description and category (1-tap frequent sub-category pills or searchable picker). Press `Ctrl+Enter` / IME `Done` anytime to save.
+2. Choose the transaction type (`Expense`, `Income`, or `Transfer / DNC`) and enter the amount directly or tap **`Target Bal ▾`** to enter a target Bank/Loan balance (calculator evaluates up to 4 decimals with inline math like `450+120`, `1000+18%`, or `(450+150)/2`; saved Ledger amounts round cleanly to 2 decimals while preserving negative `Expense` reversals and negative targets). **`Target Bal ▾`** computes the exact Debit/Credit needed under your selected type (supporting negative `Expense` debit reversals and `Transfer / DNC` destinations). Optional description and category (1-tap frequent sub-category pills or searchable picker). Press `Ctrl+Enter` / IME `Done` anytime to save.
 3. Under **Paid From**, toggle `Bank Account` or `Loan / Card` and pick the source via 1-tap frequent source pills or the searchable picker. Source is required.
 4. Optionally tap **+ Add Destination / Transfer** (auto-expanded for `Transfer / DNC`) and choose the destination `Bank Account` or `Loan / Card`.
 5. If either side uses the `CREDIT CARD` loan, its tagged-card selector is shown independently. Choose the relevant card and set whether that side affects unbilled spend or pays down a billed statement.

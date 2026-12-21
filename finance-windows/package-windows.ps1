@@ -9,7 +9,7 @@ $WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "roo
 $DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "7.35"
+$Version = "7.35.1"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 $InstallOutRoot = Join-Path $WinBuildDir "install"

@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -297,38 +298,34 @@ fun TransactionFormDialog(
         )
     }
     var showCycleOverride by remember { mutableStateOf(false) }
+    var showTargetBalance by remember { mutableStateOf(false) }
+    var useTargetOnSubmit by remember { mutableStateOf(false) }
     var activeAmountField by remember(txType) {
-        mutableStateOf(
-            when {
-                txType.equals("Income", true) -> "credit"
-                txType.equals("Target Balance", true) -> "target"
-                else -> "debit"
-            }
-        )
+        mutableStateOf(if (txType.equals("Income", true)) "credit" else "debit")
     }
-    var debitFocused by remember { mutableStateOf(!txType.equals("Income", true) && !txType.equals("Target Balance", true)) }
+    var debitFocused by remember { mutableStateOf(!txType.equals("Income", true)) }
     var creditFocused by remember { mutableStateOf(txType.equals("Income", true)) }
-    var targetFocused by remember { mutableStateOf(txType.equals("Target Balance", true)) }
+    var targetFocused by remember { mutableStateOf(false) }
     var showDesktopCalcPad by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    val amountFocusKey = when {
-        txType.equals("Income", true) -> "income_amt"
-        txType.equals("Target Balance", true) -> "target_amt"
-        else -> "debit_amt"
-    }
+    val amountFocusKey = if (txType.equals("Income", true)) "income_amt" else "debit_amt"
     val amountFocus = rememberAutoFocusRequester(key = amountFocusKey)
+    val targetFocus = remember { FocusRequester() }
     val notesFocus = remember { FocusRequester() }
     val updateTargetBalanceValue: (TextFieldValue) -> Unit = { next ->
         targetBalanceValue = next
+        useTargetOnSubmit = next.text.isNotBlank()
     }
     val updateDebitValue: (TextFieldValue) -> Unit = { next ->
         debitValue = next
+        useTargetOnSubmit = false
         val d = FinanceCoreMath.evaluateAmountExpression(next.text) ?: 0.0
         if (d > 0) offsetUnbilled = true
     }
     val updateCreditValue: (TextFieldValue) -> Unit = { next ->
         creditValue = next
+        useTargetOnSubmit = false
         val c = FinanceCoreMath.evaluateAmountExpression(next.text) ?: 0.0
         val d = FinanceCoreMath.evaluateAmountExpression(debitValue.text) ?: 0.0
         if (c > 0 && d <= 0) offsetUnbilled = false
@@ -399,6 +396,27 @@ fun TransactionFormDialog(
         else -> null
     }
 
+    LaunchedEffect(showTargetBalance) {
+        if (showTargetBalance) {
+            runCatching { targetFocus.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(showTargetBalance, useTargetOnSubmit, targetBalanceValue.text, selectedSourceBalance, txType) {
+        if (showTargetBalance && useTargetOnSubmit && targetBalanceValue.text.isNotBlank() && selectedSourceBalance != null) {
+            runCatching {
+                FinanceCoreMath.resolveTargetBalanceForType(txType, targetBalanceValue.text, selectedSourceBalance)
+            }.onSuccess { (dVal, cVal) ->
+                val dStr = formatLedgerNumber(dVal)
+                val cStr = formatLedgerNumber(cVal)
+                debitValue = TextFieldValue(dStr, TextRange(dStr.length))
+                creditValue = TextFieldValue(cStr, TextRange(cStr.length))
+                if (dVal > 0 && cVal <= 0) offsetUnbilled = true
+                else if (cVal > 0 && dVal <= 0) offsetUnbilled = false
+            }
+        }
+    }
+
     val submitTxForm: () -> Unit = submit@{
         if (dateText.isBlank() || FinanceCoreMath.parseFlexibleDate(dateText.trim()) == null) {
             errorMsg = "Enter a valid date (dd/MM/yyyy)"
@@ -412,54 +430,42 @@ fun TransactionFormDialog(
             errorMsg = "Select either a destination Bank Account or Loan, not both"
             return@submit
         }
-        val resolvedTxType: String
-        val dVal: Double
-        val cVal: Double
-        if (txType.equals("Target Balance", true)) {
+        val amounts = if (showTargetBalance && useTargetOnSubmit && targetBalanceValue.text.isNotBlank()) {
             val currentBal = selectedSourceBalance
             if (currentBal == null) {
                 errorMsg = "Selected Bank Account or Loan not found"
                 return@submit
             }
-            val resolved = try {
-                FinanceCoreMath.resolveTargetBalanceTransaction(targetBalanceValue.text, currentBal)
+            try {
+                FinanceCoreMath.resolveTargetBalanceForType(txType, targetBalanceValue.text, currentBal)
             } catch (ex: IllegalArgumentException) {
                 errorMsg = ex.message ?: "Invalid target balance"
                 return@submit
             }
-            resolvedTxType = resolved.first
-            dVal = resolved.second
-            cVal = resolved.third
         } else {
-            resolvedTxType = txType
-            val amounts = try {
+            try {
                 FinanceCoreMath.resolveTransactionAmounts(txType, debitValue.text, creditValue.text)
             } catch (ex: IllegalArgumentException) {
                 errorMsg = ex.message ?: "Invalid amount"
                 return@submit
             }
-            dVal = amounts.first
-            cVal = amounts.second
         }
+        val dVal = amounts.first
+        val cVal = amounts.second
         val netVal = cVal - dVal
         val resolvedTaggedCard = FinanceCoreMath.resolveTaggedCreditCard(loan, taggedCard)
-        val finalOffsetUnbilled = if (txType.equals("Target Balance", true) && resolvedTaggedCard.isNotBlank()) {
-            resolvedTxType.equals("Expense", true)
-        } else {
-            offsetUnbilled
-        }
         onSubmit(
             TxDraft(
                 existingId = existing?.id ?: 0L,
                 existingSyncId = existing?.syncId.orEmpty(),
                 date = dateText.trim(),
-                type = resolvedTxType,
+                type = txType,
                 subCategory = subCategory.ifBlank { "General" },
                 account = account,
                 loans = loan,
-                destinationAccount = if (txType.equals("Target Balance", true)) "" else destinationAccount,
-                destinationLoans = if (txType.equals("Target Balance", true)) "" else destinationLoan,
-                destinationTaggedCreditCard = if (txType.equals("Target Balance", true)) "" else destinationTaggedCard,
+                destinationAccount = destinationAccount,
+                destinationLoans = destinationLoan,
+                destinationTaggedCreditCard = destinationTaggedCard,
                 destinationIsEffectingUnbilled = destinationOffsetUnbilled,
                 credit = cVal,
                 debitWithoutSign = dVal,
@@ -469,8 +475,8 @@ fun TransactionFormDialog(
                 year = yearText.toIntOrNull() ?: defaultCycle.first,
                 month = (monthText.toIntOrNull() ?: defaultCycle.second).coerceIn(1, 12),
                 taggedCreditCard = resolvedTaggedCard,
-                isEffectingUnbilled = finalOffsetUnbilled,
-                ccOffsetTarget = if (finalOffsetUnbilled) "unbilled" else "billed"
+                isEffectingUnbilled = offsetUnbilled,
+                ccOffsetTarget = if (offsetUnbilled) "unbilled" else "billed"
             )
         )
         onDismiss()
@@ -479,8 +485,8 @@ fun TransactionFormDialog(
     val amountInputFocused = debitFocused || creditFocused || targetFocused
     val showMobileCalcDock = isMobileTouchPlatform && amountInputFocused
     val targetField = when {
+        targetFocused -> "target"
         txType.equals("Income", true) -> "credit"
-        txType.equals("Target Balance", true) -> "target"
         txType.equals("Expense", true) -> "debit"
         else -> activeAmountField
     }
@@ -591,49 +597,48 @@ fun TransactionFormDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Expense", "Income", "Do not Consider", "Target Balance").forEach { t ->
+                        listOf("Expense", "Income", "Do not Consider").forEach { t ->
                             val active = txType.equals(t, true)
                             PillChip(
-                                label = when (t) {
-                                    "Do not Consider" -> "Transfer / DNC"
-                                    "Target Balance" -> "Target Bal"
-                                    else -> t
-                                },
+                                label = if (t == "Do not Consider") "Transfer / DNC" else t,
                                 textColor = if (active) p.accentCyan else p.textSecondary,
                                 containerColor = if (active) p.accentBg else p.bgPill,
                                 borderColor = if (active) p.accentCyan else p.border,
                                 onClick = {
                                     txType = t
-                                    when (t) {
-                                        "Do not Consider" -> {
-                                            showDestination = true
-                                            targetFocused = false
-                                        }
-                                        "Target Balance" -> {
-                                            showDestination = false
-                                            destinationAccount = ""
-                                            destinationLoan = ""
-                                            destinationTaggedCard = ""
-                                            debitFocused = false
-                                            creditFocused = false
-                                            targetFocused = true
-                                        }
-                                        "Income" -> {
-                                            debitFocused = false
-                                            creditFocused = true
-                                            targetFocused = false
-                                            if (taggedCard.isNotBlank()) offsetUnbilled = false
-                                        }
-                                        else -> {
-                                            debitFocused = true
-                                            creditFocused = false
-                                            targetFocused = false
-                                            if (taggedCard.isNotBlank()) offsetUnbilled = true
-                                        }
+                                    if (t == "Do not Consider") showDestination = true
+                                    if (t == "Income" && taggedCard.isNotBlank()) {
+                                        offsetUnbilled = false
+                                    } else if (t == "Expense" && taggedCard.isNotBlank()) {
+                                        offsetUnbilled = true
+                                    }
+                                    if (showTargetBalance && targetBalanceValue.text.isNotBlank()) {
+                                        useTargetOnSubmit = true
+                                    }
+                                    if (!targetFocused) {
+                                        debitFocused = !t.equals("Income", true)
+                                        creditFocused = t.equals("Income", true)
                                     }
                                 }
                             )
                         }
+                        PillChip(
+                            label = if (showTargetBalance) "Target Bal ▲" else "Target Bal ▾",
+                            textColor = if (showTargetBalance) p.mint else p.textSecondary,
+                            containerColor = if (showTargetBalance) p.greenBg else p.bgPill,
+                            borderColor = if (showTargetBalance) p.mint else p.border,
+                            onClick = {
+                                val next = !showTargetBalance
+                                showTargetBalance = next
+                                if (!next) {
+                                    targetFocused = false
+                                    useTargetOnSubmit = false
+                                    runCatching { amountFocus.requestFocus() }
+                                } else if (targetBalanceValue.text.isNotBlank()) {
+                                    useTargetOnSubmit = true
+                                }
+                            }
+                        )
                     }
 
                     @OptIn(ExperimentalComposeUiApi::class)
@@ -729,7 +734,7 @@ fun TransactionFormDialog(
                                     }
                                 )
                             }
-                            if (txType.equals("Target Balance", true)) {
+                            if (showTargetBalance) {
                                 ObsidianTextField(
                                     label = "Target Balance (₹)",
                                     value = targetBalanceValue,
@@ -740,7 +745,7 @@ fun TransactionFormDialog(
                                         "Select Source Bank or Loan below"
                                     },
                                     keyboardType = KeyboardType.Text,
-                                    focusRequester = amountFocus,
+                                    focusRequester = targetFocus,
                                     onFocusChanged = { focused ->
                                         targetFocused = focused
                                         if (focused) {
@@ -753,14 +758,15 @@ fun TransactionFormDialog(
                                             IconButton(
                                                 onClick = {
                                                     activeAmountField = "target"
-                                                    showDesktopCalcPad = !(showDesktopCalcPad && activeAmountField == "target")
+                                                    targetFocused = true
+                                                    showDesktopCalcPad = !(showDesktopCalcPad && targetField == "target")
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.Calculate,
                                                     contentDescription = "Calculator pad",
-                                                    tint = if (showDesktopCalcPad && activeAmountField == "target") p.accentCyan else p.textSecondary,
+                                                    tint = if (showDesktopCalcPad && targetField == "target") p.accentCyan else p.textSecondary,
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                             }
@@ -774,6 +780,7 @@ fun TransactionFormDialog(
                                     }
                                 )
                                 TargetBalanceDeltaPreview(
+                                    txType = txType,
                                     targetText = targetBalanceValue.text,
                                     sourceLabel = account.ifBlank { loan },
                                     currentBalance = selectedSourceBalance,
@@ -963,19 +970,17 @@ fun TransactionFormDialog(
                         }
                     }
 
-                    if (!txType.equals("Target Balance", true)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PillChip(
-                                label = if (showDestination) "Hide Destination ▲" else "+ Add Destination / Transfer ▾",
-                                textColor = if (showDestination || destinationAccount.isNotBlank() || destinationLoan.isNotBlank()) p.sky else p.textSecondary,
-                                containerColor = if (showDestination) p.blueBg else p.bgPill,
-                                borderColor = if (showDestination) p.sky else p.border,
-                                onClick = { showDestination = !showDestination }
-                            )
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillChip(
+                            label = if (showDestination) "Hide Destination ▲" else "+ Add Destination / Transfer ▾",
+                            textColor = if (showDestination || destinationAccount.isNotBlank() || destinationLoan.isNotBlank()) p.sky else p.textSecondary,
+                            containerColor = if (showDestination) p.blueBg else p.bgPill,
+                            borderColor = if (showDestination) p.sky else p.border,
+                            onClick = { showDestination = !showDestination }
+                        )
                     }
 
-                    if (!txType.equals("Target Balance", true) && showDestination) {
+                    if (showDestination) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Transfer To:", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                             PillChip(
@@ -1226,6 +1231,7 @@ private fun AmountExpressionPreview(
 
 @Composable
 private fun TargetBalanceDeltaPreview(
+    txType: String,
     targetText: String,
     sourceLabel: String,
     currentBalance: Double?,
@@ -1235,15 +1241,15 @@ private fun TargetBalanceDeltaPreview(
     val p = FinMngrThemeTokens.palette
     if (currentBalance == null) {
         Text(
-            "Select a Source Bank Account or Loan below — the app will auto-decide Expense (deduct) or Income (add).",
+            "Select a Source Bank Account or Loan below — the app computes the Debit/Credit for your selected type.",
             color = p.amber,
             fontSize = 11.sp
         )
         return
     }
-    val preview = remember(targetText, currentBalance) {
+    val preview = remember(txType, targetText, currentBalance) {
         if (targetText.isBlank()) null
-        else runCatching { FinanceCoreMath.resolveTargetBalanceTransaction(targetText, currentBalance) }
+        else runCatching { FinanceCoreMath.resolveTargetBalanceForType(txType, targetText, currentBalance) }
     }
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
@@ -1257,30 +1263,57 @@ private fun TargetBalanceDeltaPreview(
             borderColor = p.border,
             onClick = { onPrefillCurrent(currentBalance) }
         )
-        preview?.onSuccess { (autoType, dVal, cVal) ->
-            val isDeduct = autoType.equals("Expense", true)
-            val amt = if (isDeduct) dVal else cVal
-            PillChip(
-                label = if (isDeduct) {
-                    "Deduct ₹${formatLedgerNumber(amt)} (Auto: Expense)"
-                } else {
-                    "Add ₹${formatLedgerNumber(amt)} (Auto: Income)"
-                },
-                textColor = if (isDeduct) p.rose else p.mint,
-                containerColor = if (isDeduct) p.redBg else p.greenBg,
-                borderColor = (if (isDeduct) p.rose else p.mint).copy(alpha = 0.55f),
-                onClick = {}
-            )
+        preview?.onSuccess { (dVal, cVal) ->
+            when {
+                txType.equals("Expense", true) && dVal < 0.0 -> {
+                    PillChip(
+                        label = "Reversal Debit -₹${formatLedgerNumber(kotlin.math.abs(dVal))} (+Balance)",
+                        textColor = p.mint,
+                        containerColor = p.greenBg,
+                        borderColor = p.mint.copy(alpha = 0.55f),
+                        onClick = {}
+                    )
+                }
+                dVal > 0.0 -> {
+                    PillChip(
+                        label = "Deduct ₹${formatLedgerNumber(dVal)}",
+                        textColor = p.rose,
+                        containerColor = p.redBg,
+                        borderColor = p.rose.copy(alpha = 0.55f),
+                        onClick = {}
+                    )
+                }
+                else -> {
+                    PillChip(
+                        label = "Add ₹${formatLedgerNumber(cVal)}",
+                        textColor = p.mint,
+                        containerColor = p.greenBg,
+                        borderColor = p.mint.copy(alpha = 0.55f),
+                        onClick = {}
+                    )
+                }
+            }
         }?.onFailure { err ->
             val msg = err.message.orEmpty()
-            if (msg.contains("already matches", ignoreCase = true)) {
-                PillChip(
-                    label = "Already at target balance",
-                    textColor = p.amber,
-                    containerColor = p.amberBg,
-                    borderColor = p.amber.copy(alpha = 0.45f),
-                    onClick = {}
-                )
+            when {
+                msg.contains("already matches", ignoreCase = true) -> {
+                    PillChip(
+                        label = "Already at target balance",
+                        textColor = p.amber,
+                        containerColor = p.amberBg,
+                        borderColor = p.amber.copy(alpha = 0.45f),
+                        onClick = {}
+                    )
+                }
+                msg.contains("Income cannot be negative", ignoreCase = true) -> {
+                    PillChip(
+                        label = "Target < current: use Expense / DNC to deduct",
+                        textColor = p.rose,
+                        containerColor = p.redBg,
+                        borderColor = p.rose.copy(alpha = 0.45f),
+                        onClick = {}
+                    )
+                }
             }
         }
     }

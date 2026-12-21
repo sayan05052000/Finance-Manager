@@ -390,14 +390,16 @@ object FinanceCoreMath {
     }
 
     /**
-     * Computes the transaction (type, debitVal, creditVal) required to move [currentBalance]
-     * to the user-entered [targetText] expression (negative targets allowed, ledger values rounded to 2 decimals).
+     * Computes (debitVal, creditVal) for a user-selected [type] (`Expense`, `Income`, or `Do not Consider`)
+     * so applying the transaction moves [currentBalance] to the evaluated [targetText] expression
+     * (negative targets allowed, ledger values rounded to 2 decimals, preserving Expense negative allowance).
      */
     @JvmStatic
-    fun resolveTargetBalanceTransaction(
+    fun resolveTargetBalanceForType(
+        type: String,
         targetText: String,
         currentBalance: Double
-    ): Triple<String, Double, Double> {
+    ): Pair<Double, Double> {
         val trimmed = targetText.trim()
         if (trimmed.isEmpty()) throw IllegalArgumentException("Please enter a target balance.")
         val evaluated = evaluateAmountExpression(trimmed)
@@ -408,10 +410,21 @@ object FinanceCoreMath {
         if (kotlin.math.abs(delta) < 0.005) {
             throw IllegalArgumentException("Target balance already matches current balance.")
         }
-        return if (delta < 0.0) {
-            Triple("Expense", kotlin.math.abs(delta), 0.0)
-        } else {
-            Triple("Income", 0.0, delta)
+        val normalized = type.trim()
+        return when {
+            normalized.equals("Expense", ignoreCase = true) -> {
+                val debitVal = kotlin.math.round((-delta) * 100.0) / 100.0
+                debitVal to 0.0
+            }
+            normalized.equals("Income", ignoreCase = true) -> {
+                if (delta < 0.0) {
+                    throw IllegalArgumentException("Target is below current balance; Income cannot be negative. Select Expense or Transfer / DNC to deduct.")
+                }
+                0.0 to delta
+            }
+            else -> {
+                if (delta < 0.0) kotlin.math.abs(delta) to 0.0 else 0.0 to delta
+            }
         }
     }
 
