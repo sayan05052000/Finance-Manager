@@ -1,4 +1,4 @@
-﻿package com.samiy.financemanager.ui.dialogs
+package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -66,6 +66,7 @@ import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -132,9 +133,11 @@ fun CardFormDialog(
                 } else {
                     ObsidianTextField("Card Name", cardName, { cardName = it }, focusRequester = primaryFocus)
                 }
-                ObsidianTextField("Billed Amount (â‚¹)", billed, { billed = it }, keyboardType = KeyboardType.Decimal, focusRequester = if (isEdit) primaryFocus else null)
+                ObsidianTextField("Billed Amount (₹)", billed, { billed = it }, keyboardType = KeyboardType.Text, focusRequester = if (isEdit) primaryFocus else null)
+                AmountExpressionPreview(text = billed) { billed = it }
                 if (!isEdit) {
-                    ObsidianTextField("Unbilled Amount (â‚¹)", unbilled, { unbilled = it }, keyboardType = KeyboardType.Decimal)
+                    ObsidianTextField("Unbilled Amount (₹)", unbilled, { unbilled = it }, keyboardType = KeyboardType.Text)
+                    AmountExpressionPreview(text = unbilled) { unbilled = it }
                 }
                 ObsidianDateField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it })
                 if (!isEdit) {
@@ -153,8 +156,8 @@ fun CardFormDialog(
                             onSubmit(
                                 CardDraft(
                                     cardName = cardName.trim(),
-                                    billedAmount = billed.toDoubleOrNull() ?: 0.0,
-                                    unbilledAmount = unbilled.toDoubleOrNull() ?: 0.0,
+                                    billedAmount = FinanceCoreMath.evaluateAmountExpression(billed) ?: 0.0,
+                                    unbilledAmount = FinanceCoreMath.evaluateAmountExpression(unbilled) ?: 0.0,
                                     dueDate = dueDate.trim(),
                                     status = status
                                 )
@@ -190,7 +193,7 @@ fun CardTransactionsDialog(
     val total = card.billedAmount + card.unbilledAmount
     EntityTransactionsDialog(
         title = card.cardName,
-        balanceLabel = "Total: ${FinMngrFormat.formatInr(total, privacyMasked)} (Bill: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)} â€¢ Unb: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)})",
+        balanceLabel = "Total: ${FinMngrFormat.formatInr(total, privacyMasked)} (Bill: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)} • Unb: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)})",
         accentColor = if (card.isDueSoon || card.isOverdue) p.rose else p.amber,
         list = list,
         privacyMasked = privacyMasked,

@@ -1,4 +1,4 @@
-﻿package com.samiy.financemanager.ui.dialogs
+package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -221,7 +221,7 @@ internal fun EntityTransactionsDialog(
                     FinMngrSearchField(
                         query = query,
                         onQueryChange = { query = it },
-                        placeholder = "Filter ${list.size} transactionsâ€¦"
+                        placeholder = "Filter ${list.size} transactions…"
                     )
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -258,7 +258,7 @@ internal fun EntityTransactionsDialog(
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            listOf(tx.formattedDate, tx.description.ifBlank { tx.type }).filter { it.isNotBlank() }.joinToString(" â€¢ "),
+                                            listOf(tx.formattedDate, tx.description.ifBlank { tx.type }).filter { it.isNotBlank() }.joinToString(" • "),
                                             color = p.textMuted,
                                             fontSize = 10.5.sp,
                                             maxLines = 1,
@@ -283,7 +283,7 @@ internal fun EntityTransactionsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (onOpenInLedger != null) {
-                        PillChip("Open in Ledger â†’", p.sky, p.blueBg) {
+                        PillChip("Open in Ledger →", p.sky, p.blueBg) {
                             onDismiss()
                             onOpenInLedger()
                         }
@@ -404,8 +404,8 @@ fun CommandPaletteDialog(
             } else if (driveSyncEnabled) {
                 add(Cmd("Sync Google Drive", "Back up & sync data via Google Drive") { onSync() })
             }
-            add(Cmd("Google Drive & LAN Peer Sync", "Sync Android â†” Windows without Sheets") { onOpenPeerSync() })
-            add(Cmd("Change Shared Security PIN", "Update 4â€“8 digit PIN") { onOpenChangePin() })
+            add(Cmd("Google Drive & LAN Peer Sync", "Sync Android ↔ Windows without Sheets") { onOpenPeerSync() })
+            add(Cmd("Change Shared Security PIN", "Update 4–8 digit PIN") { onOpenChangePin() })
             add(Cmd("Lock App Now", "Require PIN / Fingerprint to unlock") { onLockNow() })
             add(Cmd("Toggle Privacy Mode", "Mask or reveal rupee balances") { onTogglePrivacy() })
             add(Cmd("Choose App Theme", "Current: ${currentPreset.label} (5 Dark & Light presets)") { onOpenThemes() })
@@ -495,7 +495,7 @@ fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
         "Ctrl + K" to "Open Quick Command Palette",
         "Ctrl + N" to "Log New Transaction",
         "Ctrl + F" to "Jump to Ledger & Search",
-        "Ctrl + H" to "Toggle Privacy Mode (Mask â‚¹)",
+        "Ctrl + H" to "Toggle Privacy Mode (Mask ₹)",
         "Ctrl + T" to "Toggle Dark / Light Theme",
         "F5" to "Sync Live Google Sheets",
         "F1" to "Show Keyboard Shortcuts"

@@ -10,9 +10,7 @@ import com.samiy.financemanager.data.model.SipItem
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.text.SimpleDateFormat
 import java.time.format.DateTimeFormatter
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -353,7 +351,7 @@ object PlanningRepositoryDelegate {
             }
 
             override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
-                val todayStr = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())
+                val todayStr = FinanceCoreMath.todayIstString()
                 val nowIso = SyncProtocol.nowIsoUtc()
                 currentDb.creditCards?.firstOrNull {
                     it?.cardName?.trim().equals(cardToPay!!.cardName.trim(), ignoreCase = true)

@@ -51,16 +51,23 @@ class DesktopRepository(
         ?: DesktopSecurity.readConfigProperty("apiSecret", "")
 ) {
     private val client = OkHttpClient.Builder()
-        .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
+        .connectionPool(
+            ConnectionPool(
+                com.samiy.financemanager.core.HttpDefaults.POOL_MAX_IDLE_CONNECTIONS,
+                com.samiy.financemanager.core.HttpDefaults.POOL_KEEP_ALIVE_MINUTES,
+                TimeUnit.MINUTES
+            )
+        )
         .followRedirects(true)
         .followSslRedirects(true)
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(90, TimeUnit.SECONDS)
+        .connectTimeout(com.samiy.financemanager.core.HttpDefaults.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(com.samiy.financemanager.core.HttpDefaults.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .writeTimeout(com.samiy.financemanager.core.HttpDefaults.WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
     private val postClient = client.newBuilder()
         .retryOnConnectionFailure(false)
-        .readTimeout(120, TimeUnit.SECONDS)
+        .readTimeout(com.samiy.financemanager.core.HttpDefaults.POST_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
     fun loadCache(): DesktopDatabase {

@@ -536,11 +536,14 @@ object GoogleDriveSyncClient {
         }
     }
 
+    @Volatile
+    var lockPollSleeper: (Long) -> Unit = { ms -> Thread.sleep(ms) }
+
     private fun sleepJittered(baseMs: Long) {
         val safeBase = maxOf(25L, baseMs)
         val jitter = if (safeBase >= 4L) ThreadLocalRandom.current().nextLong(safeBase / 2L) else 0L
         try {
-            Thread.sleep(safeBase + jitter)
+            lockPollSleeper(safeBase + jitter)
         } catch (ie: InterruptedException) {
             Thread.currentThread().interrupt()
             throw DriveLockBusyException("Google Drive sync interrupted while waiting for lock")

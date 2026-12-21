@@ -1,4 +1,4 @@
-﻿package com.samiy.financemanager.ui.dialogs
+package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -66,6 +66,7 @@ import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -129,7 +130,7 @@ fun PolicyFormDialog(
         String.format(Locale.US, "%02d/%02d/%04d", capped.dayOfMonth, capped.monthValue, capped.year)
     }
 
-    var markPaidChecked by remember { mutableStateOf(isEdit && autoMarkPaid && existing?.isMatured == false) }
+    var markPaidChecked by remember { mutableStateOf(isEdit && autoMarkPaid && existing.isMatured == false) }
     var dueDate by remember { mutableStateOf(if (markPaidChecked) shiftedDue else (origDue.ifBlank { today })) }
     var lastPaid by remember { mutableStateOf(if (markPaidChecked) today else (origLastPaid.ifBlank { today })) }
     var maturityDate by remember { mutableStateOf(existing?.formattedLastDate ?: "") }
@@ -157,9 +158,11 @@ fun PolicyFormDialog(
                         ObsidianTextField("Policy Number", policyNum, { policyNum = it }, focusRequester = primaryFocus)
                         SearchablePickerField("Provider / Bucket", subCat, providerOpts, allowCustom = true, onSelected = { subCat = it })
                         ObsidianDateField("Birth Date (dd/MM/yyyy)", birthDate, { birthDate = it })
-                        ObsidianTextField("Premium Amount (â‚¹)", premium, { premium = it }, keyboardType = KeyboardType.Decimal)
-                        ObsidianTextField("Sum Assured (â‚¹)", sumAssured, { sumAssured = it }, keyboardType = KeyboardType.Decimal)
-                    } else if (existing?.isMatured == false) {
+                        ObsidianTextField("Premium Amount (₹)", premium, { premium = it }, keyboardType = KeyboardType.Text)
+                        AmountExpressionPreview(text = premium) { premium = it }
+                        ObsidianTextField("Sum Assured (₹)", sumAssured, { sumAssured = it }, keyboardType = KeyboardType.Text)
+                        AmountExpressionPreview(text = sumAssured) { sumAssured = it }
+                    } else if (existing.isMatured == false) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = markPaidChecked,
@@ -206,8 +209,8 @@ fun PolicyFormDialog(
                                     birthDate = birthDate.trim(),
                                     subCategory = subCat,
                                     category = derivedCat,
-                                    premiumAmount = premium.toDoubleOrNull() ?: (existing?.premiumAmount ?: 0.0),
-                                    sumAssured = sumAssured.toDoubleOrNull() ?: (existing?.sumAssured ?: 0.0),
+                                    premiumAmount = FinanceCoreMath.evaluateAmountExpression(premium) ?: (existing?.premiumAmount ?: 0.0),
+                                    sumAssured = FinanceCoreMath.evaluateAmountExpression(sumAssured) ?: (existing?.sumAssured ?: 0.0),
                                     dueDate = dueDate.trim(),
                                     lastPaid = lastPaid.trim(),
                                     lastDate = maturityDate.trim(),

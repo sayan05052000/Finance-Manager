@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.PickerOption
@@ -191,7 +192,7 @@ fun AccountFormDialog(
                 AccountDraft(
                     oldName = existing?.name,
                     name = name.trim(),
-                    openingBalance = balanceText.toDoubleOrNull() ?: 0.0
+                    openingBalance = FinanceCoreMath.evaluateAmountExpression(balanceText) ?: 0.0
                 )
             )
             onDismiss()
@@ -222,11 +223,12 @@ fun AccountFormDialog(
                     label = if (isEdit) "Updated Balance (₹)" else "Opening Balance (₹)",
                     value = balanceText,
                     onValueChange = { balanceText = it },
-                    keyboardType = KeyboardType.Decimal,
+                    keyboardType = KeyboardType.Text,
                     focusRequester = if (isEdit) primaryFocus else null,
                     imeAction = ImeAction.Done,
                     onImeAction = submitAccount
                 )
+                AmountExpressionPreview(text = balanceText) { balanceText = it }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
                     Spacer(Modifier.width(8.dp))
@@ -282,9 +284,10 @@ fun LoanFormDialog(
                     label = if (isEdit) "Outstanding Amount (₹)" else "Opening Outstanding (₹)",
                     value = balText,
                     onValueChange = { balText = it },
-                    keyboardType = KeyboardType.Decimal,
+                    keyboardType = KeyboardType.Text,
                     focusRequester = if (isEdit) primaryFocus else null
                 )
+                AmountExpressionPreview(text = balText) { balText = it }
                 ObsidianTextField("Interest Rate (%)", rateText, { rateText = it }, keyboardType = KeyboardType.Decimal)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -304,7 +307,7 @@ fun LoanFormDialog(
                                 LoanDraft(
                                     oldName = existing?.name,
                                     name = name.trim(),
-                                    openingBalance = balText.toDoubleOrNull() ?: 0.0,
+                                    openingBalance = FinanceCoreMath.evaluateAmountExpression(balText) ?: 0.0,
                                     interestRate = rateText.toDoubleOrNull() ?: 0.0,
                                     isDebt = isDebt
                                 )
@@ -375,7 +378,8 @@ fun BudgetFormDialog(
                     ObsidianTextField("Year", yearText, { yearText = it.filter { c -> c.isDigit() }.take(4) }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
                     ObsidianTextField("Month (1–12)", monthNumText, { monthNumText = it.filter { c -> c.isDigit() }.take(2) }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
                 }
-                ObsidianTextField("Cycle Budget Amount (₹)", budgetText, { budgetText = it }, keyboardType = KeyboardType.Decimal, focusRequester = budgetFocus)
+                ObsidianTextField("Cycle Budget Amount (₹)", budgetText, { budgetText = it }, keyboardType = KeyboardType.Text, focusRequester = budgetFocus)
+                AmountExpressionPreview(text = budgetText) { budgetText = it }
                 if (allowCycleDayChange) {
                     Text(
                         "Budget Cycle Start Day (1–28)",
@@ -429,12 +433,12 @@ fun BudgetFormDialog(
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        enabled = (budgetText.toDoubleOrNull() ?: -1.0) >= 0.0,
+                        enabled = (FinanceCoreMath.evaluateAmountExpression(budgetText) ?: -1.0) >= 0.0,
                         onClick = {
                             val yr = yearText.toIntOrNull() ?: curY
                             val mo = (monthNumText.toIntOrNull() ?: curM).coerceIn(1, 12)
                             val moName = Month.of(mo).getDisplayName(TextStyle.FULL, Locale.US)
-                            val amt = budgetText.toDoubleOrNull() ?: 0.0
+                            val amt = FinanceCoreMath.evaluateAmountExpression(budgetText) ?: 0.0
                             onSubmit(
                                 BudgetDraft(
                                     year = yr,

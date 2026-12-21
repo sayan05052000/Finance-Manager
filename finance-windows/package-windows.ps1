@@ -9,7 +9,7 @@ $WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "roo
 $DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "8.0.0"
+$Version = "8.1.0"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 $InstallOutRoot = Join-Path $WinBuildDir "install"
@@ -45,6 +45,7 @@ jpackage `
     --main-jar FinanceManagerWindows.jar `
     --main-class com.samiy.financemanager.desktop.MainKt `
     --icon (Join-Path $PSScriptRoot "src\main\resources\finmngr.ico") `
+    --add-modules "java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.prefs,java.sql,java.xml,jdk.charsets,jdk.crypto.ec,jdk.httpserver,jdk.localedata,jdk.unsupported" `
     --jlink-options "--strip-debug --no-header-files --no-man-pages --strip-native-commands" `
     --dest $JPackageOut
 if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }

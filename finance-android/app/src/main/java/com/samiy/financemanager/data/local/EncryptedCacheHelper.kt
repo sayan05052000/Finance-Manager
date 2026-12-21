@@ -48,9 +48,11 @@ object EncryptedCacheHelper {
     @JvmStatic
     fun readPendingSyncJson(context: Context): String? {
         return try {
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
+            val raw = context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
                 .getString(KEY_PENDING_SYNC, null)
-        } catch (_: Exception) {
+            raw
+        } catch (ex: Exception) {
+            Log.w(TAG, "readPendingSyncJson failed: ${ex.message}")
             null
         }
     }
@@ -61,7 +63,9 @@ object EncryptedCacheHelper {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
                 putString(KEY_PENDING_SYNC, json ?: "")
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -81,7 +85,9 @@ object EncryptedCacheHelper {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
                 putString(KEY_DB_REVISION, revision.trim())
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -102,7 +108,9 @@ object EncryptedCacheHelper {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
                 putString(KEY_LAST_AUTH_EMAIL, email?.trim().orEmpty())
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -120,7 +128,9 @@ object EncryptedCacheHelper {
                 remove(KEY_LAST_SHEET_SYNC_MS)
                 remove(KEY_FLUSHED_SYNC_IDS)
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -155,7 +165,9 @@ object EncryptedCacheHelper {
                 putLong(key, timestampMs)
                 remove(compactedKey)
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -178,7 +190,9 @@ object EncryptedCacheHelper {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
                 putLong(key, timestampMs)
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -209,7 +223,9 @@ object EncryptedCacheHelper {
                 putString("drive_mod_time_$hash", modifiedTime)
                 putString("drive_bundle_digest_$hash", bundleDigest)
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -234,7 +250,9 @@ object EncryptedCacheHelper {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
                 putBoolean(key, enabled)
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -256,7 +274,9 @@ object EncryptedCacheHelper {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
                 putBoolean(key, true)
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -276,7 +296,9 @@ object EncryptedCacheHelper {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
                 putLong(KEY_LAST_SHEET_SYNC_MS, timestampMs)
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     @JvmStatic
@@ -304,7 +326,9 @@ object EncryptedCacheHelper {
             context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
                 putString(KEY_FLUSHED_SYNC_IDS, raw)
             }
-        } catch (_: Exception) {}
+        } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
     }
 
     internal fun pinFileName(accountEmail: String?): String? {
@@ -327,7 +351,9 @@ object EncryptedCacheHelper {
                 writeEncryptedText(context, scopedFileName, FinanceCoreJson.encode(parsedLegacy))
                 try {
                     legacyFile.delete()
-                } catch (_: Exception) {}
+                } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
                 return parsedLegacy
             }
         }
@@ -340,7 +366,9 @@ object EncryptedCacheHelper {
         if (credential == null || !credential.isConfigured) {
             try {
                 File(context.filesDir, scopedFileName).delete()
-            } catch (_: Exception) {}
+            } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
             return
         }
         writeEncryptedText(context, scopedFileName, FinanceCoreJson.encode(credential))
@@ -488,7 +516,9 @@ object EncryptedCacheHelper {
         } else {
             try {
                 File(context.filesDir, scopedPlain).writeText(json, StandardCharsets.UTF_8)
-            } catch (_: Exception) {}
+            } catch (ex: Exception) {
+            Log.w(TAG, "writePendingSyncJson failed: ${ex.message}")
+        }
         }
     }
 }

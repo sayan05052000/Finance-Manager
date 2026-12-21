@@ -13,10 +13,6 @@ import com.samiy.financemanager.util.DateTimeHelper
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.round
@@ -252,10 +248,7 @@ object OptimisticDatabaseMutator {
             if (newBilled <= 0 || abs(creditAmount - card.billedAmount) < 0.01) {
                 card.billedAmount = 0.0
                 card.dueDate = DateTimeHelper.advanceDateByOneMonth(card.dueDate)
-                val sdf = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("Asia/Kolkata")
-                }
-                card.lastPaid = sdf.format(Date())
+                card.lastPaid = FinanceCoreMath.todayIstString()
                 card.status = "Paid"
             } else {
                 card.billedAmount = round(newBilled * 100.0) / 100.0

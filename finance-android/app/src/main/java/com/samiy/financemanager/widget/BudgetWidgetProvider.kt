@@ -56,7 +56,7 @@ class BudgetWidgetProvider : AppWidgetProvider() {
         @JvmStatic
         internal fun buildRemoteViews(context: Context, db: FinanceDatabase?): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_budget)
-            val fmt = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+            val fmt = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
 
             val cycle = db?.currentCycle
             if (cycle != null) {

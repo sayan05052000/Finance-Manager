@@ -1,4 +1,4 @@
-﻿package com.samiy.financemanager.ui.dialogs
+package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -183,7 +183,7 @@ fun buildGuidedTourSteps(
                 target = TourTarget.CHAT_BUTTON,
                 title = "Chat: Type naturally to add or ask",
                 description = if (allowVitalTableManagement) {
-                    "Tap Chat anytime and type like texting a friend. Create accounts, loans, categories, set your budget, or log daily expensesâ€”100% locally on your device."
+                    "Tap Chat anytime and type like texting a friend. Create accounts, loans, categories, set your budget, or log daily expenses—100% locally on your device."
                 } else {
                     "Tap Chat anytime and type like you text a friend. It runs 100% on your device with full privacy and fills everything in automatically."
                 },
@@ -228,7 +228,7 @@ fun buildGuidedTourSteps(
                 target = TourTarget.CYCLE_ACTIONS,
                 title = if (allowVitalTableManagement) "Cycle: Budget, cycle date & categories" else "Cycle: Monthly budget & trends",
                 description = if (allowVitalTableManagement) {
-                    "Tap Cycle or Set Budget right here to choose your monthly limit and the exact day your cycle starts (1stâ€“28th), or tap Categories to customize spending groups."
+                    "Tap Cycle or Set Budget right here to choose your monthly limit and the exact day your cycle starts (1st–28th), or tap Categories to customize spending groups."
                 } else {
                     "Track spent vs remaining budget, daily safe spend, category comparison vs last cycle, and historical cycle charts."
                 },
@@ -243,7 +243,7 @@ fun buildGuidedTourSteps(
                 GuidedTourStep(
                     target = TourTarget.HOLDINGS_TAB,
                     title = "Holdings: Mutual Funds & Stocks",
-                    description = "Track your portfolio valuation, total ROI %, 1-day gain/loss, asset allocation chart, and full trade historyâ€”with 1-tap live NAV refresh.",
+                    description = "Track your portfolio valuation, total ROI %, 1-day gain/loss, asset allocation chart, and full trade history—with 1-tap live NAV refresh.",
                     exampleText = "Tip: Tap any scheme card to inspect its trade history or log a new buy/sell trade.",
                     tab = FinMngrTab.HOLDINGS,
                     icon = Icons.AutoMirrored.Rounded.ShowChart,
@@ -284,9 +284,9 @@ fun buildGuidedTourSteps(
                 target = TourTarget.ACCOUNTS_BANKS,
                 title = if (allowVitalTableManagement) "Banks Tab: Add banks with + Account" else "Banks Tab: Log Tx directly",
                 description = if (allowVitalTableManagement) {
-                    "Use the separate Banks section chip to manage only your banks â€” tap + Account to add a bank with a starting balance, Edit/Delete anytime, or inspect its ledger."
+                    "Use the separate Banks section chip to manage only your banks — tap + Account to add a bank with a starting balance, Edit/Delete anytime, or inspect its ledger."
                 } else {
-                    "Use the separate Banks section chip to view your banks â€” tap + Add Tx directly on any Bank card to log a payment or income pre-filled for that bank."
+                    "Use the separate Banks section chip to view your banks — tap + Add Tx directly on any Bank card to log a payment or income pre-filled for that bank."
                 },
                 exampleText = if (allowVitalTableManagement) {
                     "Chat shortcut: \"add account Kotak balance 25000\" or \"open banks\""
@@ -320,9 +320,9 @@ fun buildGuidedTourSteps(
                 target = TourTarget.ACCOUNTS_LOANS,
                 title = if (allowVitalTableManagement) "Loans Tab: + Loan / Ledger" else "Loans Tab: Log Tx directly",
                 description = if (allowVitalTableManagement) {
-                    "Use the separate Loans section chip to keep debts and receivables separate from Banks â€” tap + Loan / Ledger to add a Loan (Debt & interest %) or Receivable, Edit or Delete anytime."
+                    "Use the separate Loans section chip to keep debts and receivables separate from Banks — tap + Loan / Ledger to add a Loan (Debt & interest %) or Receivable, Edit or Delete anytime."
                 } else {
-                    "Use the separate Loans section chip to view loans & card pools separately â€” tap + Add Tx right on a Loan card to record a borrowing, repayment, or credit settlement."
+                    "Use the separate Loans section chip to view loans & card pools separately — tap + Add Tx right on a Loan card to record a borrowing, repayment, or credit settlement."
                 },
                 exampleText = if (allowVitalTableManagement) {
                     "Chat shortcut: \"add loan Car Loan 300000 8.5%\" or \"open loans\""
@@ -383,7 +383,7 @@ fun buildGuidedTourSteps(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_SIPS,
                 title = "SIP Tracer: Monthly Mutual Fund SIPs",
-                description = "Tap + Add SIP to track monthly SIP amounts, linked bank & platform, toggle Paid / Not Paid each month, or tap Next Cycle â­ at month-end.",
+                description = "Tap + Add SIP to track monthly SIP amounts, linked bank & platform, toggle Paid / Not Paid each month, or tap Next Cycle ⏭ at month-end.",
                 exampleText = "Try in Chat: \"Add sip 5000 Nifty 50 via $acc1\" or \"Mark $sipShort sip paid\"",
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.Repeat,
@@ -442,7 +442,7 @@ fun buildGuidedTourSteps(
                 target = TourTarget.GUIDE_BUTTON,
                 title = "Guide Button: Reopen help anytime",
                 description = "This purple Guide button stays visible right in the top bar on every screen. Tap it anytime to read step-by-step instructions, test Chat prompts, or replay this Tour.",
-                exampleText = "Tip: Tap 'Point to this on screen â†’' inside any Guide topic to jump right back to that control.",
+                exampleText = "Tip: Tap 'Point to this on screen →' inside any Guide topic to jump right back to that control.",
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.AutoMirrored.Rounded.MenuBook,
                 badge = "USER GUIDE"
@@ -453,11 +453,11 @@ fun buildGuidedTourSteps(
                 target = TourTarget.MENU_BUTTON,
                 title = "More Menu: Privacy, PIN, Sync & Updates",
                 description = when {
-                    sheetSyncEnabled -> "Open â‹® anytime to hide â‚¹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, run Sheet/Drive or LAN Peer Sync, update the app, or replay this Tour."
-                    driveSyncEnabled -> "Open â‹® anytime to hide â‚¹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync Google Drive or LAN Peer Sync (Phone â†” PC), or update the app."
-                    else -> "Open â‹® anytime to hide â‚¹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync directly Phone â†” PC over Wi-Fi, or check for app updates."
+                    sheetSyncEnabled -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, run Sheet/Drive or LAN Peer Sync, update the app, or replay this Tour."
+                    driveSyncEnabled -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync Google Drive or LAN Peer Sync (Phone ↔ PC), or update the app."
+                    else -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync directly Phone ↔ PC over Wi-Fi, or check for app updates."
                 },
-                exampleText = "Everything is readyâ€”enjoy using Finance Manager!",
+                exampleText = "Everything is ready—enjoy using Finance Manager!",
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.Rounded.MoreVert,
                 badge = "SETTINGS & HELP"

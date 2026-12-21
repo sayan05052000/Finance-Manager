@@ -1,4 +1,4 @@
-﻿package com.samiy.financemanager.data
+package com.samiy.financemanager.data
 
 import android.content.Context
 import android.os.Build
@@ -584,7 +584,7 @@ class FinanceRepository private constructor(context: Context) {
             OfflineSyncBridge.queueOfflineMutation(appContext, "postMutation", jsonBody) {
                 isCurrentAccount(expectedAccountEmail)
             }
-            throw Exception("Saved offline â€” will auto-sync when online", ioEx)
+            throw Exception("Saved offline — will auto-sync when online", ioEx)
         }
         requireCurrentAccount(expectedAccountEmail)
         checkJsonResponseForError(resp)

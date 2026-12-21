@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [TransactionEntity::class, PendingMutationEntity::class, BatchSyncStateEntity::class],
     version = 3,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class FinMngrRoomDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
@@ -39,7 +39,7 @@ abstract class FinMngrRoomDatabase : RoomDatabase() {
                         appCtx,
                         FinMngrRoomDatabase::class.java,
                         "finmngr_room.db"
-                    ).fallbackToDestructiveMigration().build().also {
+                    ).fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2).build().also {
                         INSTANCE = it
                         instanceAppContext = appCtx
                     }

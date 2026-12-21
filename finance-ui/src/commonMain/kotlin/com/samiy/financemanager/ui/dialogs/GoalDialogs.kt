@@ -1,4 +1,4 @@
-﻿package com.samiy.financemanager.ui.dialogs
+package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -66,6 +66,7 @@ import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -189,14 +190,14 @@ fun GoalFormDialog(
         snapshot.accounts.map { a ->
             val free = (100.0 - (accUsedMap[a.name.uppercase(Locale.US)] ?: 0.0)).coerceAtLeast(0.0)
             val tag = if (free <= 0.1) "0% left (Full)" else "${FinMngrFormat.formatDecimal(free, 0)}% free"
-            PickerOption(a.name, "${a.name} â€¢ $tag", enabled = free > 0.1)
+            PickerOption(a.name, "${a.name} • $tag", enabled = free > 0.1)
         }
     }
     val mfBucketOpts = remember(snapshot.holdings, mfUsedMap) {
         snapshot.holdings.mapNotNull { it.savingsType.ifBlank { null } }.distinct().map { b ->
             val free = (100.0 - (mfUsedMap[b.lowercase(Locale.US)] ?: 0.0)).coerceAtLeast(0.0)
             val tag = if (free <= 0.1) "0% left (Full)" else "${FinMngrFormat.formatDecimal(free, 0)}% free"
-            PickerOption(b, "$b â€¢ $tag", enabled = free > 0.1)
+            PickerOption(b, "$b • $tag", enabled = free > 0.1)
         }
     }
 
@@ -212,13 +213,15 @@ fun GoalFormDialog(
                 Spacer(Modifier.height(10.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ObsidianTextField("Goal Name", name, { name = it }, focusRequester = if (!isEdit) primaryFocus else null)
-                    ObsidianTextField("Target Amount (â‚¹)", target, { target = it }, keyboardType = KeyboardType.Decimal, focusRequester = if (isEdit) primaryFocus else null)
+                    ObsidianTextField("Target Amount (₹)", target, { target = it }, keyboardType = KeyboardType.Text, focusRequester = if (isEdit) primaryFocus else null)
+                    AmountExpressionPreview(text = target) { target = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PillChip("Manual", if (!isDynamic) p.accentCyan else p.textSecondary, if (!isDynamic) p.greenBg else p.bgPill, borderColor = if (!isDynamic) p.accentCyan else p.border) { isDynamic = false }
                         PillChip("Dynamic Asset Links", if (isDynamic) p.violet else p.textSecondary, if (isDynamic) p.purpleBg else p.bgPill, borderColor = if (isDynamic) p.violet else p.border) { isDynamic = true }
                     }
                     if (!isDynamic) {
-                        ObsidianTextField("Current Balance (â‚¹)", manualCurrent, { manualCurrent = it }, keyboardType = KeyboardType.Decimal)
+                        ObsidianTextField("Current Balance (₹)", manualCurrent, { manualCurrent = it }, keyboardType = KeyboardType.Text)
+                        AmountExpressionPreview(text = manualCurrent) { manualCurrent = it }
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Linked Bank Accounts", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -285,8 +288,8 @@ fun GoalFormDialog(
                                 GoalDraft(
                                     oldName = existing?.name,
                                     name = name.trim(),
-                                    targetAmount = target.toDoubleOrNull() ?: 0.0,
-                                    currentAmount = manualCurrent.toDoubleOrNull() ?: 0.0,
+                                    targetAmount = FinanceCoreMath.evaluateAmountExpression(target) ?: 0.0,
+                                    currentAmount = FinanceCoreMath.evaluateAmountExpression(manualCurrent) ?: 0.0,
                                     contributionJson = contribJson
                                 )
                             )

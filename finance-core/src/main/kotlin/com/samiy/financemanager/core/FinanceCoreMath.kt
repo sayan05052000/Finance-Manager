@@ -480,7 +480,7 @@ object FinanceCoreMath {
 
     @JvmStatic
     fun formatInrCompact(amount: Double): String {
-        val nf = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+        val nf = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
         val neg = amount < -0.004
         val raw = nf.format(abs(amount))
             .replace("INR", "₹")

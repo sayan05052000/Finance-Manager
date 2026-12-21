@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.1.0] - 2026-12-21
+
+### Data Safety, Concurrency, Universal Expressions, Tests, CI & Smaller Windows Runtime (`versionCode 93`)
+- **Room Schema Export & Safe Migrations (`FinMngrRoomDatabase.kt`, `build.gradle.kts`):** Enabled `exportSchema = true` with KSP `room.schemaLocation` and replaced destructive blanket fallback with `fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2)` so `v3+` upgrades never wipe local data silently.
+- **Thread-Safe Dates, Modern Locales & Observability (`OptimisticDatabaseMutator.kt`, `PlanningRepositoryDelegate.kt`, `ReminderNotificationManager.kt`, `BudgetWidgetProvider.kt`, `FinanceCoreMath.kt`, `EncryptedCacheHelper.kt`):** Replaced `SimpleDateFormat` with `FinanceCoreMath.todayIstString()`, replaced deprecated `Locale("en", "IN")` with `Locale.forLanguageTag("en-IN")`, and added `Log.w` logging to Keystore/SharedPreferences catch blocks.
+- **Shared HTTP Defaults & Cancellable Lock Hook (`HttpDefaults.kt`, `OkHttpGasClient.kt`, `DesktopRepository.kt`, `DriveSyncEngine.kt`):** Unified connection pool, timeouts, no-cache headers, and `X-Api-Secret` POST header across Android and Windows; exposed `DriveSyncEngine.lockPollSleeper` for non-blocking/testable lock polling.
+- **Universal Expression Previews & UTF-8 Repair:** Wired `AmountExpressionPreview` and `FinanceCoreMath.evaluateAmountExpression` into Card, SIP, Goal, Policy, Account, Loan, and Budget dialogs, and repaired Win-1252 UTF-8 encoding artifacts across the `v8.0.0` split files (`0` remaining).
+- **Further Decompositions:** Split `TransactionDialogs.kt` → `ObsidianTextField.kt` + `TransactionDetailsDialog.kt`, and `LedgerScreen.kt` → `LedgerRowAndInspector.kt`.
+- **Tests, CI & Trimmed Windows Installer:** Added `DesktopSecurityAndUpdaterTest.kt` and `QueueParityAndMoneyTest.kt`, added Windows `jpackage --type exe` installer publishing to `.github/workflows/release.yml`, added `.github/dependabot.yml`, and configured `jdeps`-backed `--add-modules` in `package-windows.ps1`.
+
 ## [v8.0.0] - 2026-12-21
 
 ### Major UI/UX, Architecture & Technology Modernization (`versionCode 92`)

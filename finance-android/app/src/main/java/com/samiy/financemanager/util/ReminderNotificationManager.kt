@@ -53,7 +53,7 @@ object ReminderNotificationManager {
 
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val todayStr = FinanceCoreMath.currentIstDate().toString()
-        val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+        val currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
         val notificationManager = NotificationManagerCompat.from(context)
 
         db.insurance?.forEach { p ->

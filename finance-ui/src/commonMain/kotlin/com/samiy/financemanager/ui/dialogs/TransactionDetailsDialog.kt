@@ -1,0 +1,298 @@
+package com.samiy.financemanager.ui.dialogs
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.AmountExpressionPreview
+import com.samiy.financemanager.ui.components.AmountKeyboardAccessoryBar
+import com.samiy.financemanager.ui.components.AppCalculatorKeyboard
+import com.samiy.financemanager.ui.components.ObsidianDateField
+import com.samiy.financemanager.ui.components.PickerOption
+import com.samiy.financemanager.ui.components.PillChip
+import com.samiy.financemanager.ui.components.SearchablePickerField
+import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.formatLedgerNumber
+import com.samiy.financemanager.ui.components.hasMathOperator
+import com.samiy.financemanager.ui.components.isMobileTouchPlatform
+import com.samiy.financemanager.ui.components.optionalFocusRequester
+import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
+import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.model.TxDraft
+import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import kotlinx.coroutines.awaitCancellation
+import java.time.Month
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.abs
+
+
+@Composable
+internal fun TargetBalanceDeltaPreview(
+    txType: String,
+    targetText: String,
+    sourceLabel: String,
+    currentBalance: Double?,
+    privacyMasked: Boolean,
+    onPrefillCurrent: (Double) -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    if (currentBalance == null) {
+        Text(
+            "Select a Source Bank Account or Loan below — the app computes the Debit/Credit for your selected type.",
+            color = p.amber,
+            fontSize = 11.sp
+        )
+        return
+    }
+    val preview = remember(txType, targetText, currentBalance) {
+        if (targetText.isBlank()) null
+        else runCatching { FinanceCoreMath.resolveTargetBalanceForType(txType, targetText, currentBalance) }
+    }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        PillChip(
+            label = "${sourceLabel.ifBlank { "Current" }}: ${FinMngrFormat.formatInr(currentBalance, privacyMasked, 2)}",
+            textColor = p.textSecondary,
+            containerColor = p.bgPill,
+            borderColor = p.border,
+            onClick = { onPrefillCurrent(currentBalance) }
+        )
+        preview?.onSuccess { (dVal, cVal) ->
+            when {
+                txType.equals("Expense", true) && dVal < 0.0 -> {
+                    PillChip(
+                        label = "Reversal Debit -₹${formatLedgerNumber(kotlin.math.abs(dVal))} (+Balance)",
+                        textColor = p.mint,
+                        containerColor = p.greenBg,
+                        borderColor = p.mint.copy(alpha = 0.55f),
+                        onClick = {}
+                    )
+                }
+                dVal > 0.0 -> {
+                    PillChip(
+                        label = "Deduct ₹${formatLedgerNumber(dVal)}",
+                        textColor = p.rose,
+                        containerColor = p.redBg,
+                        borderColor = p.rose.copy(alpha = 0.55f),
+                        onClick = {}
+                    )
+                }
+                else -> {
+                    PillChip(
+                        label = "Add ₹${formatLedgerNumber(cVal)}",
+                        textColor = p.mint,
+                        containerColor = p.greenBg,
+                        borderColor = p.mint.copy(alpha = 0.55f),
+                        onClick = {}
+                    )
+                }
+            }
+        }?.onFailure { err ->
+            val msg = err.message.orEmpty()
+            when {
+                msg.contains("already matches", ignoreCase = true) -> {
+                    PillChip(
+                        label = "Already at target balance",
+                        textColor = p.amber,
+                        containerColor = p.amberBg,
+                        borderColor = p.amber.copy(alpha = 0.45f),
+                        onClick = {}
+                    )
+                }
+                msg.contains("Income cannot be negative", ignoreCase = true) -> {
+                    PillChip(
+                        label = "Target < current: use Expense / DNC to deduct",
+                        textColor = p.rose,
+                        containerColor = p.redBg,
+                        borderColor = p.rose.copy(alpha = 0.45f),
+                        onClick = {}
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TransactionDetailsDialog(
+    tx: UiTransaction,
+    privacyMasked: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+    onDuplicate: (() -> Unit)? = null
+) {
+    val p = FinMngrThemeTokens.palette
+    val amt = tx.effectiveAmount
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).navigationBarsPadding()
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Transaction Details", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                TnumText(
+                    (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
+                    color = if (amt >= 0) p.mint else p.rose,
+                    fontSize = 21.sp
+                )
+                DetailRow("Date", "${tx.formattedDate} • ${tx.cycleLabel}")
+                DetailRow("Type", if (tx.isBalancingOut) "${tx.type} (Balancing Out)" else tx.type)
+                DetailRow("Source", tx.displaySource)
+                val destination = when {
+                    tx.destinationLoans.isNotBlank() -> tx.destinationLoans
+                    tx.destinationAccount.isNotBlank() -> tx.destinationAccount
+                    else -> ""
+                }
+                if (destination.isNotBlank()) {
+                    DetailRow("Destination", destination)
+                    DetailRow("Destination Type", "Do not Consider")
+                }
+                if (destination.isNotBlank()) {
+                    DetailRow(
+                        "Destination Amount",
+                        FinMngrFormat.formatInr(-tx.effectiveAmount, privacyMasked)
+                    )
+                }
+                DetailRow("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
+                if (tx.taggedCreditCard.isNotBlank()) {
+                    DetailRow("Card Impact", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
+                }
+                if (tx.destinationTaggedCreditCard.isNotBlank()) {
+                    DetailRow(
+                        "Destination Card Impact",
+                        "${tx.destinationTaggedCreditCard} (${if (tx.destinationIsEffectingUnbilled) "Unbilled" else "Billed"})"
+                    )
+                }
+                if (tx.description.isNotBlank()) DetailRow("Notes", tx.description)
+                DetailRow("Sync", "#${tx.id} (${tx.syncState})")
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(100.dp)) {
+                        Text("Close", color = p.textSecondary)
+                    }
+                    if (onDuplicate != null) {
+                        OutlinedButton(
+                            onClick = { onDismiss(); onDuplicate() },
+                            shape = RoundedCornerShape(100.dp),
+                            border = BorderStroke(1.dp, p.accentCyan)
+                        ) {
+                            Text("Repeat", color = p.accentCyan, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { onDelete(); onDismiss() },
+                        shape = RoundedCornerShape(100.dp),
+                        border = BorderStroke(1.dp, p.rose),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Delete", color = p.rose, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = { onDismiss(); onEdit() },
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.sky),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Edit", color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DetailRow(label: String, value: String) {
+    val p = FinMngrThemeTokens.palette
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = p.textMuted, fontSize = 12.sp)
+        Text(value, color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}

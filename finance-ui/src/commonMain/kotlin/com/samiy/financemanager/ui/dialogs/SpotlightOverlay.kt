@@ -1,4 +1,4 @@
-﻿package com.samiy.financemanager.ui.dialogs
+package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -294,7 +294,7 @@ fun GuidedTourOverlay(
                         ) {
                             Icon(step.icon, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
                         }
-                        PillChip(label = "${idx + 1} OF ${steps.size} â€¢ ${step.badge}", textColor = p.accentCyan, containerColor = p.accentBg)
+                        PillChip(label = "${idx + 1} OF ${steps.size} • ${step.badge}", textColor = p.accentCyan, containerColor = p.accentBg)
                     }
                     if (!isMandatory) {
                         IconButton(onClick = onFinish, modifier = Modifier.size(28.dp).platformHandPointer()) {
@@ -376,7 +376,7 @@ fun GuidedTourOverlay(
                                 shape = RoundedCornerShape(100.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                             ) {
-                                Text("Next â†’", color = p.onAccent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Next →", color = p.onAccent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         } else {
                             Button(

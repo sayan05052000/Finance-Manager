@@ -1,4 +1,4 @@
-﻿package com.samiy.financemanager.ui.dialogs
+package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -66,6 +66,7 @@ import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -146,10 +147,12 @@ fun SipFormDialog(
                         SearchablePickerField("Fund Name", fundName, fundOpts, allowCustom = true, onSelected = { fundName = it })
                     }
                     SearchablePickerField("Role", role, roleOpts, allowCustom = true, onSelected = { role = it })
-                    ObsidianTextField("Current SIP (â‚¹)", currentSip, { currentSip = it }, keyboardType = KeyboardType.Decimal, focusRequester = sipAmountFocus)
+                    ObsidianTextField("Current SIP (₹)", currentSip, { currentSip = it }, keyboardType = KeyboardType.Text, focusRequester = sipAmountFocus)
+                    AmountExpressionPreview(text = currentSip) { currentSip = it }
                     if (isEdit) {
                         SearchablePickerField("Current Status", currentStatus, statusOpts, onSelected = { currentStatus = it })
-                        ObsidianTextField("Next SIP (â‚¹)", nextSip, { nextSip = it }, keyboardType = KeyboardType.Decimal)
+                        ObsidianTextField("Next SIP (₹)", nextSip, { nextSip = it }, keyboardType = KeyboardType.Text)
+                        AmountExpressionPreview(text = nextSip) { nextSip = it }
                         SearchablePickerField("Next Status", nextStatus, statusOpts, onSelected = { nextStatus = it })
                     }
                     SearchablePickerField("Bank Account", bankAccount, accOpts, allowCustom = true, onSelected = { bankAccount = it })
@@ -161,8 +164,8 @@ fun SipFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            val curAmt = currentSip.toDoubleOrNull() ?: 0.0
-                            val nxtAmt = if (isEdit) (nextSip.toDoubleOrNull() ?: curAmt) else curAmt
+                            val curAmt = FinanceCoreMath.evaluateAmountExpression(currentSip) ?: 0.0
+                            val nxtAmt = if (isEdit) (FinanceCoreMath.evaluateAmountExpression(nextSip) ?: curAmt) else curAmt
                             onSubmit(
                                 SipDraft(
                                     fundName = fundName.trim(),
