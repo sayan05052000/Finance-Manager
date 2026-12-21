@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
+actual val isMobileTouchPlatform: Boolean = false
+
 actual fun Modifier.platformHandPointer(): Modifier =
     this.pointerHoverIcon(PointerIcon.Hand)
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.34.2] - 2026-12-21
+
+### In-App Calculator Keyboard Mode Without Opening System Keyboard (`versionCode 87`)
+- **In-App Calculator Keyboard (`TransactionDialogs.kt`, `PlatformInteractions.kt`):** Added `InterceptPlatformTextInput` support (`isMobileTouchPlatform`) on Debit/Credit inputs so tapping the Calculator icon or **App Calc KB** hides the mobile system keyboard and keeps it suppressed when tapping or switching between Debit and Credit, while displaying the built-in calculator pad (`0–9`, `.`, `+`, `−`, `×`, `÷`, `÷2`, `(`, `)`, `⌫`, `C`, `=`) and a 1-tap **System KB** button to switch back anytime. Focusing `Description / Notes` automatically re-enables the standard system keyboard.
+
 ## [v7.34.1] - 2026-12-21
 
 ### Windows JVM Launch Fix, Ledger Swipe Overlap Fix & Cycle Header Wrap (`versionCode 86`)

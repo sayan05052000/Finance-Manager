@@ -41,15 +41,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -71,6 +75,7 @@ import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
+import com.samiy.financemanager.ui.components.isMobileTouchPlatform
 import com.samiy.financemanager.ui.components.optionalFocusRequester
 import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
 import com.samiy.financemanager.ui.model.FinMngrFormat
@@ -78,6 +83,7 @@ import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import kotlinx.coroutines.awaitCancellation
 import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -243,10 +249,24 @@ fun TransactionFormDialog(
     var debitFocused by remember { mutableStateOf(!txType.equals("Income", true)) }
     var creditFocused by remember { mutableStateOf(txType.equals("Income", true)) }
     var mathKeyboardMode by remember { mutableStateOf(false) }
+    var useAppCalcKeyboard by remember { mutableStateOf(false) }
     var showInlineCalcPad by remember { mutableStateOf(false) }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val amountFocusKey = if (txType.equals("Income", true)) "income_amt" else "debit_amt"
     val amountFocus = rememberAutoFocusRequester(key = amountFocusKey)
+    val activateAppCalcKeyboard: (String?) -> Unit = { target ->
+        if (target != null) activeAmountField = target
+        useAppCalcKeyboard = true
+        showInlineCalcPad = true
+        if (isMobileTouchPlatform) keyboardController?.hide()
+    }
+    val switchToSystemKeyboard: (Boolean) -> Unit = { asciiMath ->
+        mathKeyboardMode = asciiMath
+        useAppCalcKeyboard = false
+        showInlineCalcPad = false
+        if (isMobileTouchPlatform) keyboardController?.show()
+    }
     val updateDebitText: (String) -> Unit = { next ->
         debitText = next
         val d = FinanceCoreMath.evaluateAmountExpression(next) ?: 0.0
@@ -454,57 +474,88 @@ fun TransactionFormDialog(
                     }
 
                     val activeKeyboardType = if (mathKeyboardMode) KeyboardType.Ascii else KeyboardType.Decimal
-                    if (txType.equals("Expense", true) || txType.equals("Do not Consider", true)) {
-                        ObsidianTextField(
-                            label = "Debit Amount (₹)",
-                            value = debitText,
-                            onValueChange = updateDebitText,
-                            placeholder = "e.g. 450 or 450+120",
-                            keyboardType = activeKeyboardType,
-                            focusRequester = amountFocus,
-                            onFocusChanged = { focused ->
-                                debitFocused = focused
-                                if (focused) activeAmountField = "debit"
-                            },
-                            trailingIcon = {
-                                AmountFieldModeActions(
-                                    mathKeyboardMode = mathKeyboardMode,
-                                    calcPadOpen = showInlineCalcPad && activeAmountField == "debit",
-                                    onToggleKeyboard = { mathKeyboardMode = !mathKeyboardMode },
-                                    onToggleCalcPad = {
-                                        activeAmountField = "debit"
-                                        showInlineCalcPad = !showInlineCalcPad
-                                    }
-                                )
+                    @OptIn(ExperimentalComposeUiApi::class)
+                    key(useAppCalcKeyboard) {
+                        InterceptPlatformTextInput(
+                            interceptor = { request, nextHandler ->
+                                if (isMobileTouchPlatform && useAppCalcKeyboard) {
+                                    awaitCancellation()
+                                } else {
+                                    nextHandler.startInputMethod(request)
+                                }
                             }
-                        )
-                        AmountExpressionPreview(text = debitText, onApply = updateDebitText)
-                    }
-                    if (txType.equals("Income", true) || txType.equals("Do not Consider", true)) {
-                        ObsidianTextField(
-                            label = "Credit Amount (₹)",
-                            value = creditText,
-                            onValueChange = updateCreditText,
-                            placeholder = "e.g. 5000",
-                            keyboardType = activeKeyboardType,
-                            focusRequester = if (txType.equals("Income", true)) amountFocus else null,
-                            onFocusChanged = { focused ->
-                                creditFocused = focused
-                                if (focused) activeAmountField = "credit"
-                            },
-                            trailingIcon = {
-                                AmountFieldModeActions(
-                                    mathKeyboardMode = mathKeyboardMode,
-                                    calcPadOpen = showInlineCalcPad && activeAmountField == "credit",
-                                    onToggleKeyboard = { mathKeyboardMode = !mathKeyboardMode },
-                                    onToggleCalcPad = {
-                                        activeAmountField = "credit"
-                                        showInlineCalcPad = !showInlineCalcPad
-                                    }
-                                )
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (txType.equals("Expense", true) || txType.equals("Do not Consider", true)) {
+                                    ObsidianTextField(
+                                        label = "Debit Amount (₹)",
+                                        value = debitText,
+                                        onValueChange = updateDebitText,
+                                        placeholder = "e.g. 450 or 450+120",
+                                        keyboardType = activeKeyboardType,
+                                        focusRequester = amountFocus,
+                                        onFocusChanged = { focused ->
+                                            debitFocused = focused
+                                            if (focused) {
+                                                activeAmountField = "debit"
+                                                if (useAppCalcKeyboard && isMobileTouchPlatform) {
+                                                    keyboardController?.hide()
+                                                }
+                                            }
+                                        },
+                                        trailingIcon = {
+                                            AmountFieldModeActions(
+                                                mathKeyboardMode = mathKeyboardMode && !useAppCalcKeyboard,
+                                                calcPadOpen = (showInlineCalcPad || useAppCalcKeyboard) && activeAmountField == "debit",
+                                                onToggleKeyboard = { switchToSystemKeyboard(!mathKeyboardMode) },
+                                                onToggleCalcPad = {
+                                                    if ((useAppCalcKeyboard || showInlineCalcPad) && activeAmountField == "debit") {
+                                                        switchToSystemKeyboard(mathKeyboardMode)
+                                                    } else {
+                                                        activateAppCalcKeyboard("debit")
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    )
+                                    AmountExpressionPreview(text = debitText, onApply = updateDebitText)
+                                }
+                                if (txType.equals("Income", true) || txType.equals("Do not Consider", true)) {
+                                    ObsidianTextField(
+                                        label = "Credit Amount (₹)",
+                                        value = creditText,
+                                        onValueChange = updateCreditText,
+                                        placeholder = "e.g. 5000",
+                                        keyboardType = activeKeyboardType,
+                                        focusRequester = if (txType.equals("Income", true)) amountFocus else null,
+                                        onFocusChanged = { focused ->
+                                            creditFocused = focused
+                                            if (focused) {
+                                                activeAmountField = "credit"
+                                                if (useAppCalcKeyboard && isMobileTouchPlatform) {
+                                                    keyboardController?.hide()
+                                                }
+                                            }
+                                        },
+                                        trailingIcon = {
+                                            AmountFieldModeActions(
+                                                mathKeyboardMode = mathKeyboardMode && !useAppCalcKeyboard,
+                                                calcPadOpen = (showInlineCalcPad || useAppCalcKeyboard) && activeAmountField == "credit",
+                                                onToggleKeyboard = { switchToSystemKeyboard(!mathKeyboardMode) },
+                                                onToggleCalcPad = {
+                                                    if ((useAppCalcKeyboard || showInlineCalcPad) && activeAmountField == "credit") {
+                                                        switchToSystemKeyboard(mathKeyboardMode)
+                                                    } else {
+                                                        activateAppCalcKeyboard("credit")
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    )
+                                    AmountExpressionPreview(text = creditText, onApply = updateCreditText)
+                                }
                             }
-                        )
-                        AmountExpressionPreview(text = creditText, onApply = updateCreditText)
+                        }
                     }
 
                     ObsidianTextField(
@@ -815,26 +866,30 @@ fun TransactionFormDialog(
                 }
                 val activeText = if (targetField == "credit") creditText else debitText
                 val updateActiveText = if (targetField == "credit") updateCreditText else updateDebitText
-                val showMathAccessory = debitFocused || creditFocused || showInlineCalcPad || hasMathOperator(activeText)
+                val showPadNow = showInlineCalcPad && (!isMobileTouchPlatform || debitFocused || creditFocused)
+                val showMathAccessory = debitFocused || creditFocused || showPadNow || hasMathOperator(activeText)
 
-                if (showMathAccessory) {
+                if (showMathAccessory && !showPadNow) {
                     Spacer(Modifier.height(8.dp))
                     AmountKeyboardAccessoryBar(
                         text = activeText,
                         targetLabel = if (targetField == "credit") "Credit" else "Debit",
                         mathKeyboardMode = mathKeyboardMode,
-                        calcPadOpen = showInlineCalcPad,
+                        calcPadOpen = useAppCalcKeyboard || showPadNow,
                         onTextChange = updateActiveText,
-                        onToggleKeyboard = { mathKeyboardMode = !mathKeyboardMode },
-                        onToggleCalcPad = { showInlineCalcPad = !showInlineCalcPad }
+                        onToggleKeyboard = { switchToSystemKeyboard(!mathKeyboardMode) },
+                        onToggleCalcPad = { activateAppCalcKeyboard(targetField) }
                     )
                 }
 
-                if (showInlineCalcPad) {
+                if (showPadNow) {
                     Spacer(Modifier.height(8.dp))
                     InlineCalcPad(
                         text = activeText,
-                        onTextChange = updateActiveText
+                        targetLabel = if (targetField == "credit") "Credit" else "Debit",
+                        systemKbHidden = isMobileTouchPlatform && useAppCalcKeyboard,
+                        onTextChange = updateActiveText,
+                        onSwitchToSystemKb = { switchToSystemKeyboard(mathKeyboardMode) }
                     )
                 }
 
@@ -1028,7 +1083,7 @@ private fun AmountKeyboardAccessoryBar(
                 onClick = onToggleKeyboard
             )
             PillChip(
-                label = if (calcPadOpen) "Hide Pad" else "Calc Pad",
+                label = if (calcPadOpen) "Hide Calc KB" else if (isMobileTouchPlatform) "App Calc KB" else "Calc Pad",
                 textColor = if (calcPadOpen) p.accentCyan else p.textSecondary,
                 containerColor = if (calcPadOpen) p.accentBg else p.bgPill,
                 borderColor = if (calcPadOpen) p.accentCyan else p.border,
@@ -1041,7 +1096,10 @@ private fun AmountKeyboardAccessoryBar(
 @Composable
 private fun InlineCalcPad(
     text: String,
-    onTextChange: (String) -> Unit
+    targetLabel: String,
+    systemKbHidden: Boolean,
+    onTextChange: (String) -> Unit,
+    onSwitchToSystemKb: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val evaluated = remember(text) {
@@ -1057,6 +1115,30 @@ private fun InlineCalcPad(
             modifier = Modifier.padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (systemKbHidden) {
+                        "$targetLabel • App Calc Keyboard (System KB hidden)"
+                    } else {
+                        "$targetLabel • App Calc Pad"
+                    },
+                    color = p.accentCyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                PillChip(
+                    label = if (isMobileTouchPlatform) "System KB" else "Close Pad",
+                    textColor = p.textSecondary,
+                    containerColor = p.bgPill,
+                    borderColor = p.border,
+                    onClick = onSwitchToSystemKb
+                )
+            }
             val rows = listOf(
                 listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "⌫" to "⌫"),
                 listOf("4" to "4", "5" to "5", "6" to "6", "×" to "*", "(" to "("),

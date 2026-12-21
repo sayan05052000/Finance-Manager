@@ -1,7 +1,7 @@
 {
-  "latestVersion": "7.34.1",
-  "androidVersionCode": 86,
-  "releaseNotes": "Fixes Windows JVM launch error with Compose 1.13.0 runtime JARs, removes Ledger swipe card background overlap on Android/Windows, and wraps Cycle Budget action chips cleanly on narrow screens.",
+  "latestVersion": "7.34.2",
+  "androidVersionCode": 87,
+  "releaseNotes": "Adds In-App Calculator Keyboard mode (App Calc KB) in Transaction Entry that hides and suppresses the phone system keyboard on Debit/Credit inputs while providing a full built-in calculator keypad, with 1-tap switching back to System KB.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",
