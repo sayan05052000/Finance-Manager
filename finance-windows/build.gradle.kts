@@ -77,5 +77,12 @@ application {
 }
 
 tasks.named<Sync>("installDist") {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    eachFile {
+        if (relativePath.segments.firstOrNull() == "lib" && name.endsWith(".jar")) {
+            val normalized = file.absolutePath.replace('\\', '/')
+            if (normalized.contains("/org.jetbrains.compose.runtime/")) {
+                name = "jb-$name"
+            }
+        }
+    }
 }

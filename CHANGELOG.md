@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.34.1] - 2026-12-21
+
+### Windows JVM Launch Fix, Ledger Swipe Overlap Fix & Cycle Header Wrap (`versionCode 86`)
+- **Windows Compose `1.13.0` Runtime JAR Fix (`finance-windows/build.gradle.kts`, `package-windows.ps1`):** Prevented the 4.9 KB `org.jetbrains.compose.runtime` wrapper JARs (`runtime-desktop-1.13.0.jar`, `runtime-saveable-desktop-1.13.0.jar`) from colliding with and overwriting the real `androidx.compose.runtime` JARs during `installDist` by prefixing JetBrains runtime wrappers as `jb-*`, and cleared `$InstallDir` before installing fresh `app-image` binaries so `FinanceManager.exe` launches cleanly with zero `NoClassDefFoundError`.
+- **Ledger Swipe Overlap & Cycle Header Wrap (`LedgerScreen.kt`, `CycleBudgetScreen.kt`):** Gated `SwipeToDismissBox`'s `backgroundContent` to render only when `dismissDirection != SwipeToDismissBoxValue.Settled` so "Repeat Today" / "Delete" backgrounds never bleed behind translucent ledger cards at rest, and moved Cycle Budget action pills into a wrapping `FlowRow` below the cycle title so narrow mobile screens never squeeze or overlap text.
+
 ## [v7.34] - 2026-12-21
 
 ### Keyboard Math Accessory + Calc Pad, Ledger Swipe/Batch Mode, CSV Exports, Conditional Drive Skip & Major Toolchain Upgrade (`versionCode 85`)

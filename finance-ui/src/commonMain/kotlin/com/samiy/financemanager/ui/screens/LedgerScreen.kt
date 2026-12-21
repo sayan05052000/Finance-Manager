@@ -663,33 +663,35 @@ fun LedgerScreen(
                                             },
                                             backgroundContent = {
                                                 val dir = dismissState.dismissDirection
-                                                val isRepeatSwipe = dir == SwipeToDismissBoxValue.StartToEnd
-                                                val bgColor = if (isRepeatSwipe) p.accentBg else p.redBg
-                                                val fgColor = if (isRepeatSwipe) p.accentCyan else p.rose
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .clip(RoundedCornerShape(18.dp))
-                                                        .background(bgColor)
-                                                        .padding(horizontal = 18.dp),
-                                                    contentAlignment = if (isRepeatSwipe) Alignment.CenterStart else Alignment.CenterEnd
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                if (dir != SwipeToDismissBoxValue.Settled) {
+                                                    val isRepeatSwipe = dir == SwipeToDismissBoxValue.StartToEnd
+                                                    val bgColor = if (isRepeatSwipe) p.accentBg else p.redBg
+                                                    val fgColor = if (isRepeatSwipe) p.accentCyan else p.rose
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .clip(RoundedCornerShape(18.dp))
+                                                            .background(bgColor)
+                                                            .padding(horizontal = 18.dp),
+                                                        contentAlignment = if (isRepeatSwipe) Alignment.CenterStart else Alignment.CenterEnd
                                                     ) {
-                                                        Icon(
-                                                            imageVector = if (isRepeatSwipe) Icons.Rounded.Repeat else Icons.Rounded.DeleteOutline,
-                                                            contentDescription = null,
-                                                            tint = fgColor,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                        Text(
-                                                            text = if (isRepeatSwipe) "Repeat Today" else "Delete",
-                                                            color = fgColor,
-                                                            fontSize = 12.sp,
-                                                            fontWeight = FontWeight.Bold
-                                                        )
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = if (isRepeatSwipe) Icons.Rounded.Repeat else Icons.Rounded.DeleteOutline,
+                                                                contentDescription = null,
+                                                                tint = fgColor,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                            Text(
+                                                                text = if (isRepeatSwipe) "Repeat Today" else "Delete",
+                                                                color = fgColor,
+                                                                fontSize = 12.sp,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }

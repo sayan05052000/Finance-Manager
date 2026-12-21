@@ -106,7 +106,11 @@ fun CycleBudgetScreen(
         ) {
             item("cycle_hero", contentType = "hero") {
                 GlassCard(tone = CardTone.AMBER, contentPadding = 16.dp) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 cyc.cycleName.ifBlank { cyc.cycleMonth },
@@ -120,9 +124,19 @@ fun CycleBudgetScreen(
                                 fontSize = 12.sp
                             )
                         }
-                        Row(
+                        PillChip(
+                            "${FinMngrFormat.formatDecimal((spendFrac * 100).toDouble(), 0)}% used",
+                            if (cyc.remainder >= 0) p.mint else p.rose,
+                            if (cyc.remainder >= 0) p.greenBg else p.redBg,
+                            modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
+                        )
+                    }
+                    if (allowBudgetEdit || onExportCycleCsv != null) {
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             if (allowBudgetEdit) {
                                 PillChip(
@@ -192,12 +206,6 @@ fun CycleBudgetScreen(
                                     }
                                 )
                             }
-                            PillChip(
-                                "${FinMngrFormat.formatDecimal((spendFrac * 100).toDouble(), 0)}% used",
-                                if (cyc.remainder >= 0) p.mint else p.rose,
-                                if (cyc.remainder >= 0) p.greenBg else p.redBg,
-                                modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
-                            )
                         }
                     }
                     Spacer(Modifier.height(10.dp))

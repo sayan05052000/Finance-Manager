@@ -9,9 +9,13 @@ $WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "roo
 $DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "7.34"
+$Version = "7.34.1"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
+$InstallOutRoot = Join-Path $WinBuildDir "install"
+if ((Test-Path $InstallOutRoot) -and -not (Test-Path (Join-Path $InstallOutRoot "FinanceManagerWindows\bin\FinanceManagerWindows.bat"))) {
+    Remove-Item -LiteralPath $InstallOutRoot -Recurse -Force
+}
 $GradleArgs = @("-p", $PSScriptRoot, "check", "installDist", "--no-daemon")
 if ($PSScriptRoot -like "*OneDrive*") {
     $GradleArgs += "-Pproject.buildDir=$BuildRoot"
@@ -45,6 +49,9 @@ jpackage `
 if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }
 
 if ($PackageType -eq "app-image") {
+    if (Test-Path $InstallDir) {
+        Remove-Item -LiteralPath $InstallDir -Recurse -Force
+    }
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     Copy-Item (Join-Path $AppImage "*") -Destination $InstallDir -Recurse -Force
     Write-Host "Installed Finance Manager v$Version to $InstallDir" -ForegroundColor Green
