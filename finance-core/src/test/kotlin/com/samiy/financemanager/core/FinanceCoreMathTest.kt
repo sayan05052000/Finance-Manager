@@ -169,6 +169,11 @@ class FinanceCoreMathTest {
         assertEquals(900.0, FinanceCoreMath.evaluateAmountExpression("1,800 / 2")!!, 0.001)
         assertEquals(200.0, FinanceCoreMath.evaluateAmountExpression("(400+200)/3")!!, 0.001)
         assertEquals(700.0, FinanceCoreMath.evaluateAmountExpression("250*3-50")!!, 0.001)
+        assertEquals(1180.0, FinanceCoreMath.evaluateAmountExpression("1000+18%")!!, 0.001)
+        assertEquals(800.0, FinanceCoreMath.evaluateAmountExpression("1000-20%")!!, 0.001)
+        assertEquals(180.0, FinanceCoreMath.evaluateAmountExpression("(500+500)*18%")!!, 0.001)
+        assertEquals(0.5, FinanceCoreMath.evaluateAmountExpression("50%")!!, 0.001)
+        assertEquals(1000.0, FinanceCoreMath.evaluateAmountExpression("2(450+50)")!!, 0.001)
         assertNull(FinanceCoreMath.evaluateAmountExpression("100/0"))
         assertNull(FinanceCoreMath.evaluateAmountExpression("450+"))
 

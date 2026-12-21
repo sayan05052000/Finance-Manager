@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -62,9 +63,11 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -96,6 +99,54 @@ internal fun ObsidianTextField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: String = "",
+    keyboardType: KeyboardType = KeyboardType.Text,
+    focusRequester: FocusRequester? = null,
+    imeAction: ImeAction = ImeAction.Next,
+    onImeAction: (() -> Unit)? = null,
+    trailingIcon: (@Composable (() -> Unit))? = null,
+    onFocusChanged: ((Boolean) -> Unit)? = null
+) {
+    val p = FinMngrThemeTokens.palette
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, fontSize = 11.5.sp) },
+        placeholder = if (placeholder.isNotEmpty()) { { Text(placeholder, color = p.textMuted, fontSize = 12.sp) } } else null,
+        trailingIcon = trailingIcon,
+        singleLine = true,
+        enabled = enabled,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardActions = KeyboardActions(
+            onDone = { onImeAction?.invoke() },
+            onGo = { onImeAction?.invoke() },
+            onSearch = { onImeAction?.invoke() }
+        ),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = p.accentCyan,
+            unfocusedBorderColor = p.border,
+            focusedContainerColor = p.bgCardSecondary,
+            unfocusedContainerColor = p.bgCardSecondary,
+            focusedTextColor = p.textPrimary,
+            unfocusedTextColor = p.textPrimary,
+            focusedLabelColor = p.accentCyan,
+            unfocusedLabelColor = p.textSecondary
+        ),
+    modifier = modifier
+        .fillMaxWidth()
+        .optionalFocusRequester(focusRequester)
+        .let { m -> if (onFocusChanged != null) m.onFocusChanged { onFocusChanged(it.isFocused) } else m }
+    )
+}
+
+@Composable
+internal fun ObsidianTextField(
+    label: String,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     placeholder: String = "",
@@ -175,29 +226,27 @@ fun TransactionFormDialog(
         val raw = initialDraft?.type?.ifBlank { "Expense" } ?: template?.type?.ifBlank { "Expense" } ?: "Expense"
         mutableStateOf(if (raw.equals("Transfer", true)) "Do not Consider" else raw)
     }
-    var debitText by remember {
-        mutableStateOf(
-            when {
-                initialDraft != null -> when {
-                    initialDraft.debitWithoutSign > 0 -> formatEditableNumber(initialDraft.debitWithoutSign)
-                    initialDraft.debit != 0.0 -> formatEditableNumber(abs(initialDraft.debit))
-                    else -> ""
-                }
-                template == null -> ""
-                template.debitWithoutSign > 0 -> formatEditableNumber(template.debitWithoutSign)
-                template.debit != 0.0 -> formatEditableNumber(abs(template.debit))
+    var debitValue by remember {
+        val initial = when {
+            initialDraft != null -> when {
+                initialDraft.debitWithoutSign > 0 -> formatEditableNumber(initialDraft.debitWithoutSign)
+                initialDraft.debit != 0.0 -> formatEditableNumber(abs(initialDraft.debit))
                 else -> ""
             }
-        )
+            template == null -> ""
+            template.debitWithoutSign > 0 -> formatEditableNumber(template.debitWithoutSign)
+            template.debit != 0.0 -> formatEditableNumber(abs(template.debit))
+            else -> ""
+        }
+        mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
     }
-    var creditText by remember {
-        mutableStateOf(
-            when {
-                initialDraft != null && initialDraft.credit > 0 -> formatEditableNumber(initialDraft.credit)
-                template != null && template.credit > 0 -> formatEditableNumber(template.credit)
-                else -> ""
-            }
-        )
+    var creditValue by remember {
+        val initial = when {
+            initialDraft != null && initialDraft.credit > 0 -> formatEditableNumber(initialDraft.credit)
+            template != null && template.credit > 0 -> formatEditableNumber(template.credit)
+            else -> ""
+        }
+        mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
     }
     var subCategory by remember {
         mutableStateOf(
@@ -249,27 +298,21 @@ fun TransactionFormDialog(
     }
     var debitFocused by remember { mutableStateOf(!txType.equals("Income", true)) }
     var creditFocused by remember { mutableStateOf(txType.equals("Income", true)) }
-    var useAppCalcKeyboard by remember { mutableStateOf(false) }
+    var showDesktopCalcPad by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val amountFocusKey = if (txType.equals("Income", true)) "income_amt" else "debit_amt"
     val amountFocus = rememberAutoFocusRequester(key = amountFocusKey)
-    val selectInputMode: (Boolean, String?) -> Unit = { calculatorMode, target ->
-        if (target != null) activeAmountField = target
-        useAppCalcKeyboard = calculatorMode
-        if (isMobileTouchPlatform) {
-            if (calculatorMode) keyboardController?.hide() else keyboardController?.show()
-        }
-    }
-    val updateDebitText: (String) -> Unit = { next ->
-        debitText = next
-        val d = FinanceCoreMath.evaluateAmountExpression(next) ?: 0.0
+    val notesFocus = remember { FocusRequester() }
+    val updateDebitValue: (TextFieldValue) -> Unit = { next ->
+        debitValue = next
+        val d = FinanceCoreMath.evaluateAmountExpression(next.text) ?: 0.0
         if (d > 0) offsetUnbilled = true
     }
-    val updateCreditText: (String) -> Unit = { next ->
-        creditText = next
-        val c = FinanceCoreMath.evaluateAmountExpression(next) ?: 0.0
-        val d = FinanceCoreMath.evaluateAmountExpression(debitText) ?: 0.0
+    val updateCreditValue: (TextFieldValue) -> Unit = { next ->
+        creditValue = next
+        val c = FinanceCoreMath.evaluateAmountExpression(next.text) ?: 0.0
+        val d = FinanceCoreMath.evaluateAmountExpression(debitValue.text) ?: 0.0
         if (c > 0 && d <= 0) offsetUnbilled = false
     }
 
@@ -338,7 +381,7 @@ fun TransactionFormDialog(
             return@submit
         }
         val amounts = try {
-            FinanceCoreMath.resolveTransactionAmounts(txType, debitText, creditText)
+            FinanceCoreMath.resolveTransactionAmounts(txType, debitValue.text, creditValue.text)
         } catch (ex: IllegalArgumentException) {
             errorMsg = ex.message ?: "Invalid amount"
             return@submit
@@ -383,30 +426,67 @@ fun TransactionFormDialog(
         onDismiss()
     }
 
+    val amountInputFocused = debitFocused || creditFocused
+    val showMobileCalcDock = isMobileTouchPlatform && amountInputFocused
+    val targetField = when {
+        txType.equals("Income", true) -> "credit"
+        txType.equals("Expense", true) -> "debit"
+        else -> activeAmountField
+    }
+    val activeFieldValue = if (targetField == "credit") creditValue else debitValue
+    val updateActiveFieldValue = if (targetField == "credit") updateCreditValue else updateDebitValue
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
+        Box(
             modifier = Modifier
-                .widthIn(max = 540.dp)
-                .fillMaxWidth(if (isMobileTouchPlatform) 0.96f else 0.92f)
+                .fillMaxSize()
                 .navigationBarsPadding()
                 .imePadding()
-                .onPreviewKeyEvent { ev ->
-                    if (ev.type == KeyEventType.KeyDown &&
-                        (ev.isCtrlPressed || ev.isMetaPressed) &&
-                        ev.key == Key.Enter
-                    ) {
-                        submitTxForm()
-                        true
-                    } else false
-                }
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = onDismiss
+                )
         ) {
-            Column(modifier = Modifier.padding(if (isMobileTouchPlatform) 14.dp else 18.dp)) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = if (showMobileCalcDock) Arrangement.Bottom else Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = if (showMobileCalcDock) {
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = p.bgCard,
+                        border = BorderStroke(1.dp, p.borderLuminous),
+                        modifier = Modifier
+                            .widthIn(max = 540.dp)
+                            .fillMaxWidth(if (showMobileCalcDock) 1f else if (isMobileTouchPlatform) 0.96f else 0.92f)
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() },
+                                onClick = {}
+                            )
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown &&
+                                    (ev.isCtrlPressed || ev.isMetaPressed) &&
+                                    ev.key == Key.Enter
+                                ) {
+                                    submitTxForm()
+                                    true
+                                } else false
+                            }
+                    ) {
+                        Column(modifier = Modifier.padding(if (isMobileTouchPlatform) 14.dp else 18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -468,75 +548,97 @@ fun TransactionFormDialog(
                     }
 
                     @OptIn(ExperimentalComposeUiApi::class)
-                    key(useAppCalcKeyboard) {
-                        InterceptPlatformTextInput(
-                            interceptor = { request, nextHandler ->
-                                if (isMobileTouchPlatform && useAppCalcKeyboard) {
-                                    awaitCancellation()
-                                } else {
-                                    nextHandler.startInputMethod(request)
-                                }
+                    InterceptPlatformTextInput(
+                        interceptor = { request, nextHandler ->
+                            if (isMobileTouchPlatform) {
+                                awaitCancellation()
+                            } else {
+                                nextHandler.startInputMethod(request)
                             }
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (txType.equals("Expense", true) || txType.equals("Do not Consider", true)) {
-                                    ObsidianTextField(
-                                        label = "Debit Amount (₹)",
-                                        value = debitText,
-                                        onValueChange = updateDebitText,
-                                        placeholder = "e.g. 450 or 450+120",
-                                        keyboardType = KeyboardType.Decimal,
-                                        focusRequester = amountFocus,
-                                        onFocusChanged = { focused ->
-                                            debitFocused = focused
-                                            if (focused) {
-                                                activeAmountField = "debit"
-                                                if (useAppCalcKeyboard && isMobileTouchPlatform) {
-                                                    keyboardController?.hide()
-                                                }
-                                            }
-                                        },
-                                        trailingIcon = {
-                                            AmountFieldModeToggleIcon(
-                                                calculatorActive = useAppCalcKeyboard && activeAmountField == "debit",
-                                                onToggle = {
-                                                    val nextCalc = !(useAppCalcKeyboard && activeAmountField == "debit")
-                                                    selectInputMode(nextCalc, "debit")
-                                                }
-                                            )
+                        }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (txType.equals("Expense", true) || txType.equals("Do not Consider", true)) {
+                                ObsidianTextField(
+                                    label = "Debit Amount (₹)",
+                                    value = debitValue,
+                                    onValueChange = updateDebitValue,
+                                    placeholder = "e.g. 450, 1000+18%, (450+150)/2",
+                                    keyboardType = KeyboardType.Text,
+                                    focusRequester = amountFocus,
+                                    onFocusChanged = { focused ->
+                                        debitFocused = focused
+                                        if (focused) {
+                                            activeAmountField = "debit"
+                                            if (isMobileTouchPlatform) keyboardController?.hide()
                                         }
-                                    )
-                                    AmountExpressionPreview(text = debitText, onApply = updateDebitText)
-                                }
-                                if (txType.equals("Income", true) || txType.equals("Do not Consider", true)) {
-                                    ObsidianTextField(
-                                        label = "Credit Amount (₹)",
-                                        value = creditText,
-                                        onValueChange = updateCreditText,
-                                        placeholder = "e.g. 5000",
-                                        keyboardType = KeyboardType.Decimal,
-                                        focusRequester = if (txType.equals("Income", true)) amountFocus else null,
-                                        onFocusChanged = { focused ->
-                                            creditFocused = focused
-                                            if (focused) {
-                                                activeAmountField = "credit"
-                                                if (useAppCalcKeyboard && isMobileTouchPlatform) {
-                                                    keyboardController?.hide()
-                                                }
+                                    },
+                                    trailingIcon = if (!isMobileTouchPlatform) {
+                                        {
+                                            IconButton(
+                                                onClick = {
+                                                    activeAmountField = "debit"
+                                                    showDesktopCalcPad = !(showDesktopCalcPad && activeAmountField == "debit")
+                                                },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Calculate,
+                                                    contentDescription = "Calculator pad",
+                                                    tint = if (showDesktopCalcPad && activeAmountField == "debit") p.accentCyan else p.textSecondary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
                                             }
-                                        },
-                                        trailingIcon = {
-                                            AmountFieldModeToggleIcon(
-                                                calculatorActive = useAppCalcKeyboard && activeAmountField == "credit",
-                                                onToggle = {
-                                                    val nextCalc = !(useAppCalcKeyboard && activeAmountField == "credit")
-                                                    selectInputMode(nextCalc, "credit")
-                                                }
-                                            )
                                         }
-                                    )
-                                    AmountExpressionPreview(text = creditText, onApply = updateCreditText)
-                                }
+                                    } else null
+                                )
+                                AmountExpressionPreview(
+                                    text = debitValue.text,
+                                    onApply = { applied ->
+                                        updateDebitValue(TextFieldValue(applied, TextRange(applied.length)))
+                                    }
+                                )
+                            }
+                            if (txType.equals("Income", true) || txType.equals("Do not Consider", true)) {
+                                ObsidianTextField(
+                                    label = "Credit Amount (₹)",
+                                    value = creditValue,
+                                    onValueChange = updateCreditValue,
+                                    placeholder = "e.g. 5000 or 5000-10%",
+                                    keyboardType = KeyboardType.Text,
+                                    focusRequester = if (txType.equals("Income", true)) amountFocus else null,
+                                    onFocusChanged = { focused ->
+                                        creditFocused = focused
+                                        if (focused) {
+                                            activeAmountField = "credit"
+                                            if (isMobileTouchPlatform) keyboardController?.hide()
+                                        }
+                                    },
+                                    trailingIcon = if (!isMobileTouchPlatform) {
+                                        {
+                                            IconButton(
+                                                onClick = {
+                                                    activeAmountField = "credit"
+                                                    showDesktopCalcPad = !(showDesktopCalcPad && activeAmountField == "credit")
+                                                },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Calculate,
+                                                    contentDescription = "Calculator pad",
+                                                    tint = if (showDesktopCalcPad && activeAmountField == "credit") p.accentCyan else p.textSecondary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                    } else null
+                                )
+                                AmountExpressionPreview(
+                                    text = creditValue.text,
+                                    onApply = { applied ->
+                                        updateCreditValue(TextFieldValue(applied, TextRange(applied.length)))
+                                    }
+                                )
                             }
                         }
                     }
@@ -546,6 +648,7 @@ fun TransactionFormDialog(
                         value = description,
                         onValueChange = { description = it },
                         placeholder = "Optional note (auto-suggests category)",
+                        focusRequester = notesFocus,
                         imeAction = ImeAction.Done,
                         onImeAction = submitTxForm
                     )
@@ -694,8 +797,8 @@ fun TransactionFormDialog(
                         SearchablePickerField("Tagged Credit Card (Optional)", taggedCard, cardOpts, onSelected = {
                             taggedCard = it
                             if (it.isNotBlank()) {
-                                val d = debitText.toDoubleOrNull() ?: 0.0
-                                val c = creditText.toDoubleOrNull() ?: 0.0
+                                val d = FinanceCoreMath.evaluateAmountExpression(debitValue.text) ?: 0.0
+                                val c = FinanceCoreMath.evaluateAmountExpression(creditValue.text) ?: 0.0
                                 offsetUnbilled = !(c > 0 && d <= 0)
                             }
                         })
@@ -842,35 +945,20 @@ fun TransactionFormDialog(
                     }
                 }
 
-                val targetField = when {
-                    txType.equals("Income", true) -> "credit"
-                    txType.equals("Expense", true) -> "debit"
-                    else -> activeAmountField
-                }
-                val activeText = if (targetField == "credit") creditText else debitText
-                val updateActiveText = if (targetField == "credit") updateCreditText else updateDebitText
-                val amountInputFocused = debitFocused || creditFocused
-                val showPadNow = useAppCalcKeyboard && (!isMobileTouchPlatform || amountInputFocused)
-                val showMathAccessory = amountInputFocused || hasMathOperator(activeText)
-
-                if (showMathAccessory || showPadNow) {
+                if (!isMobileTouchPlatform && (amountInputFocused || showDesktopCalcPad || hasMathOperator(activeFieldValue.text))) {
                     Spacer(Modifier.height(8.dp))
-                    AmountInputModeBar(
-                        targetLabel = if (targetField == "credit") "Credit" else "Debit",
-                        calculatorMode = showPadNow,
-                        onSelectCalculator = { selectInputMode(true, targetField) },
-                        onSelectKeyboard = { selectInputMode(false, targetField) }
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    if (showPadNow) {
-                        InlineCalcPad(
-                            text = activeText,
-                            onTextChange = updateActiveText
+                    if (showDesktopCalcPad) {
+                        AppCalculatorKeyboard(
+                            value = activeFieldValue,
+                            targetLabel = if (targetField == "credit") "Credit" else "Debit",
+                            edgeToEdge = false,
+                            onValueChange = updateActiveFieldValue,
+                            onNextField = { notesFocus.requestFocus() }
                         )
                     } else {
                         AmountKeyboardAccessoryBar(
-                            text = activeText,
-                            onTextChange = updateActiveText
+                            value = activeFieldValue,
+                            onValueChange = updateActiveFieldValue
                         )
                     }
                 }
@@ -891,140 +979,79 @@ fun TransactionFormDialog(
                         )
                     }
                 }
+                        }
+                    }
+                }
+                if (showMobileCalcDock) {
+                    AppCalculatorKeyboard(
+                        value = activeFieldValue,
+                        targetLabel = if (targetField == "credit") "Credit" else "Debit",
+                        edgeToEdge = true,
+                        onValueChange = updateActiveFieldValue,
+                        onNextField = { notesFocus.requestFocus() }
+                    )
+                }
             }
         }
     }
 }
 
 internal fun hasMathOperator(text: String): Boolean =
-    text.any { it == '+' || it == '-' || it == '*' || it == '/' || it == '×' || it == '÷' || it == '−' || it == '(' || it == ')' }
+    text.any { it == '+' || it == '-' || it == '*' || it == '/' || it == '×' || it == '÷' || it == '−' || it == '(' || it == ')' || it == '%' }
 
-internal fun applyAmountMathToken(current: String, token: String): String {
-    if (token == "C") return ""
-    if (token == "⌫") return current.dropLast(1)
+internal fun applyAmountMathTokenWithCursor(value: TextFieldValue, token: String): TextFieldValue {
+    val text = value.text
+    val selStart = minOf(value.selection.start, value.selection.end).coerceIn(0, text.length)
+    val selEnd = maxOf(value.selection.start, value.selection.end).coerceIn(0, text.length)
+
+    if (token == "C") return TextFieldValue("", TextRange(0))
+    if (token == "⌫") {
+        return if (selStart != selEnd) {
+            val next = text.removeRange(selStart, selEnd)
+            TextFieldValue(next, TextRange(selStart))
+        } else if (selStart > 0) {
+            val next = text.removeRange(selStart - 1, selStart)
+            TextFieldValue(next, TextRange(selStart - 1))
+        } else {
+            value
+        }
+    }
     if (token == "=") {
-        return FinanceCoreMath.evaluateAmountExpression(current)
-            ?.let { formatEditableNumber(it) }
-            ?: current
+        val evaluated = FinanceCoreMath.evaluateAmountExpression(text) ?: return value
+        val formatted = formatEditableNumber(evaluated)
+        return TextFieldValue(formatted, TextRange(formatted.length))
     }
     if (token == "/2") {
-        if (current.isBlank()) return ""
-        val trimmed = current.trimEnd()
-        val last = trimmed.lastOrNull()
-        val base = if (last != null && last in charArrayOf('+', '-', '*', '/')) trimmed.dropLast(1) else trimmed
-        return if (base.isEmpty()) "" else "$base/2"
+        if (text.isBlank()) return value
+        if (selStart == selEnd && selStart == text.length && text.last() in charArrayOf('+', '-', '*', '/')) {
+            val next = text.dropLast(1) + "/2"
+            return TextFieldValue(next, TextRange(next.length))
+        }
+        val next = text.substring(0, selStart) + "/2" + text.substring(selEnd)
+        return TextFieldValue(next, TextRange(selStart + 2))
     }
-    val binaryOps = charArrayOf('+', '*', '/')
+
+    val binaryOps = charArrayOf('+', '*', '/', '%')
     if (token.length == 1 && token[0] in binaryOps) {
-        if (current.isBlank()) return ""
-        val last = current.last()
-        if (last in binaryOps || last == '-') {
-            return current.dropLast(1) + token
-        }
-    }
-    if (token == "-" && current.isNotEmpty() && current.last() in charArrayOf('+', '-')) {
-        return current.dropLast(1) + "-"
-    }
-    return current + token
-}
-
-@Composable
-private fun AmountFieldModeToggleIcon(
-    calculatorActive: Boolean,
-    onToggle: () -> Unit
-) {
-    val p = FinMngrThemeTokens.palette
-    IconButton(
-        onClick = onToggle,
-        modifier = Modifier.size(36.dp)
-    ) {
-        Icon(
-            imageVector = if (calculatorActive) Icons.Rounded.Keyboard else Icons.Rounded.Calculate,
-            contentDescription = if (calculatorActive) "Switch to Keyboard" else "Open App Calculator",
-            tint = if (calculatorActive) p.accentCyan else p.textSecondary,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-private fun AmountInputModeBar(
-    targetLabel: String,
-    calculatorMode: Boolean,
-    onSelectCalculator: () -> Unit,
-    onSelectKeyboard: () -> Unit
-) {
-    val p = FinMngrThemeTokens.palette
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = p.bgCardSecondary,
-        border = BorderStroke(1.dp, p.border),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = targetLabel,
-                color = p.textMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-            val calcShape = RoundedCornerShape(9.dp)
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(34.dp)
-                    .clip(calcShape)
-                    .background(if (calculatorMode) p.accentCyan else Color.Transparent)
-                    .clickable(onClick = onSelectCalculator),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Rounded.Calculate,
-                    contentDescription = null,
-                    tint = if (calculatorMode) p.onAccent else p.textSecondary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    "Calculator",
-                    color = if (calculatorMode) p.onAccent else p.textSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(34.dp)
-                    .clip(calcShape)
-                    .background(if (!calculatorMode) p.accentBg else Color.Transparent)
-                    .clickable(onClick = onSelectKeyboard),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Rounded.Keyboard,
-                    contentDescription = null,
-                    tint = if (!calculatorMode) p.accentCyan else p.textSecondary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    if (isMobileTouchPlatform) "Phone KB" else "Keyboard",
-                    color = if (!calculatorMode) p.accentCyan else p.textSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
+        if (selStart == 0 && selEnd == 0) return value
+        if (selStart == selEnd && selStart > 0) {
+            val prev = text[selStart - 1]
+            if (token[0] != '%' && prev in charArrayOf('+', '-', '*', '/')) {
+                val next = text.substring(0, selStart - 1) + token + text.substring(selEnd)
+                return TextFieldValue(next, TextRange(selStart))
             }
         }
     }
+    if (token == "-" && selStart == selEnd && selStart > 0 && text[selStart - 1] in charArrayOf('+', '-')) {
+        val next = text.substring(0, selStart - 1) + "-" + text.substring(selEnd)
+        return TextFieldValue(next, TextRange(selStart))
+    }
+    val next = text.substring(0, selStart) + token + text.substring(selEnd)
+    return TextFieldValue(next, TextRange(selStart + token.length))
 }
+
+internal fun applyAmountMathToken(current: String, token: String): String =
+    applyAmountMathTokenWithCursor(TextFieldValue(current, TextRange(current.length)), token).text
 
 @Composable
 private fun AmountExpressionPreview(
@@ -1053,12 +1080,12 @@ private fun AmountExpressionPreview(
 
 @Composable
 private fun AmountKeyboardAccessoryBar(
-    text: String,
-    onTextChange: (String) -> Unit
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    val evaluated = remember(text) {
-        if (hasMathOperator(text)) FinanceCoreMath.evaluateAmountExpression(text) else null
+    val evaluated = remember(value.text) {
+        if (hasMathOperator(value.text)) FinanceCoreMath.evaluateAmountExpression(value.text) else null
     }
     Row(
         modifier = Modifier
@@ -1072,6 +1099,7 @@ private fun AmountKeyboardAccessoryBar(
             "−" to "-",
             "×" to "*",
             "÷" to "/",
+            "%" to "%",
             "÷2" to "/2",
             "(" to "(",
             ")" to ")"
@@ -1081,7 +1109,7 @@ private fun AmountKeyboardAccessoryBar(
                 textColor = p.textPrimary,
                 containerColor = p.bgPill,
                 borderColor = p.border,
-                onClick = { onTextChange(applyAmountMathToken(text, op)) }
+                onClick = { onValueChange(applyAmountMathTokenWithCursor(value, op)) }
             )
         }
         if (evaluated != null) {
@@ -1090,47 +1118,72 @@ private fun AmountKeyboardAccessoryBar(
                 textColor = p.onAccent,
                 containerColor = p.accentCyan,
                 borderColor = p.accentCyan,
-                onClick = { onTextChange(formatEditableNumber(evaluated)) }
+                onClick = { onValueChange(applyAmountMathTokenWithCursor(value, "=")) }
             )
         }
     }
 }
 
 @Composable
-private fun InlineCalcPad(
-    text: String,
-    onTextChange: (String) -> Unit
+private fun AppCalculatorKeyboard(
+    value: TextFieldValue,
+    targetLabel: String,
+    edgeToEdge: Boolean,
+    onValueChange: (TextFieldValue) -> Unit,
+    onNextField: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    val evaluated = remember(text) {
-        if (hasMathOperator(text)) FinanceCoreMath.evaluateAmountExpression(text) else null
+    val evaluated = remember(value.text) {
+        if (hasMathOperator(value.text)) FinanceCoreMath.evaluateAmountExpression(value.text) else null
     }
-    val keyHeight = if (isMobileTouchPlatform) 50.dp else 42.dp
-    val keyFont = if (isMobileTouchPlatform) 18.sp else 15.sp
-    val keyShape = RoundedCornerShape(12.dp)
+    val keyHeight = if (edgeToEdge) 48.dp else 42.dp
+    val keyFont = if (edgeToEdge) 18.sp else 15.sp
+    val keyShape = RoundedCornerShape(if (edgeToEdge) 12.dp else 10.dp)
+    val surfaceShape = if (edgeToEdge) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp) else RoundedCornerShape(16.dp)
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = surfaceShape,
         color = p.bgCardSecondary,
         border = BorderStroke(1.dp, p.borderLuminous),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (edgeToEdge) 10.dp else 8.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val rows = listOf(
-                listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "⌫" to "⌫"),
-                listOf("4" to "4", "5" to "5", "6" to "6", "×" to "*", "(" to "("),
-                listOf("1" to "1", "2" to "2", "3" to "3", "−" to "-", ")" to ")"),
-                listOf("C" to "C", "0" to "0", "." to ".", "+" to "+", "÷2" to "/2")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$targetLabel Calculator",
+                    color = p.accentCyan,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                PillChip(
+                    label = "Notes →",
+                    textColor = p.textSecondary,
+                    containerColor = p.bgPill,
+                    borderColor = p.border,
+                    onClick = onNextField
+                )
+            }
+            val topRows = listOf(
+                listOf("C" to "C", "(" to "(", ")" to ")", "%" to "%", "⌫" to "⌫"),
+                listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "÷2" to "/2"),
+                listOf("4" to "4", "5" to "5", "6" to "6", "×" to "*", "00" to "00"),
+                listOf("1" to "1", "2" to "2", "3" to "3", "−" to "-", "+" to "+")
             )
-            rows.forEach { row ->
+            topRows.forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     row.forEach { (label, token) ->
-                        val isOp = token in listOf("+", "-", "*", "/", "/2", "(", ")")
+                        val isOp = token in listOf("+", "-", "*", "/", "/2", "(", ")", "%")
                         val isDestructive = token == "C" || token == "⌫"
                         Box(
                             contentAlignment = Alignment.Center,
@@ -1145,7 +1198,7 @@ private fun InlineCalcPad(
                                         else -> p.bgPill
                                     }
                                 )
-                                .clickable { onTextChange(applyAmountMathToken(text, token)) }
+                                .clickable { onValueChange(applyAmountMathTokenWithCursor(value, token)) }
                         ) {
                             Text(
                                 text = label,
@@ -1154,27 +1207,58 @@ private fun InlineCalcPad(
                                     isOp -> p.accentCyan
                                     else -> p.textPrimary
                                 },
-                                fontSize = if (label == "÷2") (keyFont.value - 2f).sp else keyFont,
+                                fontSize = if (label == "÷2" || label == "00") (keyFont.value - 2f).sp else keyFont,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
             }
-            if (evaluated != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
+                        .weight(1.5f)
+                        .height(keyHeight)
                         .clip(keyShape)
-                        .background(p.accentCyan)
-                        .clickable { onTextChange(applyAmountMathToken(text, "=")) }
+                        .background(p.bgPill)
+                        .clickable { onValueChange(applyAmountMathTokenWithCursor(value, "0")) }
+                ) {
+                    Text("0", color = p.textPrimary, fontSize = keyFont, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(keyHeight)
+                        .clip(keyShape)
+                        .background(p.bgPill)
+                        .clickable { onValueChange(applyAmountMathTokenWithCursor(value, ".")) }
+                ) {
+                    Text(".", color = p.textPrimary, fontSize = keyFont, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(2.5f)
+                        .height(keyHeight)
+                        .clip(keyShape)
+                        .background(if (evaluated != null) p.accentCyan else p.accentBg)
+                        .clickable {
+                            if (evaluated != null) {
+                                onValueChange(applyAmountMathTokenWithCursor(value, "="))
+                            } else {
+                                onNextField()
+                            }
+                        }
                 ) {
                     Text(
-                        text = "= ₹${formatEditableNumber(evaluated)}  •  Apply",
-                        color = p.onAccent,
-                        fontSize = 14.sp,
+                        text = if (evaluated != null) "= ₹${formatEditableNumber(evaluated)}" else "Done →",
+                        color = if (evaluated != null) p.onAccent else p.accentCyan,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }

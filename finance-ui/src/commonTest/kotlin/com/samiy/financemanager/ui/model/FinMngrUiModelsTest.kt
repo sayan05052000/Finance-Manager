@@ -1,8 +1,11 @@
 package com.samiy.financemanager.ui.model
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.dialogs.applyAmountMathToken
+import com.samiy.financemanager.ui.dialogs.applyAmountMathTokenWithCursor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -99,10 +102,28 @@ class FinMngrUiModelsTest {
         assertEquals("500*", applyAmountMathToken("500+", "*"))
         assertEquals("500/2", applyAmountMathToken("500", "/2"))
         assertEquals("250", applyAmountMathToken("500/2", "="))
+        assertEquals("1180", applyAmountMathToken("1000+18%", "="))
+        assertEquals("800", applyAmountMathToken("1000-20%", "="))
         assertEquals("(120+80)*2", applyAmountMathToken("(120+80)", "*2"))
         assertEquals("400", applyAmountMathToken("(120+80)*2", "="))
         assertEquals("50", applyAmountMathToken("500", "⌫"))
         assertEquals("", applyAmountMathToken("500", "C"))
         assertEquals("", applyAmountMathToken("", "/2"))
+    }
+
+    @Test
+    fun amountMathTokenWithCursorInsertsAndMovesCursorInsideExpression() {
+        val mid = TextFieldValue("500+120", TextRange(3))
+        val inserted = applyAmountMathTokenWithCursor(mid, "0")
+        assertEquals("5000+120", inserted.text)
+        assertEquals(TextRange(4), inserted.selection)
+
+        val deleted = applyAmountMathTokenWithCursor(inserted, "⌫")
+        assertEquals("500+120", deleted.text)
+        assertEquals(TextRange(3), deleted.selection)
+
+        val evaluated = applyAmountMathTokenWithCursor(deleted, "=")
+        assertEquals("620", evaluated.text)
+        assertEquals(TextRange(3), evaluated.selection)
     }
 }

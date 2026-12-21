@@ -248,7 +248,8 @@ object FinanceCoreMath {
     }
 
     /**
-     * Evaluates either a plain number or simple arithmetic expression (`450+120`, `1800/2`, `250*3-50`).
+     * Evaluates either a plain number or arithmetic expression with brackets and percentages
+     * (`450+120`, `1800/2`, `(400+200)/3`, `1000+18%`, `1000-20%`, `500*12%`, `2(100+50)`).
      * Returns null when malformed or dividing by zero.
      */
     @JvmStatic
@@ -265,56 +266,80 @@ object FinanceCoreMath {
         var pos = 0
         // Define mutually recursive functions via local object to avoid Kotlin forward-ref restrictions
         val result = object {
-            fun expr(): Double? {
-                var left = term() ?: return null
+            fun expr(): Pair<Double, Boolean>? {
+                var leftPair = term() ?: return null
+                var left = leftPair.first
                 while (pos < cleaned.length) {
                     val op = cleaned[pos]
                     if (op != '+' && op != '-') break
                     pos++
-                    val right = term() ?: return null
-                    left = if (op == '+') left + right else left - right
+                    val rightPair = term() ?: return null
+                    val right = rightPair.first
+                    left = if (rightPair.second) {
+                        if (op == '+') left + (left * right) else left - (left * right)
+                    } else {
+                        if (op == '+') left + right else left - right
+                    }
                 }
-                return left
+                return left to false
             }
-            fun term(): Double? {
-                var left = factor() ?: return null
+
+            fun term(): Pair<Double, Boolean>? {
+                var leftPair = factor() ?: return null
+                var left = leftPair.first
+                var isPct = leftPair.second
                 while (pos < cleaned.length) {
-                    val op = cleaned[pos]
-                    if (op != '*' && op != '/') break
-                    pos++
-                    val right = factor() ?: return null
+                    val ch = cleaned[pos]
+                    val implicitMul = ch == '('
+                    if (ch != '*' && ch != '/' && !implicitMul) break
+                    val op = if (implicitMul) '*' else { pos++; ch }
+                    val rightPair = factor() ?: return null
+                    val right = rightPair.first
                     if (op == '/') {
                         if (kotlin.math.abs(right) < 1e-9) return null
                         left /= right
                     } else {
                         left *= right
                     }
+                    isPct = false
                 }
-                return left
+                return left to isPct
             }
-            fun factor(): Double? {
+
+            fun factor(): Pair<Double, Boolean>? {
                 if (pos >= cleaned.length) return null
                 if (cleaned[pos] == '+') { pos++; return factor() }
-                if (cleaned[pos] == '-') { pos++; return factor()?.let { -it } }
+                if (cleaned[pos] == '-') { pos++; return factor()?.let { -it.first to it.second } }
+
+                var value: Double
                 if (cleaned[pos] == '(') {
                     pos++
                     val inner = expr() ?: return null
                     if (pos >= cleaned.length || cleaned[pos] != ')') return null
                     pos++
-                    return inner
+                    value = inner.first
+                } else {
+                    val start = pos
+                    var dotSeen = false
+                    while (pos < cleaned.length) {
+                        val ch = cleaned[pos]
+                        if (ch.isDigit()) { pos++; continue }
+                        if (ch == '.' && !dotSeen) { dotSeen = true; pos++; continue }
+                        break
+                    }
+                    if (pos == start) return null
+                    value = cleaned.substring(start, pos).toDoubleOrNull() ?: return null
                 }
-                val start = pos
-                var dotSeen = false
-                while (pos < cleaned.length) {
-                    val ch = cleaned[pos]
-                    if (ch.isDigit()) { pos++; continue }
-                    if (ch == '.' && !dotSeen) { dotSeen = true; pos++; continue }
-                    break
+
+                var isPct = false
+                while (pos < cleaned.length && cleaned[pos] == '%') {
+                    pos++
+                    value /= 100.0
+                    isPct = true
                 }
-                if (pos == start) return null
-                return cleaned.substring(start, pos).toDoubleOrNull()
+                return value to isPct
             }
-        }.expr() ?: return null
+        }.expr()?.first ?: return null
         if (pos != cleaned.length || !result.isFinite()) return null
         return kotlin.math.round(result * 100.0) / 100.0
     }

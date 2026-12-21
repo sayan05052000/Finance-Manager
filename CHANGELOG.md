@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.34.4] - 2026-12-21
+
+### Edge-to-Edge Full-Width Mobile Calculator, Cursor Movement & Percentage (`%`) Math (`versionCode 89`)
+- **Full-Width Docked App Calculator (`TransactionDialogs.kt`):** On mobile touch devices, the In-App Calculator Keyboard now docks full screen width across the bottom edge (`C ( ) % ⌫`, `7 8 9 ÷ ÷2`, `4 5 6 × 00`, `1 2 3 − +`, `0 . = / Done →`), without needing or showing a Phone Keyboard option for amount inputs (`Description / Notes` still opens the standard phone keyboard cleanly).
+- **Live Cursor Tracking (`TransactionDialogs.kt`, `FinMngrUiModelsTest.kt`):** Upgraded Debit/Credit inputs to `TextFieldValue` (`applyAmountMathTokenWithCursor`) so typing, inserting mid-expression, backspacing, or evaluating moves the cursor cleanly at every keystroke.
+- **Brackets, Implicit Multiplication & Percentage (`%`) Math (`FinanceCoreMath.kt`, `FinanceCoreMathTest.kt`):** Added `%` support (`50% = 0.5`, `1000+18% = 1180`, `1000-20% = 800`, `(500+500)*18% = 180`) and implicit bracket multiplication (`2(450+50) = 1000`).
+
 ## [v7.34.3] - 2026-12-21
 
 ### Ergonomic 50dp Calculator Keys & Simplified `Calculator | Phone KB` Switch (`versionCode 88`)
