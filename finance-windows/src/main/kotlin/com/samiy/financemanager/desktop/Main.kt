@@ -98,6 +98,7 @@ fun main() {
         var dbVersion by remember { mutableLongStateOf(1L) }
         var darkTheme by remember { mutableStateOf(DesktopSecurity.isDarkTheme()) }
         var themePresetId by remember { mutableStateOf(DesktopSecurity.getThemePreset(darkTheme)) }
+        var nonZeroAccountsOnly by remember { mutableStateOf(DesktopSecurity.isNonZeroAccountsOnly()) }
         var privacyMasked by remember { mutableStateOf(DesktopSecurity.isPrivacyMode()) }
         var isSyncing by remember { mutableStateOf(false) }
         var activeTab by remember { mutableStateOf(initialTab) }
@@ -484,6 +485,10 @@ fun main() {
                         showToast("${preset.label} theme active", false)
                     }
                 },
+                onSetNonZeroAccountsOnlyUi = { enabled ->
+                    nonZeroAccountsOnly = enabled
+                    DesktopSecurity.setNonZeroAccountsOnly(enabled)
+                },
                 onTogglePrivacy = {
                     privacyMasked = !privacyMasked
                     DesktopSecurity.setPrivacyMode(privacyMasked)
@@ -746,6 +751,7 @@ fun main() {
                     snapshot = snapshot,
                     darkTheme = darkTheme,
                     themePresetId = themePresetId,
+                    nonZeroAccountsOnly = nonZeroAccountsOnly,
                     privacyMasked = privacyMasked,
                     isSyncing = isSyncing,
                     toastMessage = toastMessage,

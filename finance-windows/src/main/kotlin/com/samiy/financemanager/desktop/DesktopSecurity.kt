@@ -338,6 +338,14 @@ object DesktopSecurity {
         saveProps(props)
     }
 
+    fun isNonZeroAccountsOnly(): Boolean = loadProps().getProperty("nonZeroAccountsOnly", "false").toBoolean()
+
+    fun setNonZeroAccountsOnly(enabled: Boolean) {
+        val props = loadProps()
+        props.setProperty("nonZeroAccountsOnly", enabled.toString())
+        saveProps(props)
+    }
+
     fun readLastTab(): String = loadProps().getProperty("lastTab", "Overview")
 
     fun saveLastTab(tabName: String) {

@@ -39,6 +39,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -118,6 +125,7 @@ fun TransactionFormDialog(
     privacyMasked: Boolean,
     duplicateFrom: UiTransaction? = null,
     initialDraft: TxDraft? = null,
+    initialFormTitle: String? = null,
     initialAccount: String = "",
     initialLoan: String = "",
     initialTaggedCard: String = "",
@@ -233,6 +241,26 @@ fun TransactionFormDialog(
         val ranked = freq.entries.sortedByDescending { it.value }.map { it.key }.take(6)
         ranked.ifEmpty { snapshot.allSubCategories.take(6) }
     }
+    val topBankSources = remember(snapshot.transactions, snapshot.accounts) {
+        val available = snapshot.accounts.map { it.name }.toHashSet()
+        val freq = LinkedHashMap<String, Int>()
+        snapshot.transactions.take(300).forEach { tx ->
+            val a = tx.account.trim()
+            if (a.isNotEmpty() && a in available) freq[a] = (freq[a] ?: 0) + 1
+        }
+        val ranked = freq.entries.sortedByDescending { it.value }.map { it.key }.take(4)
+        ranked.ifEmpty { snapshot.accounts.map { it.name }.take(4) }
+    }
+    val topLoanSources = remember(snapshot.transactions, snapshot.loans) {
+        val available = snapshot.loans.map { it.name }.toHashSet()
+        val freq = LinkedHashMap<String, Int>()
+        snapshot.transactions.take(300).forEach { tx ->
+            val l = tx.loans.trim()
+            if (l.isNotEmpty() && l in available) freq[l] = (freq[l] ?: 0) + 1
+        }
+        val ranked = freq.entries.sortedByDescending { it.value }.map { it.key }.take(4)
+        ranked.ifEmpty { snapshot.loans.map { it.name }.take(4) }
+    }
     val suggestedSubCat = remember(description, snapshot.allSubCategories, subCategory) {
         FinanceCoreMath.suggestSubCategory(description, snapshot.allSubCategories, historicalNotes)
             ?.takeIf { !it.equals(subCategory, ignoreCase = true) }
@@ -257,6 +285,57 @@ fun TransactionFormDialog(
         }
     }
 
+    val submitTxForm: () -> Unit = submit@{
+        if (dateText.isBlank() || FinanceCoreMath.parseFlexibleDate(dateText.trim()) == null) {
+            errorMsg = "Enter a valid date (dd/MM/yyyy)"
+            return@submit
+        }
+        val amounts = try {
+            FinanceCoreMath.resolveTransactionAmounts(txType, debitText, creditText)
+        } catch (ex: IllegalArgumentException) {
+            errorMsg = ex.message ?: "Invalid amount"
+            return@submit
+        }
+        val dVal = amounts.first
+        val cVal = amounts.second
+        val netVal = cVal - dVal
+        if ((account.isBlank() && loan.isBlank()) || (account.isNotBlank() && loan.isNotBlank())) {
+            errorMsg = "Select exactly one source: Bank Account or Loan"
+            return@submit
+        }
+        if (destinationAccount.isNotBlank() && destinationLoan.isNotBlank()) {
+            errorMsg = "Select either a destination Bank Account or Loan, not both"
+            return@submit
+        }
+        val resolvedTaggedCard = FinanceCoreMath.resolveTaggedCreditCard(loan, taggedCard)
+        onSubmit(
+            TxDraft(
+                existingId = existing?.id ?: 0L,
+                existingSyncId = existing?.syncId.orEmpty(),
+                date = dateText.trim(),
+                type = txType,
+                subCategory = subCategory.ifBlank { "General" },
+                account = account,
+                loans = loan,
+                destinationAccount = destinationAccount,
+                destinationLoans = destinationLoan,
+                destinationTaggedCreditCard = destinationTaggedCard,
+                destinationIsEffectingUnbilled = destinationOffsetUnbilled,
+                credit = cVal,
+                debitWithoutSign = dVal,
+                debit = dVal * -1,
+                net = netVal,
+                description = description.trim(),
+                year = yearText.toIntOrNull() ?: defaultCycle.first,
+                month = (monthText.toIntOrNull() ?: defaultCycle.second).coerceIn(1, 12),
+                taggedCreditCard = resolvedTaggedCard,
+                isEffectingUnbilled = offsetUnbilled,
+                ccOffsetTarget = if (offsetUnbilled) "unbilled" else "billed"
+            )
+        )
+        onDismiss()
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -265,7 +344,20 @@ fun TransactionFormDialog(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
+            modifier = Modifier
+                .widthIn(max = 540.dp)
+                .fillMaxWidth(0.92f)
+                .navigationBarsPadding()
+                .imePadding()
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type == KeyEventType.KeyDown &&
+                        (ev.isCtrlPressed || ev.isMetaPressed) &&
+                        ev.key == Key.Enter
+                    ) {
+                        submitTxForm()
+                        true
+                    } else false
+                }
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
@@ -275,7 +367,7 @@ fun TransactionFormDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            when {
+                            initialFormTitle ?: when {
                                 isEdit -> "Edit Transaction"
                                 duplicateFrom != null -> "Repeat Transaction"
                                 initialDraft != null -> "Review Chat Transaction"
@@ -330,13 +422,18 @@ fun TransactionFormDialog(
                             value = debitText,
                             onValueChange = {
                                 debitText = it
-                                val d = it.toDoubleOrNull() ?: 0.0
+                                val d = FinanceCoreMath.evaluateAmountExpression(it) ?: 0.0
                                 if (d > 0) offsetUnbilled = true
                             },
-                            placeholder = "e.g. 450",
+                            placeholder = "e.g. 450 or 450+120",
                             keyboardType = KeyboardType.Decimal,
                             focusRequester = amountFocus
                         )
+                        AmountExpressionControls(text = debitText, onTextChange = {
+                            debitText = it
+                            val d = FinanceCoreMath.evaluateAmountExpression(it) ?: 0.0
+                            if (d > 0) offsetUnbilled = true
+                        })
                     }
                     if (txType.equals("Income", true) || txType.equals("Do not Consider", true)) {
                         ObsidianTextField(
@@ -344,17 +441,30 @@ fun TransactionFormDialog(
                             value = creditText,
                             onValueChange = {
                                 creditText = it
-                                val c = it.toDoubleOrNull() ?: 0.0
-                                val d = debitText.toDoubleOrNull() ?: 0.0
+                                val c = FinanceCoreMath.evaluateAmountExpression(it) ?: 0.0
+                                val d = FinanceCoreMath.evaluateAmountExpression(debitText) ?: 0.0
                                 if (c > 0 && d <= 0) offsetUnbilled = false
                             },
                             placeholder = "e.g. 5000",
                             keyboardType = KeyboardType.Decimal,
                             focusRequester = if (txType.equals("Income", true)) amountFocus else null
                         )
+                        AmountExpressionControls(text = creditText, onTextChange = {
+                            creditText = it
+                            val c = FinanceCoreMath.evaluateAmountExpression(it) ?: 0.0
+                            val d = FinanceCoreMath.evaluateAmountExpression(debitText) ?: 0.0
+                            if (c > 0 && d <= 0) offsetUnbilled = false
+                        })
                     }
 
-                    ObsidianTextField("Description / Notes", description, { description = it }, placeholder = "Optional note (auto-suggests category)")
+                    ObsidianTextField(
+                        label = "Description / Notes",
+                        value = description,
+                        onValueChange = { description = it },
+                        placeholder = "Optional note (auto-suggests category)",
+                        imeAction = ImeAction.Done,
+                        onImeAction = submitTxForm
+                    )
                     if (suggestedSubCat != null) {
                         PillChip(
                             label = "Use suggested: $suggestedSubCat",
@@ -434,6 +544,27 @@ fun TransactionFormDialog(
                         )
                     }
                     if (sourceMode == "account") {
+                        if (topBankSources.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                topBankSources.forEach { bankName ->
+                                    val active = account.equals(bankName, ignoreCase = true)
+                                    PillChip(
+                                        label = bankName,
+                                        textColor = if (active) p.mint else p.textSecondary,
+                                        containerColor = if (active) p.greenBg else p.bgPill,
+                                        borderColor = if (active) p.mint else p.border,
+                                        onClick = {
+                                            account = bankName
+                                            loan = ""
+                                            taggedCard = ""
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         SearchablePickerField("Source Bank Account", account, accOpts, onSelected = {
                             account = it
                             if (it.isNotBlank()) {
@@ -442,6 +573,29 @@ fun TransactionFormDialog(
                             }
                         })
                     } else {
+                        if (topLoanSources.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                topLoanSources.forEach { loanName ->
+                                    val active = loan.equals(loanName, ignoreCase = true)
+                                    PillChip(
+                                        label = loanName,
+                                        textColor = if (active) p.sky else p.textSecondary,
+                                        containerColor = if (active) p.blueBg else p.bgPill,
+                                        borderColor = if (active) p.sky else p.border,
+                                        onClick = {
+                                            loan = loanName
+                                            account = ""
+                                            if (!loanName.trim().equals("CREDIT CARD", ignoreCase = true)) {
+                                                taggedCard = ""
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         SearchablePickerField("Source Loan / Credit Pool", loan, loanOpts, onSelected = { picked ->
                             loan = picked
                             if (picked.isNotBlank()) account = ""
@@ -609,56 +763,7 @@ fun TransactionFormDialog(
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = {
-                            if (dateText.isBlank() || FinanceCoreMath.parseFlexibleDate(dateText.trim()) == null) {
-                                errorMsg = "Enter a valid date (dd/MM/yyyy)"
-                                return@Button
-                            }
-                            val amounts = try {
-                                FinanceCoreMath.resolveTransactionAmounts(txType, debitText, creditText)
-                            } catch (ex: IllegalArgumentException) {
-                                errorMsg = ex.message ?: "Invalid amount"
-                                return@Button
-                            }
-                            val dVal = amounts.first
-                            val cVal = amounts.second
-                            val netVal = cVal - dVal
-                            if ((account.isBlank() && loan.isBlank()) || (account.isNotBlank() && loan.isNotBlank())) {
-                                errorMsg = "Select exactly one source: Bank Account or Loan"
-                                return@Button
-                            }
-                            if (destinationAccount.isNotBlank() && destinationLoan.isNotBlank()) {
-                                errorMsg = "Select either a destination Bank Account or Loan, not both"
-                                return@Button
-                            }
-                            val resolvedTaggedCard = FinanceCoreMath.resolveTaggedCreditCard(loan, taggedCard)
-                            onSubmit(
-                                TxDraft(
-                                    existingId = existing?.id ?: 0L,
-                                    existingSyncId = existing?.syncId.orEmpty(),
-                                    date = dateText.trim(),
-                                    type = txType,
-                                    subCategory = subCategory.ifBlank { "General" },
-                                    account = account,
-                                    loans = loan,
-                                    destinationAccount = destinationAccount,
-                                    destinationLoans = destinationLoan,
-                                    destinationTaggedCreditCard = destinationTaggedCard,
-                                    destinationIsEffectingUnbilled = destinationOffsetUnbilled,
-                                    credit = cVal,
-                                    debitWithoutSign = dVal,
-                                    debit = dVal * -1,
-                                    net = netVal,
-                                    description = description.trim(),
-                                    year = yearText.toIntOrNull() ?: defaultCycle.first,
-                                    month = (monthText.toIntOrNull() ?: defaultCycle.second).coerceIn(1, 12),
-                                    taggedCreditCard = resolvedTaggedCard,
-                                    isEffectingUnbilled = offsetUnbilled,
-                                    ccOffsetTarget = if (offsetUnbilled) "unbilled" else "billed"
-                                )
-                            )
-                            onDismiss()
-                        },
+                        onClick = submitTxForm,
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                     ) {
@@ -670,6 +775,44 @@ fun TransactionFormDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AmountExpressionControls(
+    text: String,
+    onTextChange: (String) -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val hasExprOp = remember(text) {
+        text.any { it == '+' || it == '-' || it == '*' || it == '/' || it == '×' || it == '÷' || it == '−' }
+    }
+    val evaluated = remember(text, hasExprOp) {
+        if (!hasExprOp) null else FinanceCoreMath.evaluateAmountExpression(text)
+    }
+    if (text.isBlank()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        listOf("+" to "+", "−" to "-", "×" to "*", "÷" to "/", "÷2" to "/2").forEach { (label, op) ->
+            PillChip(
+                label = label,
+                textColor = p.textSecondary,
+                containerColor = p.bgPill,
+                onClick = { onTextChange(text + op) }
+            )
+        }
+        if (evaluated != null) {
+            PillChip(
+                label = "= ₹${formatEditableNumber(evaluated)} (Apply)",
+                textColor = p.accentCyan,
+                containerColor = p.accentBg,
+                borderColor = p.accentCyan.copy(alpha = 0.5f),
+                onClick = { onTextChange(formatEditableNumber(evaluated)) }
+            )
         }
     }
 }

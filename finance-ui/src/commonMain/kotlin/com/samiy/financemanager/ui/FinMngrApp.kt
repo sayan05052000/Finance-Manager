@@ -133,6 +133,7 @@ private class FinMngrModalState {
     var ledgerSearch by mutableStateOf("")
     var ledgerCycleFilterReq by mutableStateOf<String?>(null)
     var ledgerSubCatFilterReq by mutableStateOf<String?>(null)
+    var ledgerSourceFilterReq by mutableStateOf<String?>(null)
     var ledgerFilterTrigger by mutableIntStateOf(0)
     var accountsSectionReq by mutableStateOf<PlanningSection?>(null)
     var accountsScrollTargetReq by mutableStateOf<String?>(null)
@@ -142,6 +143,7 @@ private class FinMngrModalState {
     var editingTx by mutableStateOf<UiTransaction?>(null)
     var duplicateTx by mutableStateOf<UiTransaction?>(null)
     var chatInitialDraft by mutableStateOf<TxDraft?>(null)
+    var txFormTitle by mutableStateOf<String?>(null)
     var txInitialAccount by mutableStateOf("")
     var txInitialLoan by mutableStateOf("")
     var txInitialTaggedCard by mutableStateOf("")
@@ -217,6 +219,7 @@ private class FinMngrModalState {
         editingTx = null
         duplicateTx = null
         chatInitialDraft = null
+        txFormTitle = null
         txInitialAccount = account
         txInitialLoan = loan
         txInitialTaggedCard = taggedCard
@@ -227,6 +230,7 @@ private class FinMngrModalState {
         editingTx = tx
         duplicateTx = null
         chatInitialDraft = null
+        txFormTitle = null
         txInitialAccount = ""
         txInitialLoan = ""
         txInitialTaggedCard = ""
@@ -237,25 +241,32 @@ private class FinMngrModalState {
         editingTx = null
         duplicateTx = tx
         chatInitialDraft = null
+        txFormTitle = null
         txInitialAccount = ""
         txInitialLoan = ""
         txInitialTaggedCard = ""
         showTxDialog = true
     }
 
-    fun openDraftTx(draft: TxDraft) {
+    fun openDraftTx(draft: TxDraft, formTitle: String? = null) {
         editingTx = null
         duplicateTx = null
         chatInitialDraft = draft
+        txFormTitle = formTitle
         txInitialAccount = ""
         txInitialLoan = ""
         txInitialTaggedCard = ""
         showTxDialog = true
     }
 
-    fun openLedgerFiltered(cycle: String? = null, subCategory: String? = null) {
+    fun openLedgerFiltered(
+        cycle: String? = null,
+        subCategory: String? = null,
+        source: String? = null
+    ) {
         ledgerCycleFilterReq = cycle
         ledgerSubCatFilterReq = subCategory
+        ledgerSourceFilterReq = source
         ledgerFilterTrigger += 1
     }
 
@@ -277,6 +288,7 @@ fun FinMngrApp(
         actions = actions,
         darkTheme = hostState.darkTheme,
         themePresetId = hostState.themePresetId,
+        nonZeroAccountsOnly = hostState.nonZeroAccountsOnly,
         privacyMasked = hostState.privacyMasked,
         isSyncing = hostState.isSyncing,
         toastMessage = hostState.toastMessage,
@@ -341,6 +353,7 @@ fun FinMngrApp(
     actions: FinMngrUiActions,
     darkTheme: Boolean,
     themePresetId: String = "",
+    nonZeroAccountsOnly: Boolean = false,
     privacyMasked: Boolean,
     isSyncing: Boolean,
     toastMessage: String? = null,
@@ -844,6 +857,7 @@ fun FinMngrApp(
                                                 searchFocusTrigger = externalLedgerSearchFocusTrigger,
                                                 requestedCycleFilter = modal.ledgerCycleFilterReq,
                                                 requestedSubCatFilter = modal.ledgerSubCatFilterReq,
+                                                requestedSourceFilter = modal.ledgerSourceFilterReq,
                                                 requestedFilterTrigger = modal.ledgerFilterTrigger,
                                                 bottomPadding = listBottomPad,
                                                 onExternalSearchChange = { modal.ledgerSearch = it },
@@ -865,6 +879,8 @@ fun FinMngrApp(
                                                 requestedSection = modal.accountsSectionReq,
                                                 requestedScrollTarget = modal.accountsScrollTargetReq,
                                                 requestedSectionTrigger = modal.accountsSectionTrigger,
+                                                initialNonZeroOnly = nonZeroAccountsOnly,
+                                                onNonZeroOnlyChanged = actions::onSetNonZeroAccountsOnly,
                                                 onOpenAccountTx = { acc -> modal.inspectingAccount = acc },
                                                 onOpenLoanTx = { ln -> modal.inspectingLoan = ln },
                                                 onOpenCardTx = { card -> modal.inspectingCard = card },
@@ -878,6 +894,36 @@ fun FinMngrApp(
                                                 onEditCard = { c -> modal.editingCard = c; modal.showCardDialog = true },
                                                 onMarkCardBilled = actions::onMarkCardBilled,
                                                 onMarkCardPaid = actions::onMarkCardPaid,
+                                                onPayCardBill = { card ->
+                                                    val primaryBank = snapshot.accounts.maxByOrNull { it.currentBalance }?.name.orEmpty()
+                                                    val ccLoan = snapshot.loans.firstOrNull { it.name.equals("CREDIT CARD", true) }?.name ?: "CREDIT CARD"
+                                                    modal.openDraftTx(
+                                                        TxDraft(
+                                                            date = "",
+                                                            type = "Do not Consider",
+                                                            subCategory = snapshot.allSubCategories.firstOrNull {
+                                                                it.contains("credit card", ignoreCase = true) || it.contains("card", ignoreCase = true)
+                                                            } ?: "General",
+                                                            account = primaryBank,
+                                                            loans = "",
+                                                            destinationAccount = "",
+                                                            destinationLoans = ccLoan,
+                                                            destinationTaggedCreditCard = card.cardName,
+                                                            destinationIsEffectingUnbilled = false,
+                                                            credit = 0.0,
+                                                            debitWithoutSign = card.billedAmount,
+                                                            debit = -card.billedAmount,
+                                                            net = -card.billedAmount,
+                                                            description = "Pay ${card.cardName} billed statement",
+                                                            year = snapshot.currentCycle.cycleYear,
+                                                            month = snapshot.currentCycle.cycleMonthNumber,
+                                                            taggedCreditCard = "",
+                                                            isEffectingUnbilled = true,
+                                                            ccOffsetTarget = "billed"
+                                                        ),
+                                                        formTitle = "Pay ${card.cardName} Bill"
+                                                    )
+                                                },
                                                 onAddSip = { modal.editingSip = null; modal.showSipDialog = true },
                                                 onEditSip = { s -> modal.editingSip = s; modal.showSipDialog = true },
                                                 onDeleteSip = { s -> modal.confirmDeleteSip = s },
@@ -1123,6 +1169,7 @@ private fun FinMngrDialogsHost(
             privacyMasked = privacyMasked,
             duplicateFrom = modal.duplicateTx,
             initialDraft = modal.chatInitialDraft,
+            initialFormTitle = modal.txFormTitle,
             initialAccount = modal.txInitialAccount,
             initialLoan = modal.txInitialLoan,
             initialTaggedCard = modal.txInitialTaggedCard,
@@ -1154,6 +1201,7 @@ private fun FinMngrDialogsHost(
                 modal.showTxDialog = false
                 modal.duplicateTx = null
                 modal.chatInitialDraft = null
+                modal.txFormTitle = null
             }
         )
     }
@@ -1422,6 +1470,11 @@ private fun FinMngrDialogsHost(
             privacyMasked = privacyMasked,
             onLogTx = { accName -> modal.openAddTx(account = accName) },
             onInspectTx = { tx -> modal.inspectingTx = tx },
+            onOpenInLedger = {
+                modal.ledgerSearch = ""
+                modal.openLedgerFiltered(cycle = "All Cycles", subCategory = "All Categories", source = acc.name)
+                onSelectTab(FinMngrTab.LEDGER)
+            },
             onDismiss = { modal.inspectingAccount = null }
         )
     }
@@ -1433,6 +1486,11 @@ private fun FinMngrDialogsHost(
             privacyMasked = privacyMasked,
             onLogTx = { loanName -> modal.openAddTx(loan = loanName) },
             onInspectTx = { tx -> modal.inspectingTx = tx },
+            onOpenInLedger = {
+                modal.ledgerSearch = ""
+                modal.openLedgerFiltered(cycle = "All Cycles", subCategory = "All Categories", source = ln.name)
+                onSelectTab(FinMngrTab.LEDGER)
+            },
             onDismiss = { modal.inspectingLoan = null }
         )
     }
@@ -1447,6 +1505,11 @@ private fun FinMngrDialogsHost(
                 modal.openAddTx(loan = ccLoan, taggedCard = cardName)
             },
             onInspectTx = { tx -> modal.inspectingTx = tx },
+            onOpenInLedger = {
+                modal.ledgerSearch = card.cardName
+                modal.openLedgerFiltered(cycle = "All Cycles", subCategory = "All Categories", source = "All Sources")
+                onSelectTab(FinMngrTab.LEDGER)
+            },
             onDismiss = { modal.inspectingCard = null }
         )
     }

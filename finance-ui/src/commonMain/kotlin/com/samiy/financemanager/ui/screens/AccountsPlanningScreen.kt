@@ -136,6 +136,8 @@ fun AccountsPlanningScreen(
     requestedSection: PlanningSection? = null,
     requestedScrollTarget: String? = null,
     requestedSectionTrigger: Int = 0,
+    initialNonZeroOnly: Boolean = false,
+    onNonZeroOnlyChanged: (Boolean) -> Unit = {},
     onOpenAccountTx: (UiAccount) -> Unit,
     onOpenLoanTx: (UiLoan) -> Unit = {},
     onOpenCardTx: (UiCreditCard) -> Unit = {},
@@ -146,6 +148,7 @@ fun AccountsPlanningScreen(
     onEditCard: (UiCreditCard) -> Unit,
     onMarkCardBilled: (UiCreditCard) -> Unit,
     onMarkCardPaid: (UiCreditCard) -> Unit,
+    onPayCardBill: ((UiCreditCard) -> Unit)? = null,
     onAddSip: () -> Unit,
     onEditSip: (UiSip) -> Unit,
     onDeleteSip: (UiSip) -> Unit,
@@ -170,7 +173,11 @@ fun AccountsPlanningScreen(
 ) {
     val p = FinMngrThemeTokens.palette
     var section by rememberSaveable { mutableStateOf(requestedSection ?: PlanningSection.ALL) }
-    var nonZeroOnly by rememberSaveable { mutableStateOf(false) }
+    var nonZeroOnly by rememberSaveable(initialNonZeroOnly) { mutableStateOf(initialNonZeroOnly) }
+    val toggleNonZero: (Boolean) -> Unit = { next ->
+        nonZeroOnly = next
+        onNonZeroOnlyChanged(next)
+    }
     var accountsQuery by rememberSaveable { mutableStateOf("") }
     var debouncedQuery by remember { mutableStateOf(accountsQuery) }
     LaunchedEffect(accountsQuery) {
@@ -426,7 +433,7 @@ fun AccountsPlanningScreen(
                             dotColor = if (nonZeroOnly) p.accentCyan else null,
                             borderColor = if (nonZeroOnly) p.accentCyan else p.border,
                             minTouchHeight = 40.dp,
-                            onClick = { nonZeroOnly = !nonZeroOnly }
+                            onClick = { toggleNonZero(!nonZeroOnly) }
                         )
                     }
                     if (nonZeroOnly && totalZeroItems > 0) {
@@ -439,7 +446,7 @@ fun AccountsPlanningScreen(
                                 textColor = p.amber,
                                 containerColor = p.amberBg,
                                 borderColor = p.amber.copy(alpha = 0.4f),
-                                onClick = { nonZeroOnly = false }
+                                onClick = { toggleNonZero(false) }
                             )
                         }
                     }
@@ -463,7 +470,7 @@ fun AccountsPlanningScreen(
                 }
                 if (filteredAccounts.isEmpty() && snapshot.accounts.isNotEmpty()) {
                     item("banks_filtered_empty", contentType = "empty") {
-                        GlassCard(contentPadding = 12.dp, onClick = { nonZeroOnly = false; accountsQuery = "" }) {
+                        GlassCard(contentPadding = 12.dp, onClick = { toggleNonZero(false); accountsQuery = "" }) {
                             Text(
                                 if (nonZeroOnly && debouncedQuery.isBlank()) {
                                     "All ${snapshot.accounts.size} bank accounts have ₹0 balance — tap to show all"
@@ -529,7 +536,7 @@ fun AccountsPlanningScreen(
                 }
                 if (filteredLoans.isEmpty() && snapshot.loans.isNotEmpty()) {
                     item("loans_filtered_empty", contentType = "empty") {
-                        GlassCard(contentPadding = 12.dp, onClick = { nonZeroOnly = false; accountsQuery = "" }) {
+                        GlassCard(contentPadding = 12.dp, onClick = { toggleNonZero(false); accountsQuery = "" }) {
                             Text(
                                 if (nonZeroOnly && debouncedQuery.isBlank()) {
                                     "All ${snapshot.loans.size} loans/receivables have ₹0 balance — tap to show all"
@@ -599,7 +606,7 @@ fun AccountsPlanningScreen(
                 }
                 if (filteredCards.isEmpty() && snapshot.creditCards.isNotEmpty()) {
                     item("cards_filtered_empty", contentType = "empty") {
-                        GlassCard(contentPadding = 12.dp, onClick = { nonZeroOnly = false; accountsQuery = "" }) {
+                        GlassCard(contentPadding = 12.dp, onClick = { toggleNonZero(false); accountsQuery = "" }) {
                             Text(
                                 if (nonZeroOnly && debouncedQuery.isBlank()) {
                                     "All ${snapshot.creditCards.size} credit cards have ₹0 billed & unbilled — tap to show all"
@@ -692,6 +699,14 @@ fun AccountsPlanningScreen(
                             PillChip("Transactions", p.sky, p.blueBg) { onOpenCardTx(card) }
                             PillChip("+ Add Tx", p.accentCyan, p.greenBg, modifier = cardAddTxMod) { onAddTxForCard(card) }
                             PillChip("Edit", p.textSecondary, p.bgPill, borderColor = p.border) { onEditCard(card) }
+                            if (card.billedAmount > 0.01 && onPayCardBill != null) {
+                                PillChip(
+                                    label = "Pay Bill",
+                                    textColor = p.accentCyan,
+                                    containerColor = p.accentBg,
+                                    borderColor = p.accentCyan.copy(alpha = 0.45f)
+                                ) { onPayCardBill(card) }
+                            }
                             if (card.unbilledAmount > 0) {
                                 PillChip("Bill Generated", p.amber, p.amberBg) { onMarkCardBilled(card) }
                             }

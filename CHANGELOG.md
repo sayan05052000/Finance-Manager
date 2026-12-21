@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.33] - 2026-12-21
+
+### Fast 1-Handed Transaction Entry, Pay Card Bill Shortcut, Searchable Popups & Persistent Non-Zero Filter (`versionCode 84`)
+- **Inline Math & Frequent Sources in `TransactionFormDialog` (`FinanceCoreMath.kt`, `TransactionDialogs.kt`):** Added recursive-descent arithmetic parsing (`FinanceCoreMath.evaluateAmountExpression`, wired into `resolveTransactionAmounts`) with quick `+ − × ÷ ÷2` operator chips and live `= ₹X (Apply)` badges, 1-tap top-4 frequent Bank & Loan source pills, and `Ctrl+Enter` / IME `Done` keyboard submission.
+- **1-Tap `Pay Bill` Card Shortcut (`AccountsPlanningScreen.kt`, `FinMngrApp.kt`):** Added a **Pay Bill** pill on billed credit cards (`billedAmount > 0`) that pre-fills a `Transfer / DNC` draft from the top-balance bank to `CREDIT CARD` tagged with that card and **Billed** (`offsetUnbilled = false`) impact.
+- **Searchable Entity Transaction Popups (`PlanningDialogs.kt`, `LedgerScreen.kt`, `FinMngrApp.kt`):** Removed the 80-row slice limit in `AccountTransactionsDialog`, `LoanTransactionsDialog`, and `CardTransactionsDialog`, added live inline transaction filtering (`150` visible rows), `Out` / `In` totals strips, and 1-tap **Open in Ledger →** deep linking (`requestedSourceFilter` / card search).
+- **Persisted `Non-Zero` Filter & Row-Level `Repeat` (`AccountsPlanningScreen.kt`, `LedgerScreen.kt`, `ThemeManager.kt`, `DesktopSecurity.kt`):** Persisted `nonZeroAccountsOnly` across restarts on Android and Windows (`Accounts`), and added a 1-tap **Repeat** icon right on each `TransactionLedgerRow`.
+- **Dynamic Context Starters (`ChatAssistantDialog.kt`):** Offline Chat now surfaces upcoming due cards and insurance policy reminders right in the initial starter chips alongside `"Choose theme"`.
+- **Versioning & Docs:** Bumped Android (`7.33`, `versionCode 84`) and Windows (`7.33`) across `build.gradle.kts`, `package-windows.ps1`, `DesktopUiAdapter.kt`, `DesktopModelsTest.kt`, `version.json`, `README.md`, and `USER_GUIDE.md`.
+- **Verification:** `finance-core` (`51`, including new `FinanceCoreMathTest` expression tests), `finance-ui` (`15` desktop + `:finance-ui:testDebugUnitTest`), `finance-windows` (`16`), and `finance-android` (`40`) tests passed (`0` failures, `0` errors, `0` skipped); `lintDebug` (`:app`: `0` errors / `30` warnings) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 84`, `versionName "7.33"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,528,734` bytes) and [Windows installer (`FinanceManager.exe`)](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,559,616` bytes) updated in place.
+
+---
+
 ## [v7.32] - 2026-12-21
 
 ### Non-Zero Filter & Search Across Accounts/Loans/Cards, 5-Theme Appearance Studio & UI/UX Modernization (`versionCode 83`)

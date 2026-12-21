@@ -17,6 +17,7 @@ object ThemeManager {
     const val KEY_DARK_PRESET = "last_dark_preset"
     const val KEY_LIGHT_PRESET = "last_light_preset"
     const val KEY_PRIVACY_MODE = "privacy_mode_enabled"
+    const val KEY_NON_ZERO_ACCOUNTS = "non_zero_accounts_only"
     const val THEME_DARK_PASTEL = "dark_pastel"
     const val THEME_LIGHT_PASTEL = "light_pastel"
     const val DEFAULT_DARK_PRESET = "obsidian_emerald"
@@ -118,6 +119,21 @@ object ThemeManager {
         val next = !isPrivacyMode(context)
         setPrivacyMode(context, next)
         return next
+    }
+
+    @JvmStatic
+    fun isNonZeroAccountsOnly(context: Context?): Boolean {
+        if (context == null) return false
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NON_ZERO_ACCOUNTS, false)
+    }
+
+    @JvmStatic
+    fun setNonZeroAccountsOnly(context: Context?, enabled: Boolean) {
+        context?.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            ?.edit()
+            ?.putBoolean(KEY_NON_ZERO_ACCOUNTS, enabled)
+            ?.apply()
     }
 
     @JvmStatic

@@ -103,6 +103,7 @@ fun LedgerScreen(
     searchFocusTrigger: Int = 0,
     requestedCycleFilter: String? = null,
     requestedSubCatFilter: String? = null,
+    requestedSourceFilter: String? = null,
     requestedFilterTrigger: Int = 0,
     bottomPadding: Dp = 24.dp,
     onExternalSearchChange: (String) -> Unit,
@@ -137,7 +138,7 @@ fun LedgerScreen(
             if (requestedCycleFilter != null) cycleFilter = requestedCycleFilter
             if (requestedSubCatFilter != null) subCatFilter = requestedSubCatFilter
             typeFilter = "All Types"
-            sourceFilter = "All Sources"
+            sourceFilter = requestedSourceFilter ?: "All Sources"
         }
     }
 
@@ -523,7 +524,8 @@ fun LedgerScreen(
                                             if (!isMasterDetail) onInspectTx(tx)
                                         },
                                         onEdit = { onOpenEditTx(tx) },
-                                        onDelete = { onDeleteTxWithUndo(tx) }
+                                        onDelete = { onDeleteTxWithUndo(tx) },
+                                        onDuplicate = onDuplicateTx?.let { dup -> { dup(tx) } }
                                     )
                                 }
                             }
@@ -581,7 +583,8 @@ private fun TransactionLedgerRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onDuplicate: (() -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
@@ -634,11 +637,16 @@ private fun TransactionLedgerRow(
                     fontSize = 13.5.sp
                 )
                 Row {
-                    IconButton(onClick = onEdit, modifier = Modifier.clip(RoundedCornerShape(8.dp))) {
-                        Icon(Icons.Rounded.Edit, "Edit", tint = p.sky, modifier = Modifier.size(18.dp))
+                    if (onDuplicate != null) {
+                        IconButton(onClick = onDuplicate, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
+                            Icon(Icons.Rounded.Repeat, "Repeat", tint = p.accentCyan, modifier = Modifier.size(17.dp))
+                        }
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.clip(RoundedCornerShape(8.dp))) {
-                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = p.rose, modifier = Modifier.size(18.dp))
+                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
+                        Icon(Icons.Rounded.Edit, "Edit", tint = p.sky, modifier = Modifier.size(17.dp))
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
+                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = p.rose, modifier = Modifier.size(17.dp))
                     }
                 }
             }

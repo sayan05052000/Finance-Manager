@@ -162,4 +162,18 @@ class FinanceCoreMathTest {
         assertFalse(FinanceCoreMath.isTransactionInCycle(2026, 11, "02/12/2026", 2026, 11, cycleStartDay = 1))
         assertTrue(FinanceCoreMath.isTransactionInCycle(2026, 11, "02/12/2026", 2026, 12, cycleStartDay = 1))
     }
+
+    @Test
+    fun `evaluateAmountExpression and resolveTransactionAmounts support inline math`() {
+        assertEquals(570.0, FinanceCoreMath.evaluateAmountExpression("450 + 120")!!, 0.001)
+        assertEquals(900.0, FinanceCoreMath.evaluateAmountExpression("1,800 / 2")!!, 0.001)
+        assertEquals(200.0, FinanceCoreMath.evaluateAmountExpression("(400+200)/3")!!, 0.001)
+        assertEquals(700.0, FinanceCoreMath.evaluateAmountExpression("250*3-50")!!, 0.001)
+        assertNull(FinanceCoreMath.evaluateAmountExpression("100/0"))
+        assertNull(FinanceCoreMath.evaluateAmountExpression("450+"))
+
+        val (debit, credit) = FinanceCoreMath.resolveTransactionAmounts("Expense", "450+120", "")
+        assertEquals(570.0, debit, 0.001)
+        assertEquals(0.0, credit, 0.001)
+    }
 }

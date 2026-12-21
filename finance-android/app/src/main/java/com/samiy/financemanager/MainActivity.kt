@@ -252,6 +252,9 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 val dark = viewModel.selectThemePreset(presetId)
                 updateSystemBarAppearance(dark)
             },
+            onSetNonZeroAccountsOnlyUi = { enabled ->
+                viewModel.setNonZeroAccountsOnly(enabled)
+            },
             onTogglePrivacyUi = {
                 viewModel.togglePrivacy()
             },
@@ -499,6 +502,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                     snapshot = snapshot,
                     darkTheme = uiState.darkTheme,
                     themePresetId = uiState.themePresetId,
+                    nonZeroAccountsOnly = uiState.nonZeroAccountsOnly,
                     privacyMasked = uiState.privacyMasked,
                     isSyncing = uiState.isSyncing,
                     toastMessage = uiState.toastMessage,

@@ -566,14 +566,18 @@ fun ChatAssistantDialog(
                     val sampleAcc = snapshot.accounts.firstOrNull()?.name ?: "HDFC"
                     val secondAcc = snapshot.accounts.getOrNull(1)?.name ?: "SBI"
                     val firstSip = snapshot.sips.firstOrNull()?.fundName?.split(" ")?.take(2)?.joinToString(" ")
-                    val starters = remember(sampleAcc, secondAcc, firstSip, holdingsEnabled) {
+                    val dueCard = snapshot.creditCards.firstOrNull { it.isOverdue || it.isDueSoon || it.billedAmount > 0.01 }?.cardName
+                    val duePolicy = snapshot.reminders.firstOrNull { it.kind != "CARD" }?.policyRef?.policyNumber
+                    val starters = remember(sampleAcc, secondAcc, firstSip, dueCard, duePolicy, holdingsEnabled) {
                         buildList {
+                            if (!dueCard.isNullOrBlank()) add("Mark $dueCard card paid")
+                            if (!duePolicy.isNullOrBlank()) add("Mark policy $duePolicy paid")
                             add("450 swiggy $sampleAcc")
                             add("Transfer 5k from $sampleAcc to $secondAcc")
                             if (!firstSip.isNullOrBlank()) add("Mark $firstSip sip paid")
                             if (holdingsEnabled) add("Holdings summary?")
                             add("Top spending?")
-                            add("Set budget 50k")
+                            add("Choose theme")
                         }.take(6)
                     }
                     Column(

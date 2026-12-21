@@ -248,6 +248,78 @@ object FinanceCoreMath {
     }
 
     /**
+     * Evaluates either a plain number or simple arithmetic expression (`450+120`, `1800/2`, `250*3-50`).
+     * Returns null when malformed or dividing by zero.
+     */
+    @JvmStatic
+    fun evaluateAmountExpression(raw: String): Double? {
+        val cleaned = raw.trim()
+            .replace(",", "")
+            .replace("×", "*")
+            .replace("÷", "/")
+            .replace("−", "-")
+            .filterNot { it.isWhitespace() }
+        if (cleaned.isEmpty()) return null
+        cleaned.toDoubleOrNull()?.let { return if (it.isFinite()) it else null }
+
+        var pos = 0
+        // Define mutually recursive functions via local object to avoid Kotlin forward-ref restrictions
+        val result = object {
+            fun expr(): Double? {
+                var left = term() ?: return null
+                while (pos < cleaned.length) {
+                    val op = cleaned[pos]
+                    if (op != '+' && op != '-') break
+                    pos++
+                    val right = term() ?: return null
+                    left = if (op == '+') left + right else left - right
+                }
+                return left
+            }
+            fun term(): Double? {
+                var left = factor() ?: return null
+                while (pos < cleaned.length) {
+                    val op = cleaned[pos]
+                    if (op != '*' && op != '/') break
+                    pos++
+                    val right = factor() ?: return null
+                    if (op == '/') {
+                        if (kotlin.math.abs(right) < 1e-9) return null
+                        left /= right
+                    } else {
+                        left *= right
+                    }
+                }
+                return left
+            }
+            fun factor(): Double? {
+                if (pos >= cleaned.length) return null
+                if (cleaned[pos] == '+') { pos++; return factor() }
+                if (cleaned[pos] == '-') { pos++; return factor()?.let { -it } }
+                if (cleaned[pos] == '(') {
+                    pos++
+                    val inner = expr() ?: return null
+                    if (pos >= cleaned.length || cleaned[pos] != ')') return null
+                    pos++
+                    return inner
+                }
+                val start = pos
+                var dotSeen = false
+                while (pos < cleaned.length) {
+                    val ch = cleaned[pos]
+                    if (ch.isDigit()) { pos++; continue }
+                    if (ch == '.' && !dotSeen) { dotSeen = true; pos++; continue }
+                    break
+                }
+                if (pos == start) return null
+                return cleaned.substring(start, pos).toDoubleOrNull()
+            }
+        }.expr() ?: return null
+        if (pos != cleaned.length || !result.isFinite()) return null
+        return kotlin.math.round(result * 100.0) / 100.0
+    }
+
+    /**
      * Validates and resolves (debitVal, creditVal) for Expense, Income, or Do not Consider.
      */
     @JvmStatic
@@ -259,7 +331,7 @@ object FinanceCoreMath {
         fun parse(raw: String, fieldName: String, negativeCheckShouldBeDone: Boolean): Double {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return 0.0
-            val v = trimmed.toDoubleOrNull()
+            val v = evaluateAmountExpression(trimmed)
                 ?: throw IllegalArgumentException("Invalid $fieldName amount.")
             if (v < 0 && negativeCheckShouldBeDone) throw IllegalArgumentException("$fieldName amount cannot be negative.")
             return v

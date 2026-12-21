@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -588,11 +590,12 @@ fun AccountTransactionsDialog(
     privacyMasked: Boolean,
     onLogTx: (accountName: String) -> Unit,
     onInspectTx: (UiTransaction) -> Unit = {},
+    onOpenInLedger: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val list = remember(snapshot.transactions, account) {
-        FinMngrLookups.transactionsForEntity(snapshot.transactions, account.name, isLoanEntity = false).take(80)
+        FinMngrLookups.transactionsForEntity(snapshot.transactions, account.name, isLoanEntity = false)
     }
     EntityTransactionsDialog(
         title = account.name,
@@ -602,6 +605,7 @@ fun AccountTransactionsDialog(
         privacyMasked = privacyMasked,
         onLogTx = { onLogTx(account.name) },
         onInspectTx = onInspectTx,
+        onOpenInLedger = onOpenInLedger,
         onDismiss = onDismiss
     )
 }
@@ -613,11 +617,12 @@ fun LoanTransactionsDialog(
     privacyMasked: Boolean,
     onLogTx: (loanName: String) -> Unit,
     onInspectTx: (UiTransaction) -> Unit = {},
+    onOpenInLedger: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val list = remember(snapshot.transactions, loan) {
-        FinMngrLookups.transactionsForEntity(snapshot.transactions, loan.name, isLoanEntity = true).take(80)
+        FinMngrLookups.transactionsForEntity(snapshot.transactions, loan.name, isLoanEntity = true)
     }
     val kindLabel = when {
         loan.isDebt -> "Debt"
@@ -632,6 +637,7 @@ fun LoanTransactionsDialog(
         privacyMasked = privacyMasked,
         onLogTx = { onLogTx(loan.name) },
         onInspectTx = onInspectTx,
+        onOpenInLedger = onOpenInLedger,
         onDismiss = onDismiss
     )
 }
@@ -643,11 +649,12 @@ fun CardTransactionsDialog(
     privacyMasked: Boolean,
     onLogTx: (cardName: String) -> Unit,
     onInspectTx: (UiTransaction) -> Unit = {},
+    onOpenInLedger: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val list = remember(snapshot.transactions, card) {
-        FinMngrLookups.transactionsForCreditCard(snapshot.transactions, card.cardName).take(80)
+        FinMngrLookups.transactionsForCreditCard(snapshot.transactions, card.cardName)
     }
     val total = card.billedAmount + card.unbilledAmount
     EntityTransactionsDialog(
@@ -658,10 +665,12 @@ fun CardTransactionsDialog(
         privacyMasked = privacyMasked,
         onLogTx = { onLogTx(card.cardName) },
         onInspectTx = onInspectTx,
+        onOpenInLedger = onOpenInLedger,
         onDismiss = onDismiss
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntityTransactionsDialog(
     title: String,
@@ -671,18 +680,34 @@ private fun EntityTransactionsDialog(
     privacyMasked: Boolean,
     onLogTx: () -> Unit,
     onInspectTx: (UiTransaction) -> Unit,
+    onOpenInLedger: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    val listKeys = remember(list) {
-        stableUniqueKeys(list) { "ent_tx_${it.id}_${it.syncId}" }
+    var query by remember { mutableStateOf("") }
+    val filteredList = remember(list, query) {
+        val q = query.trim().lowercase()
+        val matched = if (q.isEmpty()) list else list.filter { tx ->
+            tx.subCategory.lowercase().contains(q) ||
+                tx.description.lowercase().contains(q) ||
+                tx.formattedDate.lowercase().contains(q) ||
+                tx.type.lowercase().contains(q) ||
+                tx.displaySource.lowercase().contains(q) ||
+                tx.displayDestination.lowercase().contains(q)
+        }
+        matched.take(150)
+    }
+    val totalOut = remember(filteredList) { filteredList.filter { it.effectiveAmount < 0 }.sumOf { -it.effectiveAmount } }
+    val totalIn = remember(filteredList) { filteredList.filter { it.effectiveAmount > 0 }.sumOf { it.effectiveAmount } }
+    val listKeys = remember(filteredList) {
+        stableUniqueKeys(filteredList) { "ent_tx_${it.id}_${it.syncId}" }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
             border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding()
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
@@ -692,23 +717,46 @@ private fun EntityTransactionsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(title, color = accentColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        TnumText(balanceLabel, p.textPrimary, 13.5.sp)
+                        TnumText(balanceLabel, p.textPrimary, 13.sp)
                     }
                     PillChip("+ Add Tx", p.accentCyan, p.greenBg) {
                         onDismiss()
                         onLogTx()
                     }
                 }
+                if (list.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    FinMngrSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = "Filter ${list.size} transactions…"
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PillChip("${filteredList.size} shown", p.textSecondary, p.bgPill)
+                        PillChip("Out: ${FinMngrFormat.formatCompactInr(totalOut, privacyMasked)}", p.rose, p.redBg)
+                        PillChip("In: ${FinMngrFormat.formatCompactInr(totalIn, privacyMasked)}", p.mint, p.greenBg)
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
-                if (list.isEmpty()) {
+                if (filteredList.isEmpty()) {
                     GlassCard(contentPadding = 16.dp) {
-                        Text("No Transactions Recorded Yet", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (list.isEmpty()) "No Transactions Recorded Yet" else "No Matching Transactions",
+                            color = p.textPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                         Spacer(Modifier.height(4.dp))
-                        Text("Tap + Add Tx above to log the first entry for $title.", color = p.textMuted, fontSize = 11.5.sp)
+                        Text(
+                            if (list.isEmpty()) "Tap + Add Tx above to log the first entry for $title." else "Clear the search filter to see all entries.",
+                            color = p.textMuted,
+                            fontSize = 11.5.sp
+                        )
                     }
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(list, key = { idx, _ -> listKeys[idx] }) { _, tx ->
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(filteredList, key = { idx, _ -> listKeys[idx] }) { _, tx ->
                             val amt = tx.effectiveAmount
                             GlassCard(contentPadding = 10.dp, onClick = {
                                 onDismiss()
@@ -737,7 +785,19 @@ private fun EntityTransactionsDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onOpenInLedger != null) {
+                        PillChip("Open in Ledger →", p.sky, p.blueBg) {
+                            onDismiss()
+                            onOpenInLedger()
+                        }
+                    } else {
+                        Spacer(Modifier.width(1.dp))
+                    }
                     TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
                 }
             }

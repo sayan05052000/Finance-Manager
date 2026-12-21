@@ -45,6 +45,7 @@ data class FinMngrShellUiState(
     val queueVersion: Long = 0L,
     val darkTheme: Boolean = true,
     val themePresetId: String = ThemeManager.DEFAULT_DARK_PRESET,
+    val nonZeroAccountsOnly: Boolean = false,
     val privacyMasked: Boolean = false,
     val isSyncing: Boolean = false,
     val isAuthorized: Boolean = false,
@@ -82,6 +83,7 @@ class FinMngrMainViewModel @Inject constructor(
         FinMngrShellUiState(
             darkTheme = !ThemeManager.isLightPastel(appContext),
             themePresetId = ThemeManager.getSelectedThemePreset(appContext),
+            nonZeroAccountsOnly = ThemeManager.isNonZeroAccountsOnly(appContext),
             privacyMasked = ThemeManager.isPrivacyMode(appContext),
             fingerprintAvailable = BiometricLockHelper.canUseFingerprint(appContext),
             peerHostIps = PeerSyncProtocol.getLocalLanAddresses()
@@ -368,6 +370,11 @@ class FinMngrMainViewModel @Inject constructor(
         _uiState.update { it.copy(darkTheme = preset.isDark, themePresetId = preset.id) }
         showToast("${preset.label} theme active", FinMngrToast.Type.INFO)
         return preset.isDark
+    }
+
+    fun setNonZeroAccountsOnly(enabled: Boolean) {
+        ThemeManager.setNonZeroAccountsOnly(appContext, enabled)
+        _uiState.update { it.copy(nonZeroAccountsOnly = enabled) }
     }
 
     fun togglePrivacy() {

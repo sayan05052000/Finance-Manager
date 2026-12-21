@@ -21,8 +21,8 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.32 (version code 83), debug-signed.
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.32, includes a runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 7.33 (version code 84), debug-signed.
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 7.33, includes a runtime.
 
 > **In-App Help & Upfront 1-Tap Updates:** The first time you sign in with an account, the **Welcome User Guide & Tour** appears upfront automatically—covering how to add Bank Accounts (`+ Account`), Loans & Receivables (`+ Loan / Ledger`), Categories, Credit Cards, SIPs, Savings Goals, Insurance policies, and Budget/Cycle Dates. Afterward, reopen it anytime directly from the visible **Book (Guide)** button on the top bar (or **App Guide** on Overview). Whenever a newer version is published, a **New Update Available** dialog pops up upfront automatically with a 1-tap **Update Now** button.
 
@@ -72,7 +72,7 @@ The main navigation contains:
 | **Cycle** | Review the budget, spend, remainder, daily amount available, past cycles, daily trajectory, and filterable subcategory comparisons. Tap any subcategory or past cycle card to inspect its transactions in Ledger. Local workspaces can configure the cycle start day and budget here. |
 | **Holdings** | This screen is restricted to the configured Sheets account and is not available in the no-Sheet-access mode described in this guide. |
 | **Ledger** | Search or quick-filter (`All / Expense / Income / Transfer`) transactions, view live Expense/In/Net totals and `↑ Top` jump, inspect details, add entries, **Repeat** an existing entry, and edit or delete entries. A transaction with a destination is shown as one item with both sides in its details. |
-| **Accounts** | Manage **Banks** and **Loans** in separate tabs alongside Cards, SIPs, Goals, and Insurance, filter out ₹0 entries in 1 tap with **Non-Zero** or search across items, and use tappable summary KPI cards. Category management and local-workspace setup are also available here. |
+| **Accounts** | Manage **Banks** and **Loans** in separate tabs alongside Cards, SIPs, Goals, and Insurance, filter out ₹0 entries persistently with **Non-Zero**, search entity popups (**Open in Ledger →**), 1-tap **Pay Bill** on billed cards, and use tappable summary KPI cards. |
 
 Use the search fields and pickers to find accounts, loans, cards, categories, and schemes. Privacy masking hides values on screen only; it does not change stored or synced data.
 
@@ -92,8 +92,8 @@ From **Accounts → Cards**, review card details and transactions. **Bill Genera
 ## Adding a transaction
 
 1. Open **Ledger** (or tap `+`) — the primary amount field auto-focuses immediately.
-2. Choose the transaction type, amount(s), optional notes, and sub-category (from quick chips or the searchable picker).
-3. Under **Paid From**, choose **Bank Account** or **Loan / Credit Pool** and pick the source. A source is required.
+2. Choose the transaction type, amount(s) (inline math like `450+120` or `1800/2` supported), optional notes, and sub-category (from quick chips or the searchable picker).
+3. Under **Paid From**, choose **Bank Account** or **Loan / Credit Pool** and tap a frequent source chip or pick from the list. A source is required.
 4. Optionally expand **+ Add Destination / Transfer** and choose the destination **Bank Account** or **Loan / Credit Pool**.
 5. If either side uses the `CREDIT CARD` loan, select its card and set its billed/unbilled impact independently.
 6. Confirm the date (`Today` / `Yesterday` / calendar) and auto-selected billing cycle, then save. The app updates the local view immediately; syncing may happen automatically or when you choose Sync.
