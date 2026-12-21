@@ -56,15 +56,15 @@ object ReminderNotificationManager {
         val currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
         val notificationManager = NotificationManagerCompat.from(context)
 
-        db.insurance?.forEach { p ->
-            if (p != null && p.isLicOrTataAia && !p.isFullyPaidOrMatured()) {
+        db.insurance.forEach { p ->
+            if (p.isLicOrTataAia && !p.isFullyPaidOrMatured()) {
                 val days = p.daysRemaining
                 if (days != null && days in 0..14) {
-                    val itemKey = "policy_${p.policyNumber?.trim() ?: "unknown"}"
+                    val itemKey = "policy_${p.policyNumber.trim()}"
                     if (todayStr != prefs.getString("last_notified_$itemKey", "")) {
                         val daysText = formatDaysText(days, p.dueDate)
                         val amountStr = currencyFormat.format(p.premiumAmount).replace("INR", "₹").replace(".00", "")
-                        val title = "🛡️ Policy Premium Reminder: ${p.subCategory ?: "Policy"}"
+                        val title = "🛡️ Policy Premium Reminder: ${p.subCategory}"
                         val body = "Policy ${p.policyNumber} • $amountStr • $daysText"
                         sendNotification(context, notificationManager, itemKey.hashCode(), title, body)
                         prefs.edit { putString("last_notified_$itemKey", todayStr) }
@@ -73,11 +73,11 @@ object ReminderNotificationManager {
             }
         }
 
-        db.creditCards?.forEach { c ->
-            if (c != null && c.billedAmount > 0) {
+        db.creditCards.forEach { c ->
+            if (c.billedAmount > 0) {
                 val days = c.daysRemaining
                 if (days != null && days in 0..14) {
-                    val itemKey = "card_${c.cardName?.trim() ?: "unknown"}"
+                    val itemKey = "card_${c.cardName.trim()}"
                     if (todayStr != prefs.getString("last_notified_$itemKey", "")) {
                         val daysText = formatDaysText(days, c.dueDate)
                         val amountStr = currencyFormat.format(c.billedAmount).replace("INR", "₹").replace(".00", "")

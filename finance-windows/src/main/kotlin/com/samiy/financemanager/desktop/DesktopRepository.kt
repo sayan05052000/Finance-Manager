@@ -651,11 +651,11 @@ class DesktopRepository(
         val httpGet: (String) -> String? = { url ->
             val req = Request.Builder()
                 .url(url)
-                .header("Cache-Control", "no-cache, no-store, max-age=0")
+                .apply { com.samiy.financemanager.core.HttpDefaults.NO_CACHE_HEADERS.forEach { (k, v) -> header(k, v) } }
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) resp.body?.string() else null
+                if (resp.isSuccessful) resp.body.string() else null
             }
         }
         val amfiQuotes = AmfiNavEngine.fetchLiveQuotes(httpGet)
@@ -721,11 +721,14 @@ class DesktopRepository(
         }
         val req = Request.Builder()
             .url(gasUrl)
-            .header("Cache-Control", "no-cache, no-store, max-age=0")
-            .post(bodyToSend.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .apply {
+                com.samiy.financemanager.core.HttpDefaults.NO_CACHE_HEADERS.forEach { (k, v) -> header(k, v) }
+                if (apiSecret.isNotBlank()) header(com.samiy.financemanager.core.HttpDefaults.HEADER_API_SECRET, apiSecret)
+            }
+            .post(bodyToSend.toRequestBody(com.samiy.financemanager.core.HttpDefaults.JSON_CONTENT_TYPE.toMediaType()))
             .build()
         postClient.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: ""
+            val body = resp.body.string()
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")
             if (body.isNotBlank()) {
                 val root = FinanceCoreJson.parseObjectOrNull(body)
@@ -873,11 +876,11 @@ class DesktopRepository(
 
         val req = Request.Builder()
             .url(sb.toString())
-            .header("Cache-Control", "no-cache, no-store, max-age=0")
+            .apply { com.samiy.financemanager.core.HttpDefaults.NO_CACHE_HEADERS.forEach { (k, v) -> header(k, v) } }
             .get()
             .build()
         client.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: throw IllegalStateException("Empty response")
+            val body = resp.body.string().ifEmpty { throw IllegalStateException("Empty response") }
             val rootEl = FinanceCoreJson.LENIENT_JSON.parseToJsonElement(body)
             val root = rootEl as? kotlinx.serialization.json.JsonObject ?: throw IllegalStateException("Invalid response")
             val status = (root["status"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it != "null" } ?: ""

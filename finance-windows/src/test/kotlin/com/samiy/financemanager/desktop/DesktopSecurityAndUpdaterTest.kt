@@ -38,7 +38,7 @@ class DesktopSecurityAndUpdaterTest {
 
     @Test
     fun pinCredentialAndGuideFlags_persistPerAccount() {
-        val email = "unit-pin-test@example.com"
+        val email = "unit-pin-${System.nanoTime()}@example.com"
         try {
             assertNull(DesktopSecurity.readPinCredential(email))
             assertFalse(DesktopSecurity.hasSeenUserGuide(email))
@@ -55,6 +55,7 @@ class DesktopSecurityAndUpdaterTest {
             DesktopSecurity.markUserGuideSeen(email)
             assertTrue(DesktopSecurity.hasSeenUserGuide(email))
         } finally {
+            DesktopSecurity.writePinCredential(email, null)
             DesktopSecurity.clearWorkspaceForAccount(email)
         }
     }

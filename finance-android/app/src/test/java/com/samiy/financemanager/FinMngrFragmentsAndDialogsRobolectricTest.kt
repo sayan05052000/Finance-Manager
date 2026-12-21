@@ -153,7 +153,7 @@ class FinMngrFragmentsAndDialogsRobolectricTest {
                 contributionJson = """{"accounts":{"HDFC":0.75}}"""
             )
         )
-        assertTrue(lastError != null && lastError!!.contains("100%"))
+        assertTrue(lastError != null && lastError.contains("100%"))
     }
 
     @Test

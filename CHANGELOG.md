@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.2.0] - 2026-12-21
+
+### Transport Parity, Stability Audit & Warning Cleanup (`versionCode 94`)
+- **Windows Transport Parity (`DesktopRepository.kt`, `OkHttpGasClient.kt`):** Unified all Windows and Android HTTP calls onto `HttpDefaults.NO_CACHE_HEADERS`, `HttpDefaults.JSON_CONTENT_TYPE`, and `HttpDefaults.HEADER_API_SECRET` on POSTs, and removed OkHttp 5 unnecessary `body?.string()` safe calls.
+- **Compose Stability & Lazy List Audit (`FinMngrUiModels.kt`, `screens/*.kt`):** Verified all `17` `Ui*` snapshot models are `@Immutable`/`@Stable` and all `LazyColumn` feeds supply stable `key` + `contentType`.
+- **Compiler & Test Warning Cleanup (`DriveSyncEngine.kt`, `DriveSyncEngineTest.kt`, `ReminderNotificationManager.kt`, `FinMngrUiRobolectricTest.kt`, `FinMngrFragmentsAndDialogsRobolectricTest.kt`, `LedgerScreen.kt`, `Main.kt`):** Cleared deprecated `Locale("en", "IN")`, unnecessary safe-call/non-null assertions, and unused `runCatching` return-value warnings.
+
 ## [v8.1.0] - 2026-12-21
 
 ### Data Safety, Concurrency, Universal Expressions, Tests, CI & Smaller Windows Runtime (`versionCode 93`)

@@ -138,7 +138,7 @@ class FinMngrUiRobolectricTest {
         ThemeManager.setPrivacyMode(themedContext, false)
         assertTrue(!ThemeManager.isPrivacyMode(themedContext))
 
-        val nf = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+        val nf = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
         val visible = ThemeManager.formatInr(themedContext, 12500.0, nf)
         assertTrue(visible.contains("12,500"))
 

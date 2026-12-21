@@ -75,7 +75,7 @@ object OkHttpGasClient {
             .get()
         client.newCall(reqBuilder.build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")
-            return resp.body?.string() ?: ""
+            return resp.body.string()
         }
     }
 
@@ -91,7 +91,7 @@ object OkHttpGasClient {
             .build()
         postClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}: ${resp.message}")
-            return resp.body?.string() ?: ""
+            return resp.body.string()
         }
     }
 
@@ -103,7 +103,7 @@ object OkHttpGasClient {
             .get()
             .build()
         return client.newCall(req).execute().use { resp ->
-            if (resp.isSuccessful) resp.body?.string() else null
+            if (resp.isSuccessful) resp.body.string() else null
         }
     }
 }

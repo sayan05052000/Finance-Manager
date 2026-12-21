@@ -308,7 +308,7 @@ fun main() {
                 )
             }
             onDispose {
-                runCatching { Toolkit.getDefaultToolkit().removeAWTEventListener(awtListener) }
+                try { Toolkit.getDefaultToolkit().removeAWTEventListener(awtListener) } catch (_: Exception) {}
                 peerServer.stop()
             }
         }

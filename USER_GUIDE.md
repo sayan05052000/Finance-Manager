@@ -21,8 +21,8 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 8.1.0 (version code 93), debug-signed.
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 8.1.0, includes a runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 8.2.0 (version code 94), debug-signed.
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 8.2.0, includes a runtime.
 
 > **In-App Help & Upfront 1-Tap Updates:** The first time you sign in with an account, the **Welcome User Guide & Tour** appears upfront automatically—covering how to add Bank Accounts (`+ Account`), Loans & Receivables (`+ Loan / Ledger`), Categories, Credit Cards, SIPs, Savings Goals, Insurance policies, and Budget/Cycle Dates. Afterward, reopen it anytime directly from the visible **Book (Guide)** button on the top bar (or **App Guide** on Overview). Whenever a newer version is published, a **New Update Available** dialog pops up upfront automatically with a 1-tap **Update Now** button.
 

@@ -486,7 +486,7 @@ object GoogleDriveSyncClient {
                         break
                     }
                     // Stale, expired, or left over by same crashed device — safely clear with ETag guard
-                    runCatching { deleteAppDataFile(accessToken, candidate.id, downloaded.second, transport) }
+                    try { deleteAppDataFile(accessToken, candidate.id, downloaded.second, transport) } catch (_: Exception) {}
                 }
                 if (blockingActiveLock) {
                     if (System.currentTimeMillis() - startMs >= lockWaitTimeoutMs) {
@@ -528,7 +528,7 @@ object GoogleDriveSyncClient {
                 return createdLock
             }
             // Lost split-brain lock race: remove our loser lock and retry after jittered backoff
-            runCatching { deleteAppDataFile(accessToken, createdLock.id, transport = transport) }
+            try { deleteAppDataFile(accessToken, createdLock.id, transport = transport) } catch (_: Exception) {}
             if (System.currentTimeMillis() - startMs >= lockWaitTimeoutMs) {
                 throw DriveLockBusyException("Google Drive sync lock is busy with another device")
             }
@@ -739,7 +739,7 @@ object GoogleDriveSyncClient {
                     }
                 }
             } finally {
-                runCatching { deleteAppDataFile(accessToken, heldLock.id, transport = transport) }
+                try { deleteAppDataFile(accessToken, heldLock.id, transport = transport) } catch (_: Exception) {}
             }
         } finally {
             processMutex.unlock()

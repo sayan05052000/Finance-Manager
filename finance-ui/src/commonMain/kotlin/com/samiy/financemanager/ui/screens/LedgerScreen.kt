@@ -142,7 +142,7 @@ fun LedgerScreen(
 
     LaunchedEffect(searchFocusTrigger) {
         if (searchFocusTrigger > 0) {
-            runCatching { searchFocusRequester.requestFocus() }
+            try { searchFocusRequester.requestFocus() } catch (_: Exception) {}
         }
     }
 
@@ -262,7 +262,7 @@ fun LedgerScreen(
         val selIdx = filtered.indexOfFirst { it.id == sel.id && it.syncId == sel.syncId }
         val flatPos = if (selIdx >= 0) txFlatIndexByKey[filteredKeys[selIdx]] else null
         if (flatPos != null) {
-            runCatching { listState.animateScrollToItem(flatPos) }
+            try { listState.animateScrollToItem(flatPos) } catch (_: Exception) {}
         }
     }
     val totalSpend = filterResult.totalSpend
