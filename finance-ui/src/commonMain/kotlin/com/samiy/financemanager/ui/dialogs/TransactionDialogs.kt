@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -248,24 +249,17 @@ fun TransactionFormDialog(
     }
     var debitFocused by remember { mutableStateOf(!txType.equals("Income", true)) }
     var creditFocused by remember { mutableStateOf(txType.equals("Income", true)) }
-    var mathKeyboardMode by remember { mutableStateOf(false) }
     var useAppCalcKeyboard by remember { mutableStateOf(false) }
-    var showInlineCalcPad by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val amountFocusKey = if (txType.equals("Income", true)) "income_amt" else "debit_amt"
     val amountFocus = rememberAutoFocusRequester(key = amountFocusKey)
-    val activateAppCalcKeyboard: (String?) -> Unit = { target ->
+    val selectInputMode: (Boolean, String?) -> Unit = { calculatorMode, target ->
         if (target != null) activeAmountField = target
-        useAppCalcKeyboard = true
-        showInlineCalcPad = true
-        if (isMobileTouchPlatform) keyboardController?.hide()
-    }
-    val switchToSystemKeyboard: (Boolean) -> Unit = { asciiMath ->
-        mathKeyboardMode = asciiMath
-        useAppCalcKeyboard = false
-        showInlineCalcPad = false
-        if (isMobileTouchPlatform) keyboardController?.show()
+        useAppCalcKeyboard = calculatorMode
+        if (isMobileTouchPlatform) {
+            if (calculatorMode) keyboardController?.hide() else keyboardController?.show()
+        }
     }
     val updateDebitText: (String) -> Unit = { next ->
         debitText = next
@@ -399,7 +393,7 @@ fun TransactionFormDialog(
             border = BorderStroke(1.dp, p.borderLuminous),
             modifier = Modifier
                 .widthIn(max = 540.dp)
-                .fillMaxWidth(0.92f)
+                .fillMaxWidth(if (isMobileTouchPlatform) 0.96f else 0.92f)
                 .navigationBarsPadding()
                 .imePadding()
                 .onPreviewKeyEvent { ev ->
@@ -412,7 +406,7 @@ fun TransactionFormDialog(
                     } else false
                 }
         ) {
-            Column(modifier = Modifier.padding(18.dp)) {
+            Column(modifier = Modifier.padding(if (isMobileTouchPlatform) 14.dp else 18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -473,7 +467,6 @@ fun TransactionFormDialog(
                         }
                     }
 
-                    val activeKeyboardType = if (mathKeyboardMode) KeyboardType.Ascii else KeyboardType.Decimal
                     @OptIn(ExperimentalComposeUiApi::class)
                     key(useAppCalcKeyboard) {
                         InterceptPlatformTextInput(
@@ -492,7 +485,7 @@ fun TransactionFormDialog(
                                         value = debitText,
                                         onValueChange = updateDebitText,
                                         placeholder = "e.g. 450 or 450+120",
-                                        keyboardType = activeKeyboardType,
+                                        keyboardType = KeyboardType.Decimal,
                                         focusRequester = amountFocus,
                                         onFocusChanged = { focused ->
                                             debitFocused = focused
@@ -504,16 +497,11 @@ fun TransactionFormDialog(
                                             }
                                         },
                                         trailingIcon = {
-                                            AmountFieldModeActions(
-                                                mathKeyboardMode = mathKeyboardMode && !useAppCalcKeyboard,
-                                                calcPadOpen = (showInlineCalcPad || useAppCalcKeyboard) && activeAmountField == "debit",
-                                                onToggleKeyboard = { switchToSystemKeyboard(!mathKeyboardMode) },
-                                                onToggleCalcPad = {
-                                                    if ((useAppCalcKeyboard || showInlineCalcPad) && activeAmountField == "debit") {
-                                                        switchToSystemKeyboard(mathKeyboardMode)
-                                                    } else {
-                                                        activateAppCalcKeyboard("debit")
-                                                    }
+                                            AmountFieldModeToggleIcon(
+                                                calculatorActive = useAppCalcKeyboard && activeAmountField == "debit",
+                                                onToggle = {
+                                                    val nextCalc = !(useAppCalcKeyboard && activeAmountField == "debit")
+                                                    selectInputMode(nextCalc, "debit")
                                                 }
                                             )
                                         }
@@ -526,7 +514,7 @@ fun TransactionFormDialog(
                                         value = creditText,
                                         onValueChange = updateCreditText,
                                         placeholder = "e.g. 5000",
-                                        keyboardType = activeKeyboardType,
+                                        keyboardType = KeyboardType.Decimal,
                                         focusRequester = if (txType.equals("Income", true)) amountFocus else null,
                                         onFocusChanged = { focused ->
                                             creditFocused = focused
@@ -538,16 +526,11 @@ fun TransactionFormDialog(
                                             }
                                         },
                                         trailingIcon = {
-                                            AmountFieldModeActions(
-                                                mathKeyboardMode = mathKeyboardMode && !useAppCalcKeyboard,
-                                                calcPadOpen = (showInlineCalcPad || useAppCalcKeyboard) && activeAmountField == "credit",
-                                                onToggleKeyboard = { switchToSystemKeyboard(!mathKeyboardMode) },
-                                                onToggleCalcPad = {
-                                                    if ((useAppCalcKeyboard || showInlineCalcPad) && activeAmountField == "credit") {
-                                                        switchToSystemKeyboard(mathKeyboardMode)
-                                                    } else {
-                                                        activateAppCalcKeyboard("credit")
-                                                    }
+                                            AmountFieldModeToggleIcon(
+                                                calculatorActive = useAppCalcKeyboard && activeAmountField == "credit",
+                                                onToggle = {
+                                                    val nextCalc = !(useAppCalcKeyboard && activeAmountField == "credit")
+                                                    selectInputMode(nextCalc, "credit")
                                                 }
                                             )
                                         }
@@ -866,31 +849,30 @@ fun TransactionFormDialog(
                 }
                 val activeText = if (targetField == "credit") creditText else debitText
                 val updateActiveText = if (targetField == "credit") updateCreditText else updateDebitText
-                val showPadNow = showInlineCalcPad && (!isMobileTouchPlatform || debitFocused || creditFocused)
-                val showMathAccessory = debitFocused || creditFocused || showPadNow || hasMathOperator(activeText)
+                val amountInputFocused = debitFocused || creditFocused
+                val showPadNow = useAppCalcKeyboard && (!isMobileTouchPlatform || amountInputFocused)
+                val showMathAccessory = amountInputFocused || hasMathOperator(activeText)
 
-                if (showMathAccessory && !showPadNow) {
+                if (showMathAccessory || showPadNow) {
                     Spacer(Modifier.height(8.dp))
-                    AmountKeyboardAccessoryBar(
-                        text = activeText,
+                    AmountInputModeBar(
                         targetLabel = if (targetField == "credit") "Credit" else "Debit",
-                        mathKeyboardMode = mathKeyboardMode,
-                        calcPadOpen = useAppCalcKeyboard || showPadNow,
-                        onTextChange = updateActiveText,
-                        onToggleKeyboard = { switchToSystemKeyboard(!mathKeyboardMode) },
-                        onToggleCalcPad = { activateAppCalcKeyboard(targetField) }
+                        calculatorMode = showPadNow,
+                        onSelectCalculator = { selectInputMode(true, targetField) },
+                        onSelectKeyboard = { selectInputMode(false, targetField) }
                     )
-                }
-
-                if (showPadNow) {
-                    Spacer(Modifier.height(8.dp))
-                    InlineCalcPad(
-                        text = activeText,
-                        targetLabel = if (targetField == "credit") "Credit" else "Debit",
-                        systemKbHidden = isMobileTouchPlatform && useAppCalcKeyboard,
-                        onTextChange = updateActiveText,
-                        onSwitchToSystemKb = { switchToSystemKeyboard(mathKeyboardMode) }
-                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (showPadNow) {
+                        InlineCalcPad(
+                            text = activeText,
+                            onTextChange = updateActiveText
+                        )
+                    } else {
+                        AmountKeyboardAccessoryBar(
+                            text = activeText,
+                            onTextChange = updateActiveText
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -947,44 +929,99 @@ internal fun applyAmountMathToken(current: String, token: String): String {
 }
 
 @Composable
-private fun AmountFieldModeActions(
-    mathKeyboardMode: Boolean,
-    calcPadOpen: Boolean,
-    onToggleKeyboard: () -> Unit,
-    onToggleCalcPad: () -> Unit
+private fun AmountFieldModeToggleIcon(
+    calculatorActive: Boolean,
+    onToggle: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.padding(end = 6.dp)
+    IconButton(
+        onClick = onToggle,
+        modifier = Modifier.size(36.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = if (mathKeyboardMode) p.accentBg else p.bgPill,
-            border = BorderStroke(1.dp, if (mathKeyboardMode) p.accentCyan else p.border),
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onToggleKeyboard)
+        Icon(
+            imageVector = if (calculatorActive) Icons.Rounded.Keyboard else Icons.Rounded.Calculate,
+            contentDescription = if (calculatorActive) "Switch to Keyboard" else "Open App Calculator",
+            tint = if (calculatorActive) p.accentCyan else p.textSecondary,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun AmountInputModeBar(
+    targetLabel: String,
+    calculatorMode: Boolean,
+    onSelectCalculator: () -> Unit,
+    onSelectKeyboard: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = p.bgCardSecondary,
+        border = BorderStroke(1.dp, p.border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = if (mathKeyboardMode) "123" else "fx",
-                color = if (mathKeyboardMode) p.accentCyan else p.textSecondary,
+                text = targetLabel,
+                color = p.textMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 8.dp)
             )
-        }
-        IconButton(
-            onClick = onToggleCalcPad,
-            modifier = Modifier.size(30.dp)
-        ) {
-            Icon(
-                Icons.Rounded.Calculate,
-                contentDescription = "Calculator pad",
-                tint = if (calcPadOpen) p.accentCyan else p.textSecondary,
-                modifier = Modifier.size(18.dp)
-            )
+            val calcShape = RoundedCornerShape(9.dp)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(calcShape)
+                    .background(if (calculatorMode) p.accentCyan else Color.Transparent)
+                    .clickable(onClick = onSelectCalculator),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.Calculate,
+                    contentDescription = null,
+                    tint = if (calculatorMode) p.onAccent else p.textSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    "Calculator",
+                    color = if (calculatorMode) p.onAccent else p.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(calcShape)
+                    .background(if (!calculatorMode) p.accentBg else Color.Transparent)
+                    .clickable(onClick = onSelectKeyboard),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.Keyboard,
+                    contentDescription = null,
+                    tint = if (!calculatorMode) p.accentCyan else p.textSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    if (isMobileTouchPlatform) "Phone KB" else "Keyboard",
+                    color = if (!calculatorMode) p.accentCyan else p.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -1017,77 +1054,43 @@ private fun AmountExpressionPreview(
 @Composable
 private fun AmountKeyboardAccessoryBar(
     text: String,
-    targetLabel: String,
-    mathKeyboardMode: Boolean,
-    calcPadOpen: Boolean,
-    onTextChange: (String) -> Unit,
-    onToggleKeyboard: () -> Unit,
-    onToggleCalcPad: () -> Unit
+    onTextChange: (String) -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val evaluated = remember(text) {
         if (hasMathOperator(text)) FinanceCoreMath.evaluateAmountExpression(text) else null
     }
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = p.bgCardSecondary,
-        border = BorderStroke(1.dp, p.border),
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = targetLabel,
-                color = p.textMuted,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(end = 2.dp)
-            )
-            listOf(
-                "+" to "+",
-                "−" to "-",
-                "×" to "*",
-                "÷" to "/",
-                "÷2" to "/2",
-                "(" to "(",
-                ")" to ")"
-            ).forEach { (label, op) ->
-                PillChip(
-                    label = label,
-                    textColor = p.textPrimary,
-                    containerColor = p.bgPill,
-                    borderColor = p.border,
-                    onClick = { onTextChange(applyAmountMathToken(text, op)) }
-                )
-            }
-            if (evaluated != null) {
-                PillChip(
-                    label = "= ${formatEditableNumber(evaluated)}",
-                    textColor = p.onAccent,
-                    containerColor = p.accentCyan,
-                    borderColor = p.accentCyan,
-                    onClick = { onTextChange(formatEditableNumber(evaluated)) }
-                )
-            }
+        listOf(
+            "+" to "+",
+            "−" to "-",
+            "×" to "*",
+            "÷" to "/",
+            "÷2" to "/2",
+            "(" to "(",
+            ")" to ")"
+        ).forEach { (label, op) ->
             PillChip(
-                label = if (mathKeyboardMode) "KB: fx" else "KB: 123",
-                textColor = if (mathKeyboardMode) p.accentCyan else p.textSecondary,
-                containerColor = if (mathKeyboardMode) p.accentBg else p.bgPill,
-                borderColor = if (mathKeyboardMode) p.accentCyan else p.border,
-                onClick = onToggleKeyboard
+                label = label,
+                textColor = p.textPrimary,
+                containerColor = p.bgPill,
+                borderColor = p.border,
+                onClick = { onTextChange(applyAmountMathToken(text, op)) }
             )
+        }
+        if (evaluated != null) {
             PillChip(
-                label = if (calcPadOpen) "Hide Calc KB" else if (isMobileTouchPlatform) "App Calc KB" else "Calc Pad",
-                textColor = if (calcPadOpen) p.accentCyan else p.textSecondary,
-                containerColor = if (calcPadOpen) p.accentBg else p.bgPill,
-                borderColor = if (calcPadOpen) p.accentCyan else p.border,
-                onClick = onToggleCalcPad
+                label = "= ${formatEditableNumber(evaluated)}",
+                textColor = p.onAccent,
+                containerColor = p.accentCyan,
+                borderColor = p.accentCyan,
+                onClick = { onTextChange(formatEditableNumber(evaluated)) }
             )
         }
     }
@@ -1096,49 +1099,25 @@ private fun AmountKeyboardAccessoryBar(
 @Composable
 private fun InlineCalcPad(
     text: String,
-    targetLabel: String,
-    systemKbHidden: Boolean,
-    onTextChange: (String) -> Unit,
-    onSwitchToSystemKb: () -> Unit
+    onTextChange: (String) -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val evaluated = remember(text) {
         if (hasMathOperator(text)) FinanceCoreMath.evaluateAmountExpression(text) else null
     }
+    val keyHeight = if (isMobileTouchPlatform) 50.dp else 42.dp
+    val keyFont = if (isMobileTouchPlatform) 18.sp else 15.sp
+    val keyShape = RoundedCornerShape(12.dp)
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = p.bgCardSecondary,
         border = BorderStroke(1.dp, p.borderLuminous),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (systemKbHidden) {
-                        "$targetLabel • App Calc Keyboard (System KB hidden)"
-                    } else {
-                        "$targetLabel • App Calc Pad"
-                    },
-                    color = p.accentCyan,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                PillChip(
-                    label = if (isMobileTouchPlatform) "System KB" else "Close Pad",
-                    textColor = p.textSecondary,
-                    containerColor = p.bgPill,
-                    borderColor = p.border,
-                    onClick = onSwitchToSystemKb
-                )
-            }
             val rows = listOf(
                 listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "⌫" to "⌫"),
                 listOf("4" to "4", "5" to "5", "6" to "6", "×" to "*", "(" to "("),
@@ -1148,7 +1127,7 @@ private fun InlineCalcPad(
             rows.forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     row.forEach { (label, token) ->
                         val isOp = token in listOf("+", "-", "*", "/", "/2", "(", ")")
@@ -1157,8 +1136,8 @@ private fun InlineCalcPad(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(9.dp))
+                                .height(keyHeight)
+                                .clip(keyShape)
                                 .background(
                                     when {
                                         isDestructive -> p.redBg
@@ -1175,7 +1154,7 @@ private fun InlineCalcPad(
                                     isOp -> p.accentCyan
                                     else -> p.textPrimary
                                 },
-                                fontSize = 13.sp,
+                                fontSize = if (label == "÷2") (keyFont.value - 2f).sp else keyFont,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1187,15 +1166,15 @@ private fun InlineCalcPad(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .height(46.dp)
+                        .clip(keyShape)
                         .background(p.accentCyan)
                         .clickable { onTextChange(applyAmountMathToken(text, "=")) }
                 ) {
                     Text(
-                        text = "= ₹${formatEditableNumber(evaluated)}  •  Apply Result",
+                        text = "= ₹${formatEditableNumber(evaluated)}  •  Apply",
                         color = p.onAccent,
-                        fontSize = 12.5.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }

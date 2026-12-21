@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.34.3] - 2026-12-21
+
+### Ergonomic 50dp Calculator Keys & Simplified `Calculator | Phone KB` Switch (`versionCode 88`)
+- **Streamlined `Calculator | Phone KB` Switcher (`TransactionDialogs.kt`):** Replaced multiple scattered `fx` / `123` / `Calc Pad` / `App Calc KB` / `System KB` pills with one clear two-tab `Calculator | Phone KB` toggle bar (plus a single matching field toggle icon) so users never see confusing duplicate labels.
+- **Full-Sized Mobile Calculator Keys (`TransactionDialogs.kt`):** Enlarged `InlineCalcPad` keys from `36.dp` (`13.sp`) to comfortable thumb-sized `50.dp` keys (`18.sp` bold) with `12.dp` rounded keycaps, `6.dp` spacing, wider `0.96f` mobile dialog width, and a `46.dp` glowing `= Apply` button.
+
 ## [v7.34.2] - 2026-12-21
 
 ### In-App Calculator Keyboard Mode Without Opening System Keyboard (`versionCode 87`)
