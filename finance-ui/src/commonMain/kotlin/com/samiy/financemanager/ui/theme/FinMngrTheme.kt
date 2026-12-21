@@ -50,6 +50,120 @@ data class FinMngrPalette(
     val headerEnd: Color
 )
 
+enum class FinMngrThemePreset(
+    val id: String,
+    val label: String,
+    val subtitle: String,
+    val isDark: Boolean
+) {
+    OBSIDIAN_EMERALD("obsidian_emerald", "AMOLED Obsidian", "True pitch black with Aurora emerald glow", isDark = true),
+    MIDNIGHT_SAPPHIRE("midnight_sapphire", "Midnight Sapphire", "Deep space navy with luminous cyan & indigo", isDark = true),
+    CARBON_AMETHYST("carbon_amethyst", "Carbon Amethyst", "Velvet graphite with royal amethyst & teal", isDark = true),
+    MIST_LIGHT("mist_light", "Frosted Mist", "Crisp daylight slate with emerald accents", isDark = false),
+    WARM_LINEN("warm_linen", "Warm Paper", "Low-glare warm parchment with deep teal", isDark = false);
+
+    companion object {
+        fun fromId(id: String?): FinMngrThemePreset? =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) }
+
+        fun resolve(presetId: String?, darkTheme: Boolean): FinMngrThemePreset {
+            val matched = fromId(presetId)
+            return if (matched != null && matched.isDark == darkTheme) matched
+            else if (darkTheme) OBSIDIAN_EMERALD else MIST_LIGHT
+        }
+    }
+}
+
+val MidnightSapphirePalette = FinMngrPalette(
+    isDark = true,
+    bgCanvas = Color(0xFF060913),
+    bgSidebar = Color(0xFF0A1020),
+    bgCard = Color(0xFF0E1528),
+    bgCardSecondary = Color(0xFF15203B),
+    bgPill = Color(0xFF1C2947),
+    border = Color(0xFF1E2D4D),
+    borderLuminous = Color(0xFF2E4470),
+    textPrimary = Color(0xFFF3F7FF),
+    textSecondary = Color(0xFFA7B8D9),
+    textMuted = Color(0xFF6B7FA6),
+    accentCyan = Color(0xFF38BDF8),
+    accentBg = Color(0xFF0B2740),
+    onAccent = Color(0xFF041729),
+    emerald = Color(0xFF10B981),
+    mint = Color(0xFF2DD4BF),
+    greenBg = Color(0xFF092524),
+    rose = Color(0xFFFB7185),
+    redBg = Color(0xFF2E121D),
+    amber = Color(0xFFFBBF24),
+    amberBg = Color(0xFF291F0C),
+    sky = Color(0xFF60A5FA),
+    blueBg = Color(0xFF0F2442),
+    violet = Color(0xFF818CF8),
+    purpleBg = Color(0xFF1A1D3D),
+    headerStart = Color(0xFF080D1B),
+    headerEnd = Color(0xFF0F1830)
+)
+
+val CarbonAmethystPalette = FinMngrPalette(
+    isDark = true,
+    bgCanvas = Color(0xFF08070C),
+    bgSidebar = Color(0xFF0F0D16),
+    bgCard = Color(0xFF14111E),
+    bgCardSecondary = Color(0xFF1D192B),
+    bgPill = Color(0xFF272238),
+    border = Color(0xFF29243C),
+    borderLuminous = Color(0xFF40385E),
+    textPrimary = Color(0xFFF7F5FC),
+    textSecondary = Color(0xFFB5AECB),
+    textMuted = Color(0xFF7B7394),
+    accentCyan = Color(0xFFA78BFA),
+    accentBg = Color(0xFF22183E),
+    onAccent = Color(0xFF120B24),
+    emerald = Color(0xFF14B8A6),
+    mint = Color(0xFF2DD4BF),
+    greenBg = Color(0xFF0A2623),
+    rose = Color(0xFFF472B6),
+    redBg = Color(0xFF2E1324),
+    amber = Color(0xFFFBBF24),
+    amberBg = Color(0xFF291E0B),
+    sky = Color(0xFF38BDF8),
+    blueBg = Color(0xFF0D2236),
+    violet = Color(0xFFC084FC),
+    purpleBg = Color(0xFF23173B),
+    headerStart = Color(0xFF0B0912),
+    headerEnd = Color(0xFF151224)
+)
+
+val WarmLinenPalette = FinMngrPalette(
+    isDark = false,
+    bgCanvas = Color(0xFFF7F4EC),
+    bgSidebar = Color(0xFFFCF9F2),
+    bgCard = Color(0xFFFFFFFF),
+    bgCardSecondary = Color(0xFFF1ECE0),
+    bgPill = Color(0xFFE7E0D0),
+    border = Color(0xFFE1D9C8),
+    borderLuminous = Color(0xFFC8BDA8),
+    textPrimary = Color(0xFF1C1917),
+    textSecondary = Color(0xFF57534E),
+    textMuted = Color(0xFF78716C),
+    accentCyan = Color(0xFF0D9488),
+    accentBg = Color(0xFFE0F4F1),
+    onAccent = Color.White,
+    emerald = Color(0xFF059669),
+    mint = Color(0xFF0F766E),
+    greenBg = Color(0xFFDBF3EE),
+    rose = Color(0xFFE11D48),
+    redBg = Color(0xFFFDE8EC),
+    amber = Color(0xFFB45309),
+    amberBg = Color(0xFFFEF0D4),
+    sky = Color(0xFF0284C7),
+    blueBg = Color(0xFFE0F1FC),
+    violet = Color(0xFF7C3AED),
+    purpleBg = Color(0xFFEEE8FD),
+    headerStart = Color(0xFFFCF9F2),
+    headerEnd = Color(0xFFF1ECE0)
+)
+
 val ObsidianDarkPalette = FinMngrPalette(
     isDark = true,
     bgCanvas = Color(0xFF050508),
@@ -159,9 +273,22 @@ private fun buildCardStyles(p: FinMngrPalette): FinMngrCardStyles {
     )
 }
 
-private val ObsidianDarkCardStyles = buildCardStyles(ObsidianDarkPalette)
-private val MistLightCardStyles = buildCardStyles(MistLightPalette)
-val LocalFinMngrCardStyles = staticCompositionLocalOf { ObsidianDarkCardStyles }
+private val PresetPalettes: Map<FinMngrThemePreset, FinMngrPalette> = mapOf(
+    FinMngrThemePreset.OBSIDIAN_EMERALD to ObsidianDarkPalette,
+    FinMngrThemePreset.MIDNIGHT_SAPPHIRE to MidnightSapphirePalette,
+    FinMngrThemePreset.CARBON_AMETHYST to CarbonAmethystPalette,
+    FinMngrThemePreset.MIST_LIGHT to MistLightPalette,
+    FinMngrThemePreset.WARM_LINEN to WarmLinenPalette
+)
+
+private val PresetCardStyles: Map<FinMngrThemePreset, FinMngrCardStyles> =
+    PresetPalettes.mapValues { (_, palette) -> buildCardStyles(palette) }
+
+fun paletteForPreset(preset: FinMngrThemePreset): FinMngrPalette =
+    PresetPalettes[preset] ?: ObsidianDarkPalette
+
+val LocalFinMngrCardStyles = staticCompositionLocalOf { PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD) }
+val LocalFinMngrThemePreset = staticCompositionLocalOf { FinMngrThemePreset.OBSIDIAN_EMERALD }
 
 object FinMngrThemeTokens {
     val palette: FinMngrPalette
@@ -169,6 +296,9 @@ object FinMngrThemeTokens {
 
     val cardStyles: FinMngrCardStyles
         @Composable get() = LocalFinMngrCardStyles.current
+
+    val preset: FinMngrThemePreset
+        @Composable get() = LocalFinMngrThemePreset.current
 
     val tabularNumStyle = TextStyle(
         fontFeatureSettings = "tnum",
@@ -198,10 +328,12 @@ private val FinMngrTypography = Typography(
 @Composable
 fun FinMngrTheme(
     darkTheme: Boolean = true,
+    themePresetId: String? = null,
     content: @Composable () -> Unit
 ) {
-    val p = if (darkTheme) ObsidianDarkPalette else MistLightPalette
-    val colorScheme = if (darkTheme) {
+    val resolvedPreset = FinMngrThemePreset.resolve(themePresetId, darkTheme)
+    val p = paletteForPreset(resolvedPreset)
+    val colorScheme = if (resolvedPreset.isDark) {
         darkColorScheme(
             primary = p.accentCyan,
             onPrimary = p.onAccent,
@@ -242,10 +374,11 @@ fun FinMngrTheme(
             error = p.rose
         )
     }
-    val cardStyles = if (darkTheme) ObsidianDarkCardStyles else MistLightCardStyles
+    val cardStyles = PresetCardStyles[resolvedPreset] ?: PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD)
     CompositionLocalProvider(
         LocalFinMngrPalette provides p,
-        LocalFinMngrCardStyles provides cardStyles
+        LocalFinMngrCardStyles provides cardStyles,
+        LocalFinMngrThemePreset provides resolvedPreset
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

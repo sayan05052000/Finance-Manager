@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.32] - 2026-12-21
+
+### Non-Zero Filter & Search Across Accounts/Loans/Cards, 5-Theme Appearance Studio & UI/UX Modernization (`versionCode 83`)
+- **Non-Zero Filter & Live Quick Search in Accounts (`AccountsPlanningScreen.kt`):** Added a persistent **Non-Zero** filter toggle pill (hiding `₹0` Bank Accounts, Loans & Receivables, and Credit Cards with `≤ ₹0.01` balance), live `filtered/total` count badges, a clickable `"Hiding X banks, Y loans, Z cards with ₹0 • Show all ×"` status pill, interactive filtered empty states, and a debounced inline search bar filtering across Banks, Loans, Cards, SIPs, Goals, and Insurance while preserving Guided Tour scroll targets.
+- **Curated 5-Theme Appearance Studio (`FinMngrTheme.kt`, `PlanningDialogs.kt`, `FinMngrChrome.kt`, `ThemeManager.kt`, `DesktopSecurity.kt`, `WindowsTitleBarTheme.kt`):** Added 5 full palettes—**AMOLED Obsidian**, **Midnight Sapphire**, **Carbon Amethyst** (Dark), **Frosted Mist**, and **Warm Paper** (Light)—with prebuilt `FinMngrCardStyles`, smooth `animateColorAsState` canvas & header transitions, visual swatch `ThemePickerDialog` via **`⋮` → Themes**, Command Palette (`Ctrl+K`), or Chat (`"choose theme"`), per-polarity persistence on Android & Windows, palette-matched Google Account modals, and native Windows DWM titlebar RGB matching.
+- **Holdings, Ledger & Overview Enhancements (`HoldingsScreen.kt`, `LedgerScreen.kt`, `OverviewScreen.kt`, `UserGuideDialog.kt`):** Added a **Non-Zero** active-only filter in Holdings, live **Net cashflow** (`Net: +/-₹...`) and floating 1-tap **`↑ Top`** scroll jump in Ledger, a **Cycle Income (`Cycle In +₹...`)** pill on Overview linking to Ledger, plus updated User Guide tips.
+- **Versioning & Docs:** Bumped Android (`7.32`, `versionCode 83`) and Windows (`7.32`) across `build.gradle.kts`, `package-windows.ps1`, `DesktopUiAdapter.kt`, `DesktopModelsTest.kt`, `version.json`, `README.md`, and `USER_GUIDE.md` (linking to public Drive installer `1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr`).
+- **Verification:** `finance-core` (`50`), `finance-ui` (`15` desktop + `:finance-ui:testDebugUnitTest`, including new `AccountsFilterAndThemeTest`), `finance-windows` (`16`), and `finance-android` (`40`) tests passed (`0` failures, `0` errors, `0` skipped); `lintDebug` (`:app`: `0` errors / `30` warnings) and `lintVitalRelease` passed; Android Debug/Release APKs (`versionCode 83`, `versionName "7.32"`) and Windows `app-image` + `.exe` installer built and installed.
+- **Artifacts:** Stable public [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) (`23,508,254` bytes) and [Windows installer (`FinanceManager.exe`)](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) (`128,518,656` bytes) updated in place.
+
+---
+
 ## [v7.28] - 2026-12-15
 
 ### Scrollable Guide Layout, Exact Button-Level Tour Pointers & Refined Themes (`versionCode 79`)

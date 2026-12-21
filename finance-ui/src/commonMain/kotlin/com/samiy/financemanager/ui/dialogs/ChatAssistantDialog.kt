@@ -171,6 +171,7 @@ fun ChatAssistantDialog(
     onOpenQueue: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenPeerSync: () -> Unit,
+    onOpenThemes: () -> Unit = {},
     onOpenGuide: () -> Unit = {},
     onStartTour: () -> Unit = {},
     onLockNow: () -> Unit,
@@ -461,6 +462,7 @@ fun ChatAssistantDialog(
                     "OPEN_QUEUE" -> { onDismiss(); onOpenQueue() }
                     "OPEN_CATEGORIES" -> { onDismiss(); onOpenCategories() }
                     "OPEN_PEER_SYNC" -> { onDismiss(); onOpenPeerSync() }
+                    "OPEN_THEMES" -> { onDismiss(); onOpenThemes() }
                     "OPEN_GUIDE" -> { onDismiss(); onOpenGuide() }
                     "START_TOUR" -> { onDismiss(); onStartTour() }
                 }

@@ -80,6 +80,7 @@ fun HoldingsScreen(
     val p = FinMngrThemeTokens.palette
     var selectedType by rememberSaveable { mutableStateOf<String?>(null) }
     var sortMode by rememberSaveable { mutableStateOf("VALUE") }
+    var activeOnly by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var debouncedSearch by remember { mutableStateOf(search) }
     LaunchedEffect(search) {
@@ -93,16 +94,17 @@ fun HoldingsScreen(
     val listState = rememberLazyListState()
     val isInitialLoading = isSyncing && snapshot.holdings.isEmpty()
 
-    val filteredHoldings = remember(snapshot.holdings, selectedType, debouncedSearch, sortMode) {
+    val filteredHoldings = remember(snapshot.holdings, selectedType, activeOnly, debouncedSearch, sortMode) {
         val q = debouncedSearch.trim().lowercase()
         val matching = snapshot.holdings.filter { h ->
             val typeOk = selectedType == null || h.savingsType.equals(selectedType, true)
+            val nonZeroOk = !activeOnly || kotlin.math.abs(h.currentValue) > 0.01
             val qOk = q.isEmpty() ||
                 h.schemeName.lowercase().contains(q) ||
                 h.category.lowercase().contains(q) ||
                 h.subCategory.lowercase().contains(q) ||
                 h.savingsType.lowercase().contains(q)
-            typeOk && qOk
+            typeOk && nonZeroOk && qOk
         }
         when (sortMode) {
             "VALUE" -> matching.sortedByDescending { it.currentValue }
@@ -268,6 +270,14 @@ fun HoldingsScreen(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        PillChip(
+                            label = if (activeOnly) "Non-Zero • ON" else "Non-Zero",
+                            textColor = if (activeOnly) p.mint else p.textSecondary,
+                            containerColor = if (activeOnly) p.greenBg else p.bgPill,
+                            dotColor = if (activeOnly) p.mint else null,
+                            borderColor = if (activeOnly) p.mint else p.border,
+                            onClick = { activeOnly = !activeOnly }
+                        )
                         listOf(
                             "VALUE" to "Value ↓",
                             "RETURNS" to "Returns ↓",
@@ -300,9 +310,10 @@ fun HoldingsScreen(
                         subtitle = "Clear your filter or log a new mutual fund purchase.",
                         primaryLabel = "+ Buy / Redeem",
                         onPrimaryClick = { onOpenAddMf(null) },
-                        secondaryLabel = if (selectedType != null || search.isNotEmpty()) "Reset" else null,
+                        secondaryLabel = if (selectedType != null || activeOnly || search.isNotEmpty()) "Reset" else null,
                         onSecondaryClick = {
                             selectedType = null
+                            activeOnly = false
                             search = ""
                         }
                     )

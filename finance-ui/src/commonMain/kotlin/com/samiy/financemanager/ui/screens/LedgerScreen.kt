@@ -47,12 +47,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -426,6 +429,7 @@ fun LedgerScreen(
             }
 
             Spacer(Modifier.height(8.dp))
+            val netFiltered = totalCredits - totalSpend
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = p.bgCard,
@@ -437,13 +441,20 @@ fun LedgerScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("${filtered.size} txs", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    TnumText("Expense: ${FinMngrFormat.formatInr(totalSpend, privacyMasked, 0)}", p.rose, 11.5.sp)
+                    TnumText("Exp: ${FinMngrFormat.formatInr(totalSpend, privacyMasked, 0)}", p.rose, 11.5.sp)
                     TnumText("In: ${FinMngrFormat.formatInr(totalCredits, privacyMasked, 0)}", p.mint, 11.5.sp)
+                    TnumText(
+                        "Net: ${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
+                        if (netFiltered >= 0) p.accentCyan else p.amber,
+                        11.5.sp
+                    )
                 }
             }
 
             Spacer(Modifier.height(10.dp))
 
+            val listScope = rememberCoroutineScope()
+            val showScrollTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
             Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(modifier = Modifier.weight(1.25f).fillMaxHeight()) {
                     if (showLoadingSkeleton) {
@@ -518,6 +529,22 @@ fun LedgerScreen(
                             }
                         }
                         PlatformLazyListScrollbar(listState)
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showScrollTop,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 10.dp, bottom = bottomPadding + 6.dp)
+                        ) {
+                            PillChip(
+                                label = "↑ Top",
+                                textColor = p.onAccent,
+                                containerColor = p.accentCyan,
+                                borderColor = p.accentCyan,
+                                onClick = {
+                                    listScope.launch { listState.animateScrollToItem(0) }
+                                }
+                            )
+                        }
                     }
                 }
 

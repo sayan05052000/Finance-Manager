@@ -1,5 +1,6 @@
 package com.samiy.financemanager.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
@@ -105,6 +107,7 @@ internal fun FinMngrTopBar(
     onCyclePillClick: () -> Unit,
     onPrivacyClick: () -> Unit,
     onThemeClick: () -> Unit,
+    onOpenThemesClick: () -> Unit = onThemeClick,
     onAssistantClick: () -> Unit = {},
     onOpenGuideClick: () -> Unit = {},
     onStartTourClick: () -> Unit = {},
@@ -115,13 +118,16 @@ internal fun FinMngrTopBar(
     onAuthClick: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
+    val themePreset = FinMngrThemeTokens.preset
     val cyc = snapshot.currentCycle
     val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
+    val animHeaderStart by animateColorAsState(p.headerStart, tween(240), label = "hdr_start")
+    val animHeaderEnd by animateColorAsState(p.headerEnd, tween(240), label = "hdr_end")
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.horizontalGradient(listOf(p.headerStart, p.headerEnd)))
+            .background(Brush.horizontalGradient(listOf(animHeaderStart, animHeaderEnd)))
     ) {
         Column(
             modifier = Modifier
@@ -342,7 +348,12 @@ internal fun FinMngrTopBar(
                                 onClick = { overflowOpen = false; onLockClick() }
                             )
                             DropdownMenuItem(
-                                text = { Text("Toggle Dark / Light Theme", color = p.textPrimary, fontSize = 13.sp) },
+                                text = { Text("Themes (${themePreset.label})", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                onClick = { overflowOpen = false; onOpenThemesClick() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (p.isDark) "Quick Switch: Light" else "Quick Switch: Dark", color = p.textSecondary, fontSize = 13.sp) },
                                 leadingIcon = { Icon(Icons.Rounded.Brightness6, null, tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onThemeClick() }
                             )

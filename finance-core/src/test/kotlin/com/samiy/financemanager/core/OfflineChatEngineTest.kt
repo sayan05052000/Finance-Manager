@@ -243,6 +243,7 @@ class OfflineChatEngineTest {
         assertEquals("TAB_LOANS", (OfflineChatEngine.parseAndRespond("open loans", ctx).action as OfflineChatAction.AppUtility).command)
         assertEquals("TAB_CARDS", (OfflineChatEngine.parseAndRespond("open cards", ctx).action as OfflineChatAction.AppUtility).command)
         assertEquals("TAB_ACCOUNTS", (OfflineChatEngine.parseAndRespond("open accounts", ctx).action as OfflineChatAction.AppUtility).command)
+        assertEquals("OPEN_THEMES", (OfflineChatEngine.parseAndRespond("choose theme", ctx).action as OfflineChatAction.AppUtility).command)
     }
 
     @Test

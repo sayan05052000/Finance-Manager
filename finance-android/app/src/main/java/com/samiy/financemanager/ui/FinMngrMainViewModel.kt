@@ -44,6 +44,7 @@ data class FinMngrShellUiState(
     val dbVersion: Long = 0L,
     val queueVersion: Long = 0L,
     val darkTheme: Boolean = true,
+    val themePresetId: String = ThemeManager.DEFAULT_DARK_PRESET,
     val privacyMasked: Boolean = false,
     val isSyncing: Boolean = false,
     val isAuthorized: Boolean = false,
@@ -80,6 +81,7 @@ class FinMngrMainViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(
         FinMngrShellUiState(
             darkTheme = !ThemeManager.isLightPastel(appContext),
+            themePresetId = ThemeManager.getSelectedThemePreset(appContext),
             privacyMasked = ThemeManager.isPrivacyMode(appContext),
             fingerprintAvailable = BiometricLockHelper.canUseFingerprint(appContext),
             peerHostIps = PeerSyncProtocol.getLocalLanAddresses()
@@ -352,9 +354,20 @@ class FinMngrMainViewModel @Inject constructor(
     fun toggleTheme(): Boolean {
         ThemeManager.toggleTheme(appContext)
         val dark = !ThemeManager.isLightPastel(appContext)
-        _uiState.update { it.copy(darkTheme = dark) }
-        showToast(if (dark) "Obsidian Dark theme active" else "Mist Light theme active", FinMngrToast.Type.INFO)
+        val presetId = ThemeManager.getSelectedThemePreset(appContext)
+        val preset = com.samiy.financemanager.ui.theme.FinMngrThemePreset.resolve(presetId, dark)
+        _uiState.update { it.copy(darkTheme = dark, themePresetId = preset.id) }
+        showToast("${preset.label} theme active", FinMngrToast.Type.INFO)
         return dark
+    }
+
+    fun selectThemePreset(presetId: String): Boolean {
+        val preset = com.samiy.financemanager.ui.theme.FinMngrThemePreset.fromId(presetId)
+            ?: return toggleTheme()
+        ThemeManager.setSelectedThemePreset(appContext, preset.id, preset.isDark)
+        _uiState.update { it.copy(darkTheme = preset.isDark, themePresetId = preset.id) }
+        showToast("${preset.label} theme active", FinMngrToast.Type.INFO)
+        return preset.isDark
     }
 
     fun togglePrivacy() {

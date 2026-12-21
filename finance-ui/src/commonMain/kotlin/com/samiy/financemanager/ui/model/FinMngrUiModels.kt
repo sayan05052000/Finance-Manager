@@ -466,6 +466,7 @@ data class BudgetDraft(
 interface FinMngrUiActions {
     fun onSync(force: Boolean)
     fun onToggleTheme()
+    fun onSelectThemePreset(presetId: String) { onToggleTheme() }
     fun onTogglePrivacy()
     fun onOpenAccountDialog()
     fun onSaveTransaction(draft: TxDraft)
@@ -514,6 +515,7 @@ data class UiUpdateInfo(
 data class FinMngrHostState(
     val snapshot: UiDatabaseSnapshot,
     val darkTheme: Boolean,
+    val themePresetId: String = "",
     val privacyMasked: Boolean,
     val isSyncing: Boolean,
     val toastMessage: String? = null,

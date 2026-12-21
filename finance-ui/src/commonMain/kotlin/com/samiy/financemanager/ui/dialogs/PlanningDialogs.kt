@@ -1,8 +1,11 @@
 package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,14 +15,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,7 +87,9 @@ import com.samiy.financemanager.ui.model.UiInsurance
 import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiSip
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.theme.FinMngrThemePreset
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.paletteForPreset
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -811,15 +819,17 @@ fun CommandPaletteDialog(
     onOpenChangePin: () -> Unit = {},
     onLockNow: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
+    onOpenThemes: () -> Unit = {},
     onTogglePrivacy: () -> Unit,
     onToggleTheme: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
+    val currentPreset = FinMngrThemeTokens.preset
     var q by remember { mutableStateOf("") }
     val searchFocus = rememberAutoFocusRequester()
     data class Cmd(val title: String, val subtitle: String, val run: () -> Unit)
-    val allCmds = remember(snapshot, sheetSyncEnabled, driveSyncEnabled, allowVitalTableManagement) {
+    val allCmds = remember(snapshot, sheetSyncEnabled, driveSyncEnabled, allowVitalTableManagement, currentPreset) {
         buildList {
             FinMngrTab.entries
                 .filter { sheetSyncEnabled || it != FinMngrTab.HOLDINGS }
@@ -846,7 +856,8 @@ fun CommandPaletteDialog(
             add(Cmd("Change Shared Security PIN", "Update 4–8 digit PIN") { onOpenChangePin() })
             add(Cmd("Lock App Now", "Require PIN / Fingerprint to unlock") { onLockNow() })
             add(Cmd("Toggle Privacy Mode", "Mask or reveal rupee balances") { onTogglePrivacy() })
-            add(Cmd("Toggle Dark / Light Theme", "Switch Obsidian Dark / Mist Light") { onToggleTheme() })
+            add(Cmd("Choose App Theme", "Current: ${currentPreset.label} (5 Dark & Light presets)") { onOpenThemes() })
+            add(Cmd("Toggle Dark / Light Theme", "Quick flip between Dark & Light presets") { onToggleTheme() })
             snapshot.creditCards.forEach { c -> add(Cmd("Card: ${c.cardName}", "View credit cards") { onNavigateTab(FinMngrTab.ACCOUNTS) }) }
             if (sheetSyncEnabled) {
                 snapshot.holdings.take(12).forEach { h -> add(Cmd("Holding: ${h.schemeName}", h.savingsType) { onNavigateTab(FinMngrTab.HOLDINGS) }) }
@@ -1021,6 +1032,136 @@ fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Keyboard Shortcuts", color = p.accentCyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 items.forEach { (k, desc) -> DetailRow(k, desc) }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ThemePickerDialog(
+    currentPreset: FinMngrThemePreset,
+    onSelectPreset: (FinMngrThemePreset) -> Unit,
+    onToggleDarkLight: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = p.bgCard,
+            border = BorderStroke(1.dp, p.borderLuminous),
+            modifier = Modifier
+                .widthIn(max = 500.dp)
+                .fillMaxWidth(0.92f)
+                .heightIn(max = 640.dp)
+                .navigationBarsPadding()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Themes & Appearance", color = p.accentCyan, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Active: ${currentPreset.label}", color = p.textSecondary, fontSize = 11.5.sp)
+                    }
+                    PillChip(
+                        label = if (currentPreset.isDark) "Switch Light" else "Switch Dark",
+                        textColor = p.sky,
+                        containerColor = p.blueBg,
+                        onClick = onToggleDarkLight
+                    )
+                }
+
+                FinMngrThemePreset.entries.forEach { preset ->
+                    val pal = paletteForPreset(preset)
+                    val selected = preset == currentPreset
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) p.accentBg else p.bgCardSecondary.copy(alpha = 0.7f),
+                        border = BorderStroke(
+                            if (selected) 1.5.dp else 1.dp,
+                            if (selected) p.accentCyan else p.border
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                onSelectPreset(preset)
+                                onDismiss()
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(pal.bgCanvas)
+                                        .border(1.dp, pal.borderLuminous, CircleShape)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(pal.bgCard)
+                                        .border(1.dp, pal.borderLuminous, CircleShape)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(pal.accentCyan)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(pal.violet)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        preset.label,
+                                        color = p.textPrimary,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    PillChip(
+                                        label = if (preset.isDark) "Dark" else "Light",
+                                        textColor = pal.accentCyan,
+                                        containerColor = pal.accentBg
+                                    )
+                                }
+                                Text(preset.subtitle, color = p.textMuted, fontSize = 11.sp)
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Active theme",
+                                    tint = p.accentCyan,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
                 }

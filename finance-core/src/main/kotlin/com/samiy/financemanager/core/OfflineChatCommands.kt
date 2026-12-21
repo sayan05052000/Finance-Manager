@@ -47,6 +47,8 @@ internal object OfflineChatCommands {
                 OfflineChatAction.AppUtility("PRIVACY", "Toggle Privacy Mask", "Show or hide financial balances", "PRIVACY")
             normalized in setOf("toggle theme", "dark mode", "light mode", "switch theme") ->
                 OfflineChatAction.AppUtility("THEME", "Toggle Theme", "Switch between dark and light mode", "THEME")
+            normalized in setOf("theme", "themes", "change theme", "choose theme", "open themes", "appearance") ->
+                OfflineChatAction.AppUtility("OPEN_THEMES", "Open Theme Studio", "Choose from 5 Dark & Light theme presets", "THEME")
             normalized in setOf("lock app", "lock", "lock now") ->
                 OfflineChatAction.AppUtility("LOCK", "Lock App", "Lock session with your security PIN", "LOCK")
             Regex("^(open|go to|switch to|show)\\s+(overview|home|dashboard)$").matches(normalized) ->

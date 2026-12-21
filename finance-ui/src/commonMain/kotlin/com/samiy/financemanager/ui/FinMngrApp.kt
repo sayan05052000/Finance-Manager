@@ -2,6 +2,7 @@ package com.samiy.financemanager.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -97,6 +98,7 @@ import com.samiy.financemanager.ui.dialogs.PolicyFormDialog
 import com.samiy.financemanager.ui.dialogs.QueueInspectorDialog
 import com.samiy.financemanager.ui.dialogs.ShortcutsHelpDialog
 import com.samiy.financemanager.ui.dialogs.SipFormDialog
+import com.samiy.financemanager.ui.dialogs.ThemePickerDialog
 import com.samiy.financemanager.ui.dialogs.TransactionDetailsDialog
 import com.samiy.financemanager.ui.dialogs.TransactionFormDialog
 import com.samiy.financemanager.ui.dialogs.UserGuideDialog
@@ -201,6 +203,7 @@ private class FinMngrModalState {
     var showQueueDialog by mutableStateOf(false)
     var showPeerSyncDialog by mutableStateOf(false)
     var showChangePinDialog by mutableStateOf(false)
+    var showThemePickerDialog by mutableStateOf(false)
     var showCategoryManager by mutableStateOf(false)
     var showAccountDialog by mutableStateOf(false)
     var editingAccount by mutableStateOf<UiAccount?>(null)
@@ -273,6 +276,7 @@ fun FinMngrApp(
         snapshot = hostState.snapshot,
         actions = actions,
         darkTheme = hostState.darkTheme,
+        themePresetId = hostState.themePresetId,
         privacyMasked = hostState.privacyMasked,
         isSyncing = hostState.isSyncing,
         toastMessage = hostState.toastMessage,
@@ -336,6 +340,7 @@ fun FinMngrApp(
     snapshot: UiDatabaseSnapshot,
     actions: FinMngrUiActions,
     darkTheme: Boolean,
+    themePresetId: String = "",
     privacyMasked: Boolean,
     isSyncing: Boolean,
     toastMessage: String? = null,
@@ -392,7 +397,7 @@ fun FinMngrApp(
     onOpenUpdateFallbackUrl: ((String) -> Unit)? = null
 ) {
     val tourAnchors = remember { TourAnchorRegistry() }
-    FinMngrTheme(darkTheme = darkTheme) {
+    FinMngrTheme(darkTheme = darkTheme, themePresetId = themePresetId) {
         CompositionLocalProvider(LocalTourAnchors provides tourAnchors) {
         val p = FinMngrThemeTokens.palette
         val modal = remember { FinMngrModalState() }
@@ -571,8 +576,9 @@ fun FinMngrApp(
                             }
                         }
 
+                        val animCanvasBg by animateColorAsState(p.bgCanvas, tween(240), label = "app_canvas")
                         Scaffold(
-                            containerColor = p.bgCanvas,
+                            containerColor = animCanvasBg,
                             contentWindowInsets = WindowInsets(0),
                             topBar = {
                                 FinMngrTopBar(
@@ -610,6 +616,10 @@ fun FinMngrApp(
                                     onThemeClick = {
                                         actions.onHapticTick()
                                         actions.onToggleTheme()
+                                    },
+                                    onOpenThemesClick = {
+                                        actions.onHapticTick()
+                                        modal.showThemePickerDialog = true
                                     },
                                     onAssistantClick = {
                                         actions.onHapticTick()
@@ -1174,6 +1184,7 @@ private fun FinMngrDialogsHost(
             onOpenQueue = { modal.showQueueDialog = true },
             onOpenCategories = { modal.showCategoryManager = true },
             onOpenPeerSync = { modal.showPeerSyncDialog = true },
+            onOpenThemes = { modal.showThemePickerDialog = true },
             onOpenGuide = { modal.showGuideDialog = true },
             onStartTour = { modal.startTour(tourSteps, onSelectTab) },
             onLockNow = onLockNow,
@@ -1470,6 +1481,7 @@ private fun FinMngrDialogsHost(
             onOpenChangePin = { modal.showChangePinDialog = true },
             onLockNow = onLockNow,
             onOpenAssistant = { modal.showChatDialog = true },
+            onOpenThemes = { modal.showThemePickerDialog = true },
             onTogglePrivacy = actions::onTogglePrivacy,
             onToggleTheme = actions::onToggleTheme,
             onDismiss = onDismissCommandPalette
@@ -1584,6 +1596,21 @@ private fun FinMngrDialogsHost(
             hasExistingPin = hasPin,
             onSubmit = onSetPin,
             onDismiss = { modal.showChangePinDialog = false }
+        )
+    }
+
+    if (modal.showThemePickerDialog) {
+        ThemePickerDialog(
+            currentPreset = FinMngrThemeTokens.preset,
+            onSelectPreset = { preset ->
+                actions.onHapticConfirm()
+                actions.onSelectThemePreset(preset.id)
+            },
+            onToggleDarkLight = {
+                actions.onHapticTick()
+                actions.onToggleTheme()
+            },
+            onDismiss = { modal.showThemePickerDialog = false }
         )
     }
 

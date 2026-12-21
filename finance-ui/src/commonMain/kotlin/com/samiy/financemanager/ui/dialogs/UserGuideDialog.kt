@@ -675,6 +675,7 @@ fun UserGuideDialog(
                             add("• Tap Edit to rename an account or adjust its balance, or Delete to remove an unused account.")
                             add("• Or create directly in Chat: \"add account Kotak balance 25000\" (or jump straight there with \"open banks\").")
                         }
+                        add("• Tap Non-Zero in Accounts to hide ₹0 accounts, loans & cards, or use the search bar to filter instantly.")
                         add("• Tap any bank card (or its Transactions chip) to see only payments using that account, or tap + Add Tx to log pre-filled for that bank.")
                     },
                     tourTarget = TourTarget.ACCOUNTS_BANKS,
@@ -759,6 +760,7 @@ fun UserGuideDialog(
                     badge = "PRIVACY & SYNC",
                     summary = "Your Account pill (top right) and the ⋮ menu hold all privacy, backup, and update controls.",
                     bullets = buildList {
+                        add("• Themes & Appearance: Pick from 5 curated Dark & Light presets (AMOLED Obsidian, Midnight Sapphire, Carbon Amethyst, Frosted Mist, Warm Paper) in ⋮ → Themes.")
                         add("• Hide Balances: Turns all ₹ amounts into dots so people near your screen can't see them.")
                         add("• Set Security PIN: Locks the app when closed (supports fingerprint on Android if enabled).")
                         if (sheetSyncEnabled) {

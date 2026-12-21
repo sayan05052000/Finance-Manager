@@ -45,7 +45,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object DesktopUiMapper {
-    const val APP_VERSION = "7.31"
+    const val APP_VERSION = "7.32"
 
     private val fullMonthNames = listOf(
         "January", "February", "March", "April", "May", "June",
@@ -378,6 +378,7 @@ class DesktopUiActions(
     private val applyDb: (DesktopDatabase, String) -> Unit,
     private val onSyncRequested: (Boolean) -> Unit,
     private val onToggleDark: () -> Unit,
+    private val onSelectThemePresetUi: (String) -> Unit = { onToggleDark() },
     private val onTogglePrivacy: () -> Unit,
     private val onOpenAuthDialogUi: () -> Unit = {},
     private val onShowToast: (String, Boolean) -> Unit,
@@ -387,6 +388,7 @@ class DesktopUiActions(
 
     override fun onSync(force: Boolean): Unit = onSyncRequested(force)
     override fun onToggleTheme(): Unit = onToggleDark()
+    override fun onSelectThemePreset(presetId: String): Unit = onSelectThemePresetUi(presetId)
     override fun onTogglePrivacy(): Unit { this.onTogglePrivacy.invoke() }
 
     override fun onOpenAccountDialog() = onOpenAuthDialogUi()

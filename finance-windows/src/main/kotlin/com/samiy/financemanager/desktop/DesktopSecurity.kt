@@ -309,6 +309,24 @@ object DesktopSecurity {
     fun setDarkTheme(dark: Boolean) {
         val props = loadProps()
         props.setProperty("darkTheme", dark.toString())
+        val polarityKey = if (dark) "darkThemePreset" else "lightThemePreset"
+        val fallback = if (dark) "obsidian_emerald" else "mist_light"
+        props.setProperty("themePreset", props.getProperty(polarityKey, fallback))
+        saveProps(props)
+    }
+
+    fun getThemePreset(darkTheme: Boolean): String {
+        val props = loadProps()
+        val fallback = if (darkTheme) "obsidian_emerald" else "mist_light"
+        val polarityKey = if (darkTheme) "darkThemePreset" else "lightThemePreset"
+        return props.getProperty("themePreset", props.getProperty(polarityKey, fallback)) ?: fallback
+    }
+
+    fun setThemePreset(presetId: String, dark: Boolean) {
+        val props = loadProps()
+        props.setProperty("darkTheme", dark.toString())
+        props.setProperty("themePreset", presetId)
+        props.setProperty(if (dark) "darkThemePreset" else "lightThemePreset", presetId)
         saveProps(props)
     }
 

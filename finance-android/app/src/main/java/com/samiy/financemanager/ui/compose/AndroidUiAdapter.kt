@@ -301,6 +301,7 @@ class AndroidUiActions(
     private val repository: FinanceRepository,
     private val onSyncRequested: (Boolean) -> Unit,
     private val onToggleThemeUi: () -> Unit,
+    private val onSelectThemePresetUi: (String) -> Unit = { onToggleThemeUi() },
     private val onTogglePrivacyUi: () -> Unit,
     private val onOpenAuthDialogUi: () -> Unit,
     private val onShowToast: (String, Boolean) -> Unit,
@@ -327,6 +328,7 @@ class AndroidUiActions(
 
     override fun onSync(force: Boolean) = onSyncRequested(force)
     override fun onToggleTheme() = onToggleThemeUi()
+    override fun onSelectThemePreset(presetId: String) = onSelectThemePresetUi(presetId)
     override fun onTogglePrivacy() = onTogglePrivacyUi()
     override fun onOpenAccountDialog() = onOpenAuthDialogUi()
 

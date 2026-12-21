@@ -248,6 +248,10 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 val dark = viewModel.toggleTheme()
                 updateSystemBarAppearance(dark)
             },
+            onSelectThemePresetUi = { presetId ->
+                val dark = viewModel.selectThemePreset(presetId)
+                updateSystemBarAppearance(dark)
+            },
             onTogglePrivacyUi = {
                 viewModel.togglePrivacy()
             },
@@ -494,6 +498,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 hostState = FinMngrHostState(
                     snapshot = snapshot,
                     darkTheme = uiState.darkTheme,
+                    themePresetId = uiState.themePresetId,
                     privacyMasked = uiState.privacyMasked,
                     isSyncing = uiState.isSyncing,
                     toastMessage = uiState.toastMessage,
@@ -668,13 +673,16 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             )
 
             if (uiState.showAccountModal) {
+                val modalPal = com.samiy.financemanager.ui.theme.paletteForPreset(
+                    com.samiy.financemanager.ui.theme.FinMngrThemePreset.resolve(uiState.themePresetId, uiState.darkTheme)
+                )
                 AlertDialog(
                     onDismissRequest = { viewModel.setShowAccountModal(false) },
-                    containerColor = if (uiState.darkTheme) Color(0xFF141418) else Color(0xFFFFFFFF),
+                    containerColor = modalPal.bgCard,
                     title = {
                         Text(
                             uiState.currentAccountName ?: "Google Account",
-                            color = if (uiState.darkTheme) Color(0xFFF4F4F6) else Color(0xFF162033),
+                            color = modalPal.textPrimary,
                             fontWeight = FontWeight.Bold
                         )
                     },
@@ -682,7 +690,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 uiState.currentAccountEmail ?: "Not signed in",
-                                color = if (uiState.darkTheme) Color(0xFFA1A1AA) else Color(0xFF4F5D75),
+                                color = modalPal.textSecondary,
                                 fontSize = 13.sp
                             )
                             Text(
@@ -693,7 +701,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                                 } else {
                                     "Google Sheet Sync: Disabled for this email\nLocal-only mode • Google Drive: OFF (Optional) • LAN Peer Sync: Active"
                                 },
-                                color = if (uiState.isSheetSyncEnabled || uiState.driveSyncEnabled) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                                color = if (uiState.isSheetSyncEnabled || uiState.driveSyncEnabled) modalPal.mint else modalPal.amber,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -705,7 +713,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                                 ) {
                                     Text(
                                         "Google Drive Backup & Sync",
-                                        color = if (uiState.darkTheme) Color(0xFFF4F4F6) else Color(0xFF162033),
+                                        color = modalPal.textPrimary,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
@@ -714,8 +722,8 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                                         checked = uiState.driveSyncEnabled,
                                         onCheckedChange = { viewModel.setDriveSyncEnabled(it) },
                                         colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.Black,
-                                            checkedTrackColor = Color(0xFF4ADE80)
+                                            checkedThumbColor = modalPal.onAccent,
+                                            checkedTrackColor = modalPal.accentCyan
                                         )
                                     )
                                 }

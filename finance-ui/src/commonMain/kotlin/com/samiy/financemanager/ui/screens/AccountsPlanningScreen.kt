@@ -50,9 +50,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EntityBadgeIcon
+import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.MetricKpiCard
 import com.samiy.financemanager.ui.components.PillChip
@@ -70,6 +72,7 @@ import com.samiy.financemanager.ui.model.UiInsurance
 import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiSip
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import kotlin.math.abs
 
 enum class PlanningSection(val title: String) {
     ALL("All"),
@@ -79,6 +82,49 @@ enum class PlanningSection(val title: String) {
     SIPS("SIPs"),
     GOALS("Goals"),
     INSURANCE("Insurance")
+}
+
+internal fun isNonZeroAccount(acc: UiAccount): Boolean = abs(acc.currentBalance) > 0.01
+
+internal fun isNonZeroLoan(loan: UiLoan): Boolean = abs(loan.outstanding) > 0.01
+
+internal fun isNonZeroCard(card: UiCreditCard): Boolean =
+    abs(card.billedAmount) > 0.01 || abs(card.unbilledAmount) > 0.01
+
+internal fun filterAccounts(
+    accounts: List<UiAccount>,
+    nonZeroOnly: Boolean,
+    query: String = ""
+): List<UiAccount> {
+    val q = query.trim().lowercase()
+    return accounts.filter { acc ->
+        (!nonZeroOnly || isNonZeroAccount(acc)) &&
+            (q.isEmpty() || acc.name.lowercase().contains(q))
+    }
+}
+
+internal fun filterLoans(
+    loans: List<UiLoan>,
+    nonZeroOnly: Boolean,
+    query: String = ""
+): List<UiLoan> {
+    val q = query.trim().lowercase()
+    return loans.filter { ln ->
+        (!nonZeroOnly || isNonZeroLoan(ln)) &&
+            (q.isEmpty() || ln.name.lowercase().contains(q))
+    }
+}
+
+internal fun filterCreditCards(
+    cards: List<UiCreditCard>,
+    nonZeroOnly: Boolean,
+    query: String = ""
+): List<UiCreditCard> {
+    val q = query.trim().lowercase()
+    return cards.filter { c ->
+        (!nonZeroOnly || isNonZeroCard(c)) &&
+            (q.isEmpty() || c.cardName.lowercase().contains(q) || c.status.lowercase().contains(q))
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -124,14 +170,61 @@ fun AccountsPlanningScreen(
 ) {
     val p = FinMngrThemeTokens.palette
     var section by rememberSaveable { mutableStateOf(requestedSection ?: PlanningSection.ALL) }
+    var nonZeroOnly by rememberSaveable { mutableStateOf(false) }
+    var accountsQuery by rememberSaveable { mutableStateOf("") }
+    var debouncedQuery by remember { mutableStateOf(accountsQuery) }
+    LaunchedEffect(accountsQuery) {
+        if (accountsQuery.isBlank()) {
+            debouncedQuery = ""
+        } else {
+            delay(90)
+            debouncedQuery = accountsQuery
+        }
+    }
     val listState = rememberLazyListState()
 
-    val accountKeys = remember(snapshot.accounts) { stableUniqueKeys(snapshot.accounts) { "acc_${it.name}" } }
-    val loanKeys = remember(snapshot.loans) { stableUniqueKeys(snapshot.loans) { "loan_${it.name}" } }
-    val cardKeys = remember(snapshot.creditCards) { stableUniqueKeys(snapshot.creditCards) { "cc_${it.cardName}_${it.id}" } }
-    val sipKeys = remember(snapshot.sips) { stableUniqueKeys(snapshot.sips) { "sip_${it.fundName}" } }
-    val goalKeys = remember(snapshot.goals) { stableUniqueKeys(snapshot.goals) { "goal_${it.name}" } }
-    val policyKeys = remember(snapshot.insurance) { stableUniqueKeys(snapshot.insurance) { "pol_${it.policyNumber}_${it.subCategory}" } }
+    val filteredAccounts = remember(snapshot.accounts, nonZeroOnly, debouncedQuery) {
+        filterAccounts(snapshot.accounts, nonZeroOnly, debouncedQuery)
+    }
+    val filteredLoans = remember(snapshot.loans, nonZeroOnly, debouncedQuery) {
+        filterLoans(snapshot.loans, nonZeroOnly, debouncedQuery)
+    }
+    val filteredCards = remember(snapshot.creditCards, nonZeroOnly, debouncedQuery) {
+        filterCreditCards(snapshot.creditCards, nonZeroOnly, debouncedQuery)
+    }
+    val filteredSips = remember(snapshot.sips, debouncedQuery) {
+        val q = debouncedQuery.trim().lowercase()
+        if (q.isEmpty()) snapshot.sips
+        else snapshot.sips.filter {
+            it.fundName.lowercase().contains(q) ||
+                it.bankAccount.lowercase().contains(q) ||
+                it.platform.lowercase().contains(q) ||
+                it.role.lowercase().contains(q)
+        }
+    }
+    val filteredGoals = remember(snapshot.goals, debouncedQuery) {
+        val q = debouncedQuery.trim().lowercase()
+        if (q.isEmpty()) snapshot.goals else snapshot.goals.filter { it.name.lowercase().contains(q) }
+    }
+    val filteredInsurance = remember(snapshot.insurance, debouncedQuery) {
+        val q = debouncedQuery.trim().lowercase()
+        if (q.isEmpty()) snapshot.insurance
+        else snapshot.insurance.filter {
+            it.policyNumber.lowercase().contains(q) || it.subCategory.lowercase().contains(q)
+        }
+    }
+
+    val zeroAccountsHidden = snapshot.accounts.count { !isNonZeroAccount(it) }
+    val zeroLoansHidden = snapshot.loans.count { !isNonZeroLoan(it) }
+    val zeroCardsHidden = snapshot.creditCards.count { !isNonZeroCard(it) }
+    val totalZeroItems = zeroAccountsHidden + zeroLoansHidden + zeroCardsHidden
+
+    val accountKeys = remember(filteredAccounts) { stableUniqueKeys(filteredAccounts) { "acc_${it.name}" } }
+    val loanKeys = remember(filteredLoans) { stableUniqueKeys(filteredLoans) { "loan_${it.name}" } }
+    val cardKeys = remember(filteredCards) { stableUniqueKeys(filteredCards) { "cc_${it.cardName}_${it.id}" } }
+    val sipKeys = remember(filteredSips) { stableUniqueKeys(filteredSips) { "sip_${it.fundName}" } }
+    val goalKeys = remember(filteredGoals) { stableUniqueKeys(filteredGoals) { "goal_${it.name}" } }
+    val policyKeys = remember(filteredInsurance) { stableUniqueKeys(filteredInsurance) { "pol_${it.policyNumber}_${it.subCategory}" } }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 860.dp
@@ -139,10 +232,17 @@ fun AccountsPlanningScreen(
             if (requestedSectionTrigger > 0 && requestedSection != null) {
                 section = requestedSection
                 val target = requestedScrollTarget
+                if (target != null) {
+                    // Keep all rows visible so guided-tour highlight targets stay mounted.
+                    nonZeroOnly = false
+                    accountsQuery = ""
+                    debouncedQuery = ""
+                }
+                val bankListSize = if (target != null) snapshot.accounts.size else filteredAccounts.size
                 val bankRowCount = when {
-                    snapshot.accounts.isEmpty() && allowVitalTableManagement -> 1
-                    isWide -> (snapshot.accounts.size + 1) / 2
-                    else -> snapshot.accounts.size
+                    bankListSize == 0 && allowVitalTableManagement -> 1
+                    isWide -> (bankListSize + 1) / 2
+                    else -> bankListSize
                 }
                 val scrollIdx = when (target) {
                     "categories" -> 1
@@ -279,28 +379,69 @@ fun AccountsPlanningScreen(
             }
 
             item("section_chips", contentType = "chips") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PlanningSection.entries.forEach { s ->
-                        val active = section == s
-                        val countTag = when (s) {
-                            PlanningSection.ALL -> ""
-                            PlanningSection.BANKS -> " (${snapshot.accounts.size})"
-                            PlanningSection.LOANS -> " (${snapshot.loans.size})"
-                            PlanningSection.CARDS -> " (${snapshot.creditCards.size})"
-                            PlanningSection.SIPS -> " (${snapshot.sips.size})"
-                            PlanningSection.GOALS -> " (${snapshot.goals.size})"
-                            PlanningSection.INSURANCE -> " (${snapshot.insurance.size})"
+                val hasFilter = nonZeroOnly || debouncedQuery.isNotBlank()
+                fun countLabel(filteredCount: Int, totalCount: Int): String =
+                    if (hasFilter && filteredCount != totalCount) " ($filteredCount/$totalCount)" else " ($totalCount)"
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PlanningSection.entries.forEach { s ->
+                            val active = section == s
+                            val countTag = when (s) {
+                                PlanningSection.ALL -> ""
+                                PlanningSection.BANKS -> countLabel(filteredAccounts.size, snapshot.accounts.size)
+                                PlanningSection.LOANS -> countLabel(filteredLoans.size, snapshot.loans.size)
+                                PlanningSection.CARDS -> countLabel(filteredCards.size, snapshot.creditCards.size)
+                                PlanningSection.SIPS -> countLabel(filteredSips.size, snapshot.sips.size)
+                                PlanningSection.GOALS -> countLabel(filteredGoals.size, snapshot.goals.size)
+                                PlanningSection.INSURANCE -> countLabel(filteredInsurance.size, snapshot.insurance.size)
+                            }
+                            PillChip(
+                                label = "${s.title}$countTag",
+                                textColor = if (active) p.accentCyan else p.textSecondary,
+                                containerColor = if (active) p.accentBg else p.bgPill,
+                                borderColor = if (active) p.accentCyan else p.border,
+                                onClick = { section = s }
+                            )
                         }
-                        PillChip(
-                            label = "${s.title}$countTag",
-                            textColor = if (active) p.accentCyan else p.textSecondary,
-                            containerColor = if (active) p.accentBg else p.bgPill,
-                            borderColor = if (active) p.accentCyan else p.border,
-                            onClick = { section = s }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FinMngrSearchField(
+                            query = accountsQuery,
+                            onQueryChange = { accountsQuery = it },
+                            placeholder = "Filter banks, loans, cards…",
+                            modifier = Modifier.weight(1f)
                         )
+                        PillChip(
+                            label = if (nonZeroOnly) "Non-Zero Only" else "Non-Zero",
+                            textColor = if (nonZeroOnly) p.accentCyan else p.textSecondary,
+                            containerColor = if (nonZeroOnly) p.accentBg else p.bgPill,
+                            dotColor = if (nonZeroOnly) p.accentCyan else null,
+                            borderColor = if (nonZeroOnly) p.accentCyan else p.border,
+                            minTouchHeight = 40.dp,
+                            onClick = { nonZeroOnly = !nonZeroOnly }
+                        )
+                    }
+                    if (nonZeroOnly && totalZeroItems > 0) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            PillChip(
+                                label = "Hiding $zeroAccountsHidden banks, $zeroLoansHidden loans, $zeroCardsHidden cards with ₹0 • Show all ×",
+                                textColor = p.amber,
+                                containerColor = p.amberBg,
+                                borderColor = p.amber.copy(alpha = 0.4f),
+                                onClick = { nonZeroOnly = false }
+                            )
+                        }
                     }
                 }
             }
@@ -308,22 +449,40 @@ fun AccountsPlanningScreen(
             if (section == PlanningSection.ALL || section == PlanningSection.BANKS) {
                 item("banks_hdr", contentType = "hdr") {
                     SectionHeaderRow(
-                        title = "Bank Accounts (${snapshot.accounts.size})",
+                        title = if ((nonZeroOnly || debouncedQuery.isNotBlank()) && filteredAccounts.size != snapshot.accounts.size) {
+                            "Bank Accounts (${filteredAccounts.size}/${snapshot.accounts.size})"
+                        } else {
+                            "Bank Accounts (${filteredAccounts.size})"
+                        },
                         trailingText = if (allowVitalTableManagement) null else FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0),
                         actionLabel = if (allowVitalTableManagement) "+ Account" else null,
                         onAction = if (allowVitalTableManagement) onAddAccount else null,
-                        modifier = if (!allowVitalTableManagement && snapshot.accounts.isEmpty()) Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS) else Modifier,
+                        modifier = if (!allowVitalTableManagement && filteredAccounts.isEmpty()) Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS) else Modifier,
                         actionModifier = if (allowVitalTableManagement) Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS) else Modifier
                     )
                 }
-                if (snapshot.accounts.isEmpty() && allowVitalTableManagement) {
+                if (filteredAccounts.isEmpty() && snapshot.accounts.isNotEmpty()) {
+                    item("banks_filtered_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = { nonZeroOnly = false; accountsQuery = "" }) {
+                            Text(
+                                if (nonZeroOnly && debouncedQuery.isBlank()) {
+                                    "All ${snapshot.accounts.size} bank accounts have ₹0 balance — tap to show all"
+                                } else {
+                                    "No matching bank accounts — tap to clear filters"
+                                },
+                                color = p.textSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                } else if (snapshot.accounts.isEmpty() && allowVitalTableManagement) {
                     item("banks_empty", contentType = "empty") {
                         GlassCard(contentPadding = 12.dp, onClick = onAddAccount) {
                             Text("No bank accounts yet — tap to add an Account & opening balance", color = p.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }
-                adaptiveSectionItems(snapshot.accounts, accountKeys, "account", isWide) { acc, cardMod ->
+                adaptiveSectionItems(filteredAccounts, accountKeys, "account", isWide) { acc, cardMod ->
                     GlassCard(modifier = cardMod, contentPadding = 12.dp, onClick = { onOpenAccountTx(acc) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             EntityBadgeIcon(Icons.Rounded.AccountBalance, p.mint, p.greenBg, 34.dp)
@@ -335,7 +494,7 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(acc.currentBalance, privacyMasked), p.mint, 14.sp)
                         }
                         Spacer(Modifier.height(8.dp))
-                        val isFirstBank = acc == snapshot.accounts.firstOrNull()
+                        val isFirstBank = acc == filteredAccounts.firstOrNull()
                         val bankAddTxMod = when {
                             isFirstBank && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS)
                             isFirstBank && allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANK_TX)
@@ -356,22 +515,40 @@ fun AccountsPlanningScreen(
             if (section == PlanningSection.ALL || section == PlanningSection.LOANS) {
                 item("loans_hdr", contentType = "hdr") {
                     SectionHeaderRow(
-                        title = "Loans & Receivables (${snapshot.loans.size})",
+                        title = if ((nonZeroOnly || debouncedQuery.isNotBlank()) && filteredLoans.size != snapshot.loans.size) {
+                            "Loans & Receivables (${filteredLoans.size}/${snapshot.loans.size})"
+                        } else {
+                            "Loans & Receivables (${filteredLoans.size})"
+                        },
                         trailingText = if (allowVitalTableManagement) null else "Debt: ${FinMngrFormat.formatInr(snapshot.totalLoanDebt, privacyMasked, 0)}",
                         actionLabel = if (allowVitalTableManagement) "+ Loan / Ledger" else null,
                         onAction = if (allowVitalTableManagement) onAddLoan else null,
-                        modifier = if (!allowVitalTableManagement && snapshot.loans.isEmpty()) Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS) else Modifier,
+                        modifier = if (!allowVitalTableManagement && filteredLoans.isEmpty()) Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS) else Modifier,
                         actionModifier = if (allowVitalTableManagement) Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS) else Modifier
                     )
                 }
-                if (snapshot.loans.isEmpty() && allowVitalTableManagement) {
+                if (filteredLoans.isEmpty() && snapshot.loans.isNotEmpty()) {
+                    item("loans_filtered_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = { nonZeroOnly = false; accountsQuery = "" }) {
+                            Text(
+                                if (nonZeroOnly && debouncedQuery.isBlank()) {
+                                    "All ${snapshot.loans.size} loans/receivables have ₹0 balance — tap to show all"
+                                } else {
+                                    "No matching loans or receivables — tap to clear filters"
+                                },
+                                color = p.textSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                } else if (snapshot.loans.isEmpty() && allowVitalTableManagement) {
                     item("loans_empty", contentType = "empty") {
                         GlassCard(contentPadding = 12.dp, onClick = onAddLoan) {
                             Text("No loans or credit pools yet — tap to add a Loan / Receivable", color = p.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }
-                adaptiveSectionItems(snapshot.loans, loanKeys, "loan", isWide) { ln, cardMod ->
+                adaptiveSectionItems(filteredLoans, loanKeys, "loan", isWide) { ln, cardMod ->
                     val badge = when {
                         ln.name.equals("CREDIT CARD", true) -> "CC Due: ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
                         ln.name.equals("PAYMENT", true) -> "Offsets CC Due (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
@@ -388,7 +565,7 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), if (ln.isDebt) p.rose else p.mint, 13.5.sp)
                         }
                         Spacer(Modifier.height(8.dp))
-                        val isFirstLoan = ln == snapshot.loans.firstOrNull()
+                        val isFirstLoan = ln == filteredLoans.firstOrNull()
                         val loanAddTxMod = when {
                             isFirstLoan && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS)
                             isFirstLoan && allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_LOAN_TX)
@@ -409,21 +586,39 @@ fun AccountsPlanningScreen(
             if (section == PlanningSection.ALL || section == PlanningSection.CARDS) {
                 item("cards_hdr", contentType = "hdr") {
                     SectionHeaderRow(
-                        "Credit Cards (${snapshot.creditCards.size})",
-                        "Due: ${FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0)}",
+                        title = if ((nonZeroOnly || debouncedQuery.isNotBlank()) && filteredCards.size != snapshot.creditCards.size) {
+                            "Credit Cards (${filteredCards.size}/${snapshot.creditCards.size})"
+                        } else {
+                            "Credit Cards (${filteredCards.size})"
+                        },
+                        trailingText = "Due: ${FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0)}",
                         actionLabel = "+ Add Card",
                         onAction = onAddCard,
                         actionModifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CARDS)
                     )
                 }
-                if (snapshot.creditCards.isEmpty()) {
+                if (filteredCards.isEmpty() && snapshot.creditCards.isNotEmpty()) {
+                    item("cards_filtered_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = { nonZeroOnly = false; accountsQuery = "" }) {
+                            Text(
+                                if (nonZeroOnly && debouncedQuery.isBlank()) {
+                                    "All ${snapshot.creditCards.size} credit cards have ₹0 billed & unbilled — tap to show all"
+                                } else {
+                                    "No matching credit cards — tap to clear filters"
+                                },
+                                color = p.textSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                } else if (snapshot.creditCards.isEmpty()) {
                     item("cards_empty", contentType = "empty") {
                         GlassCard(contentPadding = 12.dp, onClick = onAddCard) {
                             Text("No credit cards yet — tap to add a card & due date", color = p.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }
-                adaptiveSectionItems(snapshot.creditCards, cardKeys, "card", isWide) { card, cardMod ->
+                adaptiveSectionItems(filteredCards, cardKeys, "card", isWide) { card, cardMod ->
                     val cardTotal = card.billedAmount + card.unbilledAmount
                     val statusTag = when {
                         card.isOverdue -> "Overdue" to p.rose
@@ -492,7 +687,7 @@ fun AccountsPlanningScreen(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        val cardAddTxMod = if (card == snapshot.creditCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
+                        val cardAddTxMod = if (card == filteredCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PillChip("Transactions", p.sky, p.blueBg) { onOpenCardTx(card) }
                             PillChip("+ Add Tx", p.accentCyan, p.greenBg, modifier = cardAddTxMod) { onAddTxForCard(card) }
@@ -511,20 +706,26 @@ fun AccountsPlanningScreen(
             if (section == PlanningSection.ALL || section == PlanningSection.SIPS) {
                 item("sips_hdr", contentType = "hdr") {
                     SectionHeaderRow(
-                        "SIP Tracer (${snapshot.sips.size}) • ${FinMngrFormat.formatInr(snapshot.totalSipMonthly, privacyMasked, 0)}/mo",
+                        "SIP Tracer (${filteredSips.size}) • ${FinMngrFormat.formatInr(snapshot.totalSipMonthly, privacyMasked, 0)}/mo",
                         actionLabel = "+ Add SIP",
                         onAction = onAddSip,
                         actionModifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_SIPS)
                     )
                 }
-                if (snapshot.sips.isEmpty()) {
+                if (filteredSips.isEmpty() && snapshot.sips.isNotEmpty()) {
+                    item("sips_filtered_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = { accountsQuery = "" }) {
+                            Text("No matching SIPs — tap to clear search", color = p.textSecondary, fontSize = 12.sp)
+                        }
+                    }
+                } else if (snapshot.sips.isEmpty()) {
                     item("sips_empty", contentType = "empty") {
                         GlassCard(contentPadding = 12.dp, onClick = onAddSip) {
                             Text("No recurring SIPs tracked yet — tap to add a SIP plan", color = p.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }
-                adaptiveSectionItems(snapshot.sips, sipKeys, "sip", isWide) { sip, cardMod ->
+                adaptiveSectionItems(filteredSips, sipKeys, "sip", isWide) { sip, cardMod ->
                     val curPaid = sip.currentStatus.equals("Paid", true)
                     val nextPaid = sip.nextStatus.equals("Paid", true)
                     GlassCard(modifier = cardMod, tone = CardTone.SKY, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
@@ -568,20 +769,26 @@ fun AccountsPlanningScreen(
             if (section == PlanningSection.ALL || section == PlanningSection.GOALS) {
                 item("goals_hdr", contentType = "hdr") {
                     SectionHeaderRow(
-                        "Financial Goals (${snapshot.goals.size})",
+                        "Financial Goals (${filteredGoals.size})",
                         actionLabel = "+ Add Goal",
                         onAction = onAddGoal,
                         actionModifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_GOALS)
                     )
                 }
-                if (snapshot.goals.isEmpty()) {
+                if (filteredGoals.isEmpty() && snapshot.goals.isNotEmpty()) {
+                    item("goals_filtered_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = { accountsQuery = "" }) {
+                            Text("No matching goals — tap to clear search", color = p.textSecondary, fontSize = 12.sp)
+                        }
+                    }
+                } else if (snapshot.goals.isEmpty()) {
                     item("goals_empty", contentType = "empty") {
                         GlassCard(contentPadding = 12.dp, onClick = onAddGoal) {
                             Text("No financial goals yet — tap to add a savings target", color = p.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }
-                adaptiveSectionItems(snapshot.goals, goalKeys, "goal", isWide) { goal, cardMod ->
+                adaptiveSectionItems(filteredGoals, goalKeys, "goal", isWide) { goal, cardMod ->
                     val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
                     GlassCard(modifier = cardMod, tone = CardTone.VIOLET, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -644,20 +851,26 @@ fun AccountsPlanningScreen(
 
                 item("ins_hdr") {
                     SectionHeaderRow(
-                        "Insurance Policies (${snapshot.insurance.size})",
+                        "Insurance Policies (${filteredInsurance.size})",
                         actionLabel = "+ Add Policy",
                         onAction = onAddPolicy,
                         actionModifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_INSURANCE)
                     )
                 }
-                if (snapshot.insurance.isEmpty()) {
+                if (filteredInsurance.isEmpty() && snapshot.insurance.isNotEmpty()) {
+                    item("ins_filtered_empty", contentType = "empty") {
+                        GlassCard(contentPadding = 12.dp, onClick = { accountsQuery = "" }) {
+                            Text("No matching policies — tap to clear search", color = p.textSecondary, fontSize = 12.sp)
+                        }
+                    }
+                } else if (snapshot.insurance.isEmpty()) {
                     item("ins_empty", contentType = "empty") {
                         GlassCard(contentPadding = 12.dp, onClick = onAddPolicy) {
                             Text("No insurance policies tracked yet — tap to add a policy & due date", color = p.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }
-                adaptiveSectionItems(snapshot.insurance, policyKeys, "insurance", isWide) { pol, cardMod ->
+                adaptiveSectionItems(filteredInsurance, policyKeys, "insurance", isWide) { pol, cardMod ->
                     GlassCard(modifier = cardMod, contentPadding = 14.dp, onClick = { onEditPolicy(pol, false) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(Icons.Rounded.Shield, p.sky, p.blueBg, 34.dp)

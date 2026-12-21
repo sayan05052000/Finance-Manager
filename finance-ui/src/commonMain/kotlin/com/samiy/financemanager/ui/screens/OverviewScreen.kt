@@ -108,6 +108,16 @@ fun OverviewScreen(
     val cyc = snapshot.currentCycle
     val listState = rememberLazyListState()
     val recent = remember(snapshot.transactions) { snapshot.transactions.take(7) }
+    val cycleIncome = remember(snapshot.transactions, cyc.cycleYear, cyc.cycleMonthNumber) {
+        snapshot.transactions
+            .filter {
+                it.cycleYear == cyc.cycleYear &&
+                    it.cycleMonth == cyc.cycleMonthNumber &&
+                    it.type.equals("Income", true) &&
+                    it.credit > 0.0
+            }
+            .sumOf { it.credit }
+    }
     val reminderKeys = remember(snapshot.reminders) { stableUniqueKeys(snapshot.reminders) { "rem_${it.id}" } }
     val recentKeys = remember(recent) { stableUniqueKeys(recent) { "ov_${it.id}_${it.syncId}" } }
     val isInitialLoading = isSyncing && snapshot.transactions.isEmpty() && snapshot.accounts.isEmpty() && snapshot.holdings.isEmpty()
@@ -273,6 +283,14 @@ fun OverviewScreen(
                                 textColor = p.rose,
                                 containerColor = p.redBg,
                                 onClick = onOpenLoans
+                            )
+                        }
+                        if (cycleIncome > 0.01) {
+                            PillChip(
+                                label = "Cycle In +${FinMngrFormat.formatCompactInr(cycleIncome, privacyMasked)}",
+                                textColor = p.sky,
+                                containerColor = p.blueBg,
+                                onClick = { onNavigateTab(FinMngrTab.LEDGER) }
                             )
                         }
                     }

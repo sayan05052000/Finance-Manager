@@ -36,8 +36,16 @@ object WindowsTitleBarTheme {
     private fun rgbToColorRef(r: Int, g: Int, b: Int): Int =
         ((b and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (r and 0xFF)
 
-    fun apply(awtWindow: Window, darkTheme: Boolean) {
-        awtWindow.background = if (darkTheme) Color(0x09, 0x09, 0x0B) else Color(0xEE, 0xF2, 0xF8)
+    fun apply(
+        awtWindow: Window,
+        darkTheme: Boolean,
+        canvasRgb: Int? = null,
+        captionRgb: Int? = null,
+        textRgb: Int? = null,
+        borderRgb: Int? = null
+    ) {
+        val bgRgb = canvasRgb ?: if (darkTheme) 0x09090B else 0xEEF2F8
+        awtWindow.background = Color((bgRgb shr 16) and 0xFF, (bgRgb shr 8) and 0xFF, bgRgb and 0xFF)
         runCatching {
             if (!System.getProperty("os.name").orEmpty().contains("Windows", ignoreCase = true)) return
             val hwnd = Native.getWindowPointer(awtWindow)
@@ -48,9 +56,12 @@ object WindowsTitleBarTheme {
             if (hr != 0) {
                 dwm.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, darkVal, 4)
             }
-            val captionColor = if (darkTheme) rgbToColorRef(0x0D, 0x0D, 0x10) else rgbToColorRef(0xF7, 0xF9, 0xFD)
-            val textColor = if (darkTheme) rgbToColorRef(0xD4, 0xD4, 0xD8) else rgbToColorRef(0x16, 0x20, 0x33)
-            val borderColor = if (darkTheme) rgbToColorRef(0x24, 0x24, 0x2B) else rgbToColorRef(0xD4, 0xDC, 0xEB)
+            val cap = captionRgb ?: if (darkTheme) 0x0D0D10 else 0xF7F9FD
+            val txt = textRgb ?: if (darkTheme) 0xD4D4D8 else 0x162033
+            val brd = borderRgb ?: if (darkTheme) 0x24242B else 0xD4DCEB
+            val captionColor = rgbToColorRef((cap shr 16) and 0xFF, (cap shr 8) and 0xFF, cap and 0xFF)
+            val textColor = rgbToColorRef((txt shr 16) and 0xFF, (txt shr 8) and 0xFF, txt and 0xFF)
+            val borderColor = rgbToColorRef((brd shr 16) and 0xFF, (brd shr 8) and 0xFF, brd and 0xFF)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, IntByReference(captionColor), 4)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, IntByReference(textColor), 4)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, IntByReference(borderColor), 4)

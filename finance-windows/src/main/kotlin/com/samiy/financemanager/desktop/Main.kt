@@ -97,6 +97,7 @@ fun main() {
         var db by remember { mutableStateOf(DesktopDatabase()) }
         var dbVersion by remember { mutableLongStateOf(1L) }
         var darkTheme by remember { mutableStateOf(DesktopSecurity.isDarkTheme()) }
+        var themePresetId by remember { mutableStateOf(DesktopSecurity.getThemePreset(darkTheme)) }
         var privacyMasked by remember { mutableStateOf(DesktopSecurity.isPrivacyMode()) }
         var isSyncing by remember { mutableStateOf(false) }
         var activeTab by remember { mutableStateOf(initialTab) }
@@ -467,8 +468,21 @@ fun main() {
                 },
                 onSyncRequested = { force -> triggerSync(force) },
                 onToggleDark = {
-                    darkTheme = !darkTheme
-                    DesktopSecurity.setDarkTheme(darkTheme)
+                    val nextDark = !darkTheme
+                    darkTheme = nextDark
+                    DesktopSecurity.setDarkTheme(nextDark)
+                    themePresetId = DesktopSecurity.getThemePreset(nextDark)
+                    val preset = com.samiy.financemanager.ui.theme.FinMngrThemePreset.resolve(themePresetId, nextDark)
+                    showToast("${preset.label} theme active", false)
+                },
+                onSelectThemePresetUi = { id ->
+                    val preset = com.samiy.financemanager.ui.theme.FinMngrThemePreset.fromId(id)
+                    if (preset != null) {
+                        darkTheme = preset.isDark
+                        themePresetId = preset.id
+                        DesktopSecurity.setThemePreset(preset.id, preset.isDark)
+                        showToast("${preset.label} theme active", false)
+                    }
                 },
                 onTogglePrivacy = {
                     privacyMasked = !privacyMasked
@@ -711,16 +725,27 @@ fun main() {
                     awtWindow.extendedState = Frame.MAXIMIZED_BOTH
                 }
             }
-            LaunchedEffect(awtWindow, darkTheme) {
-                WindowsTitleBarTheme.apply(awtWindow, darkTheme)
+            val resolvedPreset = com.samiy.financemanager.ui.theme.FinMngrThemePreset.resolve(themePresetId, darkTheme)
+            val activePal = com.samiy.financemanager.ui.theme.paletteForPreset(resolvedPreset)
+            fun androidx.compose.ui.graphics.Color.toRgb24(): Int =
+                (((red * 255f).toInt() and 0xFF) shl 16) or
+                    (((green * 255f).toInt() and 0xFF) shl 8) or
+                    ((blue * 255f).toInt() and 0xFF)
+            LaunchedEffect(awtWindow, darkTheme, themePresetId) {
+                val cBg = activePal.bgCanvas.toRgb24()
+                val cCap = activePal.headerStart.toRgb24()
+                val cTxt = activePal.textPrimary.toRgb24()
+                val cBrd = activePal.border.toRgb24()
+                WindowsTitleBarTheme.apply(awtWindow, darkTheme, cBg, cCap, cTxt, cBrd)
                 delay(40)
-                WindowsTitleBarTheme.apply(awtWindow, darkTheme)
+                WindowsTitleBarTheme.apply(awtWindow, darkTheme, cBg, cCap, cTxt, cBrd)
             }
 
             FinMngrApp(
                 hostState = FinMngrHostState(
                     snapshot = snapshot,
                     darkTheme = darkTheme,
+                    themePresetId = themePresetId,
                     privacyMasked = privacyMasked,
                     isSyncing = isSyncing,
                     toastMessage = toastMessage,
@@ -914,11 +939,11 @@ fun main() {
             if (showGoogleAccountDialog) {
                 AlertDialog(
                     onDismissRequest = { if (!googleSignInBusy) showGoogleAccountDialog = false },
-                    containerColor = if (darkTheme) Color(0xFF141418) else Color(0xFFFFFFFF),
+                    containerColor = activePal.bgCard,
                     title = {
                         Text(
                             googleSession?.displayName?.ifBlank { "Google Account" } ?: "Google Account",
-                            color = if (darkTheme) Color(0xFFF4F4F6) else Color(0xFF162033),
+                            color = activePal.textPrimary,
                             fontWeight = FontWeight.Bold
                         )
                     },
@@ -927,7 +952,7 @@ fun main() {
                             Text(
                                 if (signedInEmail.isNotBlank()) "Signed in as: $signedInEmail"
                                 else "Sign in with your Google account to sync across Android & Windows via Google Drive.",
-                                color = if (darkTheme) Color(0xFFA1A1AA) else Color(0xFF4F5D75),
+                                color = activePal.textSecondary,
                                 fontSize = 13.sp
                             )
                             Text(
@@ -938,7 +963,7 @@ fun main() {
                                 } else {
                                     "Google Sheet Sync: Disabled for this account.\nLocal-only mode • Google Drive: OFF (Optional) • LAN Sync active."
                                 },
-                                color = if (sheetSyncEnabled || driveSyncEnabled) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                                color = if (sheetSyncEnabled || driveSyncEnabled) activePal.mint else activePal.amber,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -950,7 +975,7 @@ fun main() {
                                 ) {
                                     Text(
                                         "Google Drive Backup & Sync",
-                                        color = if (darkTheme) Color(0xFFF4F4F6) else Color(0xFF162033),
+                                        color = activePal.textPrimary,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
@@ -959,8 +984,8 @@ fun main() {
                                         checked = driveSyncEnabled,
                                         onCheckedChange = { toggleDriveSyncOptIn(it) },
                                         colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.Black,
-                                            checkedTrackColor = Color(0xFF4ADE80)
+                                            checkedThumbColor = activePal.onAccent,
+                                            checkedTrackColor = activePal.accentCyan
                                         )
                                     )
                                 }
