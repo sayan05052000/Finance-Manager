@@ -24,8 +24,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
@@ -55,15 +59,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -180,57 +190,28 @@ fun PinLockGate(
 
                 val pinFocus = rememberAutoFocusRequester(key = hasPin, showKeyboard = !hasPin)
 
-                OutlinedTextField(
+                PinSecureField(
+                    label = if (hasPin) "Security PIN" else "New PIN (4–8 digits)",
                     value = pinInput,
-                    onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(8)
+                    onValueChange = { digits ->
                         pinInput = digits
                         errorMsg = null
                     },
-                    label = { Text(if (hasPin) "Security PIN" else "New PIN (4–8 digits)", fontSize = 12.sp) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.NumberPassword,
-                        imeAction = if (hasPin) ImeAction.Done else ImeAction.Next
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { if (hasPin) submitUnlock() }),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = p.accentCyan,
-                        unfocusedBorderColor = p.border,
-                        focusedContainerColor = p.bgCardSecondary,
-                        unfocusedContainerColor = p.bgCardSecondary,
-                        focusedTextColor = p.textPrimary,
-                        unfocusedTextColor = p.textPrimary
-                    ),
+                    imeAction = if (hasPin) ImeAction.Done else ImeAction.Next,
+                    onImeAction = { if (hasPin) submitUnlock() },
                     modifier = Modifier.fillMaxWidth().focusRequester(pinFocus)
                 )
 
                 if (!hasPin) {
-                    OutlinedTextField(
+                    PinSecureField(
+                        label = "Confirm PIN",
                         value = confirmInput,
-                        onValueChange = { raw ->
-                            confirmInput = raw.filter { it.isDigit() }.take(8)
+                        onValueChange = { digits ->
+                            confirmInput = digits
                             errorMsg = null
                         },
-                        label = { Text("Confirm PIN", fontSize = 12.sp) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.NumberPassword,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { submitCreatePin() }),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = p.accentCyan,
-                            unfocusedBorderColor = p.border,
-                            focusedContainerColor = p.bgCardSecondary,
-                            unfocusedContainerColor = p.bgCardSecondary,
-                            focusedTextColor = p.textPrimary,
-                            unfocusedTextColor = p.textPrimary
-                        ),
+                        imeAction = ImeAction.Done,
+                        onImeAction = { submitCreatePin() },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -298,12 +279,82 @@ fun PinLockGate(
 }
 
 @Composable
+private fun PinSecureField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    imeAction: ImeAction = ImeAction.Next,
+    onImeAction: (() -> Unit)? = null,
+    shape: RoundedCornerShape = RoundedCornerShape(14.dp),
+    modifier: Modifier = Modifier
+) {
+    val p = FinMngrThemeTokens.palette
+    val state = rememberTextFieldState(initialText = value)
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    var isFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { raw ->
+            val digits = raw.filter { it.isDigit() }.take(8)
+            if (digits != raw) {
+                state.setTextAndPlaceCursorAtEnd(digits)
+            }
+            if (digits != currentValue) {
+                currentOnValueChange(digits)
+            }
+        }
+    }
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            label,
+            color = if (isFocused) p.accentCyan else p.textSecondary,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium
+        )
+        BasicSecureTextField(
+            state = state,
+            textObfuscationMode = TextObfuscationMode.Hidden,
+            cursorBrush = SolidColor(p.accentCyan),
+            textStyle = TextStyle(color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.NumberPassword,
+                imeAction = imeAction
+            ),
+            onKeyboardAction = { onImeAction?.invoke() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(p.bgCardSecondary)
+                .border(1.dp, if (isFocused) p.accentCyan else p.border, shape)
+                .onFocusChanged { isFocused = it.isFocused }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            decorator = { innerTextField ->
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    if (state.text.isEmpty()) {
+                        Text("••••", color = p.textMuted, fontSize = 14.sp)
+                    }
+                    innerTextField()
+                }
+            }
+        )
+    }
+}
+
+@Composable
 private fun NumericPinPad(
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
     onClear: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
+    val haptic = LocalHapticFeedback.current
     val rows = remember {
         listOf(
             listOf("1", "2", "3"),
@@ -328,6 +379,7 @@ private fun NumericPinPad(
                             .background(p.bgCardSecondary)
                             .border(1.dp, p.border, shape)
                             .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 when (key) {
                                     "CLR" -> onClear()
                                     "DEL" -> onBackspace()
@@ -386,34 +438,28 @@ fun ChangePinDialog(
                     fontSize = 11.sp
                 )
                 if (hasExistingPin) {
-                    OutlinedTextField(
+                    PinSecureField(
+                        label = "Current PIN",
                         value = currentPin,
-                        onValueChange = { currentPin = it.filter { ch -> ch.isDigit() }.take(8); errorMsg = null },
-                        label = { Text("Current PIN", fontSize = 12.sp) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
+                        onValueChange = { currentPin = it; errorMsg = null },
+                        imeAction = ImeAction.Next,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().focusRequester(primaryFocus)
                     )
                 }
-                OutlinedTextField(
+                PinSecureField(
+                    label = "New PIN (4–8 digits)",
                     value = newPin,
-                    onValueChange = { newPin = it.filter { ch -> ch.isDigit() }.take(8); errorMsg = null },
-                    label = { Text("New PIN (4–8 digits)", fontSize = 12.sp) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
+                    onValueChange = { newPin = it; errorMsg = null },
+                    imeAction = ImeAction.Next,
                     shape = RoundedCornerShape(12.dp),
                     modifier = if (!hasExistingPin) Modifier.fillMaxWidth().focusRequester(primaryFocus) else Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                PinSecureField(
+                    label = "Confirm New PIN",
                     value = confirmPin,
-                    onValueChange = { confirmPin = it.filter { ch -> ch.isDigit() }.take(8); errorMsg = null },
-                    label = { Text("Confirm New PIN", fontSize = 12.sp) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    onValueChange = { confirmPin = it; errorMsg = null },
+                    imeAction = ImeAction.Done,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )

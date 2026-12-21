@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.0.0] - 2026-12-21
+
+### Major UI/UX, Architecture & Technology Modernization (`versionCode 92`)
+- **Shared Calculator & Haptics (`AppCalculatorKeyboard.kt`, `TransactionDialogs.kt`, `MfDialogs.kt`, `LedgerScreen.kt`):** Extracted the cursor-tracked calculator keyboard, `AmountExpressionPreview`, and `AmountKeyboardAccessoryBar` into shared `finance-ui/components`, added haptic feedback across calculator keys, PIN pad, swipe gestures, and transaction saves, and wired expression evaluation/previews into Mutual Fund `NAV`, `Amount`, and `Units` inputs.
+- **Progressive Disclosure & Modern Secure Fields (`TransactionDialogs.kt`, `SecurityAndPeerDialogs.kt`):** Tucked Destination Transfer and Cycle Override under a collapsible **`More (Cycle / Transfer) ▾`** section (auto-expanded when `Transfer / DNC` or a Destination is set), and replaced all deprecated `PasswordVisualTransformation` usages with `BasicSecureTextField` + `TextFieldState`.
+- **Exact Paise `Money` Value Class (`Money.kt`, `FinanceCoreMath.kt`):** Added `Money` (`Long` paise) and migrated `resolveTransactionAmounts` and `resolveTargetBalanceForType` to exact integer arithmetic (100% backward compatible with Room, Drive JSON, and Google Sheets).
+- **Modularized Monoliths (excluding `androidscript.gs`):** Split `PlanningDialogs.kt` → `SipDialogs.kt`, `CardDialogs.kt`, `GoalDialogs.kt`, `InsuranceDialogs.kt`, `EntityAndUtilityDialogs.kt`; `UserGuideDialog.kt` → `UserGuideContent.kt`, `SpotlightOverlay.kt`, `UserGuideDialog.kt`; `FinMngrApp.kt` → `FinMngrAppState.kt`, `FinMngrDialogsHost.kt`, `FinMngrApp.kt`; `FinanceRepository.kt` → `FinanceRepositorySyncApplier.kt`; and `Main.kt` → `DesktopAppUpdater.kt`.
+- **Lint, Build & Packaging Optimizations:** Fixed Android lint warnings across `EncryptedCacheHelper.kt`, `GoogleAuthManager.kt`, `MainActivity.kt`, `ReminderNotificationManager.kt`, `ThemeManager.kt`, `FinMngrMainViewModel.kt`, and `AndroidManifest.xml` (`UseKtx`, `CredentialManagerMisuse`, `ObsoleteSdkInt`, `AutoboxingStateCreation`, `EmptySuperCall`, `UnusedAttribute`), updated stable AndroidX dependencies in `libs.versions.toml`, enabled `org.gradle.configuration-cache=true`, and added `--jlink-options "--strip-debug --no-header-files --no-man-pages --strip-native-commands"` to `package-windows.ps1`.
+
 ## [v7.35.1] - 2026-12-21
 
 ### Target Balance Respects User-Selected Transaction Type (`versionCode 91`)

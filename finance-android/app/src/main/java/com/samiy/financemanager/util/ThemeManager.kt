@@ -3,6 +3,7 @@ package com.samiy.financemanager.util
 import android.app.Activity
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.edit
 import com.samiy.financemanager.core.FinanceCoreMath
 import java.text.NumberFormat
 
@@ -62,12 +63,11 @@ object ThemeManager {
     fun setSelectedThemePreset(context: Context, presetId: String, isDark: Boolean) {
         val nextTheme = if (isDark) THEME_DARK_PASTEL else THEME_LIGHT_PASTEL
         val polarityKey = if (isDark) KEY_DARK_PRESET else KEY_LIGHT_PRESET
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_THEME, nextTheme)
-            .putString(KEY_THEME_PRESET, presetId)
-            .putString(polarityKey, presetId)
-            .apply()
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_THEME, nextTheme)
+            putString(KEY_THEME_PRESET, presetId)
+            putString(polarityKey, presetId)
+        }
         pendingIsLight = !isDark
         pendingThemeToast = true
         applyTheme(context)
@@ -81,10 +81,10 @@ object ThemeManager {
         val polarityKey = if (nextLight) KEY_LIGHT_PRESET else KEY_DARK_PRESET
         val fallbackPreset = if (nextLight) DEFAULT_LIGHT_PRESET else DEFAULT_DARK_PRESET
         val nextPreset = prefs.getString(polarityKey, fallbackPreset) ?: fallbackPreset
-        prefs.edit()
-            .putString(KEY_THEME, nextTheme)
-            .putString(KEY_THEME_PRESET, nextPreset)
-            .apply()
+        prefs.edit {
+            putString(KEY_THEME, nextTheme)
+            putString(KEY_THEME_PRESET, nextPreset)
+        }
         pendingIsLight = nextLight
         pendingThemeToast = true
         applyTheme(context)
@@ -108,10 +108,9 @@ object ThemeManager {
 
     @JvmStatic
     fun setPrivacyMode(context: Context?, enabled: Boolean) {
-        context?.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            ?.edit()
-            ?.putBoolean(KEY_PRIVACY_MODE, enabled)
-            ?.apply()
+        context?.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)?.edit {
+            putBoolean(KEY_PRIVACY_MODE, enabled)
+        }
     }
 
     @JvmStatic
@@ -130,10 +129,9 @@ object ThemeManager {
 
     @JvmStatic
     fun setNonZeroAccountsOnly(context: Context?, enabled: Boolean) {
-        context?.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            ?.edit()
-            ?.putBoolean(KEY_NON_ZERO_ACCOUNTS, enabled)
-            ?.apply()
+        context?.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)?.edit {
+            putBoolean(KEY_NON_ZERO_ACCOUNTS, enabled)
+        }
     }
 
     @JvmStatic

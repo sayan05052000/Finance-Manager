@@ -30,7 +30,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.net.toUri
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,18 +98,18 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         ActivityResultContracts.StartActivityForResult()
     ) {
         val apk = pendingInstallApkFile
-        if (apk != null && apk.exists() && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls())) {
+        if (apk != null && apk.exists() && packageManager.canRequestPackageInstalls()) {
             pendingInstallApkFile = null
             launchApkInstaller(apk)
         }
     }
 
     private fun launchApkInstaller(apkFile: File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+        if (!packageManager.canRequestPackageInstalls()) {
             pendingInstallApkFile = apkFile
             val permIntent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:$packageName")
+                "package:$packageName".toUri()
             )
             installPermissionLauncher.launch(permIntent)
             viewModel.showToast("Turn on 'Allow from this source' once, then come back to finish updating!", FinMngrToast.Type.INFO)
@@ -288,7 +290,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             var availableUpdate by remember { mutableStateOf<UiUpdateInfo?>(null) }
             var dismissedUpdateVer by remember { mutableStateOf<String?>(null) }
             var isCheckingUpdate by remember { mutableStateOf(false) }
-            var lastUpdateCheckAtMs by remember { mutableStateOf(0L) }
+            var lastUpdateCheckAtMs by remember { mutableLongStateOf(0L) }
             var updateProgress by remember { mutableStateOf<Int?>(null) }
             var updateStatusMessage by remember { mutableStateOf<String?>(null) }
             var updateError by remember { mutableStateOf<String?>(null) }
@@ -667,7 +669,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                     onDismissUpdate = { ver -> dismissedUpdateVer = ver },
                     onOpenUpdateFallbackUrl = { url ->
                         runCatching {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                         }.onFailure { err ->
                             viewModel.showToast("Could not open link: ${err.message}", FinMngrToast.Type.ERROR)
                         }

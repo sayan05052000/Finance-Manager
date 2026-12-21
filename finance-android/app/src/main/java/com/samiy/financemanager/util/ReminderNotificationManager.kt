@@ -11,6 +11,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import androidx.core.content.ContextCompat
 import com.samiy.financemanager.MainActivity
 import com.samiy.financemanager.R
@@ -66,7 +67,7 @@ object ReminderNotificationManager {
                         val title = "🛡️ Policy Premium Reminder: ${p.subCategory ?: "Policy"}"
                         val body = "Policy ${p.policyNumber} • $amountStr • $daysText"
                         sendNotification(context, notificationManager, itemKey.hashCode(), title, body)
-                        prefs.edit().putString("last_notified_$itemKey", todayStr).apply()
+                        prefs.edit { putString("last_notified_$itemKey", todayStr) }
                     }
                 }
             }
@@ -83,7 +84,7 @@ object ReminderNotificationManager {
                         val title = "💳 Credit Card Bill Due: ${c.cardName}"
                         val body = "$amountStr bill • $daysText"
                         sendNotification(context, notificationManager, itemKey.hashCode(), title, body)
-                        prefs.edit().putString("last_notified_$itemKey", todayStr).apply()
+                        prefs.edit { putString("last_notified_$itemKey", todayStr) }
                     }
                 }
             }

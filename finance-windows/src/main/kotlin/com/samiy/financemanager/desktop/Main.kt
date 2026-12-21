@@ -159,24 +159,12 @@ fun main() {
                 isCheckingUpdate = true
                 if (manual) updateError = null
                 val checkResult = withContext(Dispatchers.IO) {
-                    runCatching {
-                        AppUpdateChecker.fetchLatestUpdate(
-                            currentVersion = DesktopUiMapper.APP_VERSION,
-                            currentAndroidCode = 0,
-                            isAndroid = false
-                        )
-                    }
+                    DesktopAppUpdater.checkLatest(DesktopUiMapper.APP_VERSION)
                 }
                 isCheckingUpdate = false
                 checkResult.onSuccess { found ->
                     if (found != null) {
-                        availableUpdate = UiUpdateInfo(
-                            latestVersion = found.latestVersion,
-                            releaseNotes = found.releaseNotes,
-                            downloadUrl = found.downloadUrl,
-                            fallbackUrl = found.fallbackUrl,
-                            isWindows = true
-                        )
+                        availableUpdate = found
                         if (manual) dismissedUpdateVer = null
                     } else if (manual) {
                         showToast("You're already on the latest version (v${DesktopUiMapper.APP_VERSION})", false)
@@ -195,25 +183,8 @@ fun main() {
                 updateError = null
                 updateProgress = 0
                 updateStatusMessage = "Downloading v${upd.latestVersion}…"
-                val tempDir = File(System.getProperty("java.io.tmpdir"), "FinanceManagerUpdate")
-                val destExe = File(tempDir, "FinanceManager-${upd.latestVersion}.exe")
                 val res = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val downloaded = AppUpdateChecker.downloadInstallerFile(
-                            primaryUrl = upd.downloadUrl,
-                            fallbackUrl = upd.fallbackUrl,
-                            destFile = destExe,
-                            expectedMinBytes = 10_000_000L,
-                            onProgress = { pct -> SwingUtilities.invokeLater { updateProgress = pct } }
-                        )
-                        val magic = ByteArray(2)
-                        downloaded.inputStream().use { it.read(magic) }
-                        if (magic[0] != 'M'.code.toByte() || magic[1] != 'Z'.code.toByte()) {
-                            downloaded.delete()
-                            throw IllegalStateException("Download was blocked or incomplete — click Open Download Page below")
-                        }
-                        downloaded
-                    }
+                    DesktopAppUpdater.downloadInstaller(upd) { pct -> updateProgress = pct }
                 }
                 updateProgress = null
                 res.onSuccess { exeFile ->

@@ -1,7 +1,7 @@
 {
-  "latestVersion": "7.35.1",
-  "androidVersionCode": 91,
-  "releaseNotes": "Target Balance (`Target Bal ▾`) now always preserves your chosen Transaction Type (`Expense`, `Income`, or `Transfer / DNC`), computing Debit/Credit amounts live for your selected type instead of auto-changing the type.",
+  "latestVersion": "8.0.0",
+  "androidVersionCode": 92,
+  "releaseNotes": "Major v8.0.0 modernization: shared in-app calculator with haptic feedback across Transaction & MF dialogs, progressive disclosure in Log Transaction, exact integer paise Money arithmetic, BasicSecureTextField PIN security, Gradle configuration cache, smaller stripped Windows runtime, full Android lint cleanup, and modularized UI/Repository architecture.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",

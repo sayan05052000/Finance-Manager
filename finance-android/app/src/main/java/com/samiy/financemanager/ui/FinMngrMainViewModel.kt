@@ -728,7 +728,6 @@ class FinMngrMainViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        super.onCleared()
         stopPeriodicSyncs()
         debouncedDrivePushJob?.cancel()
         toastDismissJob?.cancel()

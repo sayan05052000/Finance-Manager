@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
+import androidx.core.content.edit
 import com.samiy.financemanager.core.FinanceCoreJson
 import com.samiy.financemanager.core.PinCredential
 import com.samiy.financemanager.core.SyncProtocol
@@ -57,10 +58,9 @@ object EncryptedCacheHelper {
     @JvmStatic
     fun writePendingSyncJson(context: Context, json: String?) {
         try {
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_PENDING_SYNC, json ?: "")
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putString(KEY_PENDING_SYNC, json ?: "")
+            }
         } catch (_: Exception) {}
     }
 
@@ -78,10 +78,9 @@ object EncryptedCacheHelper {
     fun writeDbRevision(context: Context, revision: String?) {
         if (revision.isNullOrBlank()) return
         try {
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_DB_REVISION, revision.trim())
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putString(KEY_DB_REVISION, revision.trim())
+            }
         } catch (_: Exception) {}
     }
 
@@ -100,10 +99,9 @@ object EncryptedCacheHelper {
     @JvmStatic
     fun writeLastAuthEmail(context: Context, email: String?) {
         try {
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_LAST_AUTH_EMAIL, email?.trim().orEmpty())
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putString(KEY_LAST_AUTH_EMAIL, email?.trim().orEmpty())
+            }
         } catch (_: Exception) {}
     }
 
@@ -116,13 +114,12 @@ object EncryptedCacheHelper {
                 File(context.filesDir, it).delete()
                 File(context.filesDir, it.replace(".enc.json", ".plain.json")).delete()
             }
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .remove(KEY_DB_REVISION)
-                .remove(KEY_PENDING_SYNC)
-                .remove(KEY_LAST_SHEET_SYNC_MS)
-                .remove(KEY_FLUSHED_SYNC_IDS)
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                remove(KEY_DB_REVISION)
+                remove(KEY_PENDING_SYNC)
+                remove(KEY_LAST_SHEET_SYNC_MS)
+                remove(KEY_FLUSHED_SYNC_IDS)
+            }
         } catch (_: Exception) {}
     }
 
@@ -132,7 +129,7 @@ object EncryptedCacheHelper {
         val existing = prefs.getString(KEY_DEVICE_ID, null)?.trim()
         if (!existing.isNullOrEmpty()) return existing
         val created = "android-" + UUID.randomUUID().toString()
-        prefs.edit().putString(KEY_DEVICE_ID, created).apply()
+        prefs.edit { putString(KEY_DEVICE_ID, created) }
         return created
     }
 
@@ -154,11 +151,10 @@ object EncryptedCacheHelper {
         try {
             val key = "workspace_reset_${SyncProtocol.sha256Hex(clean).take(24)}"
             val compactedKey = "last_compacted_${SyncProtocol.sha256Hex(clean).take(24)}"
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(key, timestampMs)
-                .remove(compactedKey)
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putLong(key, timestampMs)
+                remove(compactedKey)
+            }
         } catch (_: Exception) {}
     }
 
@@ -179,10 +175,9 @@ object EncryptedCacheHelper {
         if (timestampMs <= 0L) return
         try {
             val key = "last_compacted_${SyncProtocol.sha256Hex(clean).take(24)}"
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(key, timestampMs)
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putLong(key, timestampMs)
+            }
         } catch (_: Exception) {}
     }
 
@@ -210,11 +205,10 @@ object EncryptedCacheHelper {
         val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
         try {
             val hash = SyncProtocol.sha256Hex(clean).take(24)
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putString("drive_mod_time_$hash", modifiedTime)
-                .putString("drive_bundle_digest_$hash", bundleDigest)
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putString("drive_mod_time_$hash", modifiedTime)
+                putString("drive_bundle_digest_$hash", bundleDigest)
+            }
         } catch (_: Exception) {}
     }
 
@@ -237,10 +231,9 @@ object EncryptedCacheHelper {
         val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
         try {
             val key = "drive_sync_enabled_${SyncProtocol.sha256Hex(clean).take(24)}"
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(key, enabled)
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putBoolean(key, enabled)
+            }
         } catch (_: Exception) {}
     }
 
@@ -260,10 +253,9 @@ object EncryptedCacheHelper {
         val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
         try {
             val key = "user_guide_seen_${SyncProtocol.sha256Hex(clean).take(24)}"
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(key, true)
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putBoolean(key, true)
+            }
         } catch (_: Exception) {}
     }
 
@@ -281,10 +273,9 @@ object EncryptedCacheHelper {
     fun writeLastSheetSyncAtMs(context: Context, timestampMs: Long) {
         if (timestampMs <= 0L) return
         try {
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(KEY_LAST_SHEET_SYNC_MS, timestampMs)
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putLong(KEY_LAST_SHEET_SYNC_MS, timestampMs)
+            }
         } catch (_: Exception) {}
     }
 
@@ -310,10 +301,9 @@ object EncryptedCacheHelper {
                 .distinct()
                 .takeLast(MAX_FLUSHED_SYNC_IDS)
             val raw = FinanceCoreJson.encode(merged)
-            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_FLUSHED_SYNC_IDS, raw)
-                .apply()
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE).edit {
+                putString(KEY_FLUSHED_SYNC_IDS, raw)
+            }
         } catch (_: Exception) {}
     }
 

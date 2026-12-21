@@ -5,7 +5,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.core.content.edit
 import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -162,6 +164,9 @@ class GoogleAuthManager private constructor(context: Context) {
                 } else {
                     onFinished?.invoke(Result.failure(IllegalStateException("Unsupported credential type")))
                 }
+            } catch (e: NoCredentialException) {
+                Log.w("GoogleAuthManager", "No Credential Manager account available: ${e.message}")
+                onFinished?.invoke(Result.failure(e))
             } catch (e: Exception) {
                 Log.w("GoogleAuthManager", "Credential Manager sign-in failed/cancelled: ${e.message}")
                 onFinished?.invoke(Result.failure(e))
@@ -172,11 +177,10 @@ class GoogleAuthManager private constructor(context: Context) {
     private fun saveCredentialSession(email: String?, displayName: String?) {
         credentialEmail = email?.takeIf { it.isNotBlank() }
         credentialDisplayName = displayName?.takeIf { it.isNotBlank() }
-        appContext.getSharedPreferences(PREF_CREDENTIAL_AUTH, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_CRED_EMAIL, credentialEmail ?: "")
-            .putString(KEY_CRED_NAME, credentialDisplayName ?: "")
-            .apply()
+        appContext.getSharedPreferences(PREF_CREDENTIAL_AUTH, Context.MODE_PRIVATE).edit {
+            putString(KEY_CRED_EMAIL, credentialEmail ?: "")
+            putString(KEY_CRED_NAME, credentialDisplayName ?: "")
+        }
     }
 
     fun signOutAndPrepareSignIn(onIntentReady: Consumer<Intent>?) {

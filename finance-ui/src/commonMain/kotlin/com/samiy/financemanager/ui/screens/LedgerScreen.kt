@@ -68,11 +68,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -645,6 +647,7 @@ fun LedgerScreen(
                                         )
                                     } else {
                                         val dismissState = rememberSwipeToDismissBoxState()
+                                        val swipeHaptic = LocalHapticFeedback.current
                                         SwipeToDismissBox(
                                             state = dismissState,
                                             enableDismissFromStartToEnd = onDuplicateTx != null,
@@ -652,9 +655,11 @@ fun LedgerScreen(
                                             onDismiss = { direction ->
                                                 when (direction) {
                                                     SwipeToDismissBoxValue.EndToStart -> {
+                                                        swipeHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         (onSwipeDeleteTx ?: onDeleteTxWithUndo)(tx)
                                                     }
                                                     SwipeToDismissBoxValue.StartToEnd -> {
+                                                        swipeHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                         onDuplicateTx?.invoke(tx)
                                                     }
                                                     SwipeToDismissBoxValue.Settled -> Unit

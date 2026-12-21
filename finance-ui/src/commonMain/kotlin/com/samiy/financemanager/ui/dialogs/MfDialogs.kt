@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -212,7 +213,13 @@ fun AddMfTransactionDialog(
                             if (navV > 0 && amtV > 0) {
                                 unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
                             }
-                        }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Decimal, focusRequester = amountFocus)
+                        }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Text, focusRequester = amountFocus)
+                    }
+                    AmountExpressionPreview(text = navText, prefix = "NAV ₹") { applied ->
+                        navText = applied
+                    }
+                    AmountExpressionPreview(text = amountText, prefix = "₹") { applied ->
+                        amountText = applied
                     }
 
                     ObsidianTextField("Units", unitsText, { u ->
@@ -222,7 +229,10 @@ fun AddMfTransactionDialog(
                         if (navV > 0 && uV > 0) {
                             amountText = FinMngrFormat.formatDecimal(uV * navV, 2)
                         }
-                    }, keyboardType = KeyboardType.Decimal)
+                    }, keyboardType = KeyboardType.Text)
+                    AmountExpressionPreview(text = unitsText, prefix = "") { applied ->
+                        unitsText = applied
+                    }
 
                     ObsidianTextField(
                         label = "Folio Number",

@@ -3,11 +3,11 @@ package com.samiy.financemanager.ui.model
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.applyAmountMathToken
+import com.samiy.financemanager.ui.components.applyAmountMathTokenWithCursor
 import com.samiy.financemanager.ui.components.formatEditableNumber
 import com.samiy.financemanager.ui.components.formatLedgerNumber
 import com.samiy.financemanager.ui.components.stableUniqueKeys
-import com.samiy.financemanager.ui.dialogs.applyAmountMathToken
-import com.samiy.financemanager.ui.dialogs.applyAmountMathTokenWithCursor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

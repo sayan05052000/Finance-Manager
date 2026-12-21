@@ -230,5 +230,11 @@ class FinanceCoreMathTest {
         assertTrue(runCatching {
             FinanceCoreMath.resolveTargetBalanceForType("Expense", "500.00", 500.0)
         }.exceptionOrNull() is IllegalArgumentException)
+
+        // Exact integer paise arithmetic eliminates IEEE 754 drift
+        val sum = Money.fromRupees(0.1) + Money.fromRupees(0.2)
+        assertEquals(30L, sum.paise)
+        assertEquals(0.3, sum.toRupees(), 0.0)
+        assertEquals(123456L, Money.parseExpression("1000+234.56")?.paise)
     }
 }

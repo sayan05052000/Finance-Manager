@@ -55,7 +55,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -74,6 +76,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.AmountExpressionPreview
+import com.samiy.financemanager.ui.components.AmountKeyboardAccessoryBar
+import com.samiy.financemanager.ui.components.AppCalculatorKeyboard
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -81,6 +86,7 @@ import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.formatEditableNumber
 import com.samiy.financemanager.ui.components.formatLedgerNumber
+import com.samiy.financemanager.ui.components.hasMathOperator
 import com.samiy.financemanager.ui.components.isMobileTouchPlatform
 import com.samiy.financemanager.ui.components.optionalFocusRequester
 import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
@@ -299,6 +305,13 @@ fun TransactionFormDialog(
     }
     var showCycleOverride by remember { mutableStateOf(false) }
     var showTargetBalance by remember { mutableStateOf(false) }
+    var showMoreOptions by remember {
+        mutableStateOf(
+            destinationAccount.isNotBlank() ||
+                destinationLoan.isNotBlank() ||
+                txType.equals("Do not Consider", true)
+        )
+    }
     var useTargetOnSubmit by remember { mutableStateOf(false) }
     var activeAmountField by remember(txType) {
         mutableStateOf(if (txType.equals("Income", true)) "credit" else "debit")
@@ -308,6 +321,7 @@ fun TransactionFormDialog(
     var targetFocused by remember { mutableStateOf(false) }
     var showDesktopCalcPad by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val haptic = LocalHapticFeedback.current
 
     val amountFocusKey = if (txType.equals("Income", true)) "income_amt" else "debit_amt"
     val amountFocus = rememberAutoFocusRequester(key = amountFocusKey)
@@ -454,6 +468,7 @@ fun TransactionFormDialog(
         val cVal = amounts.second
         val netVal = cVal - dVal
         val resolvedTaggedCard = FinanceCoreMath.resolveTaggedCreditCard(loan, taggedCard)
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         onSubmit(
             TxDraft(
                 existingId = existing?.id ?: 0L,
@@ -606,7 +621,10 @@ fun TransactionFormDialog(
                                 borderColor = if (active) p.accentCyan else p.border,
                                 onClick = {
                                     txType = t
-                                    if (t == "Do not Consider") showDestination = true
+                                    if (t == "Do not Consider") {
+                                        showDestination = true
+                                        showMoreOptions = true
+                                    }
                                     if (t == "Income" && taggedCard.isNotBlank()) {
                                         offsetUnbilled = false
                                     } else if (t == "Expense" && taggedCard.isNotBlank()) {
@@ -970,85 +988,6 @@ fun TransactionFormDialog(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip(
-                            label = if (showDestination) "Hide Destination ▲" else "+ Add Destination / Transfer ▾",
-                            textColor = if (showDestination || destinationAccount.isNotBlank() || destinationLoan.isNotBlank()) p.sky else p.textSecondary,
-                            containerColor = if (showDestination) p.blueBg else p.bgPill,
-                            borderColor = if (showDestination) p.sky else p.border,
-                            onClick = { showDestination = !showDestination }
-                        )
-                    }
-
-                    if (showDestination) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Transfer To:", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                            PillChip(
-                                label = "Bank Account",
-                                textColor = if (destMode == "account") p.mint else p.textSecondary,
-                                containerColor = if (destMode == "account") p.greenBg else p.bgPill,
-                                borderColor = if (destMode == "account") p.mint else p.border,
-                                onClick = {
-                                    destMode = "account"
-                                    destinationLoan = ""
-                                    destinationTaggedCard = ""
-                                }
-                            )
-                            PillChip(
-                                label = "Loan / Card",
-                                textColor = if (destMode == "loan") p.sky else p.textSecondary,
-                                containerColor = if (destMode == "loan") p.blueBg else p.bgPill,
-                                borderColor = if (destMode == "loan") p.sky else p.border,
-                                onClick = {
-                                    destMode = "loan"
-                                    destinationAccount = ""
-                                }
-                            )
-                        }
-                        if (destMode == "account") {
-                            SearchablePickerField("Destination Bank Account (Optional)", destinationAccount, accOpts, onSelected = {
-                                destinationAccount = it
-                                if (it.isNotBlank()) {
-                                    destinationLoan = ""
-                                    destinationTaggedCard = ""
-                                }
-                            })
-                        } else {
-                            SearchablePickerField("Destination Loan / Credit Pool (Optional)", destinationLoan, loanOpts, onSelected = {
-                                destinationLoan = it
-                                if (it.isNotBlank()) destinationAccount = ""
-                                if (!it.trim().equals("CREDIT CARD", ignoreCase = true)) destinationTaggedCard = ""
-                            })
-                        }
-                        if (destinationLoan.trim().equals("CREDIT CARD", ignoreCase = true)) {
-                            SearchablePickerField(
-                                "Destination Tagged Credit Card (Optional)",
-                                destinationTaggedCard,
-                                cardOpts,
-                                onSelected = {
-                                    destinationTaggedCard = it
-                                    if (it.isNotBlank()) {
-                                        destinationOffsetUnbilled = true
-                                    }
-                                }
-                            )
-                            if (destinationTaggedCard.isNotBlank()) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = destinationOffsetUnbilled,
-                                        onCheckedChange = { destinationOffsetUnbilled = it },
-                                        colors = CheckboxDefaults.colors(checkedColor = p.accentCyan)
-                                    )
-                                    Text(
-                                        if (destinationOffsetUnbilled) "Destination impacts Card Unbilled Spend" else "Destination pays down Billed Card Statement",
-                                        color = p.textPrimary,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     ObsidianDateField("Date (dd/MM/yyyy)", dateText, {
                         dateText = it
                         FinanceCoreMath.parseFlexibleDate(it)?.let { parsed ->
@@ -1057,7 +996,7 @@ fun TransactionFormDialog(
                             monthText = cm.toString()
                         }
                     })
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PillChip("Today", p.accentCyan, p.greenBg, onClick = {
                             dateText = today
                             FinanceCoreMath.parseFlexibleDate(today)?.let { parsed ->
@@ -1077,17 +1016,105 @@ fun TransactionFormDialog(
                         val cycleM = (monthText.toIntOrNull() ?: defaultCycle.second).coerceIn(1, 12)
                         val cycleLbl = "${Month.of(cycleM).getDisplayName(TextStyle.SHORT, Locale.US)} $yearText"
                         PillChip(
-                            label = if (showCycleOverride) "Cycle: $cycleLbl ▲" else "Cycle: $cycleLbl ▾",
-                            textColor = p.amber,
-                            containerColor = p.amberBg,
-                            onClick = { showCycleOverride = !showCycleOverride }
+                            label = if (showMoreOptions) "Hide More Options ▲" else "More ($cycleLbl / Transfer) ▾",
+                            textColor = if (showMoreOptions || destinationAccount.isNotBlank() || destinationLoan.isNotBlank()) p.sky else p.textSecondary,
+                            containerColor = if (showMoreOptions) p.blueBg else p.bgPill,
+                            borderColor = if (showMoreOptions) p.sky else p.border,
+                            onClick = { showMoreOptions = !showMoreOptions }
                         )
                     }
 
-                    if (showCycleOverride) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ObsidianTextField("Cycle Year", yearText, { yearText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
-                            ObsidianTextField("Cycle Month (1-12)", monthText, { monthText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                    if (showMoreOptions) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PillChip(
+                                label = if (showDestination) "Hide Destination ▲" else "+ Add Destination / Transfer ▾",
+                                textColor = if (showDestination || destinationAccount.isNotBlank() || destinationLoan.isNotBlank()) p.sky else p.textSecondary,
+                                containerColor = if (showDestination) p.blueBg else p.bgPill,
+                                borderColor = if (showDestination) p.sky else p.border,
+                                onClick = { showDestination = !showDestination }
+                            )
+                            val cycleM = (monthText.toIntOrNull() ?: defaultCycle.second).coerceIn(1, 12)
+                            val cycleLbl = "${Month.of(cycleM).getDisplayName(TextStyle.SHORT, Locale.US)} $yearText"
+                            PillChip(
+                                label = if (showCycleOverride) "Cycle: $cycleLbl ▲" else "Cycle: $cycleLbl ▾",
+                                textColor = p.amber,
+                                containerColor = p.amberBg,
+                                onClick = { showCycleOverride = !showCycleOverride }
+                            )
+                        }
+                        if (showDestination) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Transfer To:", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                PillChip(
+                                    label = "Bank Account",
+                                    textColor = if (destMode == "account") p.mint else p.textSecondary,
+                                    containerColor = if (destMode == "account") p.greenBg else p.bgPill,
+                                    borderColor = if (destMode == "account") p.mint else p.border,
+                                    onClick = {
+                                        destMode = "account"
+                                        destinationLoan = ""
+                                        destinationTaggedCard = ""
+                                    }
+                                )
+                                PillChip(
+                                    label = "Loan / Card",
+                                    textColor = if (destMode == "loan") p.sky else p.textSecondary,
+                                    containerColor = if (destMode == "loan") p.blueBg else p.bgPill,
+                                    borderColor = if (destMode == "loan") p.sky else p.border,
+                                    onClick = {
+                                        destMode = "loan"
+                                        destinationAccount = ""
+                                    }
+                                )
+                            }
+                            if (destMode == "account") {
+                                SearchablePickerField("Destination Bank Account (Optional)", destinationAccount, accOpts, onSelected = {
+                                    destinationAccount = it
+                                    if (it.isNotBlank()) {
+                                        destinationLoan = ""
+                                        destinationTaggedCard = ""
+                                    }
+                                })
+                            } else {
+                                SearchablePickerField("Destination Loan / Credit Pool (Optional)", destinationLoan, loanOpts, onSelected = {
+                                    destinationLoan = it
+                                    if (it.isNotBlank()) destinationAccount = ""
+                                    if (!it.trim().equals("CREDIT CARD", ignoreCase = true)) destinationTaggedCard = ""
+                                })
+                            }
+                            if (destinationLoan.trim().equals("CREDIT CARD", ignoreCase = true)) {
+                                SearchablePickerField(
+                                    "Destination Tagged Credit Card (Optional)",
+                                    destinationTaggedCard,
+                                    cardOpts,
+                                    onSelected = {
+                                        destinationTaggedCard = it
+                                        if (it.isNotBlank()) {
+                                            destinationOffsetUnbilled = true
+                                        }
+                                    }
+                                )
+                                if (destinationTaggedCard.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = destinationOffsetUnbilled,
+                                            onCheckedChange = { destinationOffsetUnbilled = it },
+                                            colors = CheckboxDefaults.colors(checkedColor = p.accentCyan)
+                                        )
+                                        Text(
+                                            if (destinationOffsetUnbilled) "Destination impacts Card Unbilled Spend" else "Destination pays down Billed Card Statement",
+                                            color = p.textPrimary,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (showCycleOverride) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ObsidianTextField("Cycle Year", yearText, { yearText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                                ObsidianTextField("Cycle Month (1-12)", monthText, { monthText = it }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                            }
                         }
                     }
 
@@ -1144,88 +1171,6 @@ fun TransactionFormDialog(
                 }
             }
         }
-    }
-}
-
-internal fun hasMathOperator(text: String): Boolean =
-    text.any { it == '+' || it == '-' || it == '*' || it == '/' || it == '×' || it == '÷' || it == '−' || it == '(' || it == ')' || it == '%' }
-
-internal fun applyAmountMathTokenWithCursor(value: TextFieldValue, token: String): TextFieldValue {
-    val text = value.text
-    val selStart = minOf(value.selection.start, value.selection.end).coerceIn(0, text.length)
-    val selEnd = maxOf(value.selection.start, value.selection.end).coerceIn(0, text.length)
-
-    if (token == "C") return TextFieldValue("", TextRange(0))
-    if (token == "⌫") {
-        return if (selStart != selEnd) {
-            val next = text.removeRange(selStart, selEnd)
-            TextFieldValue(next, TextRange(selStart))
-        } else if (selStart > 0) {
-            val next = text.removeRange(selStart - 1, selStart)
-            TextFieldValue(next, TextRange(selStart - 1))
-        } else {
-            value
-        }
-    }
-    if (token == "=") {
-        val evaluated = FinanceCoreMath.evaluateAmountExpression(text) ?: return value
-        val formatted = formatEditableNumber(evaluated)
-        return TextFieldValue(formatted, TextRange(formatted.length))
-    }
-    if (token == "/2") {
-        if (text.isBlank()) return value
-        if (selStart == selEnd && selStart == text.length && text.last() in charArrayOf('+', '-', '*', '/')) {
-            val next = text.dropLast(1) + "/2"
-            return TextFieldValue(next, TextRange(next.length))
-        }
-        val next = text.substring(0, selStart) + "/2" + text.substring(selEnd)
-        return TextFieldValue(next, TextRange(selStart + 2))
-    }
-
-    val binaryOps = charArrayOf('+', '*', '/', '%')
-    if (token.length == 1 && token[0] in binaryOps) {
-        if (selStart == 0 && selEnd == 0) return value
-        if (selStart == selEnd && selStart > 0) {
-            val prev = text[selStart - 1]
-            if (token[0] != '%' && prev in charArrayOf('+', '-', '*', '/')) {
-                val next = text.substring(0, selStart - 1) + token + text.substring(selEnd)
-                return TextFieldValue(next, TextRange(selStart))
-            }
-        }
-    }
-    if (token == "-" && selStart == selEnd && selStart > 0 && text[selStart - 1] in charArrayOf('+', '-')) {
-        val next = text.substring(0, selStart - 1) + "-" + text.substring(selEnd)
-        return TextFieldValue(next, TextRange(selStart))
-    }
-    val next = text.substring(0, selStart) + token + text.substring(selEnd)
-    return TextFieldValue(next, TextRange(selStart + token.length))
-}
-
-internal fun applyAmountMathToken(current: String, token: String): String =
-    applyAmountMathTokenWithCursor(TextFieldValue(current, TextRange(current.length)), token).text
-
-@Composable
-private fun AmountExpressionPreview(
-    text: String,
-    onApply: (String) -> Unit
-) {
-    val p = FinMngrThemeTokens.palette
-    val hasExprOp = remember(text) { hasMathOperator(text) }
-    val evaluated = remember(text, hasExprOp) {
-        if (!hasExprOp) null else FinanceCoreMath.evaluateAmountExpression(text)
-    }
-    if (evaluated == null) return
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End
-    ) {
-        PillChip(
-            label = "= ₹${formatEditableNumber(evaluated)} • Tap to apply",
-            textColor = p.accentCyan,
-            containerColor = p.accentBg,
-            borderColor = p.accentCyan.copy(alpha = 0.5f),
-            onClick = { onApply(formatEditableNumber(evaluated)) }
-        )
     }
 }
 
@@ -1312,195 +1257,6 @@ private fun TargetBalanceDeltaPreview(
                         containerColor = p.redBg,
                         borderColor = p.rose.copy(alpha = 0.45f),
                         onClick = {}
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AmountKeyboardAccessoryBar(
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit
-) {
-    val p = FinMngrThemeTokens.palette
-    val evaluated = remember(value.text) {
-        if (hasMathOperator(value.text)) FinanceCoreMath.evaluateAmountExpression(value.text) else null
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        listOf(
-            "+" to "+",
-            "−" to "-",
-            "×" to "*",
-            "÷" to "/",
-            "%" to "%",
-            "÷2" to "/2",
-            "(" to "(",
-            ")" to ")"
-        ).forEach { (label, op) ->
-            PillChip(
-                label = label,
-                textColor = p.textPrimary,
-                containerColor = p.bgPill,
-                borderColor = p.border,
-                onClick = { onValueChange(applyAmountMathTokenWithCursor(value, op)) }
-            )
-        }
-        if (evaluated != null) {
-            PillChip(
-                label = "= ${formatEditableNumber(evaluated)}",
-                textColor = p.onAccent,
-                containerColor = p.accentCyan,
-                borderColor = p.accentCyan,
-                onClick = { onValueChange(applyAmountMathTokenWithCursor(value, "=")) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun AppCalculatorKeyboard(
-    value: TextFieldValue,
-    targetLabel: String,
-    edgeToEdge: Boolean,
-    onValueChange: (TextFieldValue) -> Unit,
-    onNextField: () -> Unit
-) {
-    val p = FinMngrThemeTokens.palette
-    val evaluated = remember(value.text) {
-        if (hasMathOperator(value.text)) FinanceCoreMath.evaluateAmountExpression(value.text) else null
-    }
-    val keyHeight = if (edgeToEdge) 48.dp else 42.dp
-    val keyFont = if (edgeToEdge) 18.sp else 15.sp
-    val keyShape = RoundedCornerShape(if (edgeToEdge) 12.dp else 10.dp)
-    val surfaceShape = if (edgeToEdge) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp) else RoundedCornerShape(16.dp)
-    Surface(
-        shape = surfaceShape,
-        color = p.bgCardSecondary,
-        border = BorderStroke(1.dp, p.borderLuminous),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = if (edgeToEdge) 10.dp else 8.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "$targetLabel Calculator",
-                    color = p.accentCyan,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                PillChip(
-                    label = "Notes →",
-                    textColor = p.textSecondary,
-                    containerColor = p.bgPill,
-                    borderColor = p.border,
-                    onClick = onNextField
-                )
-            }
-            val topRows = listOf(
-                listOf("C" to "C", "(" to "(", ")" to ")", "%" to "%", "⌫" to "⌫"),
-                listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "÷2" to "/2"),
-                listOf("4" to "4", "5" to "5", "6" to "6", "×" to "*", "00" to "00"),
-                listOf("1" to "1", "2" to "2", "3" to "3", "−" to "-", "+" to "+")
-            )
-            topRows.forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    row.forEach { (label, token) ->
-                        val isOp = token in listOf("+", "-", "*", "/", "/2", "(", ")", "%")
-                        val isDestructive = token == "C" || token == "⌫"
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(keyHeight)
-                                .clip(keyShape)
-                                .background(
-                                    when {
-                                        isDestructive -> p.redBg
-                                        isOp -> p.accentBg
-                                        else -> p.bgPill
-                                    }
-                                )
-                                .clickable { onValueChange(applyAmountMathTokenWithCursor(value, token)) }
-                        ) {
-                            Text(
-                                text = label,
-                                color = when {
-                                    isDestructive -> p.rose
-                                    isOp -> p.accentCyan
-                                    else -> p.textPrimary
-                                },
-                                fontSize = if (label == "÷2" || label == "00") (keyFont.value - 2f).sp else keyFont,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1.5f)
-                        .height(keyHeight)
-                        .clip(keyShape)
-                        .background(p.bgPill)
-                        .clickable { onValueChange(applyAmountMathTokenWithCursor(value, "0")) }
-                ) {
-                    Text("0", color = p.textPrimary, fontSize = keyFont, fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(keyHeight)
-                        .clip(keyShape)
-                        .background(p.bgPill)
-                        .clickable { onValueChange(applyAmountMathTokenWithCursor(value, ".")) }
-                ) {
-                    Text(".", color = p.textPrimary, fontSize = keyFont, fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(2.5f)
-                        .height(keyHeight)
-                        .clip(keyShape)
-                        .background(if (evaluated != null) p.accentCyan else p.accentBg)
-                        .clickable {
-                            if (evaluated != null) {
-                                onValueChange(applyAmountMathTokenWithCursor(value, "="))
-                            } else {
-                                onNextField()
-                            }
-                        }
-                ) {
-                    Text(
-                        text = if (evaluated != null) "= ₹${formatEditableNumber(evaluated)}" else "Done →",
-                        color = if (evaluated != null) p.onAccent else p.accentCyan,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }

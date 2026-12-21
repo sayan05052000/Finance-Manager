@@ -348,7 +348,7 @@ object FinanceCoreMath {
 
     /**
      * Validates and resolves (debitVal, creditVal) for Expense, Income, or Do not Consider.
-     * Ledger amounts are always rounded to up to 2 decimal places while preserving negative Expense allowance.
+     * Ledger amounts use exact paise ([Money], up to 2 decimals) while preserving negative Expense allowance.
      */
     @JvmStatic
     fun resolveTransactionAmounts(
@@ -356,35 +356,36 @@ object FinanceCoreMath {
         debitText: String,
         creditText: String
     ): Pair<Double, Double> {
-        fun parse(raw: String, fieldName: String, negativeCheckShouldBeDone: Boolean): Double {
+        fun parse(raw: String, fieldName: String, negativeCheckShouldBeDone: Boolean): Money {
             val trimmed = raw.trim()
-            if (trimmed.isEmpty()) return 0.0
-            val evaluated = evaluateAmountExpression(trimmed)
+            if (trimmed.isEmpty()) return Money.ZERO
+            val parsed = Money.parseExpression(trimmed)
                 ?: throw IllegalArgumentException("Invalid $fieldName amount.")
-            val rounded = kotlin.math.round(evaluated * 100.0) / 100.0
-            if (rounded < 0 && negativeCheckShouldBeDone) throw IllegalArgumentException("$fieldName amount cannot be negative.")
-            return rounded
+            if (parsed.isNegative && negativeCheckShouldBeDone) {
+                throw IllegalArgumentException("$fieldName amount cannot be negative.")
+            }
+            return parsed
         }
 
         val normalized = type.trim()
         return when {
             normalized.equals("Expense", ignoreCase = true) -> {
-                val debitVal = parse(debitText, "debit", false)
-                if (debitVal == 0.0) throw IllegalArgumentException("Please enter a valid positive debit amount.")
-                debitVal to 0.0
+                val debitMoney = parse(debitText, "debit", false)
+                if (debitMoney.isZero) throw IllegalArgumentException("Please enter a valid positive debit amount.")
+                debitMoney.toRupees() to 0.0
             }
             normalized.equals("Income", ignoreCase = true) -> {
-                val creditVal = parse(creditText, "credit", true)
-                if (creditVal <= 0.0) throw IllegalArgumentException("Please enter a valid positive credit amount.")
-                0.0 to creditVal
+                val creditMoney = parse(creditText, "credit", true)
+                if (!creditMoney.isPositive) throw IllegalArgumentException("Please enter a valid positive credit amount.")
+                0.0 to creditMoney.toRupees()
             }
             else -> {
-                val debitVal = parse(debitText, "debit", true)
-                val creditVal = parse(creditText, "credit", true)
-                if (debitVal <= 0.0 && creditVal <= 0.0) {
+                val debitMoney = parse(debitText, "debit", true)
+                val creditMoney = parse(creditText, "credit", true)
+                if (!debitMoney.isPositive && !creditMoney.isPositive) {
                     throw IllegalArgumentException("Please enter a positive debit amount, credit amount, or both.")
                 }
-                debitVal to creditVal
+                debitMoney.toRupees() to creditMoney.toRupees()
             }
         }
     }
@@ -392,7 +393,7 @@ object FinanceCoreMath {
     /**
      * Computes (debitVal, creditVal) for a user-selected [type] (`Expense`, `Income`, or `Do not Consider`)
      * so applying the transaction moves [currentBalance] to the evaluated [targetText] expression
-     * (negative targets allowed, ledger values rounded to 2 decimals, preserving Expense negative allowance).
+     * using exact integer paise ([Money]) arithmetic (negative targets allowed, preserving Expense negative allowance).
      */
     @JvmStatic
     fun resolveTargetBalanceForType(
@@ -402,28 +403,26 @@ object FinanceCoreMath {
     ): Pair<Double, Double> {
         val trimmed = targetText.trim()
         if (trimmed.isEmpty()) throw IllegalArgumentException("Please enter a target balance.")
-        val evaluated = evaluateAmountExpression(trimmed)
+        val targetMoney = Money.parseExpression(trimmed)
             ?: throw IllegalArgumentException("Invalid target balance.")
-        val targetVal = kotlin.math.round(evaluated * 100.0) / 100.0
-        val currentRounded = kotlin.math.round(currentBalance * 100.0) / 100.0
-        val delta = kotlin.math.round((targetVal - currentRounded) * 100.0) / 100.0
-        if (kotlin.math.abs(delta) < 0.005) {
+        val currentMoney = Money.fromRupees(currentBalance)
+        val deltaMoney = targetMoney - currentMoney
+        if (deltaMoney.isZero) {
             throw IllegalArgumentException("Target balance already matches current balance.")
         }
         val normalized = type.trim()
         return when {
             normalized.equals("Expense", ignoreCase = true) -> {
-                val debitVal = kotlin.math.round((-delta) * 100.0) / 100.0
-                debitVal to 0.0
+                (-deltaMoney).toRupees() to 0.0
             }
             normalized.equals("Income", ignoreCase = true) -> {
-                if (delta < 0.0) {
+                if (deltaMoney.isNegative) {
                     throw IllegalArgumentException("Target is below current balance; Income cannot be negative. Select Expense or Transfer / DNC to deduct.")
                 }
-                0.0 to delta
+                0.0 to deltaMoney.toRupees()
             }
             else -> {
-                if (delta < 0.0) kotlin.math.abs(delta) to 0.0 else 0.0 to delta
+                if (deltaMoney.isNegative) deltaMoney.absValue.toRupees() to 0.0 else 0.0 to deltaMoney.toRupees()
             }
         }
     }
