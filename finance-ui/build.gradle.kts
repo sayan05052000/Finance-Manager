@@ -1,3 +1,5 @@
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
+import org.gradle.api.plugins.ExtensionAware
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -9,11 +11,11 @@ plugins {
 
 val includeAndroidTarget = rootProject.name == "FinanceManager"
 if (includeAndroidTarget) {
-    apply(from = "android-config.gradle")
+    apply(plugin = "com.android.kotlin.multiplatform.library")
 }
 
 composeCompiler {
-    stabilityConfigurationFile.set(layout.projectDirectory.file("compose_stability.conf"))
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_stability.conf"))
 }
 
 kotlin {
@@ -26,12 +28,15 @@ kotlin {
     }
 
     if (includeAndroidTarget) {
-        androidTarget {
-            compilations.all {
-                compileTaskProvider.configure {
-                    compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
+        (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("androidLibrary") {
+            namespace = "com.samiy.financemanager.shared.ui"
+            compileSdk {
+                version = release(37) {
+                    minorApiLevel = 1
                 }
             }
+            minSdk = 26
+            withHostTestBuilder {}
         }
     }
 
@@ -43,13 +48,11 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
             implementation(compose.materialIconsExtended)
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.coroutines.core)
         }
-        val desktopMain by getting {
-            dependencies {
-                implementation(compose.desktop.common)
-            }
+        named("desktopMain").dependencies {
+            implementation(compose.desktop.common)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

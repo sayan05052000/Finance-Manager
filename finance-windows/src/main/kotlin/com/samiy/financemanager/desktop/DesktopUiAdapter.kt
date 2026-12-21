@@ -45,7 +45,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object DesktopUiMapper {
-    const val APP_VERSION = "7.33"
+    const val APP_VERSION = "7.34"
 
     private val fullMonthNames = listOf(
         "January", "February", "March", "April", "May", "June",
@@ -462,6 +462,32 @@ class DesktopUiActions(
         var updated = repo.stageDeleteTransaction(db, target)
         if (paired != null) updated = repo.stageDeleteTransaction(updated, paired)
         applyDb(updated, "Deleted ${tx.subCategory.ifBlank { tx.type }}")
+    }
+
+    override fun onBatchDeleteTransactions(txs: List<UiTransaction>) {
+        var working = getDb()
+        val seenSyncIds = HashSet<String>()
+        var deletedCount = 0
+        txs.forEach { tx ->
+            val target = working.transactions.firstOrNull {
+                (tx.syncId.isNotBlank() && it.syncId == tx.syncId) || (tx.id != 0L && it.id == tx.id)
+            } ?: return@forEach
+            if (target.syncId.isNotBlank() && !seenSyncIds.add(target.syncId)) return@forEach
+            val sourceSyncId = SyncProtocol.sourceSyncIdForDestination(target.syncId)
+            val pairedSyncId = sourceSyncId ?: SyncProtocol.destinationSyncId(target.syncId)
+            val paired = working.transactions.firstOrNull { it !== target && it.syncId == pairedSyncId }
+            if (deletedCount == 0) {
+                onStageUndoTx(target, paired)
+            }
+            working = repo.stageDeleteTransaction(working, target)
+            if (paired != null && (paired.syncId.isBlank() || seenSyncIds.add(paired.syncId))) {
+                working = repo.stageDeleteTransaction(working, paired)
+            }
+            deletedCount++
+        }
+        if (deletedCount > 0) {
+            applyDb(working, "Deleted $deletedCount transaction(s)")
+        }
     }
 
     override fun onSortTransactionsByDate() {

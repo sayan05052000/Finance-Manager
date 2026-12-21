@@ -66,7 +66,9 @@ data class DriveSyncOutcome(
     val uploadedNewBundle: Boolean,
     val accountEmail: String,
     val remoteModifiedTime: String,
-    val remoteHadChanges: Boolean = false
+    val remoteHadChanges: Boolean = false,
+    val skippedUnchangedRemote: Boolean = false,
+    val resultingBundleDigest: String = ""
 )
 
 @Serializable
@@ -168,6 +170,11 @@ object GoogleDriveSyncClient {
         val a = localEmail?.trim().orEmpty()
         val b = remoteEmail?.trim().orEmpty()
         return a.isNotEmpty() && a.equals(b, ignoreCase = true)
+    }
+
+    fun computeBundleDigest(bundle: PeerSyncBundle): String {
+        val canonical = bundle.copy(googleAccountEmail = "", deviceId = "")
+        return SyncProtocol.sha256Hex(FinanceCoreJson.encode(canonical))
     }
 
     fun generatePkceVerifier(): String {
@@ -579,7 +586,9 @@ object GoogleDriveSyncClient {
         lockFileName: String = SYNC_LOCK_FILE_NAME,
         lockTtlMs: Long = DEFAULT_LOCK_TTL_MS,
         lockWaitTimeoutMs: Long = DEFAULT_LOCK_WAIT_TIMEOUT_MS,
-        lockPollIntervalMs: Long = DEFAULT_LOCK_POLL_INTERVAL_MS
+        lockPollIntervalMs: Long = DEFAULT_LOCK_POLL_INTERVAL_MS,
+        lastKnownRemoteModifiedTime: String = "",
+        lastKnownBundleDigest: String = ""
     ): DriveSyncOutcome {
         val localEmail = expectedLocalEmail.trim()
         require(localEmail.isNotEmpty()) { "Sign in with a Google account first to sync via Google Drive" }
@@ -595,7 +604,33 @@ object GoogleDriveSyncClient {
                 )
             }
 
-            val localDeviceId = buildLocalBundle().deviceId.ifBlank { "dev-" + UUID.randomUUID().toString() }
+            val initialLocal = buildLocalBundle()
+            val initialLocalDigest = computeBundleDigest(initialLocal)
+            if (!overwriteRemote &&
+                !forceUpload &&
+                lastKnownRemoteModifiedTime.isNotBlank() &&
+                lastKnownBundleDigest.isNotBlank() &&
+                initialLocal.pendingState.isEmpty() &&
+                initialLocalDigest == lastKnownBundleDigest
+            ) {
+                val quickMeta = findAppDataFile(accessToken, fileName, transport)
+                if (quickMeta != null &&
+                    quickMeta.modifiedTime.isNotBlank() &&
+                    quickMeta.modifiedTime == lastKnownRemoteModifiedTime
+                ) {
+                    return DriveSyncOutcome(
+                        remoteBundle = null,
+                        uploadedNewBundle = false,
+                        accountEmail = tokenUser.email,
+                        remoteModifiedTime = quickMeta.modifiedTime,
+                        remoteHadChanges = false,
+                        skippedUnchangedRemote = true,
+                        resultingBundleDigest = initialLocalDigest
+                    )
+                }
+            }
+
+            val localDeviceId = initialLocal.deviceId.ifBlank { "dev-" + UUID.randomUUID().toString() }
             val heldLock = acquireDistributedLock(
                 accessToken = accessToken,
                 ownerEmail = tokenUser.email,
@@ -666,7 +701,8 @@ object GoogleDriveSyncClient {
                             uploadedNewBundle = false,
                             accountEmail = tokenUser.email,
                             remoteModifiedTime = existingFile?.modifiedTime.orEmpty(),
-                            remoteHadChanges = remoteHadChanges
+                            remoteHadChanges = remoteHadChanges,
+                            resultingBundleDigest = computeBundleDigest(uploadCandidate)
                         )
                     }
 
@@ -691,7 +727,8 @@ object GoogleDriveSyncClient {
                             uploadedNewBundle = true,
                             accountEmail = tokenUser.email,
                             remoteModifiedTime = uploadedMeta.modifiedTime.ifBlank { existingFile?.modifiedTime.orEmpty() },
-                            remoteHadChanges = remoteHadChanges
+                            remoteHadChanges = remoteHadChanges,
+                            resultingBundleDigest = computeBundleDigest(stampedBundle)
                         )
                     } catch (casEx: DrivePreconditionFailedException) {
                         if (attempts >= 3) throw casEx

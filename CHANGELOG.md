@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v7.34] - 2026-12-21
+
+### Keyboard Math Accessory + Calc Pad, Ledger Swipe/Batch Mode, CSV Exports, Conditional Drive Skip & Major Toolchain Upgrade (`versionCode 85`)
+- **Keyboard Math Bar (`+ − × ÷ ÷2 ( ) =`), `123 ↔ fx` Mode & Collapsible Calc Pad (`TransactionDialogs.kt`):** Added a pinned keyboard accessory math strip (`+`, `−`, `×`, `÷`, `÷2`, `(`, `)`, `=`) above the mobile keyboard via `imePadding()`, a `123 ↔ fx` keyboard switcher (`KeyboardType.Decimal` ↔ `KeyboardType.Ascii`), and a collapsible 4×5 **Calc Pad** for 1-handed calculations directly inside Debit/Credit inputs. Added unit tests in `FinMngrUiModelsTest`.
+- **Ledger Swipe Gestures & Batch Selection (`LedgerScreen.kt`, `FinMngrUiModels.kt`, `AndroidUiAdapter.kt`, `DesktopUiAdapter.kt`, `FinMngrApp.kt`):** Wrapped ledger rows in Material 3 `SwipeToDismissBox` (swipe right to Repeat Today, swipe left to Delete with instant UNDO) plus a `Select` multi-select batch toolbar (`All`, `Clear`, `CSV`, and 2-step `Delete (N)` via `onBatchDeleteTransactions`).
+- **Cycle & Overview 1-Tap CSV Export (`CycleBudgetScreen.kt`, `OverviewScreen.kt`, `FinMngrApp.kt`):** Added 1-tap `CSV` export in Cycle & Budget (active cycle + sub-category comparisons + historical cycles) and `Summary CSV` on Overview (Net Worth, accounts, loans, credit cards, and holdings).
+- **Drive Conditional Skip Optimization (`DriveSyncEngine.kt`, `EncryptedCacheHelper.kt`, `FinanceRepository.kt`, `DesktopSecurity.kt`, `DesktopRepository.kt`, `DriveSyncEngineTest.kt`):** Added `lastKnownRemoteModifiedTime` + `lastKnownBundleDigest` short-circuiting so background/poll syncs (`forceUpload = false`) skip distributed lock files and full bundle downloads whenever both local and remote states are unchanged.
+- **Project Cleanup & Major Stack Upgrades (`libs.versions.toml`, `gradle-wrapper.properties`, `finance-windows/settings.gradle.kts`, `finance-ui/build.gradle.kts`, `finance-android/*`):** Upgraded to Gradle `9.6.0`, AGP `9.5.3` (built-in Kotlin on `:app`, `com.android.kotlin.multiplatform.library` on `:finance-ui`), Kotlin `2.5.0`, Compose Multiplatform `1.13.0`, KSP `2.3.16`, Hilt `2.61`, Room `2.8.5`, OkHttp `5.5.1`, Kotlinx Serialization `1.13.0`, Kotlinx Coroutines `1.11.0`, JNA `5.19.1`, Robolectric `4.18.1`, `compileSdk = release(37) { minorApiLevel = 1 }`, and `targetSdk = 36`. Removed dead `finance-android/variables.gradle` and `finance-ui/android-config.gradle`, unified Windows/Core/UI onto the shared `libs.versions.toml` catalog, and auto-redirected OneDrive build directories to `%LOCALAPPDATA%`.
+
 ## [v7.33] - 2026-12-21
 
 ### Fast 1-Handed Transaction Entry, Pay Card Bill Shortcut, Searchable Popups & Persistent Non-Zero Filter (`versionCode 84`)

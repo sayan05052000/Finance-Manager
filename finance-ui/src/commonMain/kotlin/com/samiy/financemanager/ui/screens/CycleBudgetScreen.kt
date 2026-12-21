@@ -63,6 +63,7 @@ fun CycleBudgetScreen(
     onOpenCategories: () -> Unit = {},
     onInspectSubCategory: (String) -> Unit = {},
     onInspectCycle: (String) -> Unit = {},
+    onExportCycleCsv: ((defaultFileName: String, headers: List<String>, rows: List<List<String>>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
@@ -137,6 +138,58 @@ fun CycleBudgetScreen(
                                     p.greenBg,
                                     modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS),
                                     onClick = onEditBudget
+                                )
+                            }
+                            if (onExportCycleCsv != null) {
+                                PillChip(
+                                    label = "CSV",
+                                    textColor = p.mint,
+                                    containerColor = p.greenBg,
+                                    onClick = {
+                                        val slug = cyc.cycleName.ifBlank { cyc.cycleMonth }
+                                            .lowercase()
+                                            .replace(Regex("[^a-z0-9]+"), "-")
+                                            .trim('-')
+                                            .ifBlank { "cycle" }
+                                        val headers = listOf("Section", "Label", "Category", "Current", "Previous_or_Budget", "Variance_or_Surplus")
+                                        val rows = buildList {
+                                            add(
+                                                listOf(
+                                                    "Active Cycle",
+                                                    cyc.cycleName.ifBlank { cyc.cycleMonth },
+                                                    "${cyc.cycleStart} - ${cyc.cycleEnd}",
+                                                    cyc.totalSpend.toString(),
+                                                    cyc.budget.toString(),
+                                                    cyc.remainder.toString()
+                                                )
+                                            )
+                                            sortedTracker.forEach { item ->
+                                                add(
+                                                    listOf(
+                                                        "Sub-Category",
+                                                        item.subCategory,
+                                                        item.expenseType,
+                                                        item.currentMonthCost.toString(),
+                                                        item.previousMonthCost.toString(),
+                                                        (item.currentMonthCost - item.previousMonthCost).toString()
+                                                    )
+                                                )
+                                            }
+                                            sortedBudgets.forEach { b ->
+                                                add(
+                                                    listOf(
+                                                        "Historical Cycle",
+                                                        "${b.month} ${b.year}",
+                                                        "Inv=${b.investment}",
+                                                        b.spend.toString(),
+                                                        b.budget.toString(),
+                                                        b.remainder.toString()
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        onExportCycleCsv("finmngr-cycle-$slug.csv", headers, rows)
+                                    }
                                 )
                             }
                             PillChip(

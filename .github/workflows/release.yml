@@ -20,7 +20,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
       - name: Test, Lint & Build Android APKs
         working-directory: finance-android
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease -Pproject.buildDir=/tmp/finmngr-build --no-daemon
+        run: ./gradlew testDebugUnitTest :finance-ui:testAndroidHostTest lintDebug assembleDebug assembleRelease -Pproject.buildDir=/tmp/finmngr-build --no-daemon
       - name: Stage Android APKs
         shell: bash
         run: |

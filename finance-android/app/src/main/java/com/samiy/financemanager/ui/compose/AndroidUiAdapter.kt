@@ -314,12 +314,14 @@ class AndroidUiActions(
     private val onLaunchCsvSave: (fileName: String, csvContent: String) -> Unit
 ) : FinMngrUiActions {
 
-    private fun cb(successMsg: String): FinanceRepository.DataCallback = object : FinanceRepository.DataCallback {
+    private fun cb(successMsg: String?): FinanceRepository.DataCallback = object : FinanceRepository.DataCallback {
         override fun onLoaded(db: FinanceDatabase?) {
             BudgetWidgetProvider.requestWidgetUpdate(context)
             onDatabaseMutated(db)
             onRefreshQueueUi()
-            onShowToast(successMsg, false)
+            if (!successMsg.isNullOrBlank()) {
+                onShowToast(successMsg, false)
+            }
         }
 
         override fun onError(error: String?) {
@@ -414,6 +416,34 @@ class AndroidUiActions(
         repository.deleteTransaction(existing.id, cb("Deleted ${tx.subCategory.ifBlank { tx.type }}"))
         paired?.let {
             repository.deleteTransaction(it.id, cb("Deleted paired destination transaction"))
+        }
+    }
+
+    override fun onBatchDeleteTransactions(txs: List<UiTransaction>) {
+        val db = repository.database ?: return
+        val seenIds = HashSet<Long>()
+        var deletedCount = 0
+        txs.forEach { tx ->
+            val existing = db.transactions.firstOrNull {
+                (tx.id != 0L && it.id == tx.id) || (tx.syncId.isNotBlank() && it.syncId == tx.syncId)
+            } ?: return@forEach
+            if (!seenIds.add(existing.id)) return@forEach
+            val sourceSyncId = SyncProtocol.sourceSyncIdForDestination(existing.syncId)
+            val pairedSyncId = sourceSyncId ?: SyncProtocol.destinationSyncId(existing.syncId)
+            val paired = db.transactions.firstOrNull {
+                it != null && it !== existing && it.syncId == pairedSyncId
+            }
+            if (deletedCount == 0) {
+                onStageUndoTx(existing, paired)
+            }
+            deletedCount++
+            repository.deleteTransaction(existing.id, cb(null))
+            paired?.takeIf { seenIds.add(it.id) }?.let {
+                repository.deleteTransaction(it.id, cb(null))
+            }
+        }
+        if (deletedCount > 0) {
+            onShowToast("Deleted $deletedCount transaction(s)", false)
         }
     }
 

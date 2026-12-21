@@ -1,7 +1,7 @@
 {
-  "latestVersion": "7.33",
-  "androidVersionCode": 84,
-  "releaseNotes": "Inline math in transaction amounts, 1-tap frequent source pills & Ctrl+Enter save, Pay Card Bill shortcut, searchable entity popups with Open in Ledger, persistent Non-Zero filter, Ledger row Repeat, and dynamic Chat starters.",
+  "latestVersion": "7.34",
+  "androidVersionCode": 85,
+  "releaseNotes": "Keyboard math bar (+ − × ÷ ÷2 ( ) =) with 123/fx toggle and collapsible Calc Pad, Ledger swipe actions (Repeat/Delete) & batch Multi-Select, Cycle & Overview 1-tap CSV export, conditional Drive sync skip, plus Gradle 9.6 / AGP 9.5.3 / Kotlin 2.5.0 / Compose 1.13.0 / API 36–37.1 upgrade.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",

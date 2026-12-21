@@ -472,6 +472,9 @@ interface FinMngrUiActions {
     fun onOpenAccountDialog()
     fun onSaveTransaction(draft: TxDraft)
     fun onDeleteTransaction(tx: UiTransaction)
+    fun onBatchDeleteTransactions(txs: List<UiTransaction>) {
+        txs.forEach { onDeleteTransaction(it) }
+    }
     fun onSortTransactionsByDate()
     fun onAddMfTransaction(draft: MfTxDraft)
     fun onDeleteMfTransaction(tx: UiMfTransaction)

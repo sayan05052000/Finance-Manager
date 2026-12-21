@@ -481,6 +481,26 @@ object DesktopSecurity {
         saveProps(props)
     }
 
+    fun readLastDriveSyncMeta(accountEmail: String? = readGoogleSession()?.email): Pair<String, String> {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return "" to ""
+        val props = loadProps()
+        val mod = props.getProperty(scopedPropKey("driveModTime", clean), "").orEmpty()
+        val digest = props.getProperty(scopedPropKey("driveBundleDigest", clean), "").orEmpty()
+        return mod to digest
+    }
+
+    fun writeLastDriveSyncMeta(
+        modifiedTime: String,
+        bundleDigest: String,
+        accountEmail: String? = readGoogleSession()?.email
+    ) {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+        val props = loadProps()
+        props.setProperty(scopedPropKey("driveModTime", clean), modifiedTime)
+        props.setProperty(scopedPropKey("driveBundleDigest", clean), bundleDigest)
+        saveProps(props)
+    }
+
     fun isDriveSyncEnabled(accountEmail: String? = readGoogleSession()?.email): Boolean {
         val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
         if (isSheetSyncAllowed(clean)) return true

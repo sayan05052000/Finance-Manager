@@ -765,7 +765,8 @@ fun FinMngrApp(
                                                     modal.editingPolicy = pol
                                                     modal.policyAutoMarkPaid = true
                                                     modal.showPolicyDialog = true
-                                                }
+                                                },
+                                                onExportSummaryCsv = actions::onExportCsv
                                             )
 
                                             FinMngrTab.CYCLE -> CycleBudgetScreen(
@@ -782,7 +783,8 @@ fun FinMngrApp(
                                                 onInspectCycle = { cycleLabel ->
                                                     modal.openLedgerFiltered(cycle = cycleLabel, subCategory = "All Categories")
                                                     onSelectTab(FinMngrTab.LEDGER)
-                                                }
+                                                },
+                                                onExportCycleCsv = actions::onExportCsv
                                             )
 
                                             FinMngrTab.HOLDINGS -> if (allowHoldings) {
@@ -845,7 +847,8 @@ fun FinMngrApp(
                                                         modal.editingPolicy = pol
                                                         modal.policyAutoMarkPaid = true
                                                         modal.showPolicyDialog = true
-                                                    }
+                                                    },
+                                                    onExportSummaryCsv = actions::onExportCsv
                                                 )
                                             }
 
@@ -869,7 +872,15 @@ fun FinMngrApp(
                                                 onExportCsv = { headers, rows ->
                                                     actions.onExportCsv("finmngr-ledger.csv", headers, rows)
                                                 },
-                                                onDuplicateTx = { tx -> modal.openDuplicateTx(tx) }
+                                                onDuplicateTx = { tx -> modal.openDuplicateTx(tx) },
+                                                onSwipeDeleteTx = { tx ->
+                                                    actions.onHapticConfirm()
+                                                    actions.onDeleteTransaction(tx)
+                                                },
+                                                onBatchDeleteTx = { txs ->
+                                                    actions.onHapticConfirm()
+                                                    actions.onBatchDeleteTransactions(txs)
+                                                }
                                             )
 
                                             FinMngrTab.ACCOUNTS -> AccountsPlanningScreen(

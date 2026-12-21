@@ -102,6 +102,7 @@ fun OverviewScreen(
     onInspectTx: (UiTransaction) -> Unit = { onNavigateTab(FinMngrTab.LEDGER) },
     onPayCard: (UiCreditCard) -> Unit,
     onMarkPolicyPaid: (UiInsurance) -> Unit,
+    onExportSummaryCsv: ((defaultFileName: String, headers: List<String>, rows: List<List<String>>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
@@ -291,6 +292,34 @@ fun OverviewScreen(
                                 textColor = p.sky,
                                 containerColor = p.blueBg,
                                 onClick = { onNavigateTab(FinMngrTab.LEDGER) }
+                            )
+                        }
+                        if (onExportSummaryCsv != null) {
+                            PillChip(
+                                label = "Summary CSV",
+                                textColor = p.accentCyan,
+                                containerColor = p.accentBg,
+                                borderColor = p.accentCyan.copy(alpha = 0.4f),
+                                onClick = {
+                                    val headers = listOf("Group", "Name", "Primary", "Secondary", "Status")
+                                    val rows = buildList {
+                                        add(listOf("Overview", "Estimated Net Worth", snapshot.estimatedNetWorth.toString(), snapshot.totalBankBalance.toString(), cyc.cycleName))
+                                        add(listOf("Overview", "Cycle Spend vs Budget", cyc.totalSpend.toString(), cyc.budget.toString(), "${cyc.daysLeft}d left"))
+                                        snapshot.accounts.forEach { acc ->
+                                            add(listOf("Bank Account", acc.name, acc.currentBalance.toString(), "", ""))
+                                        }
+                                        snapshot.loans.forEach { ln ->
+                                            add(listOf("Loan / Pool", ln.name, ln.outstanding.toString(), if (ln.isDebt) "Debt" else "Receivable", ""))
+                                        }
+                                        snapshot.creditCards.forEach { card ->
+                                            add(listOf("Credit Card", card.cardName, (card.billedAmount + card.unbilledAmount).toString(), card.billedAmount.toString(), card.dueDate))
+                                        }
+                                        snapshot.holdings.forEach { h ->
+                                            add(listOf("Holding", h.schemeName, h.currentValue.toString(), h.investedValue.toString(), h.schemeCode))
+                                        }
+                                    }
+                                    onExportSummaryCsv("finmngr-summary.csv", headers, rows)
+                                }
                             )
                         }
                     }
@@ -690,6 +719,7 @@ private fun ReminderRowCard(
     privacyMasked: Boolean,
     onPayCard: (UiCreditCard) -> Unit,
     onMarkPolicyPaid: (UiInsurance) -> Unit,
+    onExportSummaryCsv: ((defaultFileName: String, headers: List<String>, rows: List<List<String>>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette

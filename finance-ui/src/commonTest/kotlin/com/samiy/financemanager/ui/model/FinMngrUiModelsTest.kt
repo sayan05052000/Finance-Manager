@@ -2,6 +2,7 @@ package com.samiy.financemanager.ui.model
 
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.stableUniqueKeys
+import com.samiy.financemanager.ui.dialogs.applyAmountMathToken
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -90,5 +91,18 @@ class FinMngrUiModelsTest {
     fun stableUniqueKeysPreservesIdentityAndDisambiguatesDuplicates() {
         val keys = stableUniqueKeys(listOf("a", "b", "a", "c", "a")) { "k_$it" }
         assertEquals(listOf("k_a", "k_b", "k_a#2", "k_c", "k_a#3"), keys)
+    }
+
+    @Test
+    fun amountMathTokenAppliesOperatorsSplitHalfAndEvaluatesCleanly() {
+        assertEquals("500+", applyAmountMathToken("500", "+"))
+        assertEquals("500*", applyAmountMathToken("500+", "*"))
+        assertEquals("500/2", applyAmountMathToken("500", "/2"))
+        assertEquals("250", applyAmountMathToken("500/2", "="))
+        assertEquals("(120+80)*2", applyAmountMathToken("(120+80)", "*2"))
+        assertEquals("400", applyAmountMathToken("(120+80)*2", "="))
+        assertEquals("50", applyAmountMathToken("500", "⌫"))
+        assertEquals("", applyAmountMathToken("500", "C"))
+        assertEquals("", applyAmountMathToken("", "/2"))
     }
 }

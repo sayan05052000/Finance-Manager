@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform)
@@ -10,8 +9,8 @@ plugins {
     alias(libs.plugins.hilt.android)
 }
 
-if (project.hasProperty("project.buildDir")) {
-    buildDir = file("${project.properties["project.buildDir"]}/${project.name}")
+findProperty("project.buildDir")?.toString()?.takeIf { it.isNotBlank() }?.let { extDir ->
+    layout.buildDirectory.set(file("$extDir/${project.name}"))
 }
 
 val localProps = Properties().apply {
@@ -27,7 +26,7 @@ val gasUrl: String = localProps.getProperty(
 val gasApiSecret: String = localProps.getProperty("GAS_API_SECRET", "")
 val authorizedEmail: String = localProps.getProperty("AUTHORIZED_EMAIL", "samiyasti@gmail.com")
 val googleWebClientId: String = localProps.getProperty("GOOGLE_WEB_CLIENT_ID", "") ?: System.getenv("GOOGLE_WEB_CLIENT_ID") ?: ""
-val configuredSdk: Int = (findProperty("FINMNGR_TARGET_SDK") as? String)?.toIntOrNull() ?: 34
+val configuredSdk: Int = (findProperty("FINMNGR_TARGET_SDK") as? String)?.toIntOrNull() ?: 36
 
 val releaseStoreFile: String? = localProps.getProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE")
 val releaseStorePassword: String? = localProps.getProperty("RELEASE_STORE_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD")
@@ -36,7 +35,11 @@ val releaseKeyPassword: String? = localProps.getProperty("RELEASE_KEY_PASSWORD")
 
 android {
     namespace = "com.samiy.financemanager"
-    compileSdk = configuredSdk
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     buildFeatures {
         buildConfig = true
@@ -59,8 +62,8 @@ android {
         applicationId = "com.samiy.financemanager"
         minSdk = 26
         targetSdk = configuredSdk
-        versionCode = 84
-        versionName = "7.33"
+        versionCode = 85
+        versionName = "7.34"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GAS_URL", "\"$gasUrl\"")
         buildConfigField("String", "GAS_API_SECRET", "\"$gasApiSecret\"")
@@ -85,10 +88,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -96,8 +95,14 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 composeCompiler {
-    stabilityConfigurationFile.set(rootProject.file("../finance-ui/compose_stability.conf"))
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("../finance-ui/compose_stability.conf"))
 }
 
 dependencies {

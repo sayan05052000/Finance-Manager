@@ -10,6 +10,11 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
     }
+    versionCatalogs {
+        create("libs") {
+            from(files("../finance-android/gradle/libs.versions.toml"))
+        }
+    }
 }
 rootProject.name = "FinanceManagerWindows"
 include(":finance-core")

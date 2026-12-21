@@ -187,6 +187,38 @@ object EncryptedCacheHelper {
     }
 
     @JvmStatic
+    fun readLastDriveSyncMeta(context: Context, accountEmail: String?): Pair<String, String> {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return "" to ""
+        return try {
+            val hash = SyncProtocol.sha256Hex(clean).take(24)
+            val prefs = context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
+            val modTime = prefs.getString("drive_mod_time_$hash", null).orEmpty()
+            val digest = prefs.getString("drive_bundle_digest_$hash", null).orEmpty()
+            modTime to digest
+        } catch (_: Exception) {
+            "" to ""
+        }
+    }
+
+    @JvmStatic
+    fun writeLastDriveSyncMeta(
+        context: Context,
+        accountEmail: String?,
+        modifiedTime: String,
+        bundleDigest: String
+    ) {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+        try {
+            val hash = SyncProtocol.sha256Hex(clean).take(24)
+            context.getSharedPreferences(PREF_SYNC_META, Context.MODE_PRIVATE)
+                .edit()
+                .putString("drive_mod_time_$hash", modifiedTime)
+                .putString("drive_bundle_digest_$hash", bundleDigest)
+                .apply()
+        } catch (_: Exception) {}
+    }
+
+    @JvmStatic
     fun isDriveSyncEnabled(context: Context, accountEmail: String?): Boolean {
         val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
         if (com.samiy.financemanager.auth.GoogleAuthManager.AUTHORIZED_EMAIL.equals(clean, ignoreCase = true)) {

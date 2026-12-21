@@ -681,4 +681,91 @@ class DriveSyncEngineTest {
         assertTrue(finalJson.contains("tx-from-peer-b"))
         assertEquals(0, transport.currentLocksCount())
     }
+
+    @Test
+    fun `syncWithGoogleDrive skips lock and full download when remote modifiedTime and local digest match`() {
+        val baseBundle = PeerSyncBundle(
+            deviceId = "peer-1",
+            googleAccountEmail = "alice@gmail.com",
+            databaseJson = """{"accounts":[{"name":"HDFC","currentBalance":1500.0}]}"""
+        )
+        val requests = mutableListOf<String>()
+        val baseTransport = FakeDriveTransport(
+            userEmail = "alice@gmail.com",
+            initialSyncJson = FinanceCoreJson.encode(
+                DriveSyncEnvelope(
+                    version = 1,
+                    accountEmail = "alice@gmail.com",
+                    updatedAtMs = 100L,
+                    bundleJson = FinanceCoreJson.encode(baseBundle)
+                )
+            )
+        )
+        val countingTransport = object : DriveHttpTransport {
+            override fun request(
+                method: String,
+                url: String,
+                headers: Map<String, String>,
+                bodyBytes: ByteArray?
+            ): Pair<Int, String> {
+                requests += "$method $url"
+                return baseTransport.request(method, url, headers, bodyBytes)
+            }
+
+            override fun requestWithHeaders(
+                method: String,
+                url: String,
+                headers: Map<String, String>,
+                bodyBytes: ByteArray?
+            ): DriveHttpResponse {
+                requests += "$method $url"
+                return baseTransport.requestWithHeaders(method, url, headers, bodyBytes)
+            }
+        }
+
+        val firstOutcome = GoogleDriveSyncClient.syncWithGoogleDrive(
+            accessToken = "tok",
+            expectedLocalEmail = "alice@gmail.com",
+            buildLocalBundle = { baseBundle },
+            applyRemoteAndRebuildLocal = { it ?: baseBundle },
+            transport = countingTransport,
+            forceUpload = false
+        )
+        assertFalse(firstOutcome.skippedUnchangedRemote)
+        assertTrue(firstOutcome.remoteModifiedTime.isNotBlank())
+        assertTrue(firstOutcome.resultingBundleDigest.isNotBlank())
+
+        requests.clear()
+        val skippedOutcome = GoogleDriveSyncClient.syncWithGoogleDrive(
+            accessToken = "tok",
+            expectedLocalEmail = "alice@gmail.com",
+            buildLocalBundle = { baseBundle },
+            applyRemoteAndRebuildLocal = { error("Should not rebuild when unchanged remote skipped") },
+            transport = countingTransport,
+            forceUpload = false,
+            lastKnownRemoteModifiedTime = firstOutcome.remoteModifiedTime,
+            lastKnownBundleDigest = firstOutcome.resultingBundleDigest
+        )
+        assertTrue(skippedOutcome.skippedUnchangedRemote)
+        assertFalse(skippedOutcome.remoteHadChanges)
+        assertEquals(2, requests.size)
+        assertTrue(requests.none { it.contains("alt=media") || it.contains("upload/drive/v3/files") })
+
+        requests.clear()
+        val mutatedLocal = baseBundle.copy(
+            databaseJson = """{"accounts":[{"name":"HDFC","currentBalance":2500.0}]}"""
+        )
+        val nonSkippedOutcome = GoogleDriveSyncClient.syncWithGoogleDrive(
+            accessToken = "tok",
+            expectedLocalEmail = "alice@gmail.com",
+            buildLocalBundle = { mutatedLocal },
+            applyRemoteAndRebuildLocal = { mutatedLocal },
+            transport = countingTransport,
+            forceUpload = false,
+            lastKnownRemoteModifiedTime = firstOutcome.remoteModifiedTime,
+            lastKnownBundleDigest = firstOutcome.resultingBundleDigest
+        )
+        assertFalse(nonSkippedOutcome.skippedUnchangedRemote)
+        assertTrue(requests.any { it.contains("alt=media") })
+    }
 }

@@ -959,6 +959,7 @@ class DesktopRepository(
         driveSyncMutex.lock()
         try {
             var workingDb = currentDb
+            val (knownModTime, knownDigest) = DesktopSecurity.readLastDriveSyncMeta(expectedEmail)
             val outcome = GoogleDriveSyncClient.syncWithGoogleDrive(
                 accessToken = accessToken,
                 expectedLocalEmail = expectedEmail,
@@ -972,6 +973,8 @@ class DesktopRepository(
                 },
                 forceUpload = forceUpload,
                 overwriteRemote = overwriteRemote,
+                lastKnownRemoteModifiedTime = knownModTime,
+                lastKnownBundleDigest = knownDigest,
                 onPrepareUploadBundle = { bundle ->
                     if (DesktopSecurity.isSheetSyncAllowed(expectedEmail)) {
                         bundle
@@ -1000,6 +1003,9 @@ class DesktopRepository(
                     }
                 }
             )
+            if (outcome.remoteModifiedTime.isNotBlank() && outcome.resultingBundleDigest.isNotBlank()) {
+                DesktopSecurity.writeLastDriveSyncMeta(outcome.remoteModifiedTime, outcome.resultingBundleDigest, expectedEmail)
+            }
             return workingDb to outcome
         } finally {
             driveSyncMutex.unlock()

@@ -1533,6 +1533,7 @@ class FinanceRepository private constructor(context: Context) {
         requireCurrentAccount(expectedEmail)
         driveSyncMutex.lock()
         try {
+            val (knownModTime, knownDigest) = EncryptedCacheHelper.readLastDriveSyncMeta(appContext, expectedEmail)
             val outcome = GoogleDriveSyncClient.syncWithGoogleDrive(
                 accessToken = accessToken,
                 expectedLocalEmail = expectedEmail,
@@ -1546,6 +1547,8 @@ class FinanceRepository private constructor(context: Context) {
                 forceUpload = forceUpload,
                 overwriteRemote = overwriteRemote,
                 lockWaitTimeoutMs = lockWaitTimeoutMs,
+                lastKnownRemoteModifiedTime = knownModTime,
+                lastKnownBundleDigest = knownDigest,
                 onPrepareUploadBundle = { bundle ->
                     requireCurrentAccount(expectedEmail)
                     if (GoogleAuthManager.getInstance(appContext).isSheetAuthorized) {
@@ -1570,6 +1573,14 @@ class FinanceRepository private constructor(context: Context) {
                 }
             )
             requireCurrentAccount(expectedEmail)
+            if (outcome.remoteModifiedTime.isNotBlank() && outcome.resultingBundleDigest.isNotBlank()) {
+                EncryptedCacheHelper.writeLastDriveSyncMeta(
+                    appContext,
+                    expectedEmail,
+                    outcome.remoteModifiedTime,
+                    outcome.resultingBundleDigest
+                )
+            }
             return ensureInMemoryDatabase() to outcome
         } finally {
             driveSyncMutex.unlock()

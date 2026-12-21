@@ -40,11 +40,17 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -93,7 +99,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerScreen(
     snapshot: UiDatabaseSnapshot,
@@ -114,6 +120,8 @@ fun LedgerScreen(
     onSortByDate: () -> Unit,
     onExportCsv: (headers: List<String>, rows: List<List<String>>) -> Unit,
     onDuplicateTx: ((UiTransaction) -> Unit)? = null,
+    onSwipeDeleteTx: ((UiTransaction) -> Unit)? = null,
+    onBatchDeleteTx: ((List<UiTransaction>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
@@ -123,6 +131,9 @@ fun LedgerScreen(
     var sourceFilter by rememberSaveable { mutableStateOf("All Sources") }
     var subCatFilter by rememberSaveable { mutableStateOf("All Categories") }
     var selectedTx by remember { mutableStateOf<UiTransaction?>(null) }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedBatchKeys by remember { mutableStateOf(setOf<String>()) }
+    var confirmBatchDelete by remember { mutableStateOf(false) }
     var keyboardScrollTrigger by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val searchFocusRequester = remember { FocusRequester() }
@@ -351,6 +362,105 @@ fun LedgerScreen(
                         onClick = { typeFilter = value }
                     )
                 }
+                PillChip(
+                    label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
+                    textColor = if (selectionMode) p.onAccent else p.textSecondary,
+                    containerColor = if (selectionMode) p.accentCyan else p.bgPill,
+                    borderColor = if (selectionMode) p.accentCyan else p.border,
+                    onClick = {
+                        selectionMode = !selectionMode
+                        confirmBatchDelete = false
+                        if (!selectionMode) selectedBatchKeys = emptySet()
+                    }
+                )
+            }
+
+            if (selectionMode) {
+                Spacer(Modifier.height(8.dp))
+                val selectedTxs = remember(filtered, filteredKeys, selectedBatchKeys) {
+                    filtered.filterIndexed { idx, _ -> filteredKeys[idx] in selectedBatchKeys }
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = p.accentBg,
+                    border = BorderStroke(1.dp, p.accentCyan.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    FlowRow(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PillChip(
+                            label = "${selectedTxs.size} selected",
+                            textColor = p.accentCyan,
+                            containerColor = p.bgCard,
+                            borderColor = p.accentCyan.copy(alpha = 0.4f)
+                        )
+                        PillChip(
+                            label = "All (${filtered.size})",
+                            textColor = p.sky,
+                            containerColor = p.blueBg,
+                            onClick = { selectedBatchKeys = filteredKeys.toSet(); confirmBatchDelete = false }
+                        )
+                        if (selectedTxs.isNotEmpty()) {
+                            PillChip(
+                                label = "Clear",
+                                textColor = p.textSecondary,
+                                containerColor = p.bgPill,
+                                onClick = { selectedBatchKeys = emptySet(); confirmBatchDelete = false }
+                            )
+                            PillChip(
+                                label = "CSV (${selectedTxs.size})",
+                                textColor = p.mint,
+                                containerColor = p.greenBg,
+                                onClick = {
+                                    val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
+                                    val rows = selectedTxs.map { tx ->
+                                        listOf(
+                                            tx.id.toString(),
+                                            tx.formattedDate,
+                                            tx.type,
+                                            tx.subCategory,
+                                            tx.displaySource,
+                                            tx.effectiveAmount.toString(),
+                                            tx.description
+                                        )
+                                    }
+                                    onExportCsv(headers, rows)
+                                }
+                            )
+                            if (!confirmBatchDelete) {
+                                PillChip(
+                                    label = "Delete (${selectedTxs.size})",
+                                    textColor = p.rose,
+                                    containerColor = p.redBg,
+                                    borderColor = p.rose.copy(alpha = 0.5f),
+                                    onClick = { confirmBatchDelete = true }
+                                )
+                            } else {
+                                PillChip(
+                                    label = "Confirm Delete ${selectedTxs.size}",
+                                    textColor = Color.White,
+                                    containerColor = p.rose,
+                                    borderColor = p.rose,
+                                    onClick = {
+                                        (onBatchDeleteTx ?: { list -> list.forEach(onDeleteTxWithUndo) })(selectedTxs)
+                                        selectedBatchKeys = emptySet()
+                                        confirmBatchDelete = false
+                                        selectionMode = false
+                                    }
+                                )
+                                PillChip(
+                                    label = "Keep",
+                                    textColor = p.textSecondary,
+                                    containerColor = p.bgPill,
+                                    onClick = { confirmBatchDelete = false }
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             if (activeFilterCount > 0) {
@@ -513,20 +623,91 @@ fun LedgerScreen(
                                     items = dateEntries,
                                     key = { _, (_, k) -> k },
                                     contentType = { _, _ -> "tx_row" }
-                                ) { _, (tx, _) ->
+                                ) { _, (tx, rowKey) ->
                                     val isSel = isMasterDetail && selectedTx?.id == tx.id && selectedTx?.syncId == tx.syncId
-                                    TransactionLedgerRow(
-                                        tx = tx,
-                                        privacyMasked = privacyMasked,
-                                        highlighted = isSel,
-                                        onClick = {
-                                            selectedTx = tx
-                                            if (!isMasterDetail) onInspectTx(tx)
-                                        },
-                                        onEdit = { onOpenEditTx(tx) },
-                                        onDelete = { onDeleteTxWithUndo(tx) },
-                                        onDuplicate = onDuplicateTx?.let { dup -> { dup(tx) } }
-                                    )
+                                    val isChecked = rowKey in selectedBatchKeys
+                                    val toggleBatchSelect = {
+                                        confirmBatchDelete = false
+                                        selectedBatchKeys = if (isChecked) selectedBatchKeys - rowKey else selectedBatchKeys + rowKey
+                                    }
+                                    if (selectionMode) {
+                                        TransactionLedgerRow(
+                                            tx = tx,
+                                            privacyMasked = privacyMasked,
+                                            highlighted = isSel || isChecked,
+                                            selectionMode = true,
+                                            selectedForBatch = isChecked,
+                                            onToggleSelect = toggleBatchSelect,
+                                            onClick = toggleBatchSelect,
+                                            onEdit = { onOpenEditTx(tx) },
+                                            onDelete = { onDeleteTxWithUndo(tx) },
+                                            onDuplicate = onDuplicateTx?.let { dup -> { dup(tx) } }
+                                        )
+                                    } else {
+                                        val dismissState = rememberSwipeToDismissBoxState()
+                                        SwipeToDismissBox(
+                                            state = dismissState,
+                                            enableDismissFromStartToEnd = onDuplicateTx != null,
+                                            enableDismissFromEndToStart = true,
+                                            onDismiss = { direction ->
+                                                when (direction) {
+                                                    SwipeToDismissBoxValue.EndToStart -> {
+                                                        (onSwipeDeleteTx ?: onDeleteTxWithUndo)(tx)
+                                                    }
+                                                    SwipeToDismissBoxValue.StartToEnd -> {
+                                                        onDuplicateTx?.invoke(tx)
+                                                    }
+                                                    SwipeToDismissBoxValue.Settled -> Unit
+                                                }
+                                                listScope.launch { dismissState.snapTo(SwipeToDismissBoxValue.Settled) }
+                                            },
+                                            backgroundContent = {
+                                                val dir = dismissState.dismissDirection
+                                                val isRepeatSwipe = dir == SwipeToDismissBoxValue.StartToEnd
+                                                val bgColor = if (isRepeatSwipe) p.accentBg else p.redBg
+                                                val fgColor = if (isRepeatSwipe) p.accentCyan else p.rose
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .clip(RoundedCornerShape(18.dp))
+                                                        .background(bgColor)
+                                                        .padding(horizontal = 18.dp),
+                                                    contentAlignment = if (isRepeatSwipe) Alignment.CenterStart else Alignment.CenterEnd
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = if (isRepeatSwipe) Icons.Rounded.Repeat else Icons.Rounded.DeleteOutline,
+                                                            contentDescription = null,
+                                                            tint = fgColor,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        Text(
+                                                            text = if (isRepeatSwipe) "Repeat Today" else "Delete",
+                                                            color = fgColor,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            TransactionLedgerRow(
+                                                tx = tx,
+                                                privacyMasked = privacyMasked,
+                                                highlighted = isSel,
+                                                onClick = {
+                                                    selectedTx = tx
+                                                    if (!isMasterDetail) onInspectTx(tx)
+                                                },
+                                                onEdit = { onOpenEditTx(tx) },
+                                                onDelete = { onDeleteTxWithUndo(tx) },
+                                                onDuplicate = onDuplicateTx?.let { dup -> { dup(tx) } }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -580,6 +761,9 @@ private fun TransactionLedgerRow(
     tx: UiTransaction,
     privacyMasked: Boolean,
     highlighted: Boolean,
+    selectionMode: Boolean = false,
+    selectedForBatch: Boolean = false,
+    onToggleSelect: () -> Unit = {},
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onEdit: () -> Unit,
@@ -601,6 +785,18 @@ private fun TransactionLedgerRow(
         onClick = onClick
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (selectionMode) {
+                Checkbox(
+                    checked = selectedForBatch,
+                    onCheckedChange = { onToggleSelect() },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = p.accentCyan,
+                        uncheckedColor = p.textMuted,
+                        checkmarkColor = p.onAccent
+                    )
+                )
+                Spacer(Modifier.width(4.dp))
+            }
             EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 34.dp)
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
