@@ -15,7 +15,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v6
       - name: Run Android Unit Tests, Lint & R8 Release Check
         working-directory: finance-android
         run: ./gradlew testDebugUnitTest :finance-ui:testAndroidHostTest lintDebug assembleRelease --no-daemon
@@ -28,7 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build & Test Windows Desktop App
         run: .\finance-android\gradlew.bat -p finance-windows check --no-daemon
 
