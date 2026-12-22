@@ -45,7 +45,7 @@ class DesktopRepository(
     private val gasUrl: String = System.getenv("FINMNGR_GAS_URL")?.takeIf { it.isNotBlank() }
         ?: DesktopSecurity.readConfigProperty(
             "gasUrl",
-            "https://script.google.com/macros/s/AKfycbxf7IJ4H37TBhZBl4Jids7zZnZ-lJYW2gfu1fRH4nwgTdHvamO2uKklCbw75dzaMXQq/exec"
+            com.samiy.financemanager.core.AppDefaults.DEFAULT_GAS_URL
         ),
     private val apiSecret: String = System.getenv("FINMNGR_API_SECRET")?.takeIf { it.isNotBlank() }
         ?: DesktopSecurity.readConfigProperty("apiSecret", "")
@@ -742,7 +742,7 @@ class DesktopRepository(
 
     fun syncAll(force: Boolean = false): DesktopDatabase {
         if (!DesktopSecurity.isSheetSyncAllowed()) {
-            throw IllegalStateException("Google Sheet sync is enabled only for samiyasti@gmail.com — use Google Drive or LAN Sync")
+            throw IllegalStateException("Google Sheet sync is enabled only for the sheet owner (${com.samiy.financemanager.core.AppDefaults.DEFAULT_OWNER_EMAIL}) — use Google Drive or LAN Sync")
         }
         val state = synchronized(pendingQueueLock) { loadPendingState() }
         val cached = loadCache()

@@ -763,7 +763,7 @@ fun ConfirmActionDialog(
             ) {
                 Text(
                     confirmLabel,
-                    color = if (isDestructive) Color.White else p.onAccent,
+                    color = if (isDestructive) p.onColor(p.rose) else p.onColor(p.accentCyan),
                     fontWeight = FontWeight.Bold
                 )
             }

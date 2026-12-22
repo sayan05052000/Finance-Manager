@@ -488,7 +488,7 @@ object EncryptedCacheHelper {
         val lastAuthEmail = readLastAuthEmail(context)
         val allowLegacyMigration = accountEmail != null && (
             (lastAuthEmail != null && lastAuthEmail.equals(accountEmail.trim(), ignoreCase = true)) ||
-                (lastAuthEmail == null && accountEmail.trim().equals("samiyasti@gmail.com", ignoreCase = true))
+                (lastAuthEmail == null && accountEmail.trim().equals(com.samiy.financemanager.core.AppDefaults.DEFAULT_OWNER_EMAIL, ignoreCase = true))
             )
         if (allowLegacyMigration) {
             val legacyEnc = File(context.filesDir, ENC_FILE_NAME)

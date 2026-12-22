@@ -587,7 +587,7 @@ fun PeerSyncDialog(
                             fontSize = 12.sp
                         )
                         Text(
-                            if (sheetSyncEnabled) "Google Sheet Sync: Enabled (samiyasti@gmail.com)"
+                            if (sheetSyncEnabled) "Google Sheet Sync: Enabled (${signedInEmail.ifBlank { "Owner" }})"
                             else if (driveSyncEnabled) "Google Sheet Sync: Disabled — Google Drive Sync is ON (optional)."
                             else "Google Drive Sync: Off (optional) — data stays local or synced via LAN.",
                             color = if (sheetSyncEnabled || driveSyncEnabled) p.textMuted else p.amber,

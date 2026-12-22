@@ -315,8 +315,8 @@ fun QueueInspectorDialog(
             modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).navigationBarsPadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Offline Mutation Queue (${items.size})", color = p.amber, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Pending edits synced atomically on next Sync", color = p.textMuted, fontSize = 11.sp)
+                Text("Pending Updates (${items.size})", color = p.amber, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Saved safely — uploads automatically on your next Sync", color = p.textMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(items, key = { idx, _ -> qKeys[idx] }) { _, item ->

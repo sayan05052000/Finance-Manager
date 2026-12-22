@@ -130,7 +130,7 @@ fun UserGuideDialog(
                         badge = "SHEET OWNER",
                         summary = "Your master Google Sheet & Drive stay automatically synced across Phone and PC.",
                         bullets = listOf(
-                            "• Edits made without internet wait safely in the orange Q badge in the top bar.",
+                            "• Edits made without internet wait safely in the orange pending badge in the top bar.",
                             "• Once online, queued updates upload automatically to keep every device matched.",
                             "• Pull down on Overview (or tap Sync Sheet & Drive inside ⋮) anytime to refresh."
                         ),
@@ -144,7 +144,7 @@ fun UserGuideDialog(
                     badge = "STEP BY STEP",
                     summary = "Use Chat or the + button — whichever feels quicker.",
                     bullets = listOf(
-                        "1. Tap + and pick your type: Expense, Income, or Transfer / DNC (your choice is always kept).",
+                        "1. Tap + and pick your type: Expense, Income, or Transfer (your choice is always kept).",
                         "2. Type your amount right away on the full-width built-in calculator — no need to switch keyboards.",
                         "3. Pick a quick Category pill (like Food or Travel) and which Bank or Card paid.",
                         "4. Tap Save — your balance updates immediately with subtle haptic feedback."
@@ -169,7 +169,7 @@ fun UserGuideDialog(
                     badge = "TRANSFERS",
                     summary = "Moving money between your own accounts should not reduce your monthly budget!",
                     bullets = listOf(
-                        "1. Pick Transfer / DNC (the More section opens automatically).",
+                        "1. Pick Transfer (the More section opens automatically).",
                         "2. Under Paid From, pick the bank sending money.",
                         "3. Under Transfer To, pick the receiving bank or credit card — both sides update together automatically."
                     ),

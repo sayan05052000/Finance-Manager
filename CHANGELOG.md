@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.8.0] - 2026-12-22
+
+### Full-Project Audit Fixes, Material3 1.13.0, Centralized Config & CI Signing (`versionCode 101`)
+- **Centralized Defaults & Privacy (`AppDefaults.kt`, `DesktopSecurity.kt`, `DesktopRepository.kt`, `Main.kt`, `EncryptedCacheHelper.kt`, `SecurityAndPeerDialogs.kt`):** Extracted `DEFAULT_OWNER_EMAIL` and `DEFAULT_GAS_URL` to a single source of truth in `finance-core`, and stopped showing the owner's email address to non-owner users on the sign-in and account cards.
+- **Final Jargon & Contrast Fixes (`EntityAndUtilityDialogs.kt`, `UserGuideDialog.kt`, `UserGuideContent.kt`, `GuidedTourTest.kt`, `FinMngrComponents.kt`):** Replaced `"Offline Mutation Queue"` → `"Pending Updates"`, `"orange Q badge"` → `"orange pending badge"`, `"Transfer / DNC"` → `"Transfer"`, `"Log Tx"` → `"Quick Add"`, and hardcoded destructive button `Color.White` → `p.onColor(p.rose)`.
+- **Observability & Warning Cleanup (`DesktopSecurity.kt`, `AndroidUiAdapter.kt`):** Added `java.util.logging.Logger` warnings to DPAPI/cache/config catch blocks in `DesktopSecurity.kt` and eliminated all `4` Kotlin warnings in `AndroidUiAdapter.kt`.
+- **Material3 `1.13.0` & CI Release Signing (`libs.versions.toml`, `.github/workflows/release.yml`):** Upgraded `org.jetbrains.compose.material3:material3` `1.9.0 → 1.13.0` and wired optional `RELEASE_KEYSTORE_BASE64`, `GOOGLE_WEB_CLIENT_ID`, and `GAS_API_SECRET` GitHub Secrets into `release.yml`.
+
 ## [v8.7.0] - 2026-12-22
 
 ### Plain-Language UX Clarity & Zero-Jargon Polish (`versionCode 100`)

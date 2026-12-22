@@ -342,7 +342,7 @@ class AndroidUiActions(
         val sourceDraft = draft.copy(existingSyncId = sourceSyncId)
         val currentTransactions = repository.database?.transactions.orEmpty()
         val existingDestination = currentTransactions.firstOrNull {
-            it != null && it.syncId == SyncProtocol.destinationSyncId(sourceSyncId)
+            it.syncId == SyncProtocol.destinationSyncId(sourceSyncId)
         }
         val destinationDraft = sourceDraft
             .destinationCounterpart(SyncProtocol.destinationSyncId(sourceSyncId))
@@ -410,7 +410,7 @@ class AndroidUiActions(
             sourceSyncId
         }
         val paired = db.transactions.firstOrNull {
-            it != null && it !== existing && it.syncId == pairedSyncId
+            it !== existing && it.syncId == pairedSyncId
         }
         onStageUndoTx(existing, paired)
         repository.deleteTransaction(existing.id, cb("Deleted ${tx.subCategory.ifBlank { tx.type }}"))
@@ -431,7 +431,7 @@ class AndroidUiActions(
             val sourceSyncId = SyncProtocol.sourceSyncIdForDestination(existing.syncId)
             val pairedSyncId = sourceSyncId ?: SyncProtocol.destinationSyncId(existing.syncId)
             val paired = db.transactions.firstOrNull {
-                it != null && it !== existing && it.syncId == pairedSyncId
+                it !== existing && it.syncId == pairedSyncId
             }
             if (deletedCount == 0) {
                 onStageUndoTx(existing, paired)
@@ -616,11 +616,11 @@ class AndroidUiActions(
     }
 
     override fun onCopyText(text: String) {
-        runCatching {
+        try {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("Finance Manager", text))
             onShowToast("Copied to clipboard", false)
-        }
+        } catch (_: Exception) {}
     }
 
     override fun onHapticTick() = onRequestHapticTick()

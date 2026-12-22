@@ -25,6 +25,7 @@ import javax.crypto.spec.SecretKeySpec
  * using AES-256-GCM and persists desktop UI preferences & sync revision metadata.
  */
 object DesktopSecurity {
+    private val logger = java.util.logging.Logger.getLogger("DesktopSecurity")
     private val appDir = File(System.getProperty("user.home"), ".financemanager")
     private val keyFile = File(appDir, ".key")
     private val encCacheFile = File(appDir, "cache.enc")
@@ -78,7 +79,7 @@ object DesktopSecurity {
             ?: embeddedOAuthDefaults.getProperty("googleClientSecret", "").trim()
 
     fun isSheetSyncAllowed(email: String? = readGoogleSession()?.email): Boolean =
-        email != null && email.trim().equals("samiyasti@gmail.com", ignoreCase = true)
+        email != null && email.trim().equals(com.samiy.financemanager.core.AppDefaults.DEFAULT_OWNER_EMAIL, ignoreCase = true)
 
     fun readGoogleSession(): DesktopGoogleSession? {
         val raw = decryptFromFile(encGoogleAuthFile) ?: return null
@@ -171,7 +172,9 @@ object DesktopSecurity {
                 val p = Properties()
                 configFile.inputStream().use { p.load(it) }
                 p.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                logger.warning("Failed to read config property '$key': ${e.message}")
+            }
         }
         return loadProps().getProperty(key)?.trim()?.takeIf { it.isNotEmpty() } ?: default
     }
@@ -193,7 +196,9 @@ object DesktopSecurity {
                 try {
                     val protectedBytes = Crypt32Util.cryptProtectData(rawLegacy)
                     keyFile.writeText("dpapi:" + Base64.getEncoder().encodeToString(protectedBytes), StandardCharsets.UTF_8)
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    logger.warning("Failed DPAPI key migration: ${e.message}")
+                }
             }
             return SecretKeySpec(rawLegacy, "AES")
         }
@@ -231,7 +236,8 @@ object DesktopSecurity {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(cipherText), StandardCharsets.UTF_8)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logger.warning("Failed to decrypt cache file: ${e.message}")
             null
         }
     }
@@ -262,7 +268,10 @@ object DesktopSecurity {
                     val json = legacyPlainFile.readText(StandardCharsets.UTF_8)
                     writeEncryptedCache(json, accountEmail)
                     json
-                } catch (_: Exception) { null }
+                } catch (e: Exception) {
+                    logger.warning("Failed legacy plain cache migration: ${e.message}")
+                    null
+                }
             }
         }
         return null

@@ -182,7 +182,7 @@ fun buildGuidedTourSteps(
         add(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_BANKS,
-                title = if (allowVitalTableManagement) "Banks Tab: Add banks with + Account" else "Banks Tab: Log Tx directly",
+                title = if (allowVitalTableManagement) "Banks Tab: Add banks with + Account" else "Banks Tab: Quick Add",
                 description = if (allowVitalTableManagement) {
                     "Keep banks separate from loans! Tap + Account to add a bank with a starting balance (math expressions allowed), Edit/Delete anytime, or turn on Non-Zero to hide ₹0 accounts."
                 } else {
@@ -218,7 +218,7 @@ fun buildGuidedTourSteps(
         add(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_LOANS,
-                title = if (allowVitalTableManagement) "Loans Tab: + Loan / Ledger" else "Loans Tab: Log Tx directly",
+                title = if (allowVitalTableManagement) "Loans Tab: + Loan / Ledger" else "Loans Tab: Quick Add",
                 description = if (allowVitalTableManagement) {
                     "Keep debts and receivables separate from Banks — tap + Loan / Ledger to add a Loan (Debt & interest %) or Receivable with inline math, Edit or Delete anytime."
                 } else {
@@ -327,7 +327,7 @@ fun buildGuidedTourSteps(
                     else -> "Your Account: Profile & Optional Backup"
                 },
                 description = when {
-                    sheetSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with live Google Sheets + Drive sync. Offline edits wait safely in the top Q badge until your connection returns."
+                    sheetSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with live Google Sheets + Drive sync. Offline edits wait safely in the top pending badge until your connection returns."
                     driveSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with optional Google Drive backup enabled so your balances stay backed up privately on your own Google account."
                     else -> "Your data stays 100% locally on your device right now${userHandle?.let { " ($it)" } ?: ""}. Tap this pill anytime to switch Google accounts or enable optional Drive backup."
                 },

@@ -735,7 +735,7 @@ fun main() {
                     isAuthorized = isSignedIn,
                     unauthorizedTitle = "Sign In Required",
                     unauthorizedReason = "Sign in with a Google account to access your financial data, manage your account PIN, or sync across devices.\n\n" +
-                        "• samiyasti@gmail.com: Live Google Sheet sync + Google Drive & LAN sync.\n" +
+                        "• Sheet owner account: Live Google Sheet sync + Google Drive & LAN sync.\n" +
                         "• Any other Google email: Full offline & multi-device Google Drive / LAN sync + vital tables setup (Google Sheet sync disabled).",
                     unauthorizedButtonText = if (googleSignInBusy) "Waiting for browser login…" else "Sign In with Google",
                     activeTab = activeTab,
@@ -934,7 +934,7 @@ fun main() {
                             )
                             Text(
                                 if (sheetSyncEnabled) {
-                                    "Google Sheet Sync: Active (samiyasti@gmail.com)"
+                                    "Google Sheet Sync: Active ($signedInEmail)"
                                 } else if (driveSyncEnabled) {
                                     "Google Sheet Sync: Disabled for this account.\nGoogle Drive (Optional): ON • LAN Sync + Vital Tables active."
                                 } else {

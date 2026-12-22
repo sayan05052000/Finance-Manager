@@ -36,7 +36,7 @@ class GuidedTourTest {
         val accountStep = steps.first { it.target == TourTarget.AUTH_BUTTON }
         assertTrue(accountStep.description.contains("samiyasti"))
         assertTrue(accountStep.description.contains("Google Sheets"))
-        assertTrue(accountStep.description.contains("Q badge"))
+        assertTrue(accountStep.description.contains("pending badge"))
     }
 
     @Test
