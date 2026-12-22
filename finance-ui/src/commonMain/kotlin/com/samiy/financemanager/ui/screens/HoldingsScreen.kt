@@ -139,7 +139,7 @@ fun HoldingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
-                GlassCard(tone = CardTone.EMERALD, contentPadding = 16.dp) {
+                GlassCard(tone = CardTone.NEUTRAL, contentPadding = 16.dp) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(selectedType ?: "Total Portfolio Valuation", color = p.textSecondary, fontSize = 11.5.sp)

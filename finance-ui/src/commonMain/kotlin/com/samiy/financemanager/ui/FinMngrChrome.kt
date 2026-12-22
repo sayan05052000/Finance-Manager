@@ -1,6 +1,7 @@
 package com.samiy.financemanager.ui
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -8,6 +9,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -103,6 +108,7 @@ internal fun FinMngrTopBar(
     isCheckingUpdate: Boolean = false,
     onInstallUpdateClick: (UiUpdateInfo) -> Unit = {},
     onCheckForUpdateClick: () -> Unit = {},
+    showCycleStrip: Boolean = true,
     onAuthClick: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
@@ -379,38 +385,44 @@ internal fun FinMngrTopBar(
                 }
             }
 
-            val stripShape = RoundedCornerShape(10.dp)
-            Surface(
-                shape = stripShape,
-                color = p.bgCard,
-                border = BorderStroke(0.8.dp, p.borderLuminous),
-                modifier = Modifier.tourAnchor(TourTarget.CYCLE_STRIP).fillMaxWidth().clip(stripShape).platformHandPointer().clickable(onClick = onCyclePillClick)
+            AnimatedVisibility(
+                visible = showCycleStrip,
+                enter = expandVertically(tween(200)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
             ) {
-                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "${cyc.cycleMonth.ifBlank { "Active Cycle" }} • ${cyc.daysLeft}d left",
-                            color = p.amber,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TnumText(
-                            text = "${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/day",
-                            color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                val stripShape = RoundedCornerShape(10.dp)
+                Surface(
+                    shape = stripShape,
+                    color = p.bgCard,
+                    border = BorderStroke(0.8.dp, p.borderLuminous),
+                    modifier = Modifier.tourAnchor(TourTarget.CYCLE_STRIP).fillMaxWidth().clip(stripShape).platformHandPointer().clickable(onClick = onCyclePillClick)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "${cyc.cycleMonth.ifBlank { "Active Cycle" }} • ${cyc.daysLeft}d left",
+                                color = p.amber,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TnumText(
+                                text = "${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/day",
+                                color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        AnimatedLinearProgressBar(
+                            progress = spendFrac,
+                            color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
+                            trackColor = p.bgPill,
+                            modifier = Modifier.fillMaxWidth().height(3.dp)
                         )
                     }
-                    Spacer(Modifier.height(3.dp))
-                    AnimatedLinearProgressBar(
-                        progress = spendFrac,
-                        color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
-                        trackColor = p.bgPill,
-                        modifier = Modifier.fillMaxWidth().height(3.dp)
-                    )
                 }
             }
         }
@@ -567,32 +579,64 @@ internal fun DesktopNavRail(
             containerColor = p.bgSidebar,
             modifier = Modifier.fillMaxHeight().width(86.dp),
             header = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) {
-                FinMngrBrandMark(size = 40.dp)
-                Spacer(Modifier.height(4.dp))
-                Text("v$appVersion", color = p.textMuted, fontSize = 10.sp)
-                Spacer(Modifier.height(10.dp))
-                PlatformTooltip("Quick Add (Ctrl+N)") {
-                    SmallFloatingActionButton(
-                        onClick = onQuickAdd,
-                        containerColor = p.accentCyan,
-                        contentColor = p.onAccent,
-                        shape = RoundedCornerShape(14.dp),
-                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
-                        modifier = Modifier.tourAnchor(TourTarget.ADD_BUTTON).platformHandPointer()
-                    ) {
-                        Icon(FinMngrIcons.Add, "Quick Add")
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)
+                ) {
+                    FinMngrBrandMark(size = 40.dp)
+                    Spacer(Modifier.height(4.dp))
+                    Text("v$appVersion", color = p.textMuted, fontSize = 10.sp)
+                    Spacer(Modifier.height(10.dp))
+                    PlatformTooltip("Quick Add (Ctrl+N)") {
+                        SmallFloatingActionButton(
+                            onClick = onQuickAdd,
+                            containerColor = p.accentCyan,
+                            contentColor = p.onColor(p.accentCyan),
+                            shape = RoundedCornerShape(14.dp),
+                            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
+                            modifier = Modifier.tourAnchor(TourTarget.ADD_BUTTON).platformHandPointer()
+                        ) {
+                            Icon(FinMngrIcons.Add, "Quick Add")
+                        }
                     }
                 }
+            }
+        ) {
+            visibleTabs.forEach { tab ->
+                val selected = tab == activeTab
+                val anchorMod = when (tab) {
+                    FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
+                    FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
+                    FinMngrTab.HOLDINGS -> Modifier.tourAnchor(TourTarget.HOLDINGS_TAB)
+                    FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
+                    FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
+                }
+                NavigationRailItem(
+                    selected = selected,
+                    onClick = { onSelectTab(tab) },
+                    icon = { Icon(tabIcon(tab), contentDescription = tab.label) },
+                    label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                    modifier = anchorMod.platformHandPointer(),
+                    colors = NavigationRailItemDefaults.colors(
+                        selectedIconColor = p.accentCyan,
+                        selectedTextColor = p.accentCyan,
+                        indicatorColor = p.accentBg,
+                        unselectedIconColor = p.textMuted,
+                        unselectedTextColor = p.textMuted
+                    )
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(bottom = 12.dp)
+            ) {
+                Box(modifier = Modifier.width(34.dp).height(0.8.dp).background(p.border))
                 Spacer(Modifier.height(4.dp))
                 PlatformTooltip("Command Palette (Ctrl+K)") {
                     IconButton(onClick = onOpenCommandPalette, modifier = Modifier.platformHandPointer()) {
-                        Icon(FinMngrIcons.Search, "Command Palette (Ctrl+K)", tint = p.accentCyan)
-                    }
-                }
-                PlatformTooltip("Private Offline Chat Assistant") {
-                    IconButton(onClick = onOpenAssistant, modifier = Modifier.platformHandPointer()) {
-                        Icon(FinMngrIcons.AutoAwesome, "Offline Chat Assistant", tint = p.mint)
+                        Icon(FinMngrIcons.Search, "Command Palette (Ctrl+K)", tint = p.textSecondary)
                     }
                 }
                 PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
@@ -600,38 +644,7 @@ internal fun DesktopNavRail(
                         Icon(FinMngrIcons.Category, "Manage Categories", tint = p.sky)
                     }
                 }
-                PlatformTooltip("User Guide & Interactive Tour") {
-                    IconButton(onClick = onOpenGuide, modifier = Modifier.platformHandPointer()) {
-                        Icon(FinMngrIcons.MenuBook, "User Guide", tint = p.violet)
-                    }
-                }
             }
-        }
-    ) {
-        visibleTabs.forEach { tab ->
-            val selected = tab == activeTab
-            val anchorMod = when (tab) {
-                FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
-                FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
-                FinMngrTab.HOLDINGS -> Modifier.tourAnchor(TourTarget.HOLDINGS_TAB)
-                FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
-                FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
-            }
-            NavigationRailItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                icon = { Icon(tabIcon(tab), contentDescription = tab.label) },
-                label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
-                modifier = anchorMod.platformHandPointer(),
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = p.accentCyan,
-                    selectedTextColor = p.accentCyan,
-                    indicatorColor = p.accentBg,
-                    unselectedIconColor = p.textMuted,
-                    unselectedTextColor = p.textMuted
-                )
-            )
-        }
         }
         Box(modifier = Modifier.fillMaxHeight().width(1.dp).background(p.border))
     }

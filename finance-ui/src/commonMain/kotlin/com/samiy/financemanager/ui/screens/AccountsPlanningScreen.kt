@@ -268,7 +268,7 @@ fun AccountsPlanningScreen(
                         FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0),
                         "${snapshot.accounts.size} accounts",
                         p.mint,
-                        CardTone.EMERALD,
+                        CardTone.NEUTRAL,
                         m,
                         onClick = { section = PlanningSection.BANKS }
                     )
@@ -279,7 +279,7 @@ fun AccountsPlanningScreen(
                         FinMngrFormat.formatInr(snapshot.totalLoanDebt, privacyMasked, 0),
                         "${snapshot.loans.size} entries",
                         if (snapshot.totalLoanDebt > 0.01) p.rose else p.mint,
-                        if (snapshot.totalLoanDebt > 0.01) CardTone.ROSE else CardTone.NEUTRAL,
+                        CardTone.NEUTRAL,
                         m,
                         onClick = { section = PlanningSection.LOANS }
                     )
@@ -290,7 +290,7 @@ fun AccountsPlanningScreen(
                         FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0),
                         "Billed+Unb: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid Pool: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}",
                         p.amber,
-                        CardTone.AMBER,
+                        CardTone.NEUTRAL,
                         m,
                         onClick = { section = PlanningSection.CARDS }
                     )
@@ -301,7 +301,7 @@ fun AccountsPlanningScreen(
                         FinMngrFormat.formatInr(snapshot.totalSipMonthly, privacyMasked, 0),
                         "${snapshot.sips.size} active SIPs",
                         p.sky,
-                        CardTone.SKY,
+                        CardTone.NEUTRAL,
                         m,
                         onClick = { section = PlanningSection.SIPS }
                     )
@@ -338,7 +338,7 @@ fun AccountsPlanningScreen(
 
             item("cat_tables_card", contentType = "setup") {
                 GlassCard(
-                    tone = CardTone.SKY,
+                    tone = CardTone.NEUTRAL,
                     contentPadding = 12.dp,
                     onClick = onOpenCategories
                 ) {
@@ -626,7 +626,7 @@ fun AccountsPlanningScreen(
                         card.isPaid -> "Paid" to p.mint
                         else -> card.status to p.amber
                     }
-                    GlassCard(modifier = cardMod, tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onOpenCardTx(card) }) {
+                    GlassCard(modifier = cardMod, tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onOpenCardTx(card) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(FinMngrIcons.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -736,7 +736,7 @@ fun AccountsPlanningScreen(
                 adaptiveSectionItems(filteredSips, sipKeys, "sip", isWide) { sip, cardMod ->
                     val curPaid = sip.currentStatus.equals("Paid", true)
                     val nextPaid = sip.nextStatus.equals("Paid", true)
-                    GlassCard(modifier = cardMod, tone = CardTone.SKY, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
+                    GlassCard(modifier = cardMod, tone = CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(FinMngrIcons.Repeat, p.sky, p.blueBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -798,7 +798,7 @@ fun AccountsPlanningScreen(
                 }
                 adaptiveSectionItems(filteredGoals, goalKeys, "goal", isWide) { goal, cardMod ->
                     val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
-                    GlassCard(modifier = cardMod, tone = CardTone.VIOLET, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
+                    GlassCard(modifier = cardMod, tone = CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(FinMngrIcons.Flag, p.violet, p.purpleBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -836,7 +836,7 @@ fun AccountsPlanningScreen(
                     val pct = if (snapshot.totalAnnualInsurancePremiums > 0) {
                         (snapshot.insuranceFundedAmount / snapshot.totalAnnualInsurancePremiums) * 100.0
                     } else 0.0
-                    GlassCard(tone = CardTone.EMERALD, contentPadding = 14.dp) {
+                    GlassCard(tone = CardTone.NEUTRAL, contentPadding = 14.dp) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Annual Insurance Shield", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                             TnumText("${FinMngrFormat.formatDecimal(pct, 1)}% Funded", if (pct >= 100) p.mint else p.amber, 12.sp)

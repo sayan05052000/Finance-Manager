@@ -105,7 +105,7 @@ fun CycleBudgetScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("cycle_hero", contentType = "hero") {
-                GlassCard(tone = CardTone.AMBER, contentPadding = 16.dp) {
+                GlassCard(tone = if (cyc.remainder < 0) CardTone.ROSE else CardTone.NEUTRAL, contentPadding = 16.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

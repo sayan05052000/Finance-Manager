@@ -501,6 +501,7 @@ fun FinMngrApp(
                                         modal.snoozedUpdatePopupVer = null
                                         onCheckForUpdate?.invoke()
                                     },
+                                    showCycleStrip = (activeTab != FinMngrTab.OVERVIEW && activeTab != FinMngrTab.CYCLE) || modal.guidedTourActive,
                                     onAuthClick = actions::onOpenAccountDialog
                                 )
                             },

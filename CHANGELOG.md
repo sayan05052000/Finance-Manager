@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.9.0] - 2026-12-22
+
+### Visual Polish, Cleaner Hierarchy & Calm Glass Cards (`versionCode 102`)
+- **Focused Overview Hero & Quick Actions Row (`OverviewScreen.kt`):** Kept Estimated Net Worth (`27.sp`), cycle countdown, summary pills (`Cash`, `Cards`, `Loans`, `Cycle In`), and slim progress bar inside the hero card; moved primary actions (`+ Add Entry`, `MF Trade`, `SIPs`, `Categories`) into a floating Quick Actions row below; dropped the duplicate `App Guide` button; moved `Export CSV` into the `Recent Activity` header next to `Open Ledger →`; and removed the unused `onExportSummaryCsv` parameter on `ReminderRowCard`.
+- **Smart Daily Spend Strip (`FinMngrChrome.kt`, `FinMngrApp.kt`):** Smoothly hid the top-bar Daily Spend strip with `AnimatedVisibility` on `Overview` and `Cycle` where the hero cards already display it, freeing vertical breathing room while keeping it mounted whenever `guidedTourActive` is true so tour stop #4 stays anchored.
+- **Decluttered Desktop Rail (`FinMngrChrome.kt`):** Kept `BrandMark`, `v8.9.0`, and `+ Quick Add` at the top, placed the 5 primary tabs directly below for `720–800px` laptops, removed duplicate `Chat` and `Guide` buttons from the rail header, and anchored `Command Palette (Ctrl+K)` and `Categories` cleanly at the bottom footer.
+- **Calm Flagship-Fintech Card Rhythm (`OverviewScreen.kt`, `AccountsPlanningScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `LedgerRowAndInspector.kt`):** Switched routine hero, KPI, credit card, SIP, goal, insurance, category-table, and inspector cards to `CardTone.NEUTRAL` glass while reserving glowing tinted borders strictly for real callouts (`Update Ready`, `Start From Scratch`, `ReminderRowCard`, overdue/due-soon credit cards, and over-budget Cycle hero / KPI).
+
 ## [v8.8.0] - 2026-12-22
 
 ### Full-Project Audit Fixes, Material3 1.13.0, Centralized Config & CI Signing (`versionCode 101`)

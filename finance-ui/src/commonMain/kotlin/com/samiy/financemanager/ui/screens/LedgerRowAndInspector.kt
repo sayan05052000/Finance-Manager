@@ -196,7 +196,7 @@ internal fun LedgerInspectorPane(
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
-    GlassCard(tone = CardTone.VIOLET, contentPadding = 18.dp, modifier = Modifier.fillMaxWidth()) {
+    GlassCard(tone = CardTone.NEUTRAL, contentPadding = 18.dp, modifier = Modifier.fillMaxWidth()) {
         Text("Transaction Inspector", color = p.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)

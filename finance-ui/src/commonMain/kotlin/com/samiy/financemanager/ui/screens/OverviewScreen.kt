@@ -219,7 +219,7 @@ fun OverviewScreen(
             }
 
             item("hero", contentType = "hero") {
-                GlassCard(tone = CardTone.VIOLET, contentPadding = 16.dp) {
+                GlassCard(tone = CardTone.NEUTRAL, contentPadding = 16.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -231,7 +231,7 @@ fun OverviewScreen(
                             TnumText(
                                 text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked),
                                 color = p.textPrimary,
-                                fontSize = 25.sp,
+                                fontSize = 27.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
@@ -243,7 +243,7 @@ fun OverviewScreen(
                             onClick = { onNavigateTab(FinMngrTab.CYCLE) }
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         "${cyc.cycleName.ifBlank { cyc.cycleMonth }} • ${cyc.cycleStart} – ${cyc.cycleEnd}",
                         color = p.textMuted,
@@ -284,38 +284,10 @@ fun OverviewScreen(
                                 onClick = { onNavigateTab(FinMngrTab.LEDGER) }
                             )
                         }
-                        if (onExportSummaryCsv != null) {
-                            PillChip(
-                                label = "Export CSV",
-                                textColor = p.accentCyan,
-                                containerColor = p.accentBg,
-                                borderColor = p.accentCyan.copy(alpha = 0.4f),
-                                onClick = {
-                                    val headers = listOf("Group", "Name", "Primary", "Secondary", "Status")
-                                    val rows = buildList {
-                                        add(listOf("Overview", "Estimated Net Worth", snapshot.estimatedNetWorth.toString(), snapshot.totalBankBalance.toString(), cyc.cycleName))
-                                        add(listOf("Overview", "Cycle Spend vs Budget", cyc.totalSpend.toString(), cyc.budget.toString(), "${cyc.daysLeft}d left"))
-                                        snapshot.accounts.forEach { acc ->
-                                            add(listOf("Bank Account", acc.name, acc.currentBalance.toString(), "", ""))
-                                        }
-                                        snapshot.loans.forEach { ln ->
-                                            add(listOf("Loan / Pool", ln.name, ln.outstanding.toString(), if (ln.isDebt) "Debt" else "Receivable", ""))
-                                        }
-                                        snapshot.creditCards.forEach { card ->
-                                            add(listOf("Credit Card", card.cardName, (card.billedAmount + card.unbilledAmount).toString(), card.billedAmount.toString(), card.dueDate))
-                                        }
-                                        snapshot.holdings.forEach { h ->
-                                            add(listOf("Holding", h.schemeName, h.currentValue.toString(), h.investedValue.toString(), h.schemeCode))
-                                        }
-                                    }
-                                    onExportSummaryCsv("finmngr-summary.csv", headers, rows)
-                                }
-                            )
-                        }
                     }
                     if (cyc.budget > 0) {
                         val cycFrac = (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             TnumText(
                                 "Spent: ${FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0)} / ${FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0)}",
@@ -338,63 +310,57 @@ fun OverviewScreen(
                             modifier = Modifier.fillMaxWidth().height(5.dp)
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                }
+            }
+
+            item("quick_actions", contentType = "actions") {
+                val subCount = snapshot.categories.sumOf { it.subCategories.size }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onOpenAddTx,
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
                     ) {
-                        Button(
-                            onClick = onOpenAddTx,
-                            shape = RoundedCornerShape(100.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Icon(FinMngrIcons.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "Add Entry",
-                                color = p.onAccent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        if (sheetSyncEnabled) {
-                            OutlinedButton(
-                                onClick = onOpenAddMf,
-                                shape = RoundedCornerShape(100.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Icon(FinMngrIcons.ShowChart, null, tint = p.mint, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("MF Trade", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                        Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "Add Entry",
+                            color = p.onColor(p.accentCyan),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (sheetSyncEnabled) {
                         OutlinedButton(
-                            onClick = onOpenSipTracer,
+                            onClick = onOpenAddMf,
                             shape = RoundedCornerShape(100.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
                         ) {
-                            Text("SIPs (${snapshot.sips.size})", color = p.amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        val subCount = snapshot.categories.sumOf { it.subCategories.size }
-                        OutlinedButton(
-                            onClick = onOpenCategories,
-                            shape = RoundedCornerShape(100.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Icon(FinMngrIcons.Category, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
+                            Icon(FinMngrIcons.ShowChart, null, tint = p.mint, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Categories ($subCount)", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("MF Trade", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        OutlinedButton(
-                            onClick = onOpenGuide,
-                            shape = RoundedCornerShape(100.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Icon(FinMngrIcons.MenuBook, null, tint = p.violet, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("App Guide", color = p.violet, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenSipTracer,
+                        shape = RoundedCornerShape(100.dp),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+                    ) {
+                        Text("SIPs (${snapshot.sips.size})", color = p.amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenCategories,
+                        shape = RoundedCornerShape(100.dp),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+                    ) {
+                        Icon(FinMngrIcons.Category, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Categories ($subCount)", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -484,12 +450,12 @@ fun OverviewScreen(
                     "Safe today: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/day"
                 }
                 val cards = buildList {
-                    add(KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.EMERALD) { onOpenBanks() })
+                    add(KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.NEUTRAL) { onOpenBanks() })
                     if (sheetSyncEnabled) {
-                        add(KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "1D: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.SKY) { onNavigateTab(FinMngrTab.HOLDINGS) })
+                        add(KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "1D: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.NEUTRAL) { onNavigateTab(FinMngrTab.HOLDINGS) })
                     }
-                    add(KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Left: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", p.rose, CardTone.ROSE) { onNavigateTab(FinMngrTab.CYCLE) })
-                    add(KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, CardTone.AMBER) { onOpenCards() })
+                    add(KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Left: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", if (cyc.remainder < 0) p.rose else p.textPrimary, if (cyc.remainder < 0) CardTone.ROSE else CardTone.NEUTRAL) { onNavigateTab(FinMngrTab.CYCLE) })
+                    add(KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, CardTone.NEUTRAL) { onOpenCards() })
                 }
                 if (isWide) {
                     Row(
@@ -540,7 +506,12 @@ fun OverviewScreen(
                             }
                         }
                         Column(modifier = Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            RecentActivityHeaderRow { onNavigateTab(FinMngrTab.LEDGER) }
+                            RecentActivityHeaderRow(
+                                onOpenLedger = { onNavigateTab(FinMngrTab.LEDGER) },
+                                onExportCsv = onExportSummaryCsv?.let { exporter ->
+                                    { exportSummaryCsv(snapshot, exporter) }
+                                }
+                            )
                             if (isInitialLoading) {
                                 repeat(3) { ShimmerPlaceholderCard() }
                             } else if (recent.isEmpty()) {
@@ -587,7 +558,12 @@ fun OverviewScreen(
                 }
 
                 item("recent_header", contentType = "hdr") {
-                    RecentActivityHeaderRow { onNavigateTab(FinMngrTab.LEDGER) }
+                    RecentActivityHeaderRow(
+                        onOpenLedger = { onNavigateTab(FinMngrTab.LEDGER) },
+                        onExportCsv = onExportSummaryCsv?.let { exporter ->
+                            { exportSummaryCsv(snapshot, exporter) }
+                        }
+                    )
                 }
                 if (isInitialLoading) {
                     items(3, key = { "shimmer_ov_$it" }, contentType = { "shimmer" }) {
@@ -640,7 +616,10 @@ private fun RemindersHeaderRow(count: Int) {
 }
 
 @Composable
-private fun RecentActivityHeaderRow(onOpenLedger: () -> Unit) {
+private fun RecentActivityHeaderRow(
+    onOpenLedger: () -> Unit,
+    onExportCsv: (() -> Unit)? = null
+) {
     val p = FinMngrThemeTokens.palette
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -648,8 +627,43 @@ private fun RecentActivityHeaderRow(onOpenLedger: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("Recent Activity", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        PillChip("Open Ledger →", textColor = p.accentCyan, containerColor = p.bgPill, onClick = onOpenLedger)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onExportCsv != null) {
+                PillChip(
+                    label = "Export CSV",
+                    textColor = p.textSecondary,
+                    containerColor = p.bgPill,
+                    onClick = onExportCsv
+                )
+            }
+            PillChip("Open Ledger →", textColor = p.accentCyan, containerColor = p.accentBg, onClick = onOpenLedger)
+        }
     }
+}
+
+private fun exportSummaryCsv(
+    snapshot: UiDatabaseSnapshot,
+    exporter: (defaultFileName: String, headers: List<String>, rows: List<List<String>>) -> Unit
+) {
+    val cyc = snapshot.currentCycle
+    val headers = listOf("Group", "Name", "Primary", "Secondary", "Status")
+    val rows = buildList {
+        add(listOf("Overview", "Estimated Net Worth", snapshot.estimatedNetWorth.toString(), snapshot.totalBankBalance.toString(), cyc.cycleName))
+        add(listOf("Overview", "Cycle Spend vs Budget", cyc.totalSpend.toString(), cyc.budget.toString(), "${cyc.daysLeft}d left"))
+        snapshot.accounts.forEach { acc ->
+            add(listOf("Bank Account", acc.name, acc.currentBalance.toString(), "", ""))
+        }
+        snapshot.loans.forEach { ln ->
+            add(listOf("Loan / Pool", ln.name, ln.outstanding.toString(), if (ln.isDebt) "Debt" else "Receivable", ""))
+        }
+        snapshot.creditCards.forEach { card ->
+            add(listOf("Credit Card", card.cardName, (card.billedAmount + card.unbilledAmount).toString(), card.billedAmount.toString(), card.dueDate))
+        }
+        snapshot.holdings.forEach { h ->
+            add(listOf("Holding", h.schemeName, h.currentValue.toString(), h.investedValue.toString(), h.schemeCode))
+        }
+    }
+    exporter("finmngr-summary.csv", headers, rows)
 }
 
 @Composable
@@ -709,7 +723,6 @@ private fun ReminderRowCard(
     privacyMasked: Boolean,
     onPayCard: (UiCreditCard) -> Unit,
     onMarkPolicyPaid: (UiInsurance) -> Unit,
-    onExportSummaryCsv: ((defaultFileName: String, headers: List<String>, rows: List<List<String>>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
