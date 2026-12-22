@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.3.0] - 2026-12-22
+
+### Theme Contrast Accessibility, Animated Motion & Refined User Guide / Interactive Tour (`versionCode 95`)
+- **WCAG-Safe Dynamic Foreground Contrast (`FinMngrTheme.kt`, dialogs & Ledger):** Added `FinMngrPalette.onColor(fill)` using `Color.luminance()` and replaced `13` hardcoded `Color.Black` / `Color.White` button and chip foreground colors across `CardDialogs`, `EntityAndUtilityDialogs`, `GoalDialogs`, `InsuranceDialogs`, `MfDialogs`, `SipDialogs`, `TransactionDetailsDialog`, `VitalTablesDialogs`, `LedgerRowAndInspector`, and `LedgerScreen` so Light Mode themes (`Frosted Mist`, `Warm Paper`) display crisp white text on deep semantic accents while Dark Mode themes display dark ink on luminous accents.
+- **Smooth Theme & Form Motion (`FinMngrTheme.kt`, `TransactionDialogs.kt`, `AccountsFilterAndThemeTest.kt`):** Added `220ms` `animateColorAsState` transitions across core palette tokens when switching theme presets, added `animateContentSize(tween(180))` to `TransactionFormDialog` so `Target Bal ▾`, Credit Card options, and `More (Cycle / Transfer) ▾` expand smoothly, and added unit tests verifying contrast selection across all 5 theme presets.
+- **Refined User Guide & Interactive Spotlight Journey (`UserGuideContent.kt`, `UserGuideDialog.kt`, `SpotlightOverlay.kt`, `USER_GUIDE.md`):** Updated all guide topics and spotlight tour stops to cover `v8.x` features in plain language (full-width calculator with `%`/brackets/4-dec math, `Target Bal ▾` preserving user-selected type, `More (Cycle / Transfer) ▾`, Ledger swipe-to-Repeat / swipe-to-Delete with haptics, `Non-Zero` filter, 5 animated themes, secure PIN entry, and upfront 1-tap updates), added a dedicated `Built-in Calculator & Target Bal ▾` card, added end-to-end Previous/Next topic navigation inside the guide, refined `SpotlightOverlay` with `AnimatedContent` step transitions, `animateContentSize`, `All Topics` quick-access icon, segmented progress bar, and a `Finish Tour` final stop accent, and fixed a stale Windows installer link in `USER_GUIDE.md`.
+
 ## [v8.2.0] - 2026-12-21
 
 ### Transport Parity, Stability Audit & Warning Cleanup (`versionCode 94`)

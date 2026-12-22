@@ -1,39 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -43,77 +9,27 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.samiy.financemanager.ui.components.CardTone
-import com.samiy.financemanager.ui.components.GlassCard
-import com.samiy.financemanager.ui.components.LocalTourAnchors
-import com.samiy.financemanager.ui.components.PillChip
-import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.TourTarget
-import com.samiy.financemanager.ui.components.platformHandPointer
 import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.screens.PlanningSection
-import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
-import kotlin.math.roundToInt
-
 
 internal enum class GuideTopic(val label: String) {
     START("Start Here"),
-    EXPENSES("Add & Fix Expenses"),
+    EXPENSES("Expenses & Calculator"),
     CHAT("Use Chat (Easiest)"),
     BUDGET("Monthly Budget"),
     HOLDINGS("Stocks & MF"),
     ACCOUNTS("Banks, Cards & Bills"),
-    SAFETY("Hide Money, Sync & Updates")
+    SAFETY("Themes, PIN & Sync")
 }
 
 internal data class GuideStepData(
@@ -164,14 +80,14 @@ fun buildGuidedTourSteps(
                 target = TourTarget.OVERVIEW_TAB,
                 title = "Home: Your money at a glance",
                 description = if (allowVitalTableManagement) {
-                    "Your Home tab shows your total balance, bank cash, upcoming bill reminders, and recent spending. When starting fresh, a quick setup checklist appears right here."
+                    "Your Home tab brings together total balance, bank cash, upcoming bill reminders, and recent spending. When starting fresh, a quick setup checklist guides you step by step."
                 } else {
-                    "Your Home tab shows total net worth across cash, investments, cards, and loans, plus 14-day bill reminders and recent transactions synced from your Google Sheet."
+                    "Your Home tab shows live net worth across cash, investments, cards, and loans, plus 14-day bill reminders and recent entries synced with your Google Sheet."
                 },
                 exampleText = if (allowVitalTableManagement) {
                     "Tip: Tap Cash, Cards, or Loans pills inside the top card to jump straight to them."
                 } else {
-                    "Tip: Pull down anytime on Overview to sync fresh changes from your Sheet & Drive."
+                    "Tip: Pull down anytime on Overview to refresh changes from your Sheet & Drive."
                 },
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.Rounded.Dashboard,
@@ -183,9 +99,9 @@ fun buildGuidedTourSteps(
                 target = TourTarget.CHAT_BUTTON,
                 title = "Chat: Type naturally to add or ask",
                 description = if (allowVitalTableManagement) {
-                    "Tap Chat anytime and type like texting a friend. Create accounts, loans, categories, set your budget, or log daily expenses—100% locally on your device."
+                    "Tap Chat anytime and type like texting a friend. Create accounts, loans, categories, set your budget, or log daily expenses — 100% locally and privately on your device."
                 } else {
-                    "Tap Chat anytime and type like you text a friend. It runs 100% on your device with full privacy and fills everything in automatically."
+                    "Tap Chat anytime and type like texting a friend. It runs 100% privately on your device with no external AI calls and fills everything in automatically."
                 },
                 exampleText = if (allowVitalTableManagement) {
                     "Try: \"450 swiggy $acc1\", \"add account Kotak balance 25000\", or \"add loan Car Loan 300000 8.5%\""
@@ -200,13 +116,13 @@ fun buildGuidedTourSteps(
         add(
             GuidedTourStep(
                 target = TourTarget.ADD_BUTTON,
-                title = if (holdingsEnabled) "Quick +: Add payments or MF trades" else "Quick +: Add any payment manually",
+                title = if (holdingsEnabled) "Quick +: Built-in calculator & Target Bal" else "Quick +: Calculator, Target Bal & Add",
                 description = if (holdingsEnabled) {
-                    "Prefer filling boxes yourself? Tap + to log an Expense, Income, or Transfer. When you are viewing Holdings, this same + button opens MF / Stock Trade entry."
+                    "Tap + to log an Expense, Income, or Transfer using the full-width built-in calculator (+ − × ÷ ÷2, brackets & %). Use Target Bal ▾ to type the balance you want while keeping your chosen type, and More ▾ for Cycle or Transfer. On Holdings, + logs MF trades."
                 } else {
-                    "Prefer filling boxes yourself? Tap + anytime to log an Expense, Income, or Transfer between your own banks and cards."
+                    "Tap + to log an Expense, Income, or Transfer with the full-width built-in calculator (+ − × ÷ ÷2, brackets & %). Use Target Bal ▾ to enter your desired end balance while keeping your chosen type, and expand More ▾ for Cycle or Transfer."
                 },
-                exampleText = "Tip: The amount box is already focused so you can start typing numbers right away.",
+                exampleText = "Try math right in the amount box: \"1000+18%\" or \"1800/2\" (4-decimal math, 2-decimal ledger save).",
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.Rounded.Add,
                 badge = "QUICK ADD"
@@ -216,7 +132,7 @@ fun buildGuidedTourSteps(
             GuidedTourStep(
                 target = TourTarget.CYCLE_STRIP,
                 title = "Daily Spend Bar: Always visible",
-                description = "This live strip stays pinned at the top so you always see how many days remain in this month's cycle and what is safe to spend each day.",
+                description = "This live strip stays pinned at the top so you always know how many days remain in this cycle and what is safe to spend each day.",
                 exampleText = "Tap this bar anytime to jump straight to your full Cycle & Budget screen.",
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.Rounded.SwapHoriz,
@@ -228,11 +144,11 @@ fun buildGuidedTourSteps(
                 target = TourTarget.CYCLE_ACTIONS,
                 title = if (allowVitalTableManagement) "Cycle: Budget, cycle date & categories" else "Cycle: Monthly budget & trends",
                 description = if (allowVitalTableManagement) {
-                    "Tap Cycle or Set Budget right here to choose your monthly limit and the exact day your cycle starts (1st–28th), or tap Categories to customize spending groups."
+                    "Tap Cycle or Set Budget right here to pick your monthly limit (supports math like 45000+5000) and start day (1st–28th), or tap Categories to customize groups."
                 } else {
-                    "Track spent vs remaining budget, daily safe spend, category comparison vs last cycle, and historical cycle charts."
+                    "Track spent vs remaining budget, daily safe spend, category comparisons vs last cycle, and historical cycle charts."
                 },
-                exampleText = "Tip: Scroll down on Cycle and tap any category or past cycle row to filter those payments in Ledger.",
+                exampleText = "Tip: Tap any category or past cycle card to inspect those exact payments in Ledger.",
                 tab = FinMngrTab.CYCLE,
                 icon = Icons.Rounded.Schedule,
                 badge = "BUDGET & CYCLE"
@@ -243,8 +159,8 @@ fun buildGuidedTourSteps(
                 GuidedTourStep(
                     target = TourTarget.HOLDINGS_TAB,
                     title = "Holdings: Mutual Funds & Stocks",
-                    description = "Track your portfolio valuation, total ROI %, 1-day gain/loss, asset allocation chart, and full trade history—with 1-tap live NAV refresh.",
-                    exampleText = "Tip: Tap any scheme card to inspect its trade history or log a new buy/sell trade.",
+                    description = "Track portfolio valuation, total ROI %, 1-day gain/loss, allocation chart, and full trade history — with 1-tap live NAV refresh and 4-decimal math inside trade inputs.",
+                    exampleText = "Tip: Tap any scheme card to inspect its history or log a new buy/sell trade.",
                     tab = FinMngrTab.HOLDINGS,
                     icon = Icons.AutoMirrored.Rounded.ShowChart,
                     badge = "INVESTMENTS"
@@ -254,9 +170,9 @@ fun buildGuidedTourSteps(
         add(
             GuidedTourStep(
                 target = TourTarget.LEDGER_TAB,
-                title = "Ledger: Complete passbook & search",
-                description = "Your searchable history of every payment. Use 1-tap All / Expense / Income / Transfer pills, filter by bank or cycle, export CSV, or tap any item to Edit, Repeat, or Delete.",
-                exampleText = "Tip: Deleted something by mistake? Tap UNDO at the bottom right away.",
+                title = "Ledger: Passbook, search & swipe",
+                description = "Search every payment, tap 1-tap All / Expense / Income / Transfer pills, or swipe any row right to Repeat for today and left to Delete (with tactile feedback & instant UNDO). Export CSV anytime.",
+                exampleText = "Tip: Tap any row to view both sides of a transfer, Edit, Repeat, or Delete.",
                 tab = FinMngrTab.LEDGER,
                 icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                 badge = "PASSBOOK"
@@ -284,9 +200,9 @@ fun buildGuidedTourSteps(
                 target = TourTarget.ACCOUNTS_BANKS,
                 title = if (allowVitalTableManagement) "Banks Tab: Add banks with + Account" else "Banks Tab: Log Tx directly",
                 description = if (allowVitalTableManagement) {
-                    "Use the separate Banks section chip to manage only your banks — tap + Account to add a bank with a starting balance, Edit/Delete anytime, or inspect its ledger."
+                    "Keep banks separate from loans! Tap + Account to add a bank with a starting balance (math expressions allowed), Edit/Delete anytime, or turn on Non-Zero to hide ₹0 accounts."
                 } else {
-                    "Use the separate Banks section chip to view your banks — tap + Add Tx directly on any Bank card to log a payment or income pre-filled for that bank."
+                    "Use the separate Banks tab to view balances — tap + Add Tx directly on any Bank card to log a payment or income pre-filled for that bank, or toggle Non-Zero to hide ₹0 cards."
                 },
                 exampleText = if (allowVitalTableManagement) {
                     "Chat shortcut: \"add account Kotak balance 25000\" or \"open banks\""
@@ -306,7 +222,7 @@ fun buildGuidedTourSteps(
                     target = TourTarget.ACCOUNTS_BANK_TX,
                     title = "Bank Quick Action: + Add Tx",
                     description = "Tap + Add Tx on any Bank card to immediately log a payment or deposit pre-filled with that exact bank.",
-                    exampleText = "Try tapping Transactions next to it to inspect only that bank's entries.",
+                    exampleText = "Tip: Tap Transactions next to it to inspect only that bank's entries.",
                     tab = FinMngrTab.ACCOUNTS,
                     icon = Icons.Rounded.Add,
                     badge = "BANK TX",
@@ -320,9 +236,9 @@ fun buildGuidedTourSteps(
                 target = TourTarget.ACCOUNTS_LOANS,
                 title = if (allowVitalTableManagement) "Loans Tab: + Loan / Ledger" else "Loans Tab: Log Tx directly",
                 description = if (allowVitalTableManagement) {
-                    "Use the separate Loans section chip to keep debts and receivables separate from Banks — tap + Loan / Ledger to add a Loan (Debt & interest %) or Receivable, Edit or Delete anytime."
+                    "Keep debts and receivables separate from Banks — tap + Loan / Ledger to add a Loan (Debt & interest %) or Receivable with inline math, Edit or Delete anytime."
                 } else {
-                    "Use the separate Loans section chip to view loans & card pools separately — tap + Add Tx right on a Loan card to record a borrowing, repayment, or credit settlement."
+                    "View loans & card pools separately from Banks — tap + Add Tx right on a Loan card to record a borrowing, repayment, or credit settlement."
                 },
                 exampleText = if (allowVitalTableManagement) {
                     "Chat shortcut: \"add loan Car Loan 300000 8.5%\" or \"open loans\""
@@ -355,7 +271,7 @@ fun buildGuidedTourSteps(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_CARDS,
                 title = "Credit Cards: + Add Card, Billed & Pay",
-                description = "Tap + Add Card to add a card with its due date. Card expenses track under Unbilled until you tap Bill Generated, and Mark Paid +1m settles your statement.",
+                description = "Tap + Add Card to add a card with its due date. Card swipes stay under Unbilled until you tap Bill Generated, and Mark Paid +1m settles your statement.",
                 exampleText = "Try in Chat: \"Credit card due?\" or \"Mark $card1 card paid\"",
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.CreditCard,
@@ -383,7 +299,7 @@ fun buildGuidedTourSteps(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_SIPS,
                 title = "SIP Tracer: Monthly Mutual Fund SIPs",
-                description = "Tap + Add SIP to track monthly SIP amounts, linked bank & platform, toggle Paid / Not Paid each month, or tap Next Cycle ⏭ at month-end.",
+                description = "Tap + Add SIP to track monthly amounts, linked bank & platform, toggle Paid / Not Paid each month, or tap Next Cycle ⏭ at month-end.",
                 exampleText = "Try in Chat: \"Add sip 5000 Nifty 50 via $acc1\" or \"Mark $sipShort sip paid\"",
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.Repeat,
@@ -396,7 +312,7 @@ fun buildGuidedTourSteps(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_GOALS,
                 title = "Financial Goals: Save for big targets",
-                description = "Tap + Add Goal to create targets like Emergency Fund or Vacation with manual amounts or automatic % links to your bank accounts.",
+                description = "Tap + Add Goal to create targets like Emergency Fund or Vacation with manual amounts (math expressions supported) or automatic % links to bank accounts.",
                 exampleText = "Try in Chat: \"Add goal Vacation target 2L\"",
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.Flag,
@@ -409,7 +325,7 @@ fun buildGuidedTourSteps(
             GuidedTourStep(
                 target = TourTarget.ACCOUNTS_INSURANCE,
                 title = "Insurance Policies & Annual Shield",
-                description = "Tap + Add Policy to save policy due dates & premiums. The Annual Shield shows funded %, Home alerts you 14 days ahead, and Mark Paid +1 Yr rolls next year's date automatically.",
+                description = "Tap + Add Policy to save due dates & premiums. The Annual Shield shows funded %, Home alerts you 14 days ahead, and Mark Paid +1 Yr rolls next year's date automatically.",
                 exampleText = "Try in Chat: \"Insurance policies?\"",
                 tab = FinMngrTab.ACCOUNTS,
                 icon = Icons.Rounded.Shield,
@@ -427,9 +343,9 @@ fun buildGuidedTourSteps(
                     else -> "Your Account: Profile & Optional Backup"
                 },
                 description = when {
-                    sheetSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with live Google Sheets + Drive sync. Even offline edits wait safely in the top Q badge until your connection returns."
+                    sheetSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with live Google Sheets + Drive sync. Offline edits wait safely in the top Q badge until your connection returns."
                     driveSyncEnabled -> "Signed in${userHandle?.let { " as $it" } ?: ""} with optional Google Drive backup enabled so your balances stay backed up privately on your own Google account."
-                    else -> "Your data stays 100% locally on your device right now${userHandle?.let { " ($it)" } ?: ""}. Tap this pill anytime to switch Google accounts or turn on optional Drive backup."
+                    else -> "Your data stays 100% locally on your device right now${userHandle?.let { " ($it)" } ?: ""}. Tap this pill anytime to switch Google accounts or enable optional Drive backup."
                 },
                 exampleText = "Tip: Switching accounts keeps each account's local data completely separate.",
                 tab = FinMngrTab.OVERVIEW,
@@ -441,8 +357,8 @@ fun buildGuidedTourSteps(
             GuidedTourStep(
                 target = TourTarget.GUIDE_BUTTON,
                 title = "Guide Button: Reopen help anytime",
-                description = "This purple Guide button stays visible right in the top bar on every screen. Tap it anytime to read step-by-step instructions, test Chat prompts, or replay this Tour.",
-                exampleText = "Tip: Tap 'Point to this on screen →' inside any Guide topic to jump right back to that control.",
+                description = "This purple Guide button stays visible right in the top bar on every screen. Tap it anytime to read topics, test Chat prompts, or replay this interactive tour.",
+                exampleText = "Tip: Tap 'Point to this on screen →' inside any Guide card to jump right back to that control.",
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.AutoMirrored.Rounded.MenuBook,
                 badge = "USER GUIDE"
@@ -451,13 +367,13 @@ fun buildGuidedTourSteps(
         add(
             GuidedTourStep(
                 target = TourTarget.MENU_BUTTON,
-                title = "More Menu: Privacy, PIN, Sync & Updates",
+                title = "More Menu: 5 Themes, PIN, Sync & Updates",
                 description = when {
-                    sheetSyncEnabled -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, run Sheet/Drive or LAN Peer Sync, update the app, or replay this Tour."
-                    driveSyncEnabled -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync Google Drive or LAN Peer Sync (Phone ↔ PC), or update the app."
-                    else -> "Open ⋮ anytime to hide ₹ balances nearby, set a PIN lock, switch Light/Dark look, manage Categories, sync directly Phone ↔ PC over Wi-Fi, or check for app updates."
+                    sheetSyncEnabled -> "Open ⋮ to switch between 5 smooth Dark & Light themes, hide ₹ balances, set a secure PIN lock, manage Categories, run Sheet/Drive or LAN Peer Sync, and install 1-tap updates."
+                    driveSyncEnabled -> "Open ⋮ to switch between 5 smooth Dark & Light themes, hide ₹ balances, set a secure PIN lock, manage Categories, sync Google Drive or LAN Peer Sync (Phone ↔ PC), and install updates."
+                    else -> "Open ⋮ to switch between 5 smooth Dark & Light themes, hide ₹ balances, set a secure PIN lock, manage Categories, sync Phone ↔ PC over Wi-Fi, or check for 1-tap updates."
                 },
-                exampleText = "Everything is ready—enjoy using Finance Manager!",
+                exampleText = "You're all set — tap Finish Tour to start tracking your money!",
                 tab = FinMngrTab.OVERVIEW,
                 icon = Icons.Rounded.MoreVert,
                 badge = "SETTINGS & HELP"

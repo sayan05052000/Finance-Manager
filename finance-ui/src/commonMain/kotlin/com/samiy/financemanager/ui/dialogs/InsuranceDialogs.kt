@@ -223,7 +223,7 @@ fun PolicyFormDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.mint)
                     ) {
-                        Text(if (markPaidChecked) "Mark Paid +1 Yr" else if (isEdit) "Update Policy" else "Add Policy", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text(if (markPaidChecked) "Mark Paid +1 Yr" else if (isEdit) "Update Policy" else "Add Policy", color = p.onColor(p.accentCyan), fontWeight = FontWeight.Bold)
                     }
                 }
             }

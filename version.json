@@ -1,7 +1,7 @@
 {
-  "latestVersion": "8.2.0",
-  "androidVersionCode": 94,
-  "releaseNotes": "Cross-platform transport and warning cleanup: unified HttpDefaults no-cache headers, content type, and X-Api-Secret POST header in Windows DesktopRepository; eliminated OkHttp 5 unnecessary safe-calls, deprecated Locale constructors, and compiler warnings across core, UI, Android, and Windows.",
+  "latestVersion": "8.3.0",
+  "androidVersionCode": 95,
+  "releaseNotes": "Theme contrast & fluid motion polish plus refined User Guide & Interactive Spotlight Tour: automatic luminance-based foreground contrast (FinMngrPalette.onColor) for light themes (Frosted Mist & Warm Paper), smooth 220ms animated theme transitions, fluid expand/collapse animations in Log Transaction, updated plain-language guide & tour covering Target Bal, full-width Calculator (% / brackets / 4-dec math), More (Cycle / Transfer), Ledger swipe Repeat/Delete, 5 themes & upfront updates, plus smooth spotlight card transitions and Previous/Next topic navigation.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",

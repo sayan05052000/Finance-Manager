@@ -343,7 +343,7 @@ fun QueueInspectorDialog(
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
                     Button(onClick = { onDismiss(); onSyncNow() }, shape = RoundedCornerShape(100.dp), colors = ButtonDefaults.buttonColors(containerColor = p.mint)) {
-                        Text("Sync Now", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Sync Now", color = p.onColor(p.mint), fontWeight = FontWeight.Bold)
                     }
                 }
             }

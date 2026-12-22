@@ -21,10 +21,10 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 8.2.0 (version code 94), debug-signed.
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 8.2.0, includes a runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 8.3.0 (version code 95), debug-signed.
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 8.3.0, includes a runtime.
 
-> **In-App Help & Upfront 1-Tap Updates:** The first time you sign in with an account, the **Welcome User Guide & Tour** appears upfront automatically—covering how to add Bank Accounts (`+ Account`), Loans & Receivables (`+ Loan / Ledger`), Categories, Credit Cards, SIPs, Savings Goals, Insurance policies, and Budget/Cycle Dates. Afterward, reopen it anytime directly from the visible **Book (Guide)** button on the top bar (or **App Guide** on Overview). Whenever a newer version is published, a **New Update Available** dialog pops up upfront automatically with a 1-tap **Update Now** button.
+> **In-App Help & Upfront 1-Tap Updates:** The first time you sign in with an account, the **Welcome User Guide & Interactive Tour** appears upfront automatically — featuring smooth step-by-step spotlight highlights (`~1 min`), plain-language cards covering the full-width built-in calculator (`%`, brackets, 4-dec math), `Target Bal ▾`, `More (Cycle / Transfer) ▾`, Ledger swipe gestures, Bank Accounts (`+ Account`), Loans & Receivables (`+ Loan / Ledger`), Categories, Credit Cards, SIPs, Savings Goals, Insurance policies, 5 animated themes, and Previous/Next topic navigation. Afterward, reopen it anytime directly from the visible **Book (Guide)** button on the top bar (or **App Guide** on Overview). Whenever a newer version is published, a **New Update Available** dialog pops up upfront automatically with a 1-tap **Update Now** button.
 
 ### Android
 
@@ -41,12 +41,12 @@ To update an existing installation, download and install the new APK over the ex
 
 Finance Manager supports Windows 10 and 11.
 
-1. Download the [Windows installer](https://drive.usercontent.google.com/download?id=1Y18vk_IxfLap2ODRSvFcrzanyV46rbOr) and run it.
+1. Download the [Windows installer](https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t) and run it.
 2. Follow the installer prompts. If Windows shows a security warning, confirm that you downloaded the installer from the link above; cancel if the source or file is unexpected.
 3. Launch **Finance Manager** from the Start Menu.
 4. Sign in with the Google account for the workspace you intend to use.
 
-The downloaded `Finance Manager.exe` is the installer, not the running app. After installation, the app launcher is normally:
+The downloaded `FinanceManager.exe` is the installer, not the running app. After installation, the app launcher is normally:
 
 ```text
 %LOCALAPPDATA%\Programs\FinanceManagerApp\FinanceManager.exe

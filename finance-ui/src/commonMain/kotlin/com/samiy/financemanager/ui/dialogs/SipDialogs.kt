@@ -186,7 +186,7 @@ fun SipFormDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.sky)
                     ) {
-                        Text(if (isEdit) "Update SIP" else "Add SIP", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text(if (isEdit) "Update SIP" else "Add SIP", color = p.onColor(p.sky), fontWeight = FontWeight.Bold)
                     }
                 }
             }

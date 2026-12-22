@@ -1,5 +1,7 @@
 package com.samiy.financemanager.ui.dialogs
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -513,6 +515,7 @@ fun TransactionFormDialog(
                         .fillMaxWidth()
                         .weight(1f, fill = false)
                         .heightIn(max = 440.dp)
+                        .animateContentSize(animationSpec = tween(durationMillis = 180))
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {

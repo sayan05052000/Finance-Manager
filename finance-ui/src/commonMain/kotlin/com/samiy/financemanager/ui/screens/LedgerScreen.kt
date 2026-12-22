@@ -443,7 +443,7 @@ fun LedgerScreen(
                             } else {
                                 PillChip(
                                     label = "Confirm Delete ${selectedTxs.size}",
-                                    textColor = Color.White,
+                                    textColor = p.onColor(p.rose),
                                     containerColor = p.rose,
                                     borderColor = p.rose,
                                     onClick = {

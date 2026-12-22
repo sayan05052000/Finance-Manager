@@ -336,7 +336,7 @@ fun AddMfTransactionDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.mint)
                     ) {
-                        Text(if (isRedeem) "Redeem Units" else "Save Buy/SIP", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text(if (isRedeem) "Redeem Units" else "Save Buy/SIP", color = p.onColor(p.mint), fontWeight = FontWeight.Bold)
                     }
                 }
             }

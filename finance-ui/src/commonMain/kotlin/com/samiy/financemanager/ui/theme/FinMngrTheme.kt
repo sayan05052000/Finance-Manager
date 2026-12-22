@@ -1,5 +1,7 @@
 package com.samiy.financemanager.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +15,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +51,10 @@ data class FinMngrPalette(
     val purpleBg: Color,
     val headerStart: Color,
     val headerEnd: Color
-)
+) {
+    /** Returns a high-contrast foreground color (dark ink or pure white) for any button/badge fill. */
+    fun onColor(fill: Color): Color = if (fill.luminance() > 0.42f) Color(0xFF0A0F14) else Color.White
+}
 
 enum class FinMngrThemePreset(
     val id: String,
@@ -332,7 +338,18 @@ fun FinMngrTheme(
     content: @Composable () -> Unit
 ) {
     val resolvedPreset = FinMngrThemePreset.resolve(themePresetId, darkTheme)
-    val p = paletteForPreset(resolvedPreset)
+    val target = paletteForPreset(resolvedPreset)
+    val animSpec = tween<Color>(durationMillis = 220)
+    val p = target.copy(
+        bgCanvas = animateColorAsState(target.bgCanvas, animSpec, label = "bgCanvas").value,
+        bgSidebar = animateColorAsState(target.bgSidebar, animSpec, label = "bgSidebar").value,
+        bgCard = animateColorAsState(target.bgCard, animSpec, label = "bgCard").value,
+        bgCardSecondary = animateColorAsState(target.bgCardSecondary, animSpec, label = "bgCardSecondary").value,
+        bgPill = animateColorAsState(target.bgPill, animSpec, label = "bgPill").value,
+        accentCyan = animateColorAsState(target.accentCyan, animSpec, label = "accentCyan").value,
+        textPrimary = animateColorAsState(target.textPrimary, animSpec, label = "textPrimary").value,
+        textSecondary = animateColorAsState(target.textSecondary, animSpec, label = "textSecondary").value
+    )
     val colorScheme = if (resolvedPreset.isDark) {
         darkColorScheme(
             primary = p.accentCyan,
@@ -340,7 +357,7 @@ fun FinMngrTheme(
             primaryContainer = p.accentBg,
             onPrimaryContainer = p.accentCyan,
             secondary = p.mint,
-            onSecondary = Color.Black,
+            onSecondary = p.onColor(p.mint),
             secondaryContainer = p.greenBg,
             onSecondaryContainer = p.mint,
             tertiary = p.violet,
@@ -360,7 +377,7 @@ fun FinMngrTheme(
             primaryContainer = p.accentBg,
             onPrimaryContainer = p.accentCyan,
             secondary = p.mint,
-            onSecondary = Color.White,
+            onSecondary = p.onColor(p.mint),
             secondaryContainer = p.greenBg,
             onSecondaryContainer = p.mint,
             tertiary = p.violet,

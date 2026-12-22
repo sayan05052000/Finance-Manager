@@ -298,7 +298,7 @@ fun GoalFormDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.violet)
                     ) {
-                        Text(if (isEdit) "Update Goal" else "Add Goal", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text(if (isEdit) "Update Goal" else "Add Goal", color = p.onColor(p.violet), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -374,7 +374,7 @@ fun GoalContributionsDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.violet)
                     ) {
-                        Text("Edit Goal", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Edit Goal", color = p.onColor(p.violet), fontWeight = FontWeight.Bold)
                     }
                 }
             }

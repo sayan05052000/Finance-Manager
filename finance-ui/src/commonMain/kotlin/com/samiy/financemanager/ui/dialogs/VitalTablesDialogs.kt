@@ -238,7 +238,7 @@ fun AccountFormDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.mint)
                     ) {
-                        Text(if (isEdit) "Save Account" else "Add Account", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text(if (isEdit) "Save Account" else "Add Account", color = p.onColor(p.mint), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -453,7 +453,7 @@ fun BudgetFormDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.amber)
                     ) {
-                        Text("Save Budget", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Save Budget", color = p.onColor(p.amber), fontWeight = FontWeight.Bold)
                     }
                 }
             }

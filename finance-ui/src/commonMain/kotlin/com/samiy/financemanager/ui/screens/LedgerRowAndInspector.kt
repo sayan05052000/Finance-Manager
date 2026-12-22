@@ -248,9 +248,9 @@ internal fun LedgerInspectorPane(
                 colors = ButtonDefaults.buttonColors(containerColor = p.sky),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Rounded.Edit, null, tint = Color.Black)
+                Icon(Icons.Rounded.Edit, null, tint = p.onColor(p.sky))
                 Spacer(Modifier.width(4.dp))
-                Text("Edit", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("Edit", color = p.onColor(p.sky), fontWeight = FontWeight.Bold)
             }
             if (onDuplicate != null) {
                 OutlinedButton(

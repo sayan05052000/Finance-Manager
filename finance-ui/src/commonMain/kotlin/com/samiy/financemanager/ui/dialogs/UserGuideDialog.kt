@@ -1,15 +1,9 @@
 package com.samiy.financemanager.ui.dialogs
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,28 +25,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -71,40 +48,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.GlassCard
-import com.samiy.financemanager.ui.components.LocalTourAnchors
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.TourTarget
 import com.samiy.financemanager.ui.components.platformHandPointer
 import com.samiy.financemanager.ui.model.FinMngrTab
-import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
-import kotlin.math.roundToInt
-
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -134,6 +90,9 @@ fun UserGuideDialog(
     val visibleTopics = remember(holdingsEnabled) {
         GuideTopic.entries.filter { holdingsEnabled || it != GuideTopic.HOLDINGS }
     }
+    val currentTopicIdx = visibleTopics.indexOf(selectedTopic).coerceAtLeast(0)
+    val prevTopic = visibleTopics.getOrNull(currentTopicIdx - 1)
+    val nextTopic = visibleTopics.getOrNull(currentTopicIdx + 1)
 
     val sections = remember(sheetSyncEnabled, holdingsEnabled, allowVitalTableManagement, driveSyncEnabled, authLabel, acc1, sipShort, card1) {
         mapOf(
@@ -141,16 +100,16 @@ fun UserGuideDialog(
                 GuideStepData(
                     title = "Welcome! How this app works",
                     badge = "BASICS",
-                    summary = "Everything opens fast from your device first and works even without internet.",
+                    summary = "Everything opens instantly from your device first and works even without internet.",
                     bullets = buildList {
-                        add("• Home (Overview): Shows your balances, upcoming bills, and latest spending.")
+                        add("• Home (Overview): Live balances, 14-day bill reminders, and recent spending.")
                         add("• Chat button (top bar): Fastest way to record spending or ask 'how much budget is left?'.")
-                        add("• + button: Classic form to enter a payment, income, or transfer manually.")
-                        add("• Daily Strip (top bar): Always shows days left and safe ₹/day limit.")
+                        add("• + button: Full-width built-in calculator & Target Bal ▾ form for fast manual entries.")
+                        add("• Daily Strip (top bar): Always shows days left and your safe ₹/day limit.")
                         if (holdingsEnabled) {
-                            add("• Holdings tab: Live Mutual Fund & Stock valuation, ROI, and trades.")
+                            add("• Holdings tab: Live Mutual Fund & Stock valuation, ROI, and 4-decimal trade math.")
                         }
-                        add("• Three dots ⋮ (top right): Privacy hide, PIN lock, Light/Dark look, Backup & Updates.")
+                        add("• Three dots ⋮ (top right): 5 animated themes, privacy hide, secure PIN lock, Sync & Updates.")
                     },
                     tourTarget = TourTarget.OVERVIEW_TAB
                 ),
@@ -161,9 +120,9 @@ fun UserGuideDialog(
                         summary = "For your account, you create and own every table right inside the app (no spreadsheet needed):",
                         bullets = listOf(
                             "1. Categories: Tap Categories on Home (or in ⋮ / Cycle / Accounts) to add spending groups like Food, Rent, Travel.",
-                            "2. + Bank Account: Add each bank/wallet and current balance from Home setup or Accounts → + Account.",
-                            "3. + Loan / Receivable: Optional—track home/car EMIs, money lent to friends, or credit pools under Accounts → + Loan / Ledger.",
-                            "4. Set Budget & Cycle Date: Tap Set Budget on Home (or Cycle) to pick your monthly spend limit and cycle start date (like the 1st or 6th).",
+                            "2. + Bank Account: Add each bank/wallet and current balance from Home setup or Accounts → Banks → + Account.",
+                            "3. + Loan / Receivable: Optional — track EMIs, money lent to friends, or credit pools under Accounts → Loans → + Loan / Ledger.",
+                            "4. Set Budget & Cycle Date: Tap Set Budget on Home (or Cycle) to pick your monthly spend limit and cycle start day (1st–28th).",
                             "5. Cards, SIPs, Goals & Insurance: Add these anytime under Accounts using + Add Card, + Add SIP, + Add Goal, or + Add Policy."
                         ),
                         tourTarget = TourTarget.OVERVIEW_TAB,
@@ -176,7 +135,7 @@ fun UserGuideDialog(
                         summary = "Your master Google Sheet & Drive stay automatically synced across Phone and PC.",
                         bullets = listOf(
                             "• Edits made without internet wait safely in the orange Q badge in the top bar.",
-                            "• Once online, pending updates upload automatically to keep your balances matched.",
+                            "• Once online, queued updates upload automatically to keep every device matched.",
                             "• Pull down on Overview (or tap Sync Sheet & Drive inside ⋮) anytime to refresh."
                         ),
                         tourTarget = TourTarget.AUTH_BUTTON
@@ -187,12 +146,25 @@ fun UserGuideDialog(
                 GuideStepData(
                     title = "How to add an expense or income",
                     badge = "STEP BY STEP",
-                    summary = "Use either Chat or the + button — whichever feels easier.",
+                    summary = "Use Chat or the + button — whichever feels quicker.",
                     bullets = listOf(
-                        "1. Tap + and type the amount right away (box focuses automatically).",
-                        "2. Choose Expense (money spent), Income (salary/refund), or Transfer (moving money between your own banks).",
-                        "3. Tap a quick Category pill (like Food or Travel) and pick which Bank or Card paid.",
-                        "4. Tap Save — your bank balance updates right away."
+                        "1. Tap + and pick your type: Expense, Income, or Transfer / DNC (your choice is always kept).",
+                        "2. Type your amount right away on the full-width built-in calculator — no need to switch keyboards.",
+                        "3. Pick a quick Category pill (like Food or Travel) and which Bank or Card paid.",
+                        "4. Tap Save — your balance updates immediately with subtle haptic feedback."
+                    ),
+                    tourTarget = TourTarget.ADD_BUTTON
+                ),
+                GuideStepData(
+                    title = "Built-in Calculator & Target Bal ▾",
+                    badge = "SMART MATH",
+                    summary = "Skip jumping to another calculator app — do all your math right inside Finance Manager.",
+                    bullets = listOf(
+                        "• Full-width keypad: + − × ÷ ÷2, brackets ( ), and % shortcuts (e.g. 1000+18% = 1180, 1800/2 = 900) with live cursor editing.",
+                        "• Precision you expect: Math & MF trades calculate up to 4 decimals; saved Ledger entries round cleanly to 2 decimals.",
+                        "• Target Bal ▾: Know what balance your bank/loan shows right now? Type that target balance and keep your chosen Type — the app computes the exact Debit/Credit automatically (negative targets & Expense reversals allowed).",
+                        "• More (Cycle / Transfer) ▾: Keeps the form clean by hiding Cycle override & Transfer Destination until you tap to expand it.",
+                        "• Inline math works across Card, SIP, Goal, Policy, Account, Loan, Budget & MF dialogs too."
                     ),
                     tourTarget = TourTarget.ADD_BUTTON
                 ),
@@ -201,7 +173,7 @@ fun UserGuideDialog(
                     badge = "TRANSFERS",
                     summary = "Moving money between your own accounts should not reduce your monthly budget!",
                     bullets = listOf(
-                        "1. Pick Transfer (instead of Expense).",
+                        "1. Pick Transfer / DNC (the More section opens automatically).",
                         "2. Under Paid From, pick the bank sending money.",
                         "3. Under Transfer To, pick the receiving bank or credit card — both sides update together automatically."
                     ),
@@ -209,12 +181,13 @@ fun UserGuideDialog(
                     targetTab = FinMngrTab.LEDGER
                 ),
                 GuideStepData(
-                    title = "Made a mistake? Search, filter, fix or repeat",
+                    title = "Ledger: Search, filter, swipe & undo",
                     badge = "PASSBOOK",
-                    summary = "Every transaction lives inside Ledger.",
+                    summary = "Every transaction lives inside Ledger — fast to scan and forgiving if you slip up.",
                     bullets = listOf(
                         "• Use the top search box or 1-tap All / Expense / Income / Transfer pills to filter instantly.",
-                        "• Tap any row to Edit the amount/date, Repeat it for today, or Delete it.",
+                        "• Swipe right on any row to Repeat it for today, or swipe left to Delete (with haptic feel).",
+                        "• Tap any row to view both sides of a transfer, Edit the amount/date, Repeat, or Delete.",
                         "• Deleted something by accident? Tap UNDO at the bottom right away, or export CSV from the top bar."
                     ),
                     tourTarget = TourTarget.LEDGER_TAB
@@ -224,7 +197,7 @@ fun UserGuideDialog(
                     badge = "CATEGORIES",
                     summary = "Customize your own Expense, Income, or Savings sub-categories anytime.",
                     bullets = listOf(
-                        "• Open Categories from the Overview card, Cycle top bar, Accounts, Desktop left rail, or the ⋮ menu.",
+                        "• Open Categories from Overview, Cycle top bar, Accounts, Desktop left rail, or the ⋮ menu.",
                         "• Add new sub-categories (for example, Gym under Lifestyle) so reports and Quick Pills match your spending.",
                         "• Or type \"add category Lifestyle / Gym\" inside Chat."
                     ),
@@ -266,7 +239,7 @@ fun UserGuideDialog(
                 GuideStepData(
                     title = "Tap suggestions instead of typing",
                     badge = "HANDY TIP",
-                    summary = "After every message, helpful suggestion chips stay right above the typing box — just tap one to run the next question or action!",
+                    summary = "After every message, helpful suggestion chips reappear right above the typing box — just tap one to run your next question or action in a single tap!",
                     tourTarget = TourTarget.CHAT_BUTTON
                 )
             ),
@@ -277,11 +250,11 @@ fun UserGuideDialog(
                     summary = "The top Daily Strip and Cycle screen count down across your monthly cycle so you never run short before payday.",
                     bullets = listOf(
                         "• Tap the top Daily Strip anytime to open Cycle & Budget.",
-                        "• Tap any category in Cycle (like Food or Shopping) to view only those payments in Ledger.",
+                        "• Tap any category in Cycle (like Food or Shopping) or any past cycle row to view those exact payments in Ledger.",
                         if (allowVitalTableManagement) {
-                            "• Tap Cycle Day or Set Budget in Cycle to customize your monthly limit and the exact day of month your cycle begins."
+                            "• Tap Cycle Day or Set Budget in Cycle to customize your monthly limit (inline math supported) and the exact day of month your cycle begins."
                         } else {
-                            "• Only Expenses count toward budget — Transfers between your own accounts don't eat into your limit."
+                            "• Only Expenses count toward budget — Transfers between your own accounts never eat into your limit."
                         }
                     ),
                     tourTarget = TourTarget.CYCLE_ACTIONS
@@ -295,7 +268,7 @@ fun UserGuideDialog(
                     bullets = listOf(
                         "• Tap Refresh NAV to fetch latest market prices.",
                         "• Tap any scheme card to see full buy/sell trade history.",
-                        "• Tap + while on Holdings (or MF Trade on Home) to log a new MF buy/sell order."
+                        "• Tap + while on Holdings (or MF Trade on Home) to log a new buy/sell order with 4-decimal math expressions in NAV, Amount & Units."
                     ),
                     tourTarget = TourTarget.HOLDINGS_TAB,
                     targetTab = FinMngrTab.HOLDINGS
@@ -306,18 +279,18 @@ fun UserGuideDialog(
                     title = if (allowVitalTableManagement) "1. Bank Accounts (+ Account, Edit & History)" else "1. Bank Accounts",
                     badge = "BANKS",
                     summary = if (allowVitalTableManagement) {
-                        "Create your bank accounts, wallets, and opening balances right inside the Accounts tab."
+                        "Create your bank accounts, wallets, and opening balances (math supported) separately from loans."
                     } else {
-                        "Monitor live bank balances and inspect account-level activity inside Accounts."
+                        "Monitor live bank balances separately from loans and inspect account-level activity."
                     },
                     bullets = buildList {
                         if (allowVitalTableManagement) {
-                            add("• Open Accounts → Banks and tap + Account (or tap the empty box) to enter a bank name and starting balance.")
+                            add("• Open Accounts → Banks and tap + Account to enter a bank name and starting balance (supports math like 12000+500).")
                             add("• Tap Edit to rename an account or adjust its balance, or Delete to remove an unused account.")
-                            add("• Or create directly in Chat: \"add account Kotak balance 25000\" (or jump straight there with \"open banks\").")
+                            add("• Or create directly in Chat: \"add account Kotak balance 25000\" (or \"open banks\").")
                         }
-                        add("• Tap Non-Zero in Accounts to hide ₹0 accounts, loans & cards, or use the search bar to filter instantly.")
-                        add("• Tap any bank card (or its Transactions chip) to see only payments using that account, or tap + Add Tx to log pre-filled for that bank.")
+                        add("• Toggle Non-Zero to persistently hide ₹0 accounts, loans & cards, or use search to filter instantly.")
+                        add("• Tap any bank card (or Transactions) to view its entries, or + Add Tx to log pre-filled for that bank.")
                     },
                     tourTarget = TourTarget.ACCOUNTS_BANKS,
                     targetTab = FinMngrTab.ACCOUNTS,
@@ -329,11 +302,11 @@ fun UserGuideDialog(
                     summary = if (allowVitalTableManagement) {
                         "Track borrowed loans (Debt), EMIs with interest %, money friends owe you (Receivable), or card pools."
                     } else {
-                        "Track your loan debts, receivables, and credit card offset pools."
+                        "Track your loan debts, receivables, and credit card offset pools separately from banks."
                     },
                     bullets = buildList {
                         if (allowVitalTableManagement) {
-                            add("• Open Accounts → Loans (separate from Banks) and tap + Loan / Ledger to add a Loan (Debt with negative balance & optional interest %) or Receivable (positive balance).")
+                            add("• Open Accounts → Loans and tap + Loan / Ledger to add a Loan (Debt & interest %) or Receivable (math supported).")
                             add("• Tap Edit or Delete on any loan card anytime, or add via Chat: \"add loan Car Loan 300000 8.5%\".")
                         }
                         add("• Tap Transactions on a loan to inspect payments, or + Add Tx to record a loan repayment or transfer.")
@@ -345,11 +318,11 @@ fun UserGuideDialog(
                 GuideStepData(
                     title = "3. Credit Cards (+ Add Card, Billed & Pay)",
                     badge = "CARDS",
-                    summary = "Keep unbilled card swipe totals separate from billed monthly statements so due dates are always clear.",
+                    summary = "Keep unbilled card swipe totals separate from billed monthly statements so due dates stay clear.",
                     bullets = listOf(
-                        "• Tap + Add Card under Cards (or use Chat: \"add credit card Axis Ace\") to add a card name and due date.",
-                        "• Expenses paid via CREDIT CARD automatically add to Unbilled spending until your statement cycle closes.",
-                        "• Tap Bill Generated when your statement arrives, and tap Mark Paid +1m once paid to settle dues and advance next month's due date."
+                        "• Tap + Add Card under Cards (or Chat: \"add credit card Axis Ace\") to add a card name and due date.",
+                        "• Expenses paid via CREDIT CARD add to Unbilled spending until your statement cycle closes.",
+                        "• Tap Bill Generated when your statement arrives, and Mark Paid +1m once paid to settle dues and advance next month's due date."
                     ),
                     tourTarget = TourTarget.ACCOUNTS_CARDS,
                     targetTab = FinMngrTab.ACCOUNTS,
@@ -360,7 +333,7 @@ fun UserGuideDialog(
                     badge = "SIPS",
                     summary = "Track recurring mutual fund SIP installments alongside linked bank accounts.",
                     bullets = listOf(
-                        "• Tap + Add SIP under SIP Tracer (or type \"add sip 5000 Nifty 50 via $acc1\" in Chat) to add fund name, monthly amount, role, bank, and platform.",
+                        "• Tap + Add SIP under SIP Tracer (or Chat: \"add sip 5000 Nifty 50 via $acc1\") to add fund name, monthly amount, bank & platform.",
                         "• Tap the Current or Next month status pill anytime to toggle between Paid and Not Paid.",
                         "• Tap Next Cycle ⏭ at month-end to roll upcoming SIP tracking into the next cycle."
                     ),
@@ -373,9 +346,9 @@ fun UserGuideDialog(
                     badge = "GOALS",
                     summary = "Track Emergency Funds, vacations, or big purchases using fixed amounts or automatic % links to bank balances.",
                     bullets = listOf(
-                        "• Tap + Add Goal under Financial Goals to set a target amount and optional current balance.",
+                        "• Tap + Add Goal under Financial Goals to set a target (supports math expressions) and optional current balance.",
                         "• Link percentages of specific Bank Accounts so goal progress updates automatically as balances grow.",
-                        "• Tap Edit / Delete or tap any goal card to inspect linked contributions, or say \"add goal Vacation target 2L\" in Chat."
+                        "• Tap Edit / Delete or any goal card to inspect contributions, or say \"add goal Vacation target 2L\" in Chat."
                     ),
                     tourTarget = TourTarget.ACCOUNTS_GOALS,
                     targetTab = FinMngrTab.ACCOUNTS,
@@ -386,9 +359,9 @@ fun UserGuideDialog(
                     badge = "INSURANCE",
                     summary = "Never miss an annual policy premium with automatic 14-day reminders on Home and your Annual Shield meter.",
                     bullets = listOf(
-                        "• Tap + Add Policy under Insurance to save policy number, premium amount, category, maturity date, and next due date.",
+                        "• Tap + Add Policy under Insurance to save policy number, premium (math supported), category, maturity date, and next due date.",
                         "• The Annual Insurance Shield bar compares your funded Goal Corpus against total yearly premiums.",
-                        "• After paying a renewal, tap Mark Paid +1 Yr to record the payment and push next year's due date forward by 1 year."
+                        "• After paying a renewal, tap Mark Paid +1 Yr to record the payment and roll next year's due date forward by 1 year."
                     ),
                     tourTarget = TourTarget.ACCOUNTS_INSURANCE,
                     targetTab = FinMngrTab.ACCOUNTS,
@@ -397,13 +370,13 @@ fun UserGuideDialog(
             ),
             GuideTopic.SAFETY to listOf(
                 GuideStepData(
-                    title = "Hide balances, set a PIN, sync & update",
+                    title = "Themes, privacy, secure PIN, sync & updates",
                     badge = "PRIVACY & SYNC",
-                    summary = "Your Account pill (top right) and the ⋮ menu hold all privacy, backup, and update controls.",
+                    summary = "Your Account pill (top right) and the ⋮ menu hold all look, safety, backup, and update controls.",
                     bullets = buildList {
-                        add("• Themes & Appearance: Pick from 5 curated Dark & Light presets (AMOLED Obsidian, Midnight Sapphire, Carbon Amethyst, Frosted Mist, Warm Paper) in ⋮ → Themes.")
-                        add("• Hide Balances: Turns all ₹ amounts into dots so people near your screen can't see them.")
-                        add("• Set Security PIN: Locks the app when closed (supports fingerprint on Android if enabled).")
+                        add("• 5 Animated Themes (auto-contrast): Switch smoothly between AMOLED Obsidian, Midnight Sapphire, Carbon Amethyst, Frosted Mist & Warm Paper in ⋮ → Themes.")
+                        add("• Hide Balances: Turns all ₹ amounts into dots so people near your screen can't read them.")
+                        add("• Secure PIN & Haptics: Locks the app using hardened masked PIN entry (with optional fingerprint on Android) and subtle tactile feedback.")
                         if (sheetSyncEnabled) {
                             add("• Sync Sheet & Drive / LAN Peer Sync: Keep Phone and Windows PC updated over Drive or direct local Wi-Fi.")
                         } else if (driveSyncEnabled) {
@@ -411,7 +384,7 @@ fun UserGuideDialog(
                         } else {
                             add("• Optional Backup & LAN Peer Sync: Right now data stays 100% local. Turn on Google Drive in your Account pill anytime, or sync directly Phone ↔ PC over Wi-Fi.")
                         }
-                        add("• App Updates: Tap Check for Updates inside ⋮ (or the Update card on Home) to install new versions in 1 tap.")
+                        add("• Upfront 1-Tap Updates: New releases pop up automatically on launch — or check anytime inside ⋮ to update in 1 tap.")
                     },
                     tourTarget = TourTarget.MENU_BUTTON
                 )
@@ -445,6 +418,7 @@ fun UserGuideDialog(
                     .widthIn(max = 680.dp)
                     .fillMaxWidth(0.95f)
                     .heightIn(max = maxDialogH)
+                    .animateContentSize(animationSpec = tween(durationMillis = 180))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -471,7 +445,7 @@ fun UserGuideDialog(
                                 )
                                 Text(
                                     if (isMandatoryWelcome) "Shown once for your account • Reopen anytime from the top Guide button"
-                                    else "Interactive guide • Tap 'Point to this' to highlight on screen",
+                                    else "Plain-language guide • Tap 'Point to this' to highlight on screen",
                                     color = p.textMuted,
                                     fontSize = 11.5.sp
                                 )
@@ -492,8 +466,17 @@ fun UserGuideDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text("Show me around step-by-step (${tourSteps.size} stops)", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text("Highlights every real button & section on your screen", color = p.textSecondary, fontSize = 11.sp)
+                                Text(
+                                    "Show me around (${tourSteps.size} stops • ~1 min)",
+                                    color = p.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "Highlights every real button, calculator & section on screen",
+                                    color = p.textSecondary,
+                                    fontSize = 11.sp
+                                )
                             }
                             Spacer(Modifier.width(8.dp))
                             Button(
@@ -505,9 +488,9 @@ fun UserGuideDialog(
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.PlayArrow, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Start Tour", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Start Tour", color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -521,7 +504,7 @@ fun UserGuideDialog(
                             val active = topic == selectedTopic
                             PillChip(
                                 label = topic.label,
-                                textColor = if (active) p.onAccent else p.textSecondary,
+                                textColor = if (active) p.onColor(p.accentCyan) else p.textSecondary,
                                 containerColor = if (active) p.accentCyan else p.bgPill,
                                 borderColor = if (active) p.accentCyan else p.borderLuminous,
                                 onClick = { selectedTopic = topic }
@@ -539,7 +522,7 @@ fun UserGuideDialog(
                             contentPadding = PaddingValues(top = 2.dp, bottom = 6.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            items(cards, key = { it.title }) { card ->
+                            items(cards, key = { it.title }, contentType = { "guide_card" }) { card ->
                                 GlassCard(tone = CardTone.NEUTRAL, contentPadding = 14.dp) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -550,12 +533,12 @@ fun UserGuideDialog(
                                         PillChip(label = card.badge, textColor = p.accentCyan, containerColor = p.accentBg)
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(card.summary, color = p.textSecondary, fontSize = 12.sp)
+                                    Text(card.summary, color = p.textSecondary, fontSize = 12.sp, lineHeight = 16.5.sp)
                                     if (card.bullets.isNotEmpty()) {
                                         Spacer(Modifier.height(8.dp))
                                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             card.bullets.forEach { b ->
-                                                Text(b, color = p.textPrimary, fontSize = 12.sp)
+                                                Text(b, color = p.textPrimary, fontSize = 12.sp, lineHeight = 16.5.sp)
                                             }
                                         }
                                     }
@@ -623,9 +606,40 @@ fun UserGuideDialog(
                                     }
                                 }
                             }
+
+                            // Smooth topic-to-topic footer navigation so users can read end-to-end without scrolling back up
+                            item(key = "topic_nav_footer", contentType = "topic_footer") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (prevTopic != null) {
+                                        OutlinedButton(
+                                            onClick = { selectedTopic = prevTopic },
+                                            shape = RoundedCornerShape(100.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text("← ${prevTopic.label}", color = p.textSecondary, fontSize = 11.5.sp)
+                                        }
+                                    } else {
+                                        Spacer(Modifier.width(1.dp))
+                                    }
+                                    if (nextTopic != null) {
+                                        OutlinedButton(
+                                            onClick = { selectedTopic = nextTopic },
+                                            shape = RoundedCornerShape(100.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text("Next: ${nextTopic.label} →", color = p.accentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
                         }
                         PlatformLazyListScrollbar(cardsListState)
                     }
+
                     if (isMandatoryWelcome) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -649,7 +663,7 @@ fun UserGuideDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                                 modifier = Modifier.weight(1.2f)
                             ) {
-                                Text("I Understand, Open App →", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("I Understand, Open App →", color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
@@ -658,4 +672,3 @@ fun UserGuideDialog(
         }
     }
 }
-

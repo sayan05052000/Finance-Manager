@@ -1,5 +1,6 @@
 package com.samiy.financemanager.ui.screens
 
+import androidx.compose.ui.graphics.Color
 import com.samiy.financemanager.ui.model.UiAccount
 import com.samiy.financemanager.ui.model.UiCreditCard
 import com.samiy.financemanager.ui.model.UiLoan
@@ -62,6 +63,13 @@ class AccountsFilterAndThemeTest {
             assertEquals(preset.isDark, pal.isDark)
             assertTrue(preset.label.isNotBlank())
             assertFalse(preset.id.contains(" "))
+            if (preset.isDark) {
+                assertEquals(Color(0xFF0A0F14), pal.onColor(pal.mint))
+            } else {
+                assertEquals(Color.White, pal.onColor(pal.mint))
+                assertEquals(Color.White, pal.onColor(pal.violet))
+                assertEquals(Color.White, pal.onColor(pal.rose))
+            }
         }
     }
 }

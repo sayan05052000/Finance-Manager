@@ -280,7 +280,7 @@ fun TransactionDetailsDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = p.sky),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Edit", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Edit", color = p.onColor(p.sky), fontWeight = FontWeight.Bold)
                     }
                 }
             }

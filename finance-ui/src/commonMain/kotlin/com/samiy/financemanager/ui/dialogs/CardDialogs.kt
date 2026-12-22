@@ -167,7 +167,7 @@ fun CardFormDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.amber)
                     ) {
-                        Text(if (isEdit) "Update Card" else "Add Card", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text(if (isEdit) "Update Card" else "Add Card", color = p.onColor(p.amber), fontWeight = FontWeight.Bold)
                     }
                 }
             }
