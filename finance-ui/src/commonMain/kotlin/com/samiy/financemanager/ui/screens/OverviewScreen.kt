@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.screens
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,17 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.EventAvailable
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -359,7 +349,7 @@ fun OverviewScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                            Icon(FinMngrIcons.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 "Log Tx",
@@ -374,7 +364,7 @@ fun OverviewScreen(
                                 shape = RoundedCornerShape(100.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.ShowChart, null, tint = p.mint, modifier = Modifier.size(16.dp))
+                                Icon(FinMngrIcons.ShowChart, null, tint = p.mint, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("MF Trade", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -392,7 +382,7 @@ fun OverviewScreen(
                             shape = RoundedCornerShape(100.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.Category, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
+                            Icon(FinMngrIcons.Category, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Categories ($subCount)", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -401,7 +391,7 @@ fun OverviewScreen(
                             shape = RoundedCornerShape(100.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = p.violet, modifier = Modifier.size(15.dp))
+                            Icon(FinMngrIcons.MenuBook, null, tint = p.violet, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("App Guide", color = p.violet, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -539,7 +529,7 @@ fun OverviewScreen(
                             RemindersHeaderRow(snapshot.reminders.size)
                             if (snapshot.reminders.isEmpty()) {
                                 EmptyStatePanel(
-                                    icon = Icons.Rounded.EventAvailable,
+                                    icon = FinMngrIcons.EventAvailable,
                                     title = "All Clear for the Next 14 Days",
                                     subtitle = "No unpaid card bills or urgent policy premiums."
                                 )
@@ -555,7 +545,7 @@ fun OverviewScreen(
                                 repeat(3) { ShimmerPlaceholderCard() }
                             } else if (recent.isEmpty()) {
                                 EmptyStatePanel(
-                                    icon = Icons.Rounded.SwapHoriz,
+                                    icon = FinMngrIcons.SwapHoriz,
                                     title = "No Transactions Yet",
                                     subtitle = if (sheetSyncEnabled) {
                                         "Sync with Google Sheets or log your first transaction."
@@ -580,7 +570,7 @@ fun OverviewScreen(
                 if (snapshot.reminders.isEmpty()) {
                     item("no_reminders", contentType = "empty") {
                         EmptyStatePanel(
-                            icon = Icons.Rounded.EventAvailable,
+                            icon = FinMngrIcons.EventAvailable,
                             title = "All Clear for the Next 14 Days",
                             subtitle = "No unpaid credit card bills or urgent policy premiums due soon."
                         )
@@ -606,7 +596,7 @@ fun OverviewScreen(
                 } else if (recent.isEmpty()) {
                     item("no_recent", contentType = "empty") {
                         EmptyStatePanel(
-                            icon = Icons.Rounded.SwapHoriz,
+                            icon = FinMngrIcons.SwapHoriz,
                             title = "No Transactions Yet",
                             subtitle = if (sheetSyncEnabled) {
                                 "Sync with Google Sheets or log your first transaction."
@@ -667,9 +657,9 @@ private fun RecentTxCard(tx: UiTransaction, privacyMasked: Boolean, modifier: Mo
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
     val (amtColor, badgeBg, icon) = when {
-        tx.isBalancingOut -> Triple(p.sky, p.blueBg, Icons.Rounded.SwapHoriz)
-        amt > 0 -> Triple(p.mint, p.greenBg, Icons.Rounded.ArrowDownward)
-        else -> Triple(p.rose, p.redBg, Icons.Rounded.ArrowUpward)
+        tx.isBalancingOut -> Triple(p.sky, p.blueBg, FinMngrIcons.SwapHoriz)
+        amt > 0 -> Triple(p.mint, p.greenBg, FinMngrIcons.ArrowDownward)
+        else -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
     }
     GlassCard(modifier = modifier, contentPadding = 12.dp, onClick = onClick) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -723,7 +713,7 @@ private fun ReminderRowCard(
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
-    val icon = if (item.kind == "CARD") Icons.Rounded.CreditCard else Icons.Rounded.Shield
+    val icon = if (item.kind == "CARD") FinMngrIcons.CreditCard else FinMngrIcons.Shield
     GlassCard(modifier = modifier, tone = CardTone.AMBER, contentPadding = 12.dp) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             EntityBadgeIcon(icon = icon, tint = p.amber, containerColor = p.amberBg, size = 34.dp)

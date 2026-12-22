@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -26,11 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -434,7 +430,7 @@ fun UserGuideDialog(
                                     .background(p.purpleBg),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = p.violet, modifier = Modifier.size(18.dp))
+                                Icon(FinMngrIcons.MenuBook, null, tint = p.violet, modifier = Modifier.size(18.dp))
                             }
                             Column {
                                 Text(
@@ -453,7 +449,7 @@ fun UserGuideDialog(
                         }
                         if (!isMandatoryWelcome) {
                             IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp).platformHandPointer()) {
-                                Icon(Icons.Rounded.Close, "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                                Icon(FinMngrIcons.Close, "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -488,7 +484,7 @@ fun UserGuideDialog(
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
+                                Icon(FinMngrIcons.PlayArrow, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Start Tour", color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
@@ -575,7 +571,7 @@ fun UserGuideDialog(
                                                     },
                                                     shape = RoundedCornerShape(100.dp)
                                                 ) {
-                                                    Icon(Icons.Rounded.Explore, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
+                                                    Icon(FinMngrIcons.Explore, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
                                                     Spacer(Modifier.width(5.dp))
                                                     Text("Point to this on screen →", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                                 }
@@ -653,7 +649,7 @@ fun UserGuideDialog(
                                 shape = RoundedCornerShape(100.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Rounded.Explore, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
+                                Icon(FinMngrIcons.Explore, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text("Start Tour (${tourSteps.size})", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }

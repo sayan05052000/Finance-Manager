@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,9 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -329,7 +327,7 @@ fun QueueInspectorDialog(
                                     Text(item.detail, color = p.textMuted, fontSize = 10.5.sp)
                                 }
                                 IconButton(onClick = { onDiscard(item.category, item.index) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, "Discard", tint = p.rose)
+                                    Icon(FinMngrIcons.DeleteOutline, "Discard", tint = p.rose)
                                 }
                             }
                         }
@@ -630,7 +628,7 @@ fun ThemePickerDialog(
                             }
                             if (selected) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
+                                    imageVector = FinMngrIcons.CheckCircle,
                                     contentDescription = "Active theme",
                                     tint = p.accentCyan,
                                     modifier = Modifier.size(20.dp)

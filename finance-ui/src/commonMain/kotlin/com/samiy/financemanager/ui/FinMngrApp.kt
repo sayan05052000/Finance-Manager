@@ -1,4 +1,5 @@
-﻿package com.samiy.financemanager.ui
+package com.samiy.financemanager.ui
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -24,11 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -529,7 +525,7 @@ fun FinMngrApp(
                                         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
                                         modifier = Modifier.tourAnchor(TourTarget.ADD_BUTTON)
                                     ) {
-                                        Icon(Icons.Rounded.Add, "Quick Add")
+                                        Icon(FinMngrIcons.Add, "Quick Add")
                                     }
                                 }
                             }
@@ -850,7 +846,7 @@ fun FinMngrApp(
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
                                                 Icon(
-                                                    Icons.Rounded.DeleteSweep,
+                                                    FinMngrIcons.DeleteSweep,
                                                     contentDescription = null,
                                                     tint = p.amber,
                                                     modifier = Modifier.size(18.dp)
@@ -888,7 +884,7 @@ fun FinMngrApp(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 Icon(
-                                                    if (toastIsError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                                                    if (toastIsError) FinMngrIcons.ErrorOutline else FinMngrIcons.CheckCircle,
                                                     contentDescription = null,
                                                     tint = if (toastIsError) p.rose else p.mint,
                                                     modifier = Modifier.size(18.dp)

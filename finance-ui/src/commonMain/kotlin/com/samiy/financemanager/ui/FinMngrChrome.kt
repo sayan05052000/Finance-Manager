@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -24,27 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -206,7 +186,7 @@ internal fun FinMngrTopBar(
                                 )
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    imageVector = FinMngrIcons.AutoAwesome,
                                     contentDescription = "Offline Chat Assistant",
                                     tint = p.mint,
                                     modifier = Modifier.size(16.dp)
@@ -243,7 +223,7 @@ internal fun FinMngrTopBar(
                                 )
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                    imageVector = FinMngrIcons.MenuBook,
                                     contentDescription = "User Guide & Tour",
                                     tint = p.violet,
                                     modifier = Modifier.size(16.dp)
@@ -271,7 +251,7 @@ internal fun FinMngrTopBar(
                             ) {
                                 Box {
                                     Icon(
-                                        imageVector = Icons.Rounded.MoreVert,
+                                        imageVector = FinMngrIcons.MoreVert,
                                         contentDescription = "More tools",
                                         tint = p.textSecondary,
                                         modifier = Modifier.size(19.dp)
@@ -296,13 +276,13 @@ internal fun FinMngrTopBar(
                             if (availableUpdate != null) {
                                 DropdownMenuItem(
                                     text = { Text("Update to v${availableUpdate.latestVersion}", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
-                                    leadingIcon = { Icon(Icons.Rounded.SystemUpdate, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                    leadingIcon = { Icon(FinMngrIcons.SystemUpdate, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
                                     onClick = { overflowOpen = false; onInstallUpdateClick(availableUpdate) }
                                 )
                             } else {
                                 DropdownMenuItem(
                                     text = { Text(if (isCheckingUpdate) "Checking updates…" else "Check for Updates", color = p.textPrimary, fontSize = 13.sp) },
-                                    leadingIcon = { Icon(Icons.Rounded.SystemUpdate, null, tint = p.mint, modifier = Modifier.size(18.dp)) },
+                                    leadingIcon = { Icon(FinMngrIcons.SystemUpdate, null, tint = p.mint, modifier = Modifier.size(18.dp)) },
                                     onClick = { overflowOpen = false; onCheckForUpdateClick() }
                                 )
                             }
@@ -322,14 +302,14 @@ internal fun FinMngrTopBar(
                             }
                             DropdownMenuItem(
                                 text = { Text("Drive & LAN Peer Sync", color = p.textPrimary, fontSize = 13.sp) },
-                                leadingIcon = { Icon(Icons.Rounded.Devices, null, tint = p.sky, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(FinMngrIcons.Devices, null, tint = p.sky, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onPeerSyncClick() }
                             )
                             DropdownMenuItem(
                                 text = { Text(if (privacyMasked) "Show Balances" else "Hide Balances", color = p.textPrimary, fontSize = 13.sp) },
                                 leadingIcon = {
                                     Icon(
-                                        if (privacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        if (privacyMasked) FinMngrIcons.VisibilityOff else FinMngrIcons.Visibility,
                                         null,
                                         tint = if (privacyMasked) p.amber else p.textSecondary,
                                         modifier = Modifier.size(18.dp)
@@ -339,32 +319,32 @@ internal fun FinMngrTopBar(
                             )
                             DropdownMenuItem(
                                 text = { Text(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories", color = p.textPrimary, fontSize = 13.sp) },
-                                leadingIcon = { Icon(Icons.Rounded.Category, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(FinMngrIcons.Category, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onCategoriesClick() }
                             )
                             DropdownMenuItem(
                                 text = { Text(if (hasPin) "Lock App" else "Set Security PIN", color = if (hasPin) p.textPrimary else p.amber, fontSize = 13.sp) },
-                                leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = if (hasPin) p.textSecondary else p.amber, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(FinMngrIcons.Lock, null, tint = if (hasPin) p.textSecondary else p.amber, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onLockClick() }
                             )
                             DropdownMenuItem(
                                 text = { Text("Themes (${themePreset.label})", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                                leadingIcon = { Icon(Icons.Rounded.Palette, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(FinMngrIcons.Palette, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onOpenThemesClick() }
                             )
                             DropdownMenuItem(
                                 text = { Text(if (p.isDark) "Quick Switch: Light" else "Quick Switch: Dark", color = p.textSecondary, fontSize = 13.sp) },
-                                leadingIcon = { Icon(Icons.Rounded.Brightness6, null, tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(FinMngrIcons.Brightness6, null, tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onThemeClick() }
                             )
                             DropdownMenuItem(
                                 text = { Text("User Guide & Examples", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(FinMngrIcons.MenuBook, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onOpenGuideClick() }
                             )
                             DropdownMenuItem(
                                 text = { Text("Interactive App Tour", color = p.violet, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                                leadingIcon = { Icon(Icons.Rounded.Explore, null, tint = p.violet, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(FinMngrIcons.Explore, null, tint = p.violet, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onStartTourClick() }
                             )
                         }
@@ -454,14 +434,14 @@ private fun SyncSpinningIcon(
             label = "sync_deg"
         )
         Icon(
-            imageVector = Icons.Rounded.Sync,
+            imageVector = FinMngrIcons.Sync,
             contentDescription = "Sync",
             tint = p.accentCyan,
             modifier = Modifier.size(19.dp).rotate(rotation)
         )
     } else {
         Icon(
-            imageVector = Icons.Rounded.Sync,
+            imageVector = FinMngrIcons.Sync,
             contentDescription = "Sync",
             tint = p.textSecondary,
             modifier = Modifier.size(19.dp)
@@ -557,28 +537,28 @@ internal fun DesktopNavRail(
                         elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
                         modifier = Modifier.tourAnchor(TourTarget.ADD_BUTTON).platformHandPointer()
                     ) {
-                        Icon(Icons.Rounded.Add, "Quick Add")
+                        Icon(FinMngrIcons.Add, "Quick Add")
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 PlatformTooltip("Command Palette (Ctrl+K)") {
                     IconButton(onClick = onOpenCommandPalette, modifier = Modifier.platformHandPointer()) {
-                        Icon(Icons.Rounded.Search, "Command Palette (Ctrl+K)", tint = p.accentCyan)
+                        Icon(FinMngrIcons.Search, "Command Palette (Ctrl+K)", tint = p.accentCyan)
                     }
                 }
                 PlatformTooltip("Private Offline Chat Assistant") {
                     IconButton(onClick = onOpenAssistant, modifier = Modifier.platformHandPointer()) {
-                        Icon(Icons.Rounded.AutoAwesome, "Offline Chat Assistant", tint = p.mint)
+                        Icon(FinMngrIcons.AutoAwesome, "Offline Chat Assistant", tint = p.mint)
                     }
                 }
                 PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
                     IconButton(onClick = onOpenCategories, modifier = Modifier.platformHandPointer()) {
-                        Icon(Icons.Rounded.Category, "Manage Categories", tint = p.sky)
+                        Icon(FinMngrIcons.Category, "Manage Categories", tint = p.sky)
                     }
                 }
                 PlatformTooltip("User Guide & Interactive Tour") {
                     IconButton(onClick = onOpenGuide, modifier = Modifier.platformHandPointer()) {
-                        Icon(Icons.AutoMirrored.Rounded.MenuBook, "User Guide", tint = p.violet)
+                        Icon(FinMngrIcons.MenuBook, "User Guide", tint = p.violet)
                     }
                 }
             }
@@ -614,11 +594,11 @@ internal fun DesktopNavRail(
 }
 
 private fun tabIcon(tab: FinMngrTab) = when (tab) {
-    FinMngrTab.OVERVIEW -> Icons.Rounded.Dashboard
-    FinMngrTab.CYCLE -> Icons.Rounded.Schedule
-    FinMngrTab.HOLDINGS -> Icons.AutoMirrored.Rounded.ShowChart
-    FinMngrTab.LEDGER -> Icons.AutoMirrored.Rounded.ReceiptLong
-    FinMngrTab.ACCOUNTS -> Icons.Rounded.AccountBalance
+    FinMngrTab.OVERVIEW -> FinMngrIcons.Dashboard
+    FinMngrTab.CYCLE -> FinMngrIcons.Schedule
+    FinMngrTab.HOLDINGS -> FinMngrIcons.ShowChart
+    FinMngrTab.LEDGER -> FinMngrIcons.ReceiptLong
+    FinMngrTab.ACCOUNTS -> FinMngrIcons.AccountBalance
 }
 
 @Composable
@@ -637,7 +617,7 @@ internal fun UnauthorizedGate(
             modifier = Modifier.padding(24.dp).fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.Lock, null, tint = p.accentCyan, modifier = Modifier.size(42.dp))
+                Icon(FinMngrIcons.Lock, null, tint = p.accentCyan, modifier = Modifier.size(42.dp))
                 Text(title, color = p.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 if (reason.isNotBlank()) {
                     Text(reason, color = p.textSecondary, fontSize = 13.sp)

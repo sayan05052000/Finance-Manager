@@ -1,22 +1,6 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.samiy.financemanager.ui.components.TourTarget
 import com.samiy.financemanager.ui.model.FinMngrTab
@@ -90,7 +74,7 @@ fun buildGuidedTourSteps(
                     "Tip: Pull down anytime on Overview to refresh changes from your Sheet & Drive."
                 },
                 tab = FinMngrTab.OVERVIEW,
-                icon = Icons.Rounded.Dashboard,
+                icon = FinMngrIcons.Dashboard,
                 badge = "HOME"
             )
         )
@@ -109,7 +93,7 @@ fun buildGuidedTourSteps(
                     "Try: \"450 swiggy $acc1\", \"mark $sipShort sip paid\", or \"credit card due?\""
                 },
                 tab = FinMngrTab.OVERVIEW,
-                icon = Icons.Rounded.AutoAwesome,
+                icon = FinMngrIcons.AutoAwesome,
                 badge = "SMART CHAT"
             )
         )
@@ -124,7 +108,7 @@ fun buildGuidedTourSteps(
                 },
                 exampleText = "Try math right in the amount box: \"1000+18%\" or \"1800/2\" (4-decimal math, 2-decimal ledger save).",
                 tab = FinMngrTab.OVERVIEW,
-                icon = Icons.Rounded.Add,
+                icon = FinMngrIcons.Add,
                 badge = "QUICK ADD"
             )
         )
@@ -135,7 +119,7 @@ fun buildGuidedTourSteps(
                 description = "This live strip stays pinned at the top so you always know how many days remain in this cycle and what is safe to spend each day.",
                 exampleText = "Tap this bar anytime to jump straight to your full Cycle & Budget screen.",
                 tab = FinMngrTab.OVERVIEW,
-                icon = Icons.Rounded.SwapHoriz,
+                icon = FinMngrIcons.SwapHoriz,
                 badge = "DAILY PACE"
             )
         )
@@ -150,7 +134,7 @@ fun buildGuidedTourSteps(
                 },
                 exampleText = "Tip: Tap any category or past cycle card to inspect those exact payments in Ledger.",
                 tab = FinMngrTab.CYCLE,
-                icon = Icons.Rounded.Schedule,
+                icon = FinMngrIcons.Schedule,
                 badge = "BUDGET & CYCLE"
             )
         )
@@ -162,7 +146,7 @@ fun buildGuidedTourSteps(
                     description = "Track portfolio valuation, total ROI %, 1-day gain/loss, allocation chart, and full trade history — with 1-tap live NAV refresh and 4-decimal math inside trade inputs.",
                     exampleText = "Tip: Tap any scheme card to inspect its history or log a new buy/sell trade.",
                     tab = FinMngrTab.HOLDINGS,
-                    icon = Icons.AutoMirrored.Rounded.ShowChart,
+                    icon = FinMngrIcons.ShowChart,
                     badge = "INVESTMENTS"
                 )
             )
@@ -174,7 +158,7 @@ fun buildGuidedTourSteps(
                 description = "Search every payment, tap 1-tap All / Expense / Income / Transfer pills, or swipe any row right to Repeat for today and left to Delete (with tactile feedback & instant UNDO). Export CSV anytime.",
                 exampleText = "Tip: Tap any row to view both sides of a transfer, Edit, Repeat, or Delete.",
                 tab = FinMngrTab.LEDGER,
-                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                icon = FinMngrIcons.ReceiptLong,
                 badge = "PASSBOOK"
             )
         )
@@ -189,7 +173,7 @@ fun buildGuidedTourSteps(
                 },
                 exampleText = "Tip: You can also type \"add category Lifestyle / Gym\" inside Chat.",
                 tab = FinMngrTab.ACCOUNTS,
-                icon = Icons.Rounded.Category,
+                icon = FinMngrIcons.Category,
                 badge = "CATEGORIES",
                 planningSection = PlanningSection.ALL,
                 scrollTarget = "categories"
@@ -210,7 +194,7 @@ fun buildGuidedTourSteps(
                     "Tip: Use Transfer inside + Add Tx to move money cleanly between two banks."
                 },
                 tab = FinMngrTab.ACCOUNTS,
-                icon = Icons.Rounded.AccountBalance,
+                icon = FinMngrIcons.AccountBalance,
                 badge = "BANKS",
                 planningSection = PlanningSection.BANKS,
                 scrollTarget = "banks"
@@ -224,7 +208,7 @@ fun buildGuidedTourSteps(
                     description = "Tap + Add Tx on any Bank card to immediately log a payment or deposit pre-filled with that exact bank.",
                     exampleText = "Tip: Tap Transactions next to it to inspect only that bank's entries.",
                     tab = FinMngrTab.ACCOUNTS,
-                    icon = Icons.Rounded.Add,
+                    icon = FinMngrIcons.Add,
                     badge = "BANK TX",
                     planningSection = PlanningSection.BANKS,
                     scrollTarget = "banks"
@@ -246,7 +230,7 @@ fun buildGuidedTourSteps(
                     "Tip: CREDIT CARD and PAYMENT totals show your live card dues."
                 },
                 tab = FinMngrTab.ACCOUNTS,
-                icon = Icons.Rounded.SwapHoriz,
+                icon = FinMngrIcons.SwapHoriz,
                 badge = "LOANS",
                 planningSection = PlanningSection.LOANS,
                 scrollTarget = "loans"
@@ -260,7 +244,7 @@ fun buildGuidedTourSteps(
                     description = "Tap + Add Tx on any Loan card to record a repayment, EMI, or borrowing pre-filled for that loan.",
                     exampleText = "Tap Transactions next to it to see every movement on that loan.",
                     tab = FinMngrTab.ACCOUNTS,
-                    icon = Icons.Rounded.Add,
+                    icon = FinMngrIcons.Add,
                     badge = "LOAN TX",
                     planningSection = PlanningSection.LOANS,
                     scrollTarget = "loans"
@@ -274,7 +258,7 @@ fun buildGuidedTourSteps(
                 description = "Tap + Add Card to add a card with its due date. Card swipes stay under Unbilled until you tap Bill Generated, and Mark Paid +1m settles your statement.",
                 exampleText = "Try in Chat: \"Credit card due?\" or \"Mark $card1 card paid\"",
                 tab = FinMngrTab.ACCOUNTS,
-                icon = Icons.Rounded.CreditCard,
+                icon = FinMngrIcons.CreditCard,
                 badge = "CREDIT CARDS",
                 planningSection = PlanningSection.CARDS,
                 scrollTarget = "cards"
@@ -288,7 +272,7 @@ fun buildGuidedTourSteps(
                     description = "Tap + Add Tx on any Credit Card to log a swipe or bill payment tagged specifically to that card.",
                     exampleText = "Tap Transactions, Bill Generated, or Mark Paid +1m on the same row.",
                     tab = FinMngrTab.ACCOUNTS,
-                    icon = Icons.Rounded.Add,
+                    icon = FinMngrIcons.Add,
                     badge = "CARD TX",
                     planningSection = PlanningSection.CARDS,
                     scrollTarget = "cards"
@@ -302,7 +286,7 @@ fun buildGuidedTourSteps(
                 description = "Tap + Add SIP to track monthly amounts, linked bank & platform, toggle Paid / Not Paid each month, or tap Next Cycle ⏭ at month-end.",
                 exampleText = "Try in Chat: \"Add sip 5000 Nifty 50 via $acc1\" or \"Mark $sipShort sip paid\"",
                 tab = FinMngrTab.ACCOUNTS,
-                icon = Icons.Rounded.Repeat,
+                icon = FinMngrIcons.Repeat,
                 badge = "SIPS",
                 planningSection = PlanningSection.SIPS,
                 scrollTarget = "sips"
@@ -315,7 +299,7 @@ fun buildGuidedTourSteps(
                 description = "Tap + Add Goal to create targets like Emergency Fund or Vacation with manual amounts (math expressions supported) or automatic % links to bank accounts.",
                 exampleText = "Try in Chat: \"Add goal Vacation target 2L\"",
                 tab = FinMngrTab.ACCOUNTS,
-                icon = Icons.Rounded.Flag,
+                icon = FinMngrIcons.Flag,
                 badge = "GOALS",
                 planningSection = PlanningSection.GOALS,
                 scrollTarget = "goals"
@@ -328,7 +312,7 @@ fun buildGuidedTourSteps(
                 description = "Tap + Add Policy to save due dates & premiums. The Annual Shield shows funded %, Home alerts you 14 days ahead, and Mark Paid +1 Yr rolls next year's date automatically.",
                 exampleText = "Try in Chat: \"Insurance policies?\"",
                 tab = FinMngrTab.ACCOUNTS,
-                icon = Icons.Rounded.Shield,
+                icon = FinMngrIcons.Shield,
                 badge = "INSURANCE",
                 planningSection = PlanningSection.INSURANCE,
                 scrollTarget = "insurance"
@@ -349,7 +333,7 @@ fun buildGuidedTourSteps(
                 },
                 exampleText = "Tip: Switching accounts keeps each account's local data completely separate.",
                 tab = FinMngrTab.OVERVIEW,
-                icon = Icons.Rounded.AccountCircle,
+                icon = FinMngrIcons.AccountCircle,
                 badge = "ACCOUNT & SYNC"
             )
         )
@@ -360,7 +344,7 @@ fun buildGuidedTourSteps(
                 description = "This purple Guide button stays visible right in the top bar on every screen. Tap it anytime to read topics, test Chat prompts, or replay this interactive tour.",
                 exampleText = "Tip: Tap 'Point to this on screen →' inside any Guide card to jump right back to that control.",
                 tab = FinMngrTab.OVERVIEW,
-                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                icon = FinMngrIcons.MenuBook,
                 badge = "USER GUIDE"
             )
         )
@@ -375,7 +359,7 @@ fun buildGuidedTourSteps(
                 },
                 exampleText = "You're all set — tap Finish Tour to start tracking your money!",
                 tab = FinMngrTab.OVERVIEW,
-                icon = Icons.Rounded.MoreVert,
+                icon = FinMngrIcons.MoreVert,
                 badge = "SETTINGS & HELP"
             )
         )

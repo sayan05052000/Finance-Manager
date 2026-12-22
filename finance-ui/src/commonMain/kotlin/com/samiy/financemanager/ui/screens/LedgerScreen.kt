@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.screens
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -26,18 +27,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -331,7 +320,7 @@ fun LedgerScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Rounded.Add, "Add Transaction", tint = p.onAccent)
+                    Icon(FinMngrIcons.Add, "Add Transaction", tint = p.onAccent)
                 }
             }
 
@@ -503,7 +492,7 @@ fun LedgerScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             OutlinedButton(onClick = onSortByDate, shape = RoundedCornerShape(100.dp)) {
-                                Icon(Icons.Rounded.SwapVert, null, tint = p.sky, modifier = Modifier.size(16.dp))
+                                Icon(FinMngrIcons.SwapVert, null, tint = p.sky, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Sort Sheet", color = p.textPrimary, fontSize = 11.5.sp)
                             }
@@ -525,7 +514,7 @@ fun LedgerScreen(
                                 },
                                 shape = RoundedCornerShape(100.dp)
                             ) {
-                                Icon(Icons.Rounded.Download, null, tint = p.mint, modifier = Modifier.size(16.dp))
+                                Icon(FinMngrIcons.Download, null, tint = p.mint, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("CSV", color = p.textPrimary, fontSize = 11.5.sp)
                             }
@@ -576,7 +565,7 @@ fun LedgerScreen(
                         }
                     } else if (filtered.isEmpty()) {
                         EmptyStatePanel(
-                            icon = Icons.Rounded.FilterList,
+                            icon = FinMngrIcons.FilterList,
                             title = "No Matching Transactions",
                             subtitle = "Try resetting active filters or add a new entry.",
                             primaryLabel = "+ Add Transaction",
@@ -685,7 +674,7 @@ fun LedgerScreen(
                                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                         ) {
                                                             Icon(
-                                                                imageVector = if (isRepeatSwipe) Icons.Rounded.Repeat else Icons.Rounded.DeleteOutline,
+                                                                imageVector = if (isRepeatSwipe) FinMngrIcons.Repeat else FinMngrIcons.DeleteOutline,
                                                                 contentDescription = null,
                                                                 tint = fgColor,
                                                                 modifier = Modifier.size(18.dp)
@@ -743,7 +732,7 @@ fun LedgerScreen(
                         val activeTx = selectedTx ?: filtered.firstOrNull()
                         if (activeTx == null) {
                             EmptyStatePanel(
-                                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                                icon = FinMngrIcons.ReceiptLong,
                                 title = "Select a Transaction",
                                 subtitle = "Click any row on the left to inspect or edit."
                             )

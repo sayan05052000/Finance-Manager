@@ -24,10 +24,13 @@
     *** Companion;
 }
 
-# Keep all Finance Manager domain models, core protocol DTOs, and reflection targets
--keep class com.samiy.financemanager.data.model.** { *; }
--keep class com.samiy.financemanager.core.** { *; }
--keep class com.samiy.financemanager.data.local.**Entity { *; }
+# Keep serialization entrypoints and Room entities; allow R8 to shrink unused methods in model/core
+-keep,includedescriptorclasses class com.samiy.financemanager.core.**$$serializer { *; }
+-keepclassmembers class com.samiy.financemanager.core.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep class com.samiy.financemanager.data.local.**Entity { <init>(...); <fields>; }
+-keep @androidx.room.Entity class * { <init>(...); <fields>; }
 
 # Hilt / Room / Coroutines / OkHttp / Biometric / Play Services Auth safety
 -keep class dagger.hilt.** { *; }

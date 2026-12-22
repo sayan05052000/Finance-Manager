@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -28,14 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -532,12 +525,12 @@ fun ChatAssistantDialog(
                                 .background(p.accentBg),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(18.dp))
+                            Icon(FinMngrIcons.AutoAwesome, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(18.dp))
                         }
                         Column {
                             Text("Private Chat Assistant", color = p.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Rounded.Lock, contentDescription = null, tint = p.mint, modifier = Modifier.size(11.dp))
+                                Icon(FinMngrIcons.Lock, contentDescription = null, tint = p.mint, modifier = Modifier.size(11.dp))
                                 Text("100% Offline • Zero data leaves device", color = p.mint, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -548,14 +541,14 @@ fun ChatAssistantDialog(
                                 onClick = { session.clear() },
                                 modifier = Modifier.size(34.dp).platformHandPointer()
                             ) {
-                                Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear chat", tint = p.textMuted, modifier = Modifier.size(18.dp))
+                                Icon(FinMngrIcons.DeleteSweep, contentDescription = "Clear chat", tint = p.textMuted, modifier = Modifier.size(18.dp))
                             }
                         }
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier.size(34.dp).platformHandPointer()
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                            Icon(FinMngrIcons.Close, contentDescription = "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -791,7 +784,7 @@ fun ChatAssistantDialog(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.AutoMirrored.Rounded.Send,
+                                FinMngrIcons.Send,
                                 contentDescription = "Send",
                                 tint = if (input.isNotBlank()) p.onAccent else p.textMuted,
                                 modifier = Modifier.size(18.dp)
@@ -896,7 +889,7 @@ private fun ChatDraftPreviewCard(
 
             if (isSaved) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = p.mint, modifier = Modifier.size(16.dp))
+                    Icon(FinMngrIcons.CheckCircle, contentDescription = null, tint = p.mint, modifier = Modifier.size(16.dp))
                     Text("Saved to ledger", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
@@ -913,7 +906,7 @@ private fun ChatDraftPreviewCard(
                         onClick = onEditInForm,
                         shape = RoundedCornerShape(100.dp)
                     ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = p.sky, modifier = Modifier.size(14.dp))
+                        Icon(FinMngrIcons.Edit, contentDescription = null, tint = p.sky, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Edit in Form", color = p.sky, fontSize = 12.sp)
                     }
@@ -965,7 +958,7 @@ private fun ChatActionConfirmCard(
             }
             if (isApplied) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = p.mint, modifier = Modifier.size(16.dp))
+                    Icon(FinMngrIcons.CheckCircle, contentDescription = null, tint = p.mint, modifier = Modifier.size(16.dp))
                     Text("Applied", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             } else {

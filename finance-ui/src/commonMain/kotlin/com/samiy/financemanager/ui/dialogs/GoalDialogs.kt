@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,9 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -234,7 +232,7 @@ fun GoalFormDialog(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 SearchablePickerField("Account", row.key, accOpts, onSelected = { accAllocRows[idx] = row.copy(key = it) }, modifier = Modifier.weight(1.4f))
                                 ObsidianTextField("%", row.pct, { accAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
-                                IconButton(onClick = { accAllocRows.removeAt(idx) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = p.rose) }
+                                IconButton(onClick = { accAllocRows.removeAt(idx) }) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose) }
                             }
                         }
                         if (snapshot.holdings.isNotEmpty()) {
@@ -249,7 +247,7 @@ fun GoalFormDialog(
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     SearchablePickerField("MF Bucket", row.key, mfBucketOpts, onSelected = { mfAllocRows[idx] = row.copy(key = it) }, modifier = Modifier.weight(1.4f))
                                     ObsidianTextField("%", row.pct, { mfAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
-                                    IconButton(onClick = { mfAllocRows.removeAt(idx) }) { Icon(Icons.Rounded.DeleteOutline, null, tint = p.rose) }
+                                    IconButton(onClick = { mfAllocRows.removeAt(idx) }) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose) }
                                 }
                             }
                         }

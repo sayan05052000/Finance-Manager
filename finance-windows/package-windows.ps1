@@ -9,7 +9,7 @@ $WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "roo
 $DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "8.3.0"
+$Version = "8.4.0"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 $InstallOutRoot = Join-Path $WinBuildDir "install"
@@ -36,6 +36,42 @@ if ($PackageType -eq "app-image") {
     if (Test-Path $AppImage) { Remove-Item $AppImage -Recurse -Force }
 }
 
+# Strip non-Windows-x64 Skiko native libraries from skiko-awt-runtime-all-*.jar (saves ~35 MB on Windows)
+Get-ChildItem -LiteralPath $DistDir -Filter "skiko-awt-runtime-all-*.jar" -File | ForEach-Object {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $jarPath = $_.FullName
+    $tmpPath = "$jarPath.tmp"
+    $srcZip = [IO.Compression.ZipFile]::OpenRead($jarPath)
+    $dstZip = [IO.Compression.ZipFile]::Open($tmpPath, [IO.Compression.ZipArchiveMode]::Create)
+    $kept = 0
+    $skipped = 0
+    try {
+        foreach ($entry in $srcZip.Entries) {
+            $name = $entry.FullName
+            $keep = ($name -like "META-INF/*") -or ($name -eq "icudtl.dat") -or ($name -like "skiko-windows-x64.*")
+            if (-not $keep) {
+                $skipped++
+                continue
+            }
+            $dstEntry = $dstZip.CreateEntry($name, [IO.Compression.CompressionLevel]::Optimal)
+            $inStream = $entry.Open()
+            $outStream = $dstEntry.Open()
+            try { $inStream.CopyTo($outStream) } finally {
+                $inStream.Dispose()
+                $outStream.Dispose()
+            }
+            $kept++
+        }
+    } finally {
+        $srcZip.Dispose()
+        $dstZip.Dispose()
+    }
+    $oldBytes = (Get-Item $jarPath).Length
+    Move-Item -Force $tmpPath $jarPath
+    $newBytes = (Get-Item $jarPath).Length
+    Write-Host "Stripped $(Split-Path -Leaf $jarPath): kept=$kept skipped=$skipped ($([math]::Round($oldBytes/1MB,2)) MB -> $([math]::Round($newBytes/1MB,2)) MB)" -ForegroundColor Cyan
+}
+
 Write-Host "Packaging Windows $PackageType v$Version via jpackage..." -ForegroundColor Cyan
 jpackage `
     --type $PackageType `
@@ -45,8 +81,8 @@ jpackage `
     --main-jar FinanceManagerWindows.jar `
     --main-class com.samiy.financemanager.desktop.MainKt `
     --icon (Join-Path $PSScriptRoot "src\main\resources\finmngr.ico") `
-    --add-modules "java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.prefs,java.sql,java.xml,jdk.charsets,jdk.crypto.ec,jdk.httpserver,jdk.localedata,jdk.unsupported" `
-    --jlink-options "--strip-debug --no-header-files --no-man-pages --strip-native-commands" `
+    --add-modules "java.base,java.desktop,java.instrument,java.logging,jdk.crypto.ec,jdk.httpserver,jdk.unsupported" `
+    --jlink-options "--strip-debug --no-header-files --no-man-pages --strip-native-commands --compress=2" `
     --dest $JPackageOut
 if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }
 

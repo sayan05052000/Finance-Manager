@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -33,11 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -268,7 +264,7 @@ fun GuidedTourOverlay(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = if (isLastStep) Icons.Rounded.CheckCircle else step.icon,
+                                imageVector = if (isLastStep) FinMngrIcons.CheckCircle else step.icon,
                                 contentDescription = null,
                                 tint = accentColor,
                                 modifier = Modifier.size(16.dp)
@@ -285,11 +281,11 @@ fun GuidedTourOverlay(
                             onClick = { onFinish(); onOpenGuide() },
                             modifier = Modifier.size(28.dp).platformHandPointer()
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuBook, "Open Full Guide", tint = p.violet, modifier = Modifier.size(16.dp))
+                            Icon(FinMngrIcons.MenuBook, "Open Full Guide", tint = p.violet, modifier = Modifier.size(16.dp))
                         }
                         if (!isMandatory) {
                             IconButton(onClick = onFinish, modifier = Modifier.size(28.dp).platformHandPointer()) {
-                                Icon(Icons.Rounded.Close, "Close Tour", tint = p.textMuted, modifier = Modifier.size(16.dp))
+                                Icon(FinMngrIcons.Close, "Close Tour", tint = p.textMuted, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -352,7 +348,7 @@ fun GuidedTourOverlay(
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Icon(
-                                    imageVector = if (animatedIdx == steps.lastIndex) Icons.Rounded.CheckCircle else Icons.Rounded.Lightbulb,
+                                    imageVector = if (animatedIdx == steps.lastIndex) FinMngrIcons.CheckCircle else FinMngrIcons.Lightbulb,
                                     contentDescription = null,
                                     tint = p.mint,
                                     modifier = Modifier.size(14.dp).padding(top = 1.dp)
@@ -421,7 +417,7 @@ fun GuidedTourOverlay(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = p.mint)
                             ) {
-                                Icon(Icons.Rounded.CheckCircle, null, tint = p.onColor(p.mint), modifier = Modifier.size(14.dp))
+                                Icon(FinMngrIcons.CheckCircle, null, tint = p.onColor(p.mint), modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text("Finish Tour", color = p.onColor(p.mint), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }

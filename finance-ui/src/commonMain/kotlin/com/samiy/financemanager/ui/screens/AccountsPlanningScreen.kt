@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.screens
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -24,14 +25,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -492,7 +485,7 @@ fun AccountsPlanningScreen(
                 adaptiveSectionItems(filteredAccounts, accountKeys, "account", isWide) { acc, cardMod ->
                     GlassCard(modifier = cardMod, contentPadding = 12.dp, onClick = { onOpenAccountTx(acc) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            EntityBadgeIcon(Icons.Rounded.AccountBalance, p.mint, p.greenBg, 34.dp)
+                            EntityBadgeIcon(FinMngrIcons.AccountBalance, p.mint, p.greenBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(acc.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
@@ -635,7 +628,7 @@ fun AccountsPlanningScreen(
                     }
                     GlassCard(modifier = cardMod, tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.AMBER, contentPadding = 14.dp, onClick = { onOpenCardTx(card) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityBadgeIcon(Icons.Rounded.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
+                            EntityBadgeIcon(FinMngrIcons.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -745,7 +738,7 @@ fun AccountsPlanningScreen(
                     val nextPaid = sip.nextStatus.equals("Paid", true)
                     GlassCard(modifier = cardMod, tone = CardTone.SKY, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityBadgeIcon(Icons.Rounded.Repeat, p.sky, p.blueBg, 34.dp)
+                            EntityBadgeIcon(FinMngrIcons.Repeat, p.sky, p.blueBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(sip.fundName, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -771,10 +764,10 @@ fun AccountsPlanningScreen(
                             ) { onToggleNextSip(sip) }
                             PillChip("Next Cycle ⏭", p.sky, p.blueBg) { onAdvanceSip(sip) }
                             IconButton(onClick = { onEditSip(sip) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Rounded.Edit, "Edit SIP", tint = p.sky, modifier = Modifier.size(18.dp))
+                                Icon(FinMngrIcons.Edit, "Edit SIP", tint = p.sky, modifier = Modifier.size(18.dp))
                             }
                             IconButton(onClick = { onDeleteSip(sip) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Rounded.DeleteOutline, "Delete SIP", tint = p.rose, modifier = Modifier.size(18.dp))
+                                Icon(FinMngrIcons.DeleteOutline, "Delete SIP", tint = p.rose, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -807,7 +800,7 @@ fun AccountsPlanningScreen(
                     val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
                     GlassCard(modifier = cardMod, tone = CardTone.VIOLET, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityBadgeIcon(Icons.Rounded.Flag, p.violet, p.purpleBg, 34.dp)
+                            EntityBadgeIcon(FinMngrIcons.Flag, p.violet, p.purpleBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(goal.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
@@ -888,7 +881,7 @@ fun AccountsPlanningScreen(
                 adaptiveSectionItems(filteredInsurance, policyKeys, "insurance", isWide) { pol, cardMod ->
                     GlassCard(modifier = cardMod, contentPadding = 14.dp, onClick = { onEditPolicy(pol, false) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityBadgeIcon(Icons.Rounded.Shield, p.sky, p.blueBg, 34.dp)
+                            EntityBadgeIcon(FinMngrIcons.Shield, p.sky, p.blueBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${pol.subCategory.ifBlank { "Policy" }} • #${pol.policyNumber}", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)

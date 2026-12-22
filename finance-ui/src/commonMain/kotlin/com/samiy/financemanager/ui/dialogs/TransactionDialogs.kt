@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -29,8 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -603,7 +602,7 @@ fun TransactionFormDialog(
                                                 modifier = Modifier.size(36.dp)
                                             ) {
                                                 Icon(
-                                                    Icons.Rounded.Calculate,
+                                                    FinMngrIcons.Calculate,
                                                     contentDescription = "Calculator pad",
                                                     tint = if (showDesktopCalcPad && activeAmountField == "debit") p.accentCyan else p.textSecondary,
                                                     modifier = Modifier.size(20.dp)
@@ -644,7 +643,7 @@ fun TransactionFormDialog(
                                                 modifier = Modifier.size(36.dp)
                                             ) {
                                                 Icon(
-                                                    Icons.Rounded.Calculate,
+                                                    FinMngrIcons.Calculate,
                                                     contentDescription = "Calculator pad",
                                                     tint = if (showDesktopCalcPad && activeAmountField == "credit") p.accentCyan else p.textSecondary,
                                                     modifier = Modifier.size(20.dp)
@@ -690,7 +689,7 @@ fun TransactionFormDialog(
                                                 modifier = Modifier.size(36.dp)
                                             ) {
                                                 Icon(
-                                                    Icons.Rounded.Calculate,
+                                                    FinMngrIcons.Calculate,
                                                     contentDescription = "Calculator pad",
                                                     tint = if (showDesktopCalcPad && targetField == "target") p.accentCyan else p.textSecondary,
                                                     modifier = Modifier.size(20.dp)

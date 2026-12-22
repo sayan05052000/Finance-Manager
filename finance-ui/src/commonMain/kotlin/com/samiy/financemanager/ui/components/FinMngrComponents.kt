@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.components
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -40,11 +41,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -501,11 +497,11 @@ fun FinMngrSearchField(
             onGo = { onImeAction?.invoke() }
         ),
         placeholder = { Text(placeholder, color = p.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search", tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
+        leadingIcon = { Icon(FinMngrIcons.Search, contentDescription = "Search", tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = p.textMuted, modifier = Modifier.size(18.dp))
+                    Icon(FinMngrIcons.Close, contentDescription = "Clear", tint = p.textMuted, modifier = Modifier.size(18.dp))
                 }
             }
         },
@@ -624,7 +620,7 @@ fun SearchablePickerField(
                 )
             }
             if (enabled) {
-                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, tint = p.textSecondary)
+                Icon(FinMngrIcons.ArrowDropDown, contentDescription = null, tint = p.textSecondary)
             }
         }
     }
@@ -806,7 +802,7 @@ fun ObsidianDateField(
                 enabled = enabled
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.CalendarMonth,
+                    imageVector = FinMngrIcons.CalendarMonth,
                     contentDescription = "Choose $label from calendar",
                     tint = if (enabled) p.accentCyan else p.textMuted
                 )

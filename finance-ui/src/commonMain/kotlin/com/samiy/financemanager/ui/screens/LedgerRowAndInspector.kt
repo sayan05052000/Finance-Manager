@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.screens
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -26,18 +27,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -120,10 +109,10 @@ internal fun TransactionLedgerRow(
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
     val (amtColor, badgeBg, icon) = when {
-        tx.isBalancingOut -> Triple(p.sky, p.blueBg, Icons.Rounded.SwapHoriz)
-        amt > 0 -> Triple(p.mint, p.greenBg, Icons.Rounded.ArrowDownward)
-        tx.isExpense -> Triple(p.rose, p.redBg, Icons.Rounded.ArrowUpward)
-        else -> Triple(p.textSecondary, p.bgPill, Icons.Rounded.SwapHoriz)
+        tx.isBalancingOut -> Triple(p.sky, p.blueBg, FinMngrIcons.SwapHoriz)
+        amt > 0 -> Triple(p.mint, p.greenBg, FinMngrIcons.ArrowDownward)
+        tx.isExpense -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
+        else -> Triple(p.textSecondary, p.bgPill, FinMngrIcons.SwapHoriz)
     }
     GlassCard(
         modifier = modifier,
@@ -182,14 +171,14 @@ internal fun TransactionLedgerRow(
                 Row {
                     if (onDuplicate != null) {
                         IconButton(onClick = onDuplicate, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                            Icon(Icons.Rounded.Repeat, "Repeat", tint = p.accentCyan, modifier = Modifier.size(17.dp))
+                            Icon(FinMngrIcons.Repeat, "Repeat", tint = p.accentCyan, modifier = Modifier.size(17.dp))
                         }
                     }
                     IconButton(onClick = onEdit, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                        Icon(Icons.Rounded.Edit, "Edit", tint = p.sky, modifier = Modifier.size(17.dp))
+                        Icon(FinMngrIcons.Edit, "Edit", tint = p.sky, modifier = Modifier.size(17.dp))
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = p.rose, modifier = Modifier.size(17.dp))
+                        Icon(FinMngrIcons.DeleteOutline, "Delete", tint = p.rose, modifier = Modifier.size(17.dp))
                     }
                 }
             }
@@ -248,7 +237,7 @@ internal fun LedgerInspectorPane(
                 colors = ButtonDefaults.buttonColors(containerColor = p.sky),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Rounded.Edit, null, tint = p.onColor(p.sky))
+                Icon(FinMngrIcons.Edit, null, tint = p.onColor(p.sky))
                 Spacer(Modifier.width(4.dp))
                 Text("Edit", color = p.onColor(p.sky), fontWeight = FontWeight.Bold)
             }
@@ -258,7 +247,7 @@ internal fun LedgerInspectorPane(
                     shape = RoundedCornerShape(100.dp),
                     border = BorderStroke(1.dp, p.accentCyan)
                 ) {
-                    Icon(Icons.Rounded.Repeat, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
+                    Icon(FinMngrIcons.Repeat, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Repeat", color = p.accentCyan, fontWeight = FontWeight.Bold)
                 }
@@ -269,7 +258,7 @@ internal fun LedgerInspectorPane(
                 border = BorderStroke(1.dp, p.rose),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Rounded.DeleteOutline, null, tint = p.rose)
+                Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose)
                 Spacer(Modifier.width(4.dp))
                 Text("Delete", color = p.rose, fontWeight = FontWeight.Bold)
             }

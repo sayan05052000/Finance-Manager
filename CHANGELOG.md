@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.4.0] - 2026-12-22
+
+### Major Binary Size Reduction & Runtime Optimization (`versionCode 96`)
+- **Removed `material-icons-extended` & `material-icons-core` (`36.86 MB` → `113 KB`):** Extracted the exact `51` Material Rounded vector definitions used by the app (`6` auto-mirrored + `45` regular) into `finance-ui/src/commonMain/kotlin/com/samiy/financemanager/ui/icons/FinMngrIcons.kt`, migrated `25` Kotlin files (`0` leftover `material.icons` references), and removed `compose.materialIconsExtended` from `finance-ui` and `finance-windows`.
+- **Windows Installer Slimmed by `52%` (`149.9 MB` → `71.9 MB`, Installed `201.8 MB` → `83.1 MB`):** Stripped unused Linux, macOS, and Windows ARM64 binaries from `skiko-awt-runtime-all-0.156.1.jar` (`42.84 MB` → `7.85 MB`), narrowed `--add-modules` to `java.base,java.desktop,java.instrument,java.logging,jdk.crypto.ec,jdk.httpserver,jdk.unsupported`, and added `--compress=2` to JDK 17 `--jlink-options` (`runtime\lib\modules`: `66.69 MB` → `19.28 MB`) in both `package-windows.ps1` and `.github/workflows/release.yml`.
+- **Android APK Slimmed by `86.8%` (`28.37 MB` → `3.75 MB`):** Switched published `FinanceManager.apk` to the R8-minified, resource-shrunk, Baseline-Profile-optimized `release` build (falling back to the existing debug keystore when `RELEASE_STORE_FILE` is absent so existing devices upgrade in place seamlessly), converted all `15` launcher `mipmap-*` PNGs to WebP (`-430.5 KB`), added `localeFilters += listOf("en")` and packaging excludes, and tightened `proguard-rules.pro` (`app-release.apk`: `4.68 MB` → `3.75 MB`; `app-debug.apk`: `28.37 MB` → `19.93 MB`).
+
 ## [v8.3.0] - 2026-12-22
 
 ### Theme Contrast Accessibility, Animated Motion & Refined User Guide / Interactive Tour (`versionCode 95`)

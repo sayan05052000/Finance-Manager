@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.screens
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,12 +22,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -183,7 +178,7 @@ fun HoldingsScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                            Icon(FinMngrIcons.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Buy / Redeem", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
@@ -192,7 +187,7 @@ fun HoldingsScreen(
                             shape = RoundedCornerShape(100.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.History, null, tint = p.sky, modifier = Modifier.size(16.dp))
+                            Icon(FinMngrIcons.History, null, tint = p.sky, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp)
                         }
@@ -203,7 +198,7 @@ fun HoldingsScreen(
                                 shape = RoundedCornerShape(100.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             ) {
-                                Icon(Icons.Rounded.Refresh, null, tint = p.mint, modifier = Modifier.size(16.dp))
+                                Icon(FinMngrIcons.Refresh, null, tint = p.mint, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -305,7 +300,7 @@ fun HoldingsScreen(
             } else if (filteredHoldings.isEmpty()) {
                 item("empty", contentType = "empty") {
                     EmptyStatePanel(
-                        icon = Icons.AutoMirrored.Rounded.ShowChart,
+                        icon = FinMngrIcons.ShowChart,
                         title = "No Matching Holdings",
                         subtitle = "Clear your filter or log a new mutual fund purchase.",
                         primaryLabel = "+ Buy / Redeem",
@@ -367,7 +362,7 @@ private fun HoldingItemCard(
     GlassCard(modifier = modifier, contentPadding = 14.dp, onClick = onClick) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             EntityBadgeIcon(
-                icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                icon = FinMngrIcons.TrendingUp,
                 tint = retColor,
                 containerColor = if (h.returns >= 0) p.greenBg else p.redBg,
                 size = 34.dp

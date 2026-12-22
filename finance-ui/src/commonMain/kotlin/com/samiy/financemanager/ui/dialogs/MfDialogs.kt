@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +22,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -550,7 +549,7 @@ fun MfHistoryDialog(
                                     12.5.sp
                                 )
                                 IconButton(onClick = { onDeleteTrade(tx) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, "Delete Trade", tint = p.rose)
+                                    Icon(FinMngrIcons.DeleteOutline, "Delete Trade", tint = p.rose)
                                 }
                             }
                         }

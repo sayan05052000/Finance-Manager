@@ -1,4 +1,5 @@
 package com.samiy.financemanager.ui.dialogs
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -31,15 +32,6 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
-import androidx.compose.material.icons.rounded.CloudSync
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -166,7 +158,7 @@ fun PinLockGate(
                         .background(p.accentBg),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(24.dp))
+                    Icon(FinMngrIcons.Lock, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(24.dp))
                 }
 
                 Text(
@@ -255,7 +247,7 @@ fun PinLockGate(
                         border = BorderStroke(1.dp, p.mint.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = p.mint, modifier = Modifier.size(18.dp))
+                        Icon(FinMngrIcons.Fingerprint, contentDescription = null, tint = p.mint, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Unlock with Fingerprint", color = p.mint, fontWeight = FontWeight.Bold)
                     }
@@ -268,7 +260,7 @@ fun PinLockGate(
                         border = BorderStroke(1.dp, p.sky.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Rounded.Devices, contentDescription = null, tint = p.sky, modifier = Modifier.size(18.dp))
+                        Icon(FinMngrIcons.Devices, contentDescription = null, tint = p.sky, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Sync PIN & Data from Peer", color = p.sky, fontWeight = FontWeight.SemiBold)
                     }
@@ -389,7 +381,7 @@ private fun NumericPinPad(
                         contentAlignment = Alignment.Center
                     ) {
                         if (key == "DEL") {
-                            Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = "Backspace", tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                            Icon(FinMngrIcons.Backspace, contentDescription = "Backspace", tint = p.textSecondary, modifier = Modifier.size(18.dp))
                         } else {
                             Text(
                                 key,
@@ -655,7 +647,7 @@ fun PeerSyncDialog(
                                         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = p.onAccent)
                                         Spacer(Modifier.width(6.dp))
                                     } else {
-                                        Icon(Icons.Rounded.CloudSync, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                                        Icon(FinMngrIcons.CloudSync, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                     }
                                     Text(if (driveSyncing) "Syncing Drive…" else "Sync via Google Drive", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -684,7 +676,7 @@ fun PeerSyncDialog(
                             ) {
                                 Text("This Device (Ready for Incoming Sync)", color = p.sky, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                 IconButton(onClick = onRefreshPairingCode, modifier = Modifier.size(28.dp)) {
-                                    Icon(Icons.Rounded.Refresh, "New Pairing Code", tint = p.sky, modifier = Modifier.size(16.dp))
+                                    Icon(FinMngrIcons.Refresh, "New Pairing Code", tint = p.sky, modifier = Modifier.size(16.dp))
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
@@ -786,7 +778,7 @@ fun PeerSyncDialog(
                                 },
                                 shape = RoundedCornerShape(100.dp)
                             ) {
-                                Icon(Icons.Rounded.VpnKey, null, tint = p.amber, modifier = Modifier.size(16.dp))
+                                Icon(FinMngrIcons.VpnKey, null, tint = p.amber, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(if (hasPin) "Change Shared PIN" else "Set Shared PIN", color = p.textPrimary, fontSize = 12.sp)
                             }
@@ -824,7 +816,7 @@ fun PeerSyncDialog(
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = p.onAccent)
                             Spacer(Modifier.width(8.dp))
                         } else {
-                            Icon(Icons.Rounded.Sync, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                            Icon(FinMngrIcons.Sync, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                         }
                         Text(if (syncing) "Syncing…" else "Sync With Peer", color = p.onAccent, fontWeight = FontWeight.Bold)
