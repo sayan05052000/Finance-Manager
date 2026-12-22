@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.6.0] - 2026-12-22
+
+### Compose Multiplatform Coordinate Migration, Windows Config Cache, Baseline Profile & Warning Cleanup (`versionCode 99`)
+- **Explicit Compose Maven Coordinates (`libs.versions.toml`, `build.gradle.kts`):** Replaced all deprecated `compose.*` Gradle DSL aliases across `finance-android/app`, `finance-ui`, and `finance-windows` with explicit `org.jetbrains.compose.*` coordinates (`runtime/foundation/ui/desktop:1.13.0`, `material3:1.9.0`, `desktop-jvm-windows-x64:1.13.0`).
+- **Windows Gradle Configuration Cache (`finance-windows/gradle.properties`):** Enabled `org.gradle.configuration-cache=true`, `org.gradle.parallel=true`, and `org.gradle.caching=true` to match Android.
+- **Expanded ART Baseline Profile (`baseline-prof.txt`):** Added `v8.x` hot paths (`FinMngrMainViewModel`, `FinanceRepositorySyncApplier`, `Money`, `DriveSyncEngine`, `OfflineChatEngine`, `FinMngrChromeKt`, `FinMngrIcons`).
+- **Zero Warnings in Core / UI / Windows & Modern `tokenCred.email`:** Replaced deprecated `GoogleIdTokenCredential.id` with `email.ifBlank { uniqueId }` in `GoogleAuthManager.kt` and eliminated all Kotlin 2.5 warnings across `finance-core`, `finance-ui`, and `finance-windows` plus `GoogleAuthManager.kt`, `AutoSyncReceiver.kt`, `BackgroundSyncWorker.kt`, `BackgroundSyncManager.kt`, `FinMngrRoomDatabase.kt`, `InsurancePolicy.kt`, and `SipHelper.kt`.
+
 ## [v8.5.0] - 2026-12-22
 
 ### Toolchain Upgrade, Modern AuthorizationClient & Windows Taskbar Icon Refresh (`versionCode 98`)

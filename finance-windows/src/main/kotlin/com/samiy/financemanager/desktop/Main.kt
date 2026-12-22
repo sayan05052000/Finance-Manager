@@ -294,19 +294,19 @@ fun main() {
         }
 
         DisposableEffect(peerServer) {
-            runCatching {
+            try {
                 peerServer.start()
                 peerHostPort = peerServer.boundPort
-            }
+            } catch (_: Exception) {}
             val awtListener = AWTEventListener { _ ->
                 lastActivityMs = System.currentTimeMillis()
             }
-            runCatching {
+            try {
                 Toolkit.getDefaultToolkit().addAWTEventListener(
                     awtListener,
                     AWTEvent.MOUSE_EVENT_MASK or AWTEvent.KEY_EVENT_MASK
                 )
-            }
+            } catch (_: Exception) {}
             onDispose {
                 try { Toolkit.getDefaultToolkit().removeAWTEventListener(awtListener) } catch (_: Exception) {}
                 peerServer.stop()

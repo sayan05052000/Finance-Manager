@@ -77,8 +77,8 @@ android {
         applicationId = "com.samiy.financemanager"
         minSdk = 26
         targetSdk = configuredSdk
-        versionCode = 98
-        versionName = "8.5.0"
+        versionCode = 99
+        versionName = "8.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GAS_URL", "\"$gasUrl\"")
         buildConfigField("String", "GAS_API_SECRET", "\"$gasApiSecret\"")
@@ -129,10 +129,10 @@ composeCompiler {
 dependencies {
     implementation(project(":finance-core"))
     implementation(project(":finance-ui"))
-    implementation(compose.runtime)
-    implementation(compose.foundation)
-    implementation(compose.material3)
-    implementation(compose.ui)
+    implementation(libs.compose.runtime)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.profileinstaller)
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))

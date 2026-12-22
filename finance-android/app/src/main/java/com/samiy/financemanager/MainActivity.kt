@@ -607,7 +607,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                                     viewModel.showToast("Restored ${txToRestore.subCategory.ifBlank { txToRestore.type }}", FinMngrToast.Type.SUCCESS)
                                 } else {
                                     repository.addTransaction(destinationToRestore, object : FinanceRepository.DataCallback {
-                                        override fun onLoaded(restoredDb: FinanceDatabase?) {
+                                        override fun onLoaded(@Suppress("PARAMETER_NAME_CHANGED_ON_OVERRIDE") restoredDb: FinanceDatabase?) {
                                             viewModel.onDatabaseMutatedFromUi(restoredDb)
                                             BudgetWidgetProvider.requestWidgetUpdate(this@MainActivity)
                                             viewModel.showToast("Restored transaction and destination", FinMngrToast.Type.SUCCESS)

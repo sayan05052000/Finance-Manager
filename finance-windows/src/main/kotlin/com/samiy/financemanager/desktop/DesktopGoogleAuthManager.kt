@@ -90,7 +90,7 @@ object DesktopGoogleAuthManager {
             DesktopSecurity.writeGoogleSession(session)
             return session
         } finally {
-            runCatching { server.stop(0) }
+            try { server.stop(0) } catch (_: Exception) {}
         }
     }
 

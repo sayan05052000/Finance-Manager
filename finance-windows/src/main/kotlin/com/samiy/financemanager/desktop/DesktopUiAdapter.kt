@@ -45,7 +45,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object DesktopUiMapper {
-    const val APP_VERSION = "8.5.0"
+    const val APP_VERSION = "8.6.0"
 
     private val fullMonthNames = listOf(
         "January", "February", "March", "April", "May", "June",
@@ -817,10 +817,10 @@ class DesktopUiActions(
     }
 
     override fun onCopyText(text: String) {
-        runCatching {
+        try {
             Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
             onShowToast("Copied to clipboard", false)
-        }
+        } catch (_: Exception) {}
     }
 
     override fun onHapticTick() = Unit

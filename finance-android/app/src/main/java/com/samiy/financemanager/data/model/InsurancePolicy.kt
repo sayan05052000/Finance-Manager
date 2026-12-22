@@ -137,7 +137,7 @@ class InsurancePolicy() : JavaSerializable {
         }
 
     fun isFullyPaidOrMatured(): Boolean {
-        installmentsRemaining?.trim()?.takeIf { it.isNotEmpty() }?.let { rem ->
+        installmentsRemaining.trim().takeIf { it.isNotEmpty() }?.let { rem ->
             rem.toDoubleOrNull()?.let { if (it <= 0.0) return true }
             if (rem.equals("0", true) || rem.equals("0.0", true) ||
                 rem.equals("matured", true) || rem.equals("completed", true)
@@ -145,7 +145,7 @@ class InsurancePolicy() : JavaSerializable {
                 return true
             }
         }
-        notes?.lowercase(Locale.ROOT)?.let { n ->
+        notes.lowercase(Locale.ROOT).let { n ->
             if (n.contains("fully paid") || n.contains("matured") ||
                 n.contains("surrender pending") || n.contains("stopped")
             ) {

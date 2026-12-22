@@ -46,7 +46,7 @@ object WindowsTitleBarTheme {
     ) {
         val bgRgb = canvasRgb ?: if (darkTheme) 0x09090B else 0xEEF2F8
         awtWindow.background = Color((bgRgb shr 16) and 0xFF, (bgRgb shr 8) and 0xFF, bgRgb and 0xFF)
-        runCatching {
+        try {
             if (!System.getProperty("os.name").orEmpty().contains("Windows", ignoreCase = true)) return
             val hwnd = Native.getWindowPointer(awtWindow)
             if (hwnd == Pointer.NULL) return
@@ -66,6 +66,6 @@ object WindowsTitleBarTheme {
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, IntByReference(textColor), 4)
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, IntByReference(borderColor), 4)
             awtWindow.repaint()
-        }
+        } catch (_: Exception) {}
     }
 }

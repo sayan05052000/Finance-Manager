@@ -42,8 +42,8 @@ object BackgroundSyncManager {
     @JvmStatic
     fun cancelSync(context: Context?) {
         if (context == null) return
-        runCatching {
+        try {
             WorkManager.getInstance(context.applicationContext).cancelUniqueWork(SYNC_WORK_NAME)
-        }
+        } catch (_: Exception) {}
     }
 }

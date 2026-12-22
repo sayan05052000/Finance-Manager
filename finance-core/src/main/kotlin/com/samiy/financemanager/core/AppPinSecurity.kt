@@ -76,7 +76,7 @@ object AppPinSecurity {
         val lOk = local != null && local.isConfigured
         val rOk = remote != null && remote.isConfigured
         return when {
-            lOk && rOk -> if (remote!!.updatedAtMs > local!!.updatedAtMs) remote else local
+            lOk && rOk -> if (remote.updatedAtMs > local.updatedAtMs) remote else local
             rOk -> remote
             lOk -> local
             else -> null

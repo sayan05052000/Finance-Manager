@@ -13,8 +13,8 @@ plugins {
 dependencies {
     implementation(project(":finance-core"))
     implementation(project(":finance-ui"))
-    implementation(compose.desktop.currentOs)
-    implementation(compose.material3)
+    implementation(libs.compose.desktop.windows.x64)
+    implementation(libs.compose.material3)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
@@ -47,16 +47,19 @@ val winGoogleClientSecret: String = localProps.getProperty("WINDOWS_GOOGLE_CLIEN
 
 val generatedOAuthResDir = layout.buildDirectory.dir("generated/oauthResources")
 val generateOAuthDefaultsTask = tasks.register("generateOAuthDefaults") {
-    outputs.dir(generatedOAuthResDir)
-    inputs.property("winGoogleClientId", winGoogleClientId)
-    inputs.property("winGoogleClientSecret", winGoogleClientSecret)
+    val outDir = generatedOAuthResDir
+    val clientId = winGoogleClientId
+    val clientSecret = winGoogleClientSecret
+    outputs.dir(outDir)
+    inputs.property("winGoogleClientId", clientId)
+    inputs.property("winGoogleClientSecret", clientSecret)
     doLast {
-        val dir = generatedOAuthResDir.get().asFile
+        val dir = outDir.get().asFile
         dir.mkdirs()
         val p = Properties()
-        if (winGoogleClientId.isNotBlank()) p.setProperty("googleClientId", winGoogleClientId)
-        if (winGoogleClientSecret.isNotBlank()) p.setProperty("googleClientSecret", winGoogleClientSecret)
-        file("$dir/finmngr-oauth-defaults.properties").outputStream().use {
+        if (clientId.isNotBlank()) p.setProperty("googleClientId", clientId)
+        if (clientSecret.isNotBlank()) p.setProperty("googleClientSecret", clientSecret)
+        dir.resolve("finmngr-oauth-defaults.properties").outputStream().use {
             p.store(it, "Generated Windows OAuth defaults from local.properties")
         }
     }

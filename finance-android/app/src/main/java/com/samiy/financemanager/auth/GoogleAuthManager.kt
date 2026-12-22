@@ -183,9 +183,10 @@ class GoogleAuthManager private constructor(context: Context) {
                     cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
                 ) {
                     val tokenCred = GoogleIdTokenCredential.createFrom(cred.data)
-                    saveCredentialSession(tokenCred.id, tokenCred.displayName ?: tokenCred.givenName)
+                    val resolvedEmail = tokenCred.email?.takeIf { it.isNotBlank() } ?: tokenCred.uniqueId
+                    saveCredentialSession(resolvedEmail, tokenCred.displayName ?: tokenCred.givenName)
                     notifyListeners()
-                    onFinished?.invoke(Result.success(tokenCred.id))
+                    onFinished?.invoke(Result.success(resolvedEmail))
                 } else {
                     onFinished?.invoke(Result.failure(IllegalStateException("Unsupported credential type")))
                 }
@@ -211,7 +212,7 @@ class GoogleAuthManager private constructor(context: Context) {
     fun signOutAndPrepareSignIn(onIntentReady: Consumer<Intent>?) {
         saveCredentialSession(null, null)
         authScope.launch {
-            runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+            try { credentialManager.clearCredentialState(ClearCredentialStateRequest()) } catch (_: Exception) {}
             notifyListeners()
             onIntentReady?.accept(signInIntent)
         }
@@ -221,7 +222,7 @@ class GoogleAuthManager private constructor(context: Context) {
         if (isCredentialManagerConfigured()) {
             saveCredentialSession(null, null)
             authScope.launch {
-                runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+                try { credentialManager.clearCredentialState(ClearCredentialStateRequest()) } catch (_: Exception) {}
                 notifyListeners()
                 signInWithCredentialManager(activity, forceAccountPicker = true)
             }
@@ -245,7 +246,7 @@ class GoogleAuthManager private constructor(context: Context) {
     fun signOut(onComplete: Runnable?) {
         saveCredentialSession(null, null)
         authScope.launch {
-            runCatching { credentialManager.clearCredentialState(ClearCredentialStateRequest()) }
+            try { credentialManager.clearCredentialState(ClearCredentialStateRequest()) } catch (_: Exception) {}
             notifyListeners()
             onComplete?.run()
         }

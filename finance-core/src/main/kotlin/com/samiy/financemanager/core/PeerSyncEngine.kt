@@ -250,26 +250,28 @@ object PeerSyncProtocol {
 
     fun getLocalLanAddresses(): List<String> {
         val out = mutableListOf<String>()
-        runCatching {
-            val ifaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
-            while (ifaces.hasMoreElements()) {
-                val iface = ifaces.nextElement()
-                if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
-                val addrs = iface.inetAddresses
-                while (addrs.hasMoreElements()) {
-                    val addr = addrs.nextElement()
-                    if (addr is Inet4Address && !addr.isLoopbackAddress && addr.isSiteLocalAddress) {
-                        addr.hostAddress?.let { out.add(it) }
+        try {
+            val ifaces = NetworkInterface.getNetworkInterfaces()
+            if (ifaces != null) {
+                while (ifaces.hasMoreElements()) {
+                    val iface = ifaces.nextElement()
+                    if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
+                    val addrs = iface.inetAddresses
+                    while (addrs.hasMoreElements()) {
+                        val addr = addrs.nextElement()
+                        if (addr is Inet4Address && !addr.isLoopbackAddress && addr.isSiteLocalAddress) {
+                            addr.hostAddress?.let { out.add(it) }
+                        }
                     }
                 }
             }
-        }
+        } catch (_: Exception) {}
         return out.distinct()
     }
 
     fun discoverPeers(timeoutMs: Int = 1100, udpPort: Int = DEFAULT_UDP_PORT): List<PeerDiscoveryInfo> {
         val found = LinkedHashMap<String, PeerDiscoveryInfo>()
-        runCatching {
+        try {
             DatagramSocket().use { sock ->
                 sock.broadcast = true
                 sock.soTimeout = 350
@@ -280,10 +282,10 @@ object PeerSyncProtocol {
                     if (parts.size == 4) targets.add("${parts[0]}.${parts[1]}.${parts[2]}.255")
                 }
                 targets.forEach { target ->
-                    runCatching {
+                    try {
                         val pkt = DatagramPacket(payload, payload.size, InetAddress.getByName(target), udpPort)
                         sock.send(pkt)
-                    }
+                    } catch (_: Exception) {}
                 }
                 val deadline = System.currentTimeMillis() + timeoutMs
                 val buf = ByteArray(4096)
@@ -302,7 +304,7 @@ object PeerSyncProtocol {
                     }
                 }
             }
-        }
+        } catch (_: Exception) {}
         return found.values.toList()
     }
 
@@ -322,7 +324,7 @@ object PeerSyncProtocol {
         val useStoredKey = !storedSharedKeyBase64.isNullOrBlank() && pairingCode.isNullOrBlank()
         val salt = ByteArray(16).also { rng.nextBytes(it) }
         val keyBytes: ByteArray = if (useStoredKey) {
-            Base64.getDecoder().decode(storedSharedKeyBase64!!.trim())
+            Base64.getDecoder().decode(storedSharedKeyBase64.trim())
         } else {
             val code = pairingCode?.trim().orEmpty()
             require(code.isNotEmpty()) { "Enter the pairing code shown on the peer device" }
@@ -419,7 +421,7 @@ object PeerSyncProtocol {
                 }
             }, "FinMngr-PeerTcp").apply { isDaemon = true }.start()
 
-            runCatching {
+            try {
                 val udp = DatagramSocket(udpPort)
                 udp.broadcast = true
                 udpSocket = udp
@@ -447,7 +449,7 @@ object PeerSyncProtocol {
                         }
                     }
                 }, "FinMngr-PeerUdp").apply { isDaemon = true }.start()
-            }
+            } catch (_: Exception) {}
         }
 
         private var previewProvider: (() -> PeerSyncBundle)? = null
@@ -460,7 +462,7 @@ object PeerSyncProtocol {
             previewProvider?.invoke() ?: PeerSyncBundle()
 
         private fun handleClient(client: Socket) {
-            client.use { sock ->
+            val ignored = client.use { sock ->
                 sock.soTimeout = 15_000
                 val inp = DataInputStream(BufferedInputStream(sock.getInputStream()))
                 val out = DataOutputStream(BufferedOutputStream(sock.getOutputStream()))
@@ -515,8 +517,8 @@ object PeerSyncProtocol {
 
         fun stop() {
             running.set(false)
-            runCatching { serverSocket?.close() }
-            runCatching { udpSocket?.close() }
+            try { serverSocket?.close() } catch (_: Exception) {}
+            try { udpSocket?.close() } catch (_: Exception) {}
             serverSocket = null
             udpSocket = null
         }

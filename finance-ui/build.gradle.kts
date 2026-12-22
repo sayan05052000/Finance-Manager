@@ -43,15 +43,15 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":finance-core"))
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.coroutines.core)
         }
         named("desktopMain").dependencies {
-            implementation(compose.desktop.common)
+            implementation(libs.compose.desktop.common)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

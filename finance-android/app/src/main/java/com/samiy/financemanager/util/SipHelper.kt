@@ -59,7 +59,7 @@ object SipHelper {
     fun advanceSipCycle(source: SipItem?): SipItem? {
         if (source == null) return null
         return source.copy().apply {
-            currentMonth = source.nextMonth?.trim()?.takeIf { it.isNotEmpty() }
+            currentMonth = source.nextMonth.trim().takeIf { it.isNotEmpty() }
                 ?: getNextMonthName(source.currentMonth)
             currentSip = if (source.nextSip > 0) source.nextSip else source.currentSip
             currentStatus = "Not Paid"

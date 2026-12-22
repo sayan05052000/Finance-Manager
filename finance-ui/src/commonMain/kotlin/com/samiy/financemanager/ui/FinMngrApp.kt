@@ -428,7 +428,8 @@ fun FinMngrApp(
                             } else if (driveSyncEnabled && onSyncGoogleDrive != null && !driveSyncingBusy) {
                                 appScope.launch {
                                     driveSyncingBusy = true
-                                    onSyncGoogleDrive()
+                                    val unused = onSyncGoogleDrive()
+                                    if (unused.isFailure) { /* toast handled by host */ }
                                     driveSyncingBusy = false
                                 }
                             } else {

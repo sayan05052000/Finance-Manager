@@ -110,24 +110,26 @@ private fun parseGoalAllocatedPct(goals: List<UiGoal>, excludeGoalName: String?)
     val mfUsed = HashMap<String, Double>()
     goals.forEach { g ->
         if (excludeGoalName != null && g.name.equals(excludeGoalName, true)) return@forEach
-        runCatching {
-            val obj = Json.parseToJsonElement(g.contributionJson) as? JsonObject ?: return@runCatching
-            (obj["accounts"] as? JsonObject)?.forEach { (k, v) ->
-                val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
-                val pct = if (raw <= 1.0) raw * 100.0 else raw
-                accUsed[k.uppercase(Locale.US)] = (accUsed[k.uppercase(Locale.US)] ?: 0.0) + pct
-            }
-            val mfArr = (obj["mutual_funds"] ?: obj["mutualFunds"]) as? JsonArray
-            mfArr?.forEach { el ->
-                val r = el as? JsonObject
-                val v = r?.get("value")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                val raw = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
-                val pct = if (raw <= 1.0) raw * 100.0 else raw
-                if (v.isNotBlank()) {
-                    mfUsed[v.lowercase(Locale.US)] = (mfUsed[v.lowercase(Locale.US)] ?: 0.0) + pct
+        try {
+            val obj = Json.parseToJsonElement(g.contributionJson) as? JsonObject
+            if (obj != null) {
+                (obj["accounts"] as? JsonObject)?.forEach { (k, v) ->
+                    val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
+                    val pct = if (raw <= 1.0) raw * 100.0 else raw
+                    accUsed[k.uppercase(Locale.US)] = (accUsed[k.uppercase(Locale.US)] ?: 0.0) + pct
+                }
+                val mfArr = (obj["mutual_funds"] ?: obj["mutualFunds"]) as? JsonArray
+                mfArr?.forEach { el ->
+                    val r = el as? JsonObject
+                    val v = r?.get("value")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    val raw = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
+                    val pct = if (raw <= 1.0) raw * 100.0 else raw
+                    if (v.isNotBlank()) {
+                        mfUsed[v.lowercase(Locale.US)] = (mfUsed[v.lowercase(Locale.US)] ?: 0.0) + pct
+                    }
                 }
             }
-        }
+        } catch (_: Exception) {}
     }
     return accUsed to mfUsed
 }
@@ -151,21 +153,21 @@ fun GoalFormDialog(
     val accAllocRows = remember {
         mutableStateListOf<AllocRowState>().apply {
             if (existing != null && initiallyDynamic) {
-                runCatching {
+                try {
                     val obj = Json.parseToJsonElement(existing.contributionJson) as? JsonObject
                     (obj?.get("accounts") as? JsonObject)?.forEach { (k, v) ->
                         val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
                         val pct = if (raw <= 1.0) raw * 100.0 else raw
                         add(AllocRowState(k, formatEditableNumber(pct)))
                     }
-                }
+                } catch (_: Exception) {}
             }
         }
     }
     val mfAllocRows = remember {
         mutableStateListOf<AllocRowState>().apply {
             if (existing != null && initiallyDynamic) {
-                runCatching {
+                try {
                     val obj = Json.parseToJsonElement(existing.contributionJson) as? JsonObject
                     val arr = (obj?.get("mutual_funds") ?: obj?.get("mutualFunds")) as? JsonArray
                     arr?.forEach { el ->
@@ -175,7 +177,7 @@ fun GoalFormDialog(
                         val pct = if (raw <= 1.0) raw * 100.0 else raw
                         if (v.isNotBlank()) add(AllocRowState(v, formatEditableNumber(pct)))
                     }
-                }
+                } catch (_: Exception) {}
             }
         }
     }
@@ -324,7 +326,7 @@ fun GoalContributionsDialog(
             if (goal.contributionJson.isBlank() || goal.contributionJson.trim() == "{}") {
                 add("Manual Balance" to goal.currentAmount)
             } else {
-                runCatching {
+                try {
                     val obj = Json.parseToJsonElement(goal.contributionJson) as? JsonObject
                     (obj?.get("accounts") as? JsonObject)?.forEach { (k, v) ->
                         val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
@@ -341,7 +343,7 @@ fun GoalContributionsDialog(
                         val matched = bucketBalances.entries.firstOrNull { it.key.equals(v, true) }?.value ?: 0.0
                         if (v.isNotBlank()) add("MF: $v (${FinMngrFormat.formatDecimal(ratio * 100, 0)}%)" to (matched * ratio))
                     }
-                }
+                } catch (_: Exception) {}
             }
         }
     }

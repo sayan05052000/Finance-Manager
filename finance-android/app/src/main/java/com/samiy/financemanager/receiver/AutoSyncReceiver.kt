@@ -66,9 +66,9 @@ class AutoSyncReceiver : BroadcastReceiver() {
 
         if (auth.isSheetAuthorized) {
             repository.syncWithGoogleSheets(object : FinanceRepository.DataCallback {
-                override fun onLoaded(database: FinanceDatabase?) {
-                    if (database != null) {
-                        ReminderNotificationManager.checkAndSendReminders(context, database)
+                override fun onLoaded(db: FinanceDatabase?) {
+                    if (db != null) {
+                        ReminderNotificationManager.checkAndSendReminders(context, db)
                     }
                     finishWithDriveSync()
                 }

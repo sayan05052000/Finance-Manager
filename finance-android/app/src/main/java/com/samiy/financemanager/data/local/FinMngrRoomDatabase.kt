@@ -34,7 +34,7 @@ abstract class FinMngrRoomDatabase : RoomDatabase() {
                 if (locked != null && instanceAppContext === appCtx) {
                     locked
                 } else {
-                    runCatching { locked?.close() }
+                    try { locked?.close() } catch (_: Exception) {}
                     Room.databaseBuilder(
                         appCtx,
                         FinMngrRoomDatabase::class.java,

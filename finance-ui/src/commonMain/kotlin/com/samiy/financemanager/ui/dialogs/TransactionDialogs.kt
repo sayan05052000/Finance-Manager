@@ -318,7 +318,7 @@ fun TransactionFormDialog(
 
     LaunchedEffect(showTargetBalance) {
         if (showTargetBalance) {
-            runCatching { targetFocus.requestFocus() }
+            try { targetFocus.requestFocus() } catch (_: Exception) {}
         }
     }
 
@@ -558,7 +558,7 @@ fun TransactionFormDialog(
                                 if (!next) {
                                     targetFocused = false
                                     useTargetOnSubmit = false
-                                    runCatching { amountFocus.requestFocus() }
+                                    try { amountFocus.requestFocus() } catch (_: Exception) {}
                                 } else if (targetBalanceValue.text.isNotBlank()) {
                                     useTargetOnSubmit = true
                                 }

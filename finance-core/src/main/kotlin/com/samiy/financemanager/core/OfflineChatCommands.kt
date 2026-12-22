@@ -352,8 +352,8 @@ internal object OfflineChatCommands {
 
             val fallbackAmt = OfflineChatEngine.extractAmountInternal(raw)?.amount
             val isUpdate = existing != null && (lower.contains("update") || lower.contains("edit") || lower.contains("set"))
-            val finalTarget = targetExplicit ?: if (isUpdate) existing!!.targetAmount else fallbackAmt
-            val finalCurrent = currentExplicit ?: if (isUpdate) existing!!.currentAmount else 0.0
+            val finalTarget = targetExplicit ?: if (isUpdate) existing.targetAmount else fallbackAmt
+            val finalCurrent = currentExplicit ?: if (isUpdate) existing.currentAmount else 0.0
 
             if (finalTarget == null || finalTarget <= 0.0) {
                 return clarify("Specify a target amount (e.g. \"add goal Emergency Fund target 500000\").")

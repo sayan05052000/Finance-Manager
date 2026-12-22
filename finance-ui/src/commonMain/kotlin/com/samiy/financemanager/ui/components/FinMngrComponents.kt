@@ -464,10 +464,10 @@ fun rememberAutoFocusRequester(
     LaunchedEffect(key, enabled) {
         if (!enabled) return@LaunchedEffect
         withFrameNanos { }
-        runCatching {
+        try {
             requester.requestFocus()
             if (showKeyboard) keyboard?.show()
-        }
+        } catch (_: Exception) {}
     }
     return requester
 }

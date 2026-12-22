@@ -57,11 +57,11 @@ object DesktopSecurity {
 
     private val embeddedOAuthDefaults: Properties by lazy {
         Properties().apply {
-            runCatching {
+            try {
                 DesktopSecurity::class.java.getResourceAsStream("/finmngr-oauth-defaults.properties")?.use {
                     load(it)
                 }
-            }
+            } catch (_: Exception) {}
         }
     }
 
@@ -190,10 +190,10 @@ object DesktopSecurity {
             }
             val rawLegacy = Base64.getDecoder().decode(stored)
             if (isWindowsOs()) {
-                runCatching {
+                try {
                     val protectedBytes = Crypt32Util.cryptProtectData(rawLegacy)
                     keyFile.writeText("dpapi:" + Base64.getEncoder().encodeToString(protectedBytes), StandardCharsets.UTF_8)
-                }
+                } catch (_: Exception) {}
             }
             return SecretKeySpec(rawLegacy, "AES")
         }
@@ -254,7 +254,7 @@ object DesktopSecurity {
         if (allowLegacy) {
             decryptFromFile(encCacheFile)?.let {
                 encryptToFile(target, it)
-                runCatching { encCacheFile.delete() }
+                try { encCacheFile.delete() } catch (_: Exception) {}
                 return it
             }
             if (legacyPlainFile.exists()) {
@@ -284,7 +284,7 @@ object DesktopSecurity {
         if (allowLegacy) {
             decryptFromFile(encQueueFile)?.let {
                 encryptToFile(target, it)
-                runCatching { encQueueFile.delete() }
+                try { encQueueFile.delete() } catch (_: Exception) {}
                 return it
             }
         }
@@ -427,7 +427,7 @@ object DesktopSecurity {
             val parsedLegacy = rawLegacy?.let { FinanceCoreJson.decodeOrNull<PinCredential>(it) }?.takeIf { it.isConfigured }
             if (parsedLegacy != null) {
                 encryptToFile(scoped, FinanceCoreJson.encode(parsedLegacy))
-                runCatching { encPinFile.delete() }
+                try { encPinFile.delete() } catch (_: Exception) {}
                 return parsedLegacy
             }
         }

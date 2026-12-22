@@ -34,9 +34,9 @@ class BackgroundSyncWorker(
             val latch = CountDownLatch(1)
             val sheetSuccess = AtomicBoolean(false)
             repo.syncWithGoogleSheets(object : FinanceRepository.DataCallback {
-                override fun onLoaded(database: FinanceDatabase?) {
-                    if (database != null) {
-                        ReminderNotificationManager.checkAndSendReminders(context, database)
+                override fun onLoaded(db: FinanceDatabase?) {
+                    if (db != null) {
+                        ReminderNotificationManager.checkAndSendReminders(context, db)
                     }
                     sheetSuccess.set(true)
                     latch.countDown()
