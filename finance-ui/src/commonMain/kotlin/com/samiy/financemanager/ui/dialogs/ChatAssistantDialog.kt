@@ -835,7 +835,7 @@ private fun ChatDraftPreviewCard(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     PillChip(
-                        label = if (draft.type == "Do not Consider") "Transfer / DNC" else draft.type,
+                        label = if (draft.type == "Do not Consider") "Transfer" else draft.type,
                         textColor = typeColor,
                         containerColor = typeBg
                     )

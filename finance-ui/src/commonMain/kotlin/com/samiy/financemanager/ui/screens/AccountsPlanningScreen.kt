@@ -288,7 +288,7 @@ fun AccountsPlanningScreen(
                     MetricKpiCard(
                         "Credit Card Due",
                         FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0),
-                        "Unb+Bill: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Pay: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}",
+                        "Billed+Unb: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid Pool: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}",
                         p.amber,
                         CardTone.AMBER,
                         m,
@@ -550,8 +550,8 @@ fun AccountsPlanningScreen(
                 }
                 adaptiveSectionItems(filteredLoans, loanKeys, "loan", isWide) { ln, cardMod ->
                     val badge = when {
-                        ln.name.equals("CREDIT CARD", true) -> "CC Due: ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
-                        ln.name.equals("PAYMENT", true) -> "Offsets CC Due (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
+                        ln.name.equals("CREDIT CARD", true) -> "Auto-tracks card spending • Due: ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
+                        ln.name.equals("PAYMENT", true) -> "Auto-tracks card payments (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
                         ln.isDebt -> "Debt"
                         ln.outstanding > 0 -> "Receivable"
                         else -> "Ledger"

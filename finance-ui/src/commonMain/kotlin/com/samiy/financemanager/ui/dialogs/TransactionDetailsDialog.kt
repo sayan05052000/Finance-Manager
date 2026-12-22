@@ -179,7 +179,7 @@ internal fun TargetBalanceDeltaPreview(
                 }
                 msg.contains("Income cannot be negative", ignoreCase = true) -> {
                     PillChip(
-                        label = "Target < current: use Expense / DNC to deduct",
+                        label = "Target is lower — use Expense or Transfer to deduct",
                         textColor = p.rose,
                         containerColor = p.redBg,
                         borderColor = p.rose.copy(alpha = 0.45f),
@@ -230,7 +230,7 @@ fun TransactionDetailsDialog(
                 }
                 if (destination.isNotBlank()) {
                     DetailRow("Destination", destination)
-                    DetailRow("Destination Type", "Do not Consider")
+                    DetailRow("Destination Type", "Transfer / Excluded from budget")
                 }
                 if (destination.isNotBlank()) {
                     DetailRow(

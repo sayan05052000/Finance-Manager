@@ -140,7 +140,7 @@ fun CycleBudgetScreen(
                         ) {
                             if (allowBudgetEdit) {
                                 PillChip(
-                                    label = "Cycle: ${FinanceCoreMath.ordinalDay(cyc.cycleStartDay)}",
+                                    label = "Starts: ${FinanceCoreMath.ordinalDay(cyc.cycleStartDay)}",
                                     textColor = p.amber,
                                     containerColor = p.amberBg,
                                     onClick = onEditBudget
@@ -156,7 +156,7 @@ fun CycleBudgetScreen(
                             }
                             if (onExportCycleCsv != null) {
                                 PillChip(
-                                    label = "CSV",
+                                    label = "Export CSV",
                                     textColor = p.mint,
                                     containerColor = p.greenBg,
                                     onClick = {
@@ -218,7 +218,7 @@ fun CycleBudgetScreen(
                     Spacer(Modifier.height(14.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Allocated Budget", color = p.textSecondary, fontSize = 11.sp)
+                            Text("Monthly Budget", color = p.textSecondary, fontSize = 11.sp)
                             TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, 16.5.sp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -226,7 +226,7 @@ fun CycleBudgetScreen(
                             TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 2), p.rose, 16.5.sp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Remainder", color = if (cyc.remainder >= 0) p.mint else p.rose, fontSize = 11.sp)
+                            Text(if (cyc.remainder >= 0) "Left to Spend" else "Over Budget", color = if (cyc.remainder >= 0) p.mint else p.rose, fontSize = 11.sp)
                             TnumText(
                                 FinMngrFormat.formatInr(cyc.remainder, privacyMasked, 2),
                                 if (cyc.remainder >= 0) p.mint else p.rose,
@@ -245,7 +245,7 @@ fun CycleBudgetScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Remaining Daily Limit:", color = p.textSecondary, fontSize = 12.sp)
+                            Text("Safe to spend today:", color = p.textSecondary, fontSize = 12.sp)
                             TnumText(
                                 "${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 2)} / day",
                                 color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
@@ -297,13 +297,29 @@ fun CycleBudgetScreen(
                 }
             }
 
+            if (sortedTracker.isEmpty()) {
+                item("tracker_empty", contentType = "empty") {
+                    GlassCard(contentPadding = 12.dp, onClick = { trackerFilter = "All" }) {
+                        Text(
+                            text = when (trackerFilter) {
+                                "Over" -> "Nice! No category is over last cycle — tap to show all."
+                                "Non-Zero" -> "No spending recorded in any category yet — tap to show all."
+                                else -> "No categories to track yet. Add expenses or categories to see comparisons."
+                            },
+                            color = p.textSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+
             itemsIndexed(sortedTracker, key = { idx, _ -> trackerKeys[idx] }, contentType = { _, _ -> "tracker" }) { _, item ->
                 GlassCard(contentPadding = 12.dp, onClick = { onInspectSubCategory(item.subCategory) }) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(item.subCategory, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "${item.expenseType.ifBlank { "Category" }} • Prev: ${FinMngrFormat.formatInr(item.previousMonthCost, privacyMasked, 0)}",
+                                "${item.expenseType.ifBlank { "Category" }} • Last cycle: ${FinMngrFormat.formatInr(item.previousMonthCost, privacyMasked, 0)}",
                                 color = p.textMuted,
                                 fontSize = 11.sp
                             )
@@ -341,12 +357,12 @@ fun CycleBudgetScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
                                 Text("${b.month} ${b.year}", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text("Inv: ${FinMngrFormat.formatInr(b.investment, privacyMasked, 0)}", color = p.amber, fontSize = 11.sp)
+                                Text("Invested: ${FinMngrFormat.formatInr(b.investment, privacyMasked, 0)}", color = p.amber, fontSize = 11.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 TnumText("${FinMngrFormat.formatInr(b.spend, privacyMasked, 0)} / ${FinMngrFormat.formatInr(b.budget, privacyMasked, 0)}", p.textPrimary, 12.5.sp)
                                 Text(
-                                    "Surplus: ${FinMngrFormat.formatInr(b.remainder, privacyMasked, 0)}",
+                                    "${if (b.remainder >= 0) "Saved" else "Over by"}: ${FinMngrFormat.formatInr(abs(b.remainder), privacyMasked, 0)}",
                                     color = if (b.remainder >= 0) p.mint else p.rose,
                                     fontSize = 11.sp
                                 )

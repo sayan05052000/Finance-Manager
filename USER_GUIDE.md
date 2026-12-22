@@ -21,8 +21,8 @@ This guide covers installing Finance Manager, signing in, using the main feature
 
 Download only from the links below. The links are stable: the release file is replaced in Drive without changing its file ID.
 
-- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 8.6.0 (version code 99), R8-minified release (debug-signed fallback for seamless upgrades).
-- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 8.6.0, includes a slimmed bundled runtime.
+- [Android APK](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — currently version 8.7.0 (version code 100), R8-minified release (debug-signed fallback for seamless upgrades).
+- [Windows installer](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — currently version 8.7.0, includes a slimmed bundled runtime.
 
 > **In-App Help & Upfront 1-Tap Updates:** The first time you sign in with an account, the **Welcome User Guide & Interactive Tour** appears upfront automatically — featuring smooth step-by-step spotlight highlights (`~1 min`), plain-language cards covering the full-width built-in calculator (`%`, brackets, 4-dec math), `Target Bal ▾`, `More (Cycle / Transfer) ▾`, Ledger swipe gestures, Bank Accounts (`+ Account`), Loans & Receivables (`+ Loan / Ledger`), Categories, Credit Cards, SIPs, Savings Goals, Insurance policies, 5 animated themes, and Previous/Next topic navigation. Afterward, reopen it anytime directly from the visible **Book (Guide)** button on the top bar (or **App Guide** on Overview). Whenever a newer version is published, a **New Update Available** dialog pops up upfront automatically with a 1-tap **Update Now** button.
 

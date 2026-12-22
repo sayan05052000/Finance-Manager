@@ -151,9 +151,9 @@ internal fun FinMngrTopBar(
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (sheetSyncEnabled && snapshot.pendingQueueCount > 0) {
-                        PlatformTooltip("Pending offline mutations (${snapshot.pendingQueueCount})") {
+                        PlatformTooltip("${snapshot.pendingQueueCount} unsynced edits waiting to upload") {
                             PillChip(
-                                label = "${snapshot.pendingQueueCount}Q",
+                                label = "${snapshot.pendingQueueCount} pending",
                                 textColor = p.amber,
                                 containerColor = p.amberBg,
                                 onClick = onQueueClick

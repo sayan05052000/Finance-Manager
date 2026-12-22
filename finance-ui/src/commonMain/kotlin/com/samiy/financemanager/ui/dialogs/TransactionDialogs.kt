@@ -495,11 +495,11 @@ fun TransactionFormDialog(
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("${FinanceCoreMath.formatCycleWindowLabel(cycleStartDay)} IST billing cycle • Optimistic instant save", color = p.textMuted, fontSize = 11.sp)
+                        Text("${FinanceCoreMath.formatCycleWindowLabel(cycleStartDay)} IST cycle • Saves instantly on this device", color = p.textMuted, fontSize = 11.sp)
                     }
                     if (!isEdit && onOpenChatAssistant != null) {
                         PillChip(
-                            label = "Chat Log",
+                            label = "Type in Chat",
                             textColor = p.mint,
                             containerColor = p.greenBg,
                             borderColor = p.mint.copy(alpha = 0.45f),
@@ -522,7 +522,7 @@ fun TransactionFormDialog(
                         listOf("Expense", "Income", "Do not Consider").forEach { t ->
                             val active = txType.equals(t, true)
                             PillChip(
-                                label = if (t == "Do not Consider") "Transfer / DNC" else t,
+                                label = if (t == "Do not Consider") "Transfer" else t,
                                 textColor = if (active) p.accentCyan else p.textSecondary,
                                 containerColor = if (active) p.accentBg else p.bgPill,
                                 borderColor = if (active) p.accentCyan else p.border,
@@ -563,6 +563,13 @@ fun TransactionFormDialog(
                                     useTargetOnSubmit = true
                                 }
                             }
+                        )
+                    }
+                    if (txType.equals("Do not Consider", true)) {
+                        Text(
+                            "Transfers & adjustments update balances without eating into your monthly budget.",
+                            color = p.sky,
+                            fontSize = 11.sp
                         )
                     }
 

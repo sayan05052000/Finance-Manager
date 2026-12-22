@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.7.0] - 2026-12-22
+
+### Plain-Language UX Clarity & Zero-Jargon Polish (`versionCode 100`)
+- **Removed Remaining Jargon & Shorthand:** Replaced `"Optimistic instant save"` → `"Saves instantly on this device"`, `"Transfer / DNC"` → `"Transfer"` (with inline budget-exclusion note), `"Chat Log"` → `"Type in Chat"`, `"Log Tx"` → `"Add Entry"`, `"Unb+Bill / Pay"` → `"Billed+Unb / Paid Pool"`, `"Rem"` → `"Left"`, `"Daily /d"` → `"Safe today /day"`, `"Allocated Budget"` → `"Monthly Budget"`, `"Remainder"` → `"Left to Spend"` / `"Over Budget"`, `"Prev"` → `"Last cycle"`, `"Inv"` → `"Invested"`, `"Surplus"` → `"Saved"` / `"Over by"`, `"CSV"` / `"Summary CSV"` → `"Export CSV"`, `"Cycle: 6th"` → `"Starts: 6th"`, `"1Q"` → `"1 pending"`, `"Select"` → `"Bulk Select"`, and `"30s Tour →"` → `"~1 min Tour →"`.
+- **Consistent Labels & Helpful States:** Unified `"Do not Consider"` display labels to `"Transfer / Excluded"` / `"Transfer"` across `LedgerScreen`, `TransactionDetailsDialog`, `LedgerRowAndInspector`, and `ChatAssistantDialog`; added plain-language subtitles to `CREDIT CARD` / `PAYMENT` rows in `AccountsPlanningScreen`; added empty-state cards when `CycleBudgetScreen` category filters return 0 rows; and kept the `OverviewScreen` setup checklist visible until Categories, Bank Account, and Budget are all set.
+
 ## [v8.6.0] - 2026-12-22
 
 ### Compose Multiplatform Coordinate Migration, Windows Config Cache, Baseline Profile & Warning Cleanup (`versionCode 99`)

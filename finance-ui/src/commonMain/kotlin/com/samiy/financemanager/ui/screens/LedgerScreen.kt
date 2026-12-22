@@ -157,7 +157,12 @@ fun LedgerScreen(
         ) + unique.map { PickerOption(it, it) }
     }
     val typeOptions = remember {
-        listOf("All Types", "Expense", "Income", "Do not Consider").map { PickerOption(it, it) }
+        listOf(
+            PickerOption("All Types", "All Types"),
+            PickerOption("Expense", "Expense"),
+            PickerOption("Income", "Income"),
+            PickerOption("Do not Consider", "Transfer / Excluded")
+        )
     }
     val sourceOptions = remember(snapshot.accounts, snapshot.loans, privacyMasked) {
         listOf(PickerOption("All Sources", "All Sources")) +
@@ -354,7 +359,7 @@ fun LedgerScreen(
                     )
                 }
                 PillChip(
-                    label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
+                    label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Bulk Select",
                     textColor = if (selectionMode) p.onAccent else p.textSecondary,
                     containerColor = if (selectionMode) p.accentCyan else p.bgPill,
                     borderColor = if (selectionMode) p.accentCyan else p.border,
@@ -464,7 +469,8 @@ fun LedgerScreen(
                         PillChip("$cycleFilter ×", p.accentCyan, p.greenBg) { cycleFilter = "All Cycles" }
                     }
                     if (typeFilter != "All Types") {
-                        PillChip("$typeFilter ×", p.sky, p.blueBg) { typeFilter = "All Types" }
+                        val prettyType = if (typeFilter == "Do not Consider") "Transfer" else typeFilter
+                        PillChip("$prettyType ×", p.sky, p.blueBg) { typeFilter = "All Types" }
                     }
                     if (sourceFilter != "All Sources") {
                         PillChip("$sourceFilter ×", p.amber, p.amberBg) { sourceFilter = "All Sources" }

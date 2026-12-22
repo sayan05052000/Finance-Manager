@@ -286,7 +286,7 @@ fun OverviewScreen(
                         }
                         if (onExportSummaryCsv != null) {
                             PillChip(
-                                label = "Summary CSV",
+                                label = "Export CSV",
                                 textColor = p.accentCyan,
                                 containerColor = p.accentBg,
                                 borderColor = p.accentCyan.copy(alpha = 0.4f),
@@ -318,13 +318,13 @@ fun OverviewScreen(
                         Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             TnumText(
-                                "Cycle: ${FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0)} / ${FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0)}",
+                                "Spent: ${FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0)} / ${FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0)}",
                                 color = p.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             TnumText(
-                                "Daily: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/d",
+                                "Safe today: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/day",
                                 color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -352,7 +352,7 @@ fun OverviewScreen(
                             Icon(FinMngrIcons.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                "Log Tx",
+                                "Add Entry",
                                 color = p.onAccent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
@@ -399,7 +399,7 @@ fun OverviewScreen(
                 }
             }
 
-            if (allowVitalTableManagement && (snapshot.categories.isEmpty() || snapshot.accounts.isEmpty())) {
+            if (allowVitalTableManagement && (snapshot.categories.isEmpty() || snapshot.accounts.isEmpty() || cyc.budget <= 0.0)) {
                 item("workspace_setup", contentType = "setup") {
                     val subCount = snapshot.categories.sumOf { it.subCategories.size }
                     GlassCard(tone = CardTone.SKY, contentPadding = 14.dp) {
@@ -416,7 +416,7 @@ fun OverviewScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             PillChip(
-                                label = "30s Tour →",
+                                label = "~1 min Tour →",
                                 textColor = p.accentCyan,
                                 containerColor = p.accentBg,
                                 borderColor = p.accentCyan.copy(alpha = 0.5f),
@@ -479,16 +479,16 @@ fun OverviewScreen(
             item("kpis", contentType = "kpis") {
                 val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
                 val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
-                    "Unb+Bill: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Pay: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
+                    "Billed+Unb: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid Pool: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
                 } else {
-                    "Daily: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/d"
+                    "Safe today: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/day"
                 }
                 val cards = buildList {
                     add(KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.EMERALD) { onOpenBanks() })
                     if (sheetSyncEnabled) {
                         add(KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "1D: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.SKY) { onNavigateTab(FinMngrTab.HOLDINGS) })
                     }
-                    add(KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Rem: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", p.rose, CardTone.ROSE) { onNavigateTab(FinMngrTab.CYCLE) })
+                    add(KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Left: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", p.rose, CardTone.ROSE) { onNavigateTab(FinMngrTab.CYCLE) })
                     add(KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, CardTone.AMBER) { onOpenCards() })
                 }
                 if (isWide) {
