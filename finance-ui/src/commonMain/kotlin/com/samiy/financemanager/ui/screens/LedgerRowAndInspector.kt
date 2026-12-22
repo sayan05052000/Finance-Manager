@@ -208,7 +208,7 @@ internal fun LedgerInspectorPane(
         )
         Spacer(Modifier.height(14.dp))
         InspectorLine("Date", "${tx.formattedDate} (${tx.cycleLabel})")
-        InspectorLine("Type", if (tx.isBalancingOut) "${tx.type} (Balancing Out)" else tx.type)
+        InspectorLine("Type", if (tx.isBalancingOut) "${tx.type} (Balance adjustment)" else tx.type)
         InspectorLine("Source", tx.displaySource)
         if (tx.displayDestination.isNotBlank()) {
             InspectorLine("Destination", tx.displayDestination)
@@ -217,18 +217,18 @@ internal fun LedgerInspectorPane(
         }
         InspectorLine("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
         if (tx.taggedCreditCard.isNotBlank()) {
-            InspectorLine("Credit Card Offset", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
+            InspectorLine("Card Impact", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
         }
         if (tx.destinationTaggedCreditCard.isNotBlank()) {
             InspectorLine(
-                "Destination Card Offset",
+                "Destination Card Impact",
                 "${tx.destinationTaggedCreditCard} (${if (tx.destinationIsEffectingUnbilled) "Unbilled" else "Billed"})"
             )
         }
         if (tx.description.isNotBlank()) {
             InspectorLine("Notes", tx.description)
         }
-        InspectorLine("Row / Sync", "#${tx.id} • ${tx.syncState}")
+        InspectorLine("Sync Status", if (tx.syncState == "DIRTY") "Waiting to sync" else "Synced")
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(

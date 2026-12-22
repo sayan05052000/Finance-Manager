@@ -165,43 +165,49 @@ fun HoldingsScreen(
                         MetricKpiCard(
                             "Returns",
                             FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
-                            "1D: ${FinMngrFormat.formatInr(displayed1D, privacyMasked, 0)}",
+                            "Today: ${FinMngrFormat.formatInr(displayed1D, privacyMasked, 0)}",
                             valueColor = if (displayedRet >= 0) p.mint else p.rose,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { onOpenAddMf(null) },
-                            shape = RoundedCornerShape(100.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Icon(FinMngrIcons.Add, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Buy / Redeem", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
+                }
+            }
+
+            item("quick_actions", contentType = "actions") {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { onOpenAddMf(null) },
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
+                    ) {
+                        Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Buy / Redeem", color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { onOpenMfHistory(null) },
+                        shape = RoundedCornerShape(100.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Icon(FinMngrIcons.History, null, tint = p.sky, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp)
+                    }
+                    if (onRefreshNav != null && snapshot.holdings.isNotEmpty()) {
                         OutlinedButton(
-                            onClick = { onOpenMfHistory(null) },
+                            onClick = onRefreshNav,
+                            enabled = !isSyncing,
                             shape = RoundedCornerShape(100.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
                         ) {
-                            Icon(FinMngrIcons.History, null, tint = p.sky, modifier = Modifier.size(16.dp))
+                            Icon(FinMngrIcons.Refresh, null, tint = p.mint, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp)
-                        }
-                        if (onRefreshNav != null && snapshot.holdings.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = onRefreshNav,
-                                enabled = !isSyncing,
-                                shape = RoundedCornerShape(100.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                            ) {
-                                Icon(FinMngrIcons.Refresh, null, tint = p.mint, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -256,28 +262,36 @@ fun HoldingsScreen(
 
             item("search", contentType = "search") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FinMngrSearchField(
-                        query = search,
-                        onQueryChange = { search = it },
-                        placeholder = "Search scheme, category, or bucket..."
-                    )
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        FinMngrSearchField(
+                            query = search,
+                            onQueryChange = { search = it },
+                            placeholder = "Search scheme, category, or bucket...",
+                            modifier = Modifier.weight(1f)
+                        )
                         PillChip(
-                            label = if (activeOnly) "Non-Zero • ON" else "Non-Zero",
+                            label = if (activeOnly) "Non-Zero Only" else "Non-Zero",
                             textColor = if (activeOnly) p.mint else p.textSecondary,
                             containerColor = if (activeOnly) p.greenBg else p.bgPill,
                             dotColor = if (activeOnly) p.mint else null,
                             borderColor = if (activeOnly) p.mint else p.border,
+                            minTouchHeight = 40.dp,
                             onClick = { activeOnly = !activeOnly }
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         listOf(
                             "VALUE" to "Value ↓",
                             "RETURNS" to "Returns ↓",
                             "ROI" to "ROI % ↓",
-                            "ONE_DAY" to "1D ↓",
+                            "ONE_DAY" to "Today ↓",
                             "DEFAULT" to "Default"
                         ).forEach { (key, label) ->
                             val active = sortMode == key
@@ -400,7 +414,7 @@ private fun HoldingItemCard(
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${FinMngrFormat.formatDecimal(h.units, 3)}u @ ${FinMngrFormat.formatInr(h.nav, privacyMasked, 2)}" +
+                "${FinMngrFormat.formatDecimal(h.units, 3)} units @ ${FinMngrFormat.formatInr(h.nav, privacyMasked, 2)}" +
                     (if (sharePct > 0.1) " • ${FinMngrFormat.formatDecimal(sharePct, 1)}% wt" else ""),
                 color = p.textSecondary,
                 fontSize = 11.sp,
@@ -409,7 +423,7 @@ private fun HoldingItemCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                "1D: ${if (h.oneDayChange >= 0) "+" else ""}${FinMngrFormat.formatInr(h.oneDayChange, privacyMasked, 0)}" +
+                "Today: ${if (h.oneDayChange >= 0) "+" else ""}${FinMngrFormat.formatInr(h.oneDayChange, privacyMasked, 0)}" +
                     (if (h.oneDayChangePercent != 0.0) " (${if (h.oneDayChangePercent >= 0) "+" else ""}${FinMngrFormat.formatDecimal(h.oneDayChangePercent, 2)}%)" else ""),
                 color = oneDColor,
                 fontSize = 10.5.sp,

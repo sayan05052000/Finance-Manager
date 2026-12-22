@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.10.0] - 2026-12-22
+
+### Desktop Header, Overflow Menu, Holdings, Ledger & Accounts Polish (`versionCode 103`)
+- **Wide Desktop Top Bar (`FinMngrChrome.kt`, `FinMngrApp.kt`):** Replaced the duplicate brand shield, version badge, and Overview Net Worth readout on wide screens (`>= 720dp`) with the active tab title (`Overview`, `Cycle`, `Holdings`, `Ledger`, `Accounts & Planning`) plus a compact `NW` pill on non-Overview tabs.
+- **Cleaner `⋮` Overflow Menu (`FinMngrChrome.kt`):** Grouped items with subtle `HorizontalDivider` separators (`Updates & Sync`, `Privacy / Categories / Security`, `Themes`) and removed the duplicate `User Guide & Examples` row (already pinned as the purple **Guide** pill next to `⋮`).
+- **Holdings Polish (`HoldingsScreen.kt`):** Moved `Buy / Redeem`, `All MF Trades`, and `Refresh NAV` out of the hero card into a floating Quick Actions row matching `Overview`, and paired `Non-Zero` right beside the search bar so the chip row is purely for sorting.
+- **Ledger Top Controls (`LedgerScreen.kt`):** Removed the redundant circular `+` button next to the Ledger search bar (FAB / rail `+ Quick Add` are already visible), matched `Filters ▾` height to the search bar (`40.dp`), and pinned `Bulk Select` cleanly at the right end of the type-filter row so it never scrolls off-screen.
+- **Accounts & Planning Polish (`AccountsPlanningScreen.kt`):** Compacted the `Categories` banner into a sleek 1-line strip (preserving `TourTarget.ACCOUNTS_CATEGORIES` and scroll index), fixed the missing `8.dp` gap between `trailingText` and action pills in `SectionHeaderRow` with semantic colors (`rose` for Loans Debt, `amber` for Credit Card Due), added `EntityBadgeIcon(SwapHoriz)` to Loan cards to match all other sections, and aligned Credit Card `Edit` pill colors (`sky`/`blueBg`).
+- **Plain-Language Jargon Cleanup (11 files):** Replaced remaining technical terms and abbreviations across `AccountsPlanningScreen`, `OverviewScreen`, `FinMngrChrome`, `HoldingsScreen`, `LedgerScreen`, `LedgerRowAndInspector`, `CardDialogs`, `EntityAndUtilityDialogs`, `TransactionDetailsDialog`, `SecurityAndPeerDialogs`, and `FinMngrDialogsHost`: `Vital Tables` → `Setup`, `Billed+Unb / Paid Pool` → `Billed + Unbilled / Paid`, `Loans & Receivables` → `Loans & Money Owed`, `Receivable` → `Owed to You`, `SIP Tracer` → `Monthly SIPs`, `Goal Corpus / Premiums` → `Saved / Yearly Cost`, `+ Add Tx` → `+ Add Entry`, `+ Loan / Ledger` → `+ Loan`, `LAN Peer Sync` → `Wi-Fi Sync` / `Wi-Fi Device Sync`, `NW` → `Net Worth`, `1D` → `Today`, `u @` → `units @`, `tx` → `entry`/`entries`, `Credit Card Offset` → `Card Impact`, `Balancing Out` → `Balance adjustment`, `Reversal Debit` → `Refund / Reversal`, and raw `#id • DIRTY` → `Waiting to sync` / `Synced`.
+
 ## [v8.9.0] - 2026-12-22
 
 ### Visual Polish, Cleaner Hierarchy & Calm Glass Cards (`versionCode 102`)

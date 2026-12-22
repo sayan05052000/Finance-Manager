@@ -139,7 +139,7 @@ internal fun TargetBalanceDeltaPreview(
             when {
                 txType.equals("Expense", true) && dVal < 0.0 -> {
                     PillChip(
-                        label = "Reversal Debit -₹${formatLedgerNumber(kotlin.math.abs(dVal))} (+Balance)",
+                        label = "Refund / Reversal -₹${formatLedgerNumber(kotlin.math.abs(dVal))} (+Balance)",
                         textColor = p.mint,
                         containerColor = p.greenBg,
                         borderColor = p.mint.copy(alpha = 0.55f),
@@ -221,7 +221,7 @@ fun TransactionDetailsDialog(
                     fontSize = 21.sp
                 )
                 DetailRow("Date", "${tx.formattedDate} • ${tx.cycleLabel}")
-                DetailRow("Type", if (tx.isBalancingOut) "${tx.type} (Balancing Out)" else tx.type)
+                DetailRow("Type", if (tx.isBalancingOut) "${tx.type} (Balance adjustment)" else tx.type)
                 DetailRow("Source", tx.displaySource)
                 val destination = when {
                     tx.destinationLoans.isNotBlank() -> tx.destinationLoans
@@ -249,7 +249,7 @@ fun TransactionDetailsDialog(
                     )
                 }
                 if (tx.description.isNotBlank()) DetailRow("Notes", tx.description)
-                DetailRow("Sync", "#${tx.id} (${tx.syncState})")
+                DetailRow("Sync Status", if (tx.syncState == "DIRTY") "Waiting to sync" else "Synced")
                 Spacer(Modifier.height(6.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(100.dp)) {

@@ -317,50 +317,49 @@ fun LedgerScreen(
                     textColor = if (filtersExpanded || activeFilterCount > 0) p.accentCyan else p.textSecondary,
                     containerColor = if (filtersExpanded || activeFilterCount > 0) p.accentBg else p.bgPill,
                     borderColor = if (filtersExpanded) p.accentCyan else p.border,
+                    minTouchHeight = 40.dp,
                     onClick = { filtersExpanded = !filtersExpanded }
                 )
-                Button(
-                    onClick = onOpenAddTx,
-                    shape = RoundedCornerShape(100.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    Icon(FinMngrIcons.Add, "Add Transaction", tint = p.onAccent)
-                }
             }
 
             Spacer(Modifier.height(8.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
-                    val active = typeFilter == value
-                    val color = when {
-                        !active -> p.textSecondary
-                        value == "Expense" -> p.rose
-                        value == "Income" -> p.mint
-                        value == "Do not Consider" -> p.sky
-                        else -> p.accentCyan
+                Row(
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
+                        val active = typeFilter == value
+                        val color = when {
+                            !active -> p.textSecondary
+                            value == "Expense" -> p.rose
+                            value == "Income" -> p.mint
+                            value == "Do not Consider" -> p.sky
+                            else -> p.accentCyan
+                        }
+                        val bg = when {
+                            !active -> p.bgPill
+                            value == "Expense" -> p.redBg
+                            value == "Income" -> p.greenBg
+                            value == "Do not Consider" -> p.blueBg
+                            else -> p.accentBg
+                        }
+                        PillChip(
+                            label = label,
+                            textColor = color,
+                            containerColor = bg,
+                            borderColor = if (active) color else p.border,
+                            onClick = { typeFilter = value }
+                        )
                     }
-                    val bg = when {
-                        !active -> p.bgPill
-                        value == "Expense" -> p.redBg
-                        value == "Income" -> p.greenBg
-                        value == "Do not Consider" -> p.blueBg
-                        else -> p.accentBg
-                    }
-                    PillChip(
-                        label = label,
-                        textColor = color,
-                        containerColor = bg,
-                        borderColor = if (active) color else p.border,
-                        onClick = { typeFilter = value }
-                    )
                 }
                 PillChip(
                     label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Bulk Select",
-                    textColor = if (selectionMode) p.onAccent else p.textSecondary,
+                    textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
                     containerColor = if (selectionMode) p.accentCyan else p.bgPill,
                     borderColor = if (selectionMode) p.accentCyan else p.border,
                     onClick = {
@@ -604,7 +603,7 @@ fun LedgerScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "$dateLabel • ${dateEntries.size} tx",
+                                            text = "$dateLabel • ${dateEntries.size} ${if (dateEntries.size == 1) "entry" else "entries"}",
                                             color = p.textSecondary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold

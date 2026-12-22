@@ -1,7 +1,7 @@
 {
-  "latestVersion": "8.9.0",
-  "androidVersionCode": 102,
-  "releaseNotes": "Visual polish & cleaner layout: simplified Overview hero card with dedicated Quick Actions row, moved Export CSV to Recent Activity, hid redundant Daily Spend strip on Overview/Cycle (kept visible during tour), decluttered desktop navigation rail with bottom utility footer, and switched routine cards to calm neutral glass so real alerts stand out.",
+  "latestVersion": "8.10.0",
+  "androidVersionCode": 103,
+  "releaseNotes": "Desktop header, Holdings, Ledger, Accounts & plain-language polish: wide desktop top bar shows active tab title with compact Net Worth pill on secondary tabs; grouped overflow menu with dividers and dropped duplicate Guide entry; Holdings action row + inline Non-Zero filter; Ledger dropped duplicate + button and pinned Bulk Select; Accounts compacted Categories strip, fixed SectionHeaderRow spacing & colors, added Loan card icons, aligned Card Edit pill, and replaced remaining jargon ('Vital Tables', 'Receivables', 'SIP Tracer', 'Goal Corpus', 'Paid Pool', 'Billed+Unb', 'Add Tx', 'LAN Peer Sync', 'DIRTY', 'Balancing Out', '1D') with plain English.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",

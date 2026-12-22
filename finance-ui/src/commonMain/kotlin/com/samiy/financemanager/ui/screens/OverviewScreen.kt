@@ -392,9 +392,9 @@ fun OverviewScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             if (driveSyncEnabled) {
-                                "Set up categories, bank accounts, loans, and cycle budget locally. Google Drive Backup & LAN Peer Sync are active."
+                                "Set up categories, bank accounts, loans, and cycle budget locally. Google Drive Backup & Wi-Fi Device Sync are active."
                             } else {
-                                "Set up categories, bank accounts, loans, and cycle budget locally. Use LAN Peer Sync anytime, or opt into Google Drive backup in Account settings."
+                                "Set up categories, bank accounts, loans, and cycle budget locally. Use Wi-Fi Device Sync anytime, or opt into Google Drive backup in Account settings."
                             },
                             color = p.textSecondary,
                             fontSize = 11.5.sp
@@ -445,14 +445,14 @@ fun OverviewScreen(
             item("kpis", contentType = "kpis") {
                 val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
                 val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
-                    "Billed+Unb: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid Pool: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
+                    "Billed + Unbilled: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
                 } else {
                     "Safe today: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/day"
                 }
                 val cards = buildList {
                     add(KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.NEUTRAL) { onOpenBanks() })
                     if (sheetSyncEnabled) {
-                        add(KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "1D: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.NEUTRAL) { onNavigateTab(FinMngrTab.HOLDINGS) })
+                        add(KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "Today: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.NEUTRAL) { onNavigateTab(FinMngrTab.HOLDINGS) })
                     }
                     add(KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Left: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", if (cyc.remainder < 0) p.rose else p.textPrimary, if (cyc.remainder < 0) CardTone.ROSE else CardTone.NEUTRAL) { onNavigateTab(FinMngrTab.CYCLE) })
                     add(KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, CardTone.NEUTRAL) { onOpenCards() })

@@ -388,7 +388,7 @@ internal fun FinMngrDialogsHost(
     modal.confirmDeleteSip?.let { sip ->
         ConfirmActionDialog(
             title = "Remove SIP?",
-            message = "Remove ${sip.fundName} from SIP Tracer?",
+            message = "Remove ${sip.fundName} from Monthly SIPs?",
             confirmLabel = "Remove",
             isDestructive = true,
             onConfirm = {
@@ -627,8 +627,8 @@ internal fun FinMngrDialogsHost(
 
     modal.confirmDeleteLoan?.let { ln ->
         ConfirmActionDialog(
-            title = "Delete Loan / Ledger?",
-            message = "Remove ledger \"${ln.name}\" from Loans?",
+            title = "Delete Loan?",
+            message = "Remove \"${ln.name}\" from Loans?",
             confirmLabel = "Delete",
             isDestructive = true,
             onConfirm = {

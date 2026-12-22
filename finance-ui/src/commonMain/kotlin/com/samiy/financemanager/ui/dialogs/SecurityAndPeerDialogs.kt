@@ -425,7 +425,7 @@ fun ChangePinDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Changes apply locally and propagate automatically on your next LAN Peer Sync.",
+                    "Changes apply locally and sync automatically the next time you connect over Wi-Fi.",
                     color = p.textMuted,
                     fontSize = 11.sp
                 )
@@ -552,7 +552,7 @@ fun PeerSyncDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("LAN Peer Sync & Security", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Wi-Fi Sync & Security", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
                             "Syncs Android ↔ Windows over Wi-Fi without updating Google Sheets",
                             color = p.textMuted,

@@ -144,8 +144,8 @@ fun LoanTransactionsDialog(
     }
     val kindLabel = when {
         loan.isDebt -> "Debt"
-        loan.outstanding > 0 -> "Receivable"
-        else -> "Ledger"
+        loan.outstanding > 0 -> "Owed to You"
+        else -> "Account"
     }
     EntityTransactionsDialog(
         title = loan.name,
@@ -209,7 +209,7 @@ internal fun EntityTransactionsDialog(
                         Text(title, color = accentColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         TnumText(balanceLabel, p.textPrimary, 13.sp)
                     }
-                    PillChip("+ Add Tx", p.accentCyan, p.greenBg) {
+                    PillChip("+ Add Entry", p.accentCyan, p.greenBg) {
                         onDismiss()
                         onLogTx()
                     }
@@ -239,7 +239,7 @@ internal fun EntityTransactionsDialog(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (list.isEmpty()) "Tap + Add Tx above to log the first entry for $title." else "Clear the search filter to see all entries.",
+                            if (list.isEmpty()) "Tap + Add Entry above to log the first entry for $title." else "Clear the search filter to see all entries.",
                             color = p.textMuted,
                             fontSize = 11.5.sp
                         )
@@ -266,7 +266,7 @@ internal fun EntityTransactionsDialog(
                                     Column(horizontalAlignment = Alignment.End) {
                                         TnumText((if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked), if (amt >= 0) p.mint else p.rose, 12.5.sp)
                                         if (tx.remainder != 0.0) {
-                                            Text("Bal: ${FinMngrFormat.formatInr(tx.remainder, privacyMasked, 0)}", color = p.textMuted, fontSize = 10.sp)
+                                            Text("Balance: ${FinMngrFormat.formatInr(tx.remainder, privacyMasked, 0)}", color = p.textMuted, fontSize = 10.sp)
                                         }
                                     }
                                 }
@@ -389,20 +389,20 @@ fun CommandPaletteDialog(
             if (sheetSyncEnabled) {
                 add(Cmd("Add MF Trade", "Buy, SIP, or Redeem Units") { onOpenAddMf() })
             }
-            add(Cmd("Add SIP", "Add scheme to SIP Tracer") { onOpenAddSip() })
+            add(Cmd("Add SIP", "Add a monthly SIP plan") { onOpenAddSip() })
             add(Cmd("Add Goal", "Create Financial Goal") { onOpenAddGoal() })
-            add(Cmd("Manage Categories", "Add/Remove Category Tables entries") { onOpenManageCategories() })
+            add(Cmd("Manage Categories", "Add or remove categories & subcategories") { onOpenManageCategories() })
             if (allowVitalTableManagement) {
-                add(Cmd("Add Bank Account", "Account Opening Balance entry") { onOpenAddAccount() })
-                add(Cmd("Add Loan / Ledger", "Loans Opening Balance entry") { onOpenAddLoan() })
-                add(Cmd("Set Cycle Budget", "Configure Budget sheet target") { onOpenSetBudget() })
+                add(Cmd("Add Bank Account", "Add bank with starting balance") { onOpenAddAccount() })
+                add(Cmd("Add Loan", "Add loan or person with starting balance") { onOpenAddLoan() })
+                add(Cmd("Set Cycle Budget", "Set spending limit for this cycle") { onOpenSetBudget() })
             }
             if (sheetSyncEnabled) {
                 add(Cmd("Sync Live Google Sheets", "Pull/Push latest balances") { onSync() })
             } else if (driveSyncEnabled) {
                 add(Cmd("Sync Google Drive", "Back up & sync data via Google Drive") { onSync() })
             }
-            add(Cmd("Google Drive & LAN Peer Sync", "Sync Android ↔ Windows without Sheets") { onOpenPeerSync() })
+            add(Cmd("Google Drive & Wi-Fi Sync", "Sync Android ↔ Windows without Sheets") { onOpenPeerSync() })
             add(Cmd("Change Shared Security PIN", "Update 4–8 digit PIN") { onOpenChangePin() })
             add(Cmd("Lock App Now", "Require PIN / Fingerprint to unlock") { onLockNow() })
             add(Cmd("Toggle Privacy Mode", "Mask or reveal rupee balances") { onTogglePrivacy() })

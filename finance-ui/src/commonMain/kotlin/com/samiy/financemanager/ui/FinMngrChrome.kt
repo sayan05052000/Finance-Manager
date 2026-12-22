@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -109,6 +110,8 @@ internal fun FinMngrTopBar(
     onInstallUpdateClick: (UiUpdateInfo) -> Unit = {},
     onCheckForUpdateClick: () -> Unit = {},
     showCycleStrip: Boolean = true,
+    activeTab: FinMngrTab = FinMngrTab.OVERVIEW,
+    showWideHeader: Boolean = false,
     onAuthClick: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
@@ -140,18 +143,47 @@ internal fun FinMngrTopBar(
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    FinMngrBrandMark(size = 32.dp)
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("FinMngr", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text("v${snapshot.appVersion}", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
-                        }
-                        TnumText(
-                            text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0),
-                            color = p.mint,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold
+                    if (showWideHeader) {
+                        Text(
+                            text = when (activeTab) {
+                                FinMngrTab.ACCOUNTS -> "Accounts & Planning"
+                                else -> activeTab.label
+                            },
+                            color = p.textPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        if (activeTab != FinMngrTab.OVERVIEW) {
+                            Surface(
+                                shape = RoundedCornerShape(100.dp),
+                                color = p.greenBg,
+                                border = BorderStroke(0.8.dp, p.mint.copy(alpha = 0.35f))
+                            ) {
+                                TnumText(
+                                    text = "Net Worth ${FinMngrFormat.formatCompactInr(snapshot.estimatedNetWorth, privacyMasked)}",
+                                    color = p.mint,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        FinMngrBrandMark(size = 32.dp)
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("FinMngr", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                                Text("v${snapshot.appVersion}", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
+                            }
+                            TnumText(
+                                text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0),
+                                color = p.mint,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
 
@@ -307,9 +339,13 @@ internal fun FinMngrTopBar(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Drive & LAN Peer Sync", color = p.textPrimary, fontSize = 13.sp) },
+                                text = { Text("Drive & Wi-Fi Sync", color = p.textPrimary, fontSize = 13.sp) },
                                 leadingIcon = { Icon(FinMngrIcons.Devices, null, tint = p.sky, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onPeerSyncClick() }
+                            )
+                            HorizontalDivider(
+                                color = p.border.copy(alpha = 0.65f),
+                                modifier = Modifier.padding(vertical = 4.dp)
                             )
                             DropdownMenuItem(
                                 text = { Text(if (privacyMasked) "Show Balances" else "Hide Balances", color = p.textPrimary, fontSize = 13.sp) },
@@ -324,7 +360,7 @@ internal fun FinMngrTopBar(
                                 onClick = { overflowOpen = false; onPrivacyClick() }
                             )
                             DropdownMenuItem(
-                                text = { Text(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories", color = p.textPrimary, fontSize = 13.sp) },
+                                text = { Text(if (allowVitalTableManagement) "Categories & Setup" else "Manage Categories", color = p.textPrimary, fontSize = 13.sp) },
                                 leadingIcon = { Icon(FinMngrIcons.Category, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onCategoriesClick() }
                             )
@@ -332,6 +368,10 @@ internal fun FinMngrTopBar(
                                 text = { Text(if (hasPin) "Lock App" else "Set Security PIN", color = if (hasPin) p.textPrimary else p.amber, fontSize = 13.sp) },
                                 leadingIcon = { Icon(FinMngrIcons.Lock, null, tint = if (hasPin) p.textSecondary else p.amber, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onLockClick() }
+                            )
+                            HorizontalDivider(
+                                color = p.border.copy(alpha = 0.65f),
+                                modifier = Modifier.padding(vertical = 4.dp)
                             )
                             DropdownMenuItem(
                                 text = { Text("Themes (${themePreset.label})", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
@@ -342,11 +382,6 @@ internal fun FinMngrTopBar(
                                 text = { Text(if (p.isDark) "Quick Switch: Light" else "Quick Switch: Dark", color = p.textSecondary, fontSize = 13.sp) },
                                 leadingIcon = { Icon(FinMngrIcons.Brightness6, null, tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
                                 onClick = { overflowOpen = false; onThemeClick() }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("User Guide & Examples", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                                leadingIcon = { Icon(FinMngrIcons.MenuBook, null, tint = p.accentCyan, modifier = Modifier.size(18.dp)) },
-                                onClick = { overflowOpen = false; onOpenGuideClick() }
                             )
                             DropdownMenuItem(
                                 text = { Text("Interactive App Tour", color = p.violet, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
@@ -639,7 +674,7 @@ internal fun DesktopNavRail(
                         Icon(FinMngrIcons.Search, "Command Palette (Ctrl+K)", tint = p.textSecondary)
                     }
                 }
-                PlatformTooltip(if (allowVitalTableManagement) "Categories & Vital Tables" else "Manage Categories") {
+                PlatformTooltip(if (allowVitalTableManagement) "Categories & Setup" else "Manage Categories") {
                     IconButton(onClick = onOpenCategories, modifier = Modifier.platformHandPointer()) {
                         Icon(FinMngrIcons.Category, "Manage Categories", tint = p.sky)
                     }

@@ -190,7 +190,7 @@ fun CardTransactionsDialog(
     val total = card.billedAmount + card.unbilledAmount
     EntityTransactionsDialog(
         title = card.cardName,
-        balanceLabel = "Total: ${FinMngrFormat.formatInr(total, privacyMasked)} (Bill: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)} • Unb: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)})",
+        balanceLabel = "Total: ${FinMngrFormat.formatInr(total, privacyMasked)} (Billed: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)} • Unbilled: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)})",
         accentColor = if (card.isDueSoon || card.isOverdue) p.rose else p.amber,
         list = list,
         privacyMasked = privacyMasked,
