@@ -29,7 +29,7 @@ jobs:
           REL_APK=$(ls /tmp/finmngr-build/app/outputs/apk/release/*.apk | head -n 1)
           cp "$REL_APK" "dist-release/FinanceManager-${GITHUB_REF_NAME}.apk"
           ls -la dist-release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-apks
           path: dist-release/*
@@ -89,7 +89,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
           Compress-Archive -Path "finance-windows/build/install/FinanceManagerWindows/*" -DestinationPath "dist-windows/FinanceManager-Windows-$($env:GITHUB_REF_NAME).zip" -Force
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-bundle
           path: dist-windows/*
