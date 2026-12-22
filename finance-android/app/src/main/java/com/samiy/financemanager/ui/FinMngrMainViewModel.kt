@@ -5,7 +5,6 @@ import android.content.Intent
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.samiy.financemanager.auth.BiometricLockHelper
 import com.samiy.financemanager.auth.GoogleAuthManager
 import com.samiy.financemanager.core.AppPinSecurity
@@ -236,9 +235,9 @@ class FinMngrMainViewModel @Inject constructor(
         }
     }
 
-    fun onAuthStateChanged(account: GoogleSignInAccount?) {
-        val resolvedEmail = account?.email ?: authManager.currentEmail
-        val resolvedName = account?.displayName ?: authManager.currentDisplayName
+    fun onAuthStateChanged(email: String?) {
+        val resolvedEmail = email?.takeIf { it.isNotBlank() } ?: authManager.currentEmail
+        val resolvedName = authManager.currentDisplayName
         val label = if (resolvedEmail != null || resolvedName != null) {
             when {
                 !resolvedName.isNullOrBlank() -> resolvedName.trim().substringBefore(" ")

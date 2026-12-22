@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.5.0] - 2026-12-22
+
+### Toolchain Upgrade, Modern AuthorizationClient & Windows Taskbar Icon Refresh (`versionCode 98`)
+- **Cleared All Remaining Lint Hints (`gradle-wrapper.properties`, `libs.versions.toml`):** Upgraded Gradle wrapper `9.6.0` → `9.9.4`, `androidx.biometric:biometric` `1.1.0` → `1.4.0`, and `com.google.android.gms:play-services-auth` `20.7.0` → `22.0.0`.
+- **Modern Google Auth (`GoogleAuthManager.kt`, `MainActivity.kt`, `FinMngrMainViewModel.kt`, tests):** Completely removed legacy `GoogleSignIn` / `GoogleSignInAccount` / `GoogleSignInClient` (removed in `play-services-auth:22.0.0`). Now uses Credential Manager (`androidx.credentials` + `googleid`) when `GOOGLE_WEB_CLIENT_ID` is set in `local.properties`, Android's built-in `AccountManager.newChooseAccountIntent` picker when empty, and Play Services Identity `AuthorizationClient.authorize(...)` with `PendingIntent` consent handling (`StartIntentSenderForResult`) for Google Drive OAuth tokens.
+- **Keystore Safety (`.gitignore`):** Added `*.jks` and `*.keystore` so personal release signing keys cannot be committed accidentally.
+- **Windows Taskbar & Start Menu Icon Refresh (`package-windows.ps1`):** Fixed shortcut glob matching (`*Finance*Manager*.lnk` instead of `FinanceManager.lnk` without a space) across Start Menu, pinned Taskbar, and Desktop, and cleared stale Explorer icon cache so the new vault-shield `₹` icon displays immediately.
+
 ## [v8.4.1] - 2026-12-22
 
 ### New Contextual Brand Icon & Logo Across Android, Windows & In-App UI (`versionCode 97`)

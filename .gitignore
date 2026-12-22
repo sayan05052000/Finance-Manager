@@ -11,6 +11,8 @@ FinanceManager.exe
 
 # Local configuration & IDEs
 local.properties
+*.jks
+*.keystore
 .clasp.json
 .idea/
 *.iml

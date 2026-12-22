@@ -1,6 +1,7 @@
 package com.samiy.financemanager
 
 import android.Manifest
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -12,6 +13,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -49,7 +51,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.samiy.financemanager.auth.BiometricLockHelper
 import com.samiy.financemanager.auth.GoogleAuthManager
 import com.samiy.financemanager.core.AppPinSecurity
@@ -132,6 +133,18 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
     }
 
     private var retryDriveSyncAfterConsent: (() -> Unit)? = null
+    private val driveConsentSenderLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = retryDriveSyncAfterConsent
+        retryDriveSyncAfterConsent = null
+        if (result.resultCode == RESULT_OK) {
+            pending?.invoke()
+        } else {
+            viewModel.showToast("Google Drive permission cancelled", FinMngrToast.Type.INFO)
+        }
+    }
+
     private val driveConsentLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -221,7 +234,17 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                     retryDriveSyncAfterConsent = {
                         lifecycleScope.launch { viewModel.performGoogleDriveSync(silent = false, forceUpload = true) }
                     }
-                    driveConsentLauncher.launch(consentIntent)
+                    val pendingIntent: PendingIntent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        consentIntent.getParcelableExtra(GoogleAuthManager.EXTRA_PENDING_INTENT, PendingIntent::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        consentIntent.getParcelableExtra(GoogleAuthManager.EXTRA_PENDING_INTENT)
+                    }
+                    if (pendingIntent != null) {
+                        driveConsentSenderLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
+                    } else {
+                        driveConsentLauncher.launch(consentIntent)
+                    }
                 }
             }
         }
@@ -264,8 +287,16 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                 if (authManager.isSignedIn) {
                     viewModel.setShowAccountModal(true)
                 } else {
-                    Toast.makeText(this, "Connecting with Google OAuth 2.0...", Toast.LENGTH_SHORT).show()
-                    signInLauncher.launch(authManager.signInIntent)
+                    if (authManager.isCredentialManagerConfigured()) {
+                        authManager.signInWithCredentialManager(this@MainActivity, forceAccountPicker = true) { res ->
+                            if (res.isFailure) {
+                                signInLauncher.launch(authManager.signInIntent)
+                            }
+                        }
+                    } else {
+                        Toast.makeText(this, "Select your Google account...", Toast.LENGTH_SHORT).show()
+                        signInLauncher.launch(authManager.signInIntent)
+                    }
                 }
             },
             onShowToast = { msg, isErr ->
@@ -857,8 +888,8 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         viewModel.dispatchPendingShortcut(intent.action)
     }
 
-    override fun onAuthStateChanged(account: GoogleSignInAccount?) {
-        viewModel.onAuthStateChanged(account)
+    override fun onAuthStateChanged(email: String?) {
+        viewModel.onAuthStateChanged(email)
     }
 
     fun showInAppToast(message: String, type: FinMngrToast.Type) {

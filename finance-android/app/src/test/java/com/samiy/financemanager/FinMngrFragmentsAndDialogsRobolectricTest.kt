@@ -1,10 +1,8 @@
 package com.samiy.financemanager
 
-import android.accounts.Account as AndroidAccount
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.samiy.financemanager.auth.GoogleAuthManager
 import com.samiy.financemanager.core.FinanceCoreJson
 import com.samiy.financemanager.core.FinanceCoreMath
@@ -53,12 +51,9 @@ class FinMngrFragmentsAndDialogsRobolectricTest {
 
     private fun authorizeTestUser() {
         val auth = GoogleAuthManager.getInstance(ctx)
-        val acct = GoogleSignInAccount.fromAccount(
-            AndroidAccount(GoogleAuthManager.AUTHORIZED_EMAIL, "com.google")
-        )
-        val f = GoogleAuthManager::class.java.getDeclaredField("currentAccount")
+        val f = GoogleAuthManager::class.java.getDeclaredField("credentialEmail")
         f.isAccessible = true
-        f.set(auth, acct)
+        f.set(auth, GoogleAuthManager.AUTHORIZED_EMAIL)
     }
 
     private fun seedDatabase() {

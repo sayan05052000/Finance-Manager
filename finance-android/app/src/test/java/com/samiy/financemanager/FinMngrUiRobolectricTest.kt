@@ -189,12 +189,9 @@ class FinMngrUiRobolectricTest {
     fun `financeRepository awaits async initial cache and bumps databaseVersion`() {
         val appCtx = ApplicationProvider.getApplicationContext<Context>()
         val auth = com.samiy.financemanager.auth.GoogleAuthManager.getInstance(appCtx)
-        val acct = com.google.android.gms.auth.api.signin.GoogleSignInAccount.fromAccount(
-            android.accounts.Account(com.samiy.financemanager.auth.GoogleAuthManager.AUTHORIZED_EMAIL, "com.google")
-        )
-        com.samiy.financemanager.auth.GoogleAuthManager::class.java.getDeclaredField("currentAccount").apply {
+        com.samiy.financemanager.auth.GoogleAuthManager::class.java.getDeclaredField("credentialEmail").apply {
             isAccessible = true
-            set(auth, acct)
+            set(auth, com.samiy.financemanager.auth.GoogleAuthManager.AUTHORIZED_EMAIL)
         }
         val repo = FinanceRepository.getInstance(appCtx)
         repo.awaitInitialCache(3000L)
@@ -253,7 +250,7 @@ class FinMngrUiRobolectricTest {
     fun `signedOut blocks repository database and scopes pin filenames by account`() {
         val appCtx = ApplicationProvider.getApplicationContext<Context>()
         val auth = com.samiy.financemanager.auth.GoogleAuthManager.getInstance(appCtx)
-        com.samiy.financemanager.auth.GoogleAuthManager::class.java.getDeclaredField("currentAccount").apply {
+        com.samiy.financemanager.auth.GoogleAuthManager::class.java.getDeclaredField("credentialEmail").apply {
             isAccessible = true
             set(auth, null)
         }

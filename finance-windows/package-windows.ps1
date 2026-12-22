@@ -9,7 +9,7 @@ $WinBuildDir = if ($PSScriptRoot -like "*OneDrive*") { Join-Path $BuildRoot "roo
 $DistDir = Join-Path $WinBuildDir "install\FinanceManagerWindows\lib"
 $JPackageOut = Join-Path $WinBuildDir "jpackage"
 $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\FinanceManagerApp"
-$Version = "8.4.1"
+$Version = "8.5.0"
 
 Write-Host "Running Windows checks and installDist..." -ForegroundColor Cyan
 $InstallOutRoot = Join-Path $WinBuildDir "install"
@@ -106,14 +106,24 @@ if ($PackageType -eq "app-image") {
 }
 
 if ($PackageType -eq "app-image") {
-    # Refresh the Start Menu shortcut and Explorer icon after updating the installed app-image.
-    $startShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\FinanceManager.lnk"
-    if (Test-Path $startShortcut) {
-        $ws = New-Object -ComObject WScript.Shell
-        $sc = $ws.CreateShortcut($startShortcut)
-        $sc.IconLocation = (Join-Path $InstallDir "FinanceManager.exe") + ",0"
-        $sc.Save()
-        (Get-Item $startShortcut).LastWriteTime = Get-Date
+    # Refresh all Finance Manager shortcuts (Start Menu, Desktop, pinned Taskbar) so Windows picks up the new icon.
+    $shortcutDirs = @(
+        (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"),
+        (Join-Path $env:APPDATA "Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"),
+        (Join-Path $env:USERPROFILE "Desktop")
+    )
+    $ws = New-Object -ComObject WScript.Shell
+    $exePath = Join-Path $InstallDir "FinanceManager.exe"
+    foreach ($dir in $shortcutDirs) {
+        if (-not (Test-Path $dir)) { continue }
+        Get-ChildItem -LiteralPath $dir -Filter "*Finance*Manager*.lnk" -ErrorAction SilentlyContinue | ForEach-Object {
+            $sc = $ws.CreateShortcut($_.FullName)
+            $sc.TargetPath = $exePath
+            $sc.IconLocation = "$exePath,0"
+            $sc.Save()
+            (Get-Item $_.FullName).LastWriteTime = Get-Date
+            Write-Host "Refreshed shortcut icon: $($_.FullName)" -ForegroundColor Cyan
+        }
     }
     $ie4 = Join-Path $env:SystemRoot "System32\ie4uinit.exe"
     if (Test-Path $ie4) { & $ie4 -show | Out-Null }
