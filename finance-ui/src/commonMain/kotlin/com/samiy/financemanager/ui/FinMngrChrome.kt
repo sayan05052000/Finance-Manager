@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +51,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -126,15 +134,7 @@ internal fun FinMngrTopBar(
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(Brush.linearGradient(listOf(p.accentCyan, p.mint))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("₹", color = p.onAccent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                    }
+                    FinMngrBrandMark(size = 32.dp)
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("FinMngr", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -419,6 +419,58 @@ internal fun FinMngrTopBar(
 }
 
 @Composable
+private fun FinMngrBrandMark(
+    size: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier
+) {
+    val p = FinMngrThemeTokens.palette
+    val shieldFillTop = if (p.isDark) Color(0xFF0B1419) else Color(0xFF0D2421)
+    val shieldFillBottom = if (p.isDark) Color(0xFF0A2E25) else Color(0xFF0F3B31)
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
+            val shield = Path().apply {
+                moveTo(w * 0.50f, h * 0.06f)
+                cubicTo(w * 0.67f, h * 0.075f, w * 0.82f, h * 0.13f, w * 0.90f, h * 0.21f)
+                lineTo(w * 0.90f, h * 0.50f)
+                cubicTo(w * 0.90f, h * 0.72f, w * 0.72f, h * 0.86f, w * 0.50f, h * 0.95f)
+                cubicTo(w * 0.28f, h * 0.86f, w * 0.10f, h * 0.72f, w * 0.10f, h * 0.50f)
+                lineTo(w * 0.10f, h * 0.21f)
+                cubicTo(w * 0.18f, h * 0.13f, w * 0.33f, h * 0.075f, w * 0.50f, h * 0.06f)
+                close()
+            }
+            drawPath(path = shield, color = shieldFillTop)
+            clipPath(shield) {
+                val facet = Path().apply {
+                    moveTo(w * 0.10f, h * 0.74f)
+                    lineTo(w * 0.90f, h * 0.22f)
+                    lineTo(w * 0.90f, h * 0.96f)
+                    lineTo(w * 0.10f, h * 0.96f)
+                    close()
+                }
+                drawPath(path = facet, color = shieldFillBottom.copy(alpha = 0.92f))
+            }
+            drawPath(
+                path = shield,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF10B981), Color(0xFF2DD4BF)),
+                    start = Offset(0f, 0f),
+                    end = Offset(w, h)
+                ),
+                style = Stroke(width = w * 0.065f, join = StrokeJoin.Round, cap = StrokeCap.Round)
+            )
+        }
+        Text(
+            text = "₹",
+            color = Color(0xFFE6FFF6),
+            fontSize = (size.value * 0.48f).sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+    }
+}
+
+@Composable
 private fun SyncSpinningIcon(
     isSyncing: Boolean,
     p: com.samiy.financemanager.ui.theme.FinMngrPalette
@@ -516,15 +568,7 @@ internal fun DesktopNavRail(
             modifier = Modifier.fillMaxHeight().width(86.dp),
             header = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(p.accentCyan, p.mint))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("₹", color = p.onAccent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                }
+                FinMngrBrandMark(size = 40.dp)
                 Spacer(Modifier.height(4.dp))
                 Text("v$appVersion", color = p.textMuted, fontSize = 10.sp)
                 Spacer(Modifier.height(10.dp))

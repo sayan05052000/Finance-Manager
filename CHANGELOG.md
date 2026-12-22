@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.4.1] - 2026-12-22
+
+### New Contextual Brand Icon & Logo Across Android, Windows & In-App UI (`versionCode 97`)
+- **Contextual Vault-Shield + `₹` Emblem:** Replaced the generic purple-cyan arrow icon with a minimalist obsidian (`#060B0F`) vault-shield emblem featuring an emerald-to-teal rim, subtle diagonal wealth facet, and crisp white-to-mint Indian Rupee (`₹`) symbol across every surface.
+- **Android Adaptive, Monochrome & Notification Icons:** Regenerated all `15` `mipmap-*` WebP icons (`57,248` bytes total), updated `ic_launcher_background.xml` to `#060B0F`, added a dedicated vector `drawable/ic_finmngr_monochrome.xml` for Android 13+ Material You themed icons, and added `drawable/ic_stat_finmngr.xml` for crisp notification badges in `ReminderNotificationManager.kt`.
+- **Windows Taskbar, Tray & Installer Icons:** Regenerated `finance-windows/src/main/resources/logo_finmngr.png` (`256×256`, `40,640` bytes) and multi-resolution `finmngr.ico` (`16, 24, 32, 48, 64, 128, 256` px, `71,843` bytes).
+- **In-App `FinMngrBrandMark` (`FinMngrChrome.kt`):** Replaced the flat gradient `"₹"` square in `FinMngrTopBar` and `DesktopNavRail` with a crisp `Canvas`-drawn theme-aware matching shield + diagonal wealth facet + `₹` mark (`0 KB` asset overhead).
+
 ## [v8.4.0] - 2026-12-22
 
 ### Major Binary Size Reduction & Runtime Optimization (`versionCode 96`)

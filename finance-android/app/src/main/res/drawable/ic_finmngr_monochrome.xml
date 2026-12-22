@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp minimalist shield outline centered inside adaptive icon 66% safe zone -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.8"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M54,23 C61,23.5 69,26 75,29.5 L75,51 C75,65 65.5,76.5 54,84 C42.5,76.5 33,65 33,51 L33,29.5 C39,26 47,23.5 54,23 Z" />
+    <!-- Centered geometric Indian Rupee (₹) glyph -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M43.5,41 L64.5,41 L63,45 L57.5,45 C58.6,46.2 59.3,47.7 59.5,49.4 L64.5,49.4 L63,53.2 L59.4,53.2 C58.7,57.4 55.3,60.3 50.6,60.8 L59.4,70.2 L53.9,70.2 L44.4,59.7 L44.4,56.6 L49.4,56.6 C52.4,56.6 54.4,55.2 54.9,53.2 L43.5,53.2 L45,49.4 L54.8,49.4 C54.1,47.2 52.1,45 48.9,45 L43.5,45 Z" />
+</vector>

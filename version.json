@@ -1,7 +1,7 @@
 {
-  "latestVersion": "8.4.0",
-  "androidVersionCode": 96,
-  "releaseNotes": "Major binary size & runtime optimization: removed 36.8 MB material-icons-extended/core dependencies in favor of exact 51-icon vector subset (FinMngrIcons.kt), stripped non-Windows-x64 Skiko native libraries (~35 MB), enabled JDK 17 jlink --compress=2 with minimal module set, switched published Android APK to R8-minified resource-shrunk release (signed with existing debug keystore fallback for seamless upgrades), converted launcher mipmaps to WebP, restricted resources to English, and tightened ProGuard rules.",
+  "latestVersion": "8.4.1",
+  "androidVersionCode": 97,
+  "releaseNotes": "New contextual Finance Manager brand identity across Android, Windows & in-app UI: minimalist obsidian vault-shield with emerald-to-cyan edge glow, upward wealth facet, and crisp ₹ Rupee emblem, plus dedicated Android 13+ monochrome themed icon, crisp notification vector, multi-res Windows .ico (16–256px), and matching theme-aware FinMngrBrandMark in the header and desktop rail.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",
