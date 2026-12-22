@@ -17,7 +17,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v6
       - name: Configure Optional Release Signing & Build Config
         shell: bash
         env:
@@ -64,7 +64,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v6
       - name: Verify GAS Syntax
         run: node -e "const fs=require('fs'), vm=require('vm'); new vm.Script(fs.readFileSync('google-apps-script/androidscript.gs','utf8')); console.log('GAS syntax valid');"
       - name: Test & Package Windows Distribution
