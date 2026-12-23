@@ -249,32 +249,47 @@ data class FinMngrCardStyles(
 )
 
 private fun buildCardStyles(p: FinMngrPalette): FinMngrCardStyles {
-    val tintAlpha = if (p.isDark) 0.36f else 0.72f
-    val borderAlpha = if (p.isDark) 0.34f else 0.26f
+    val tintAlpha = if (p.isDark) 0.34f else 0.70f
+    val borderAlphaTop = if (p.isDark) 0.42f else 0.30f
+    val borderAlphaBot = if (p.isDark) 0.18f else 0.14f
+    fun sheenBorder(accent: Color) = BorderStroke(
+        width = 0.85.dp,
+        brush = Brush.verticalGradient(
+            colors = listOf(accent.copy(alpha = borderAlphaTop), accent.copy(alpha = borderAlphaBot))
+        )
+    )
     return FinMngrCardStyles(
         neutral = FinMngrCardStyle(
-            brush = Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.56f else 0.78f), p.bgCard)),
-            border = BorderStroke(0.8.dp, p.border)
+            brush = Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.60f else 0.84f), p.bgCard)),
+            border = BorderStroke(
+                width = 0.85.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        p.borderLuminous.copy(alpha = if (p.isDark) 0.76f else 0.68f),
+                        p.border.copy(alpha = if (p.isDark) 0.58f else 0.72f)
+                    )
+                )
+            )
         ),
         emerald = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.greenBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = BorderStroke(1.dp, p.emerald.copy(alpha = borderAlpha))
+            border = sheenBorder(p.emerald)
         ),
         violet = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.purpleBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = BorderStroke(1.dp, p.violet.copy(alpha = borderAlpha))
+            border = sheenBorder(p.violet)
         ),
         sky = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.blueBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = BorderStroke(1.dp, p.sky.copy(alpha = borderAlpha))
+            border = sheenBorder(p.sky)
         ),
         rose = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.redBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = BorderStroke(1.dp, p.rose.copy(alpha = borderAlpha))
+            border = sheenBorder(p.rose)
         ),
         amber = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.amberBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = BorderStroke(1.dp, p.amber.copy(alpha = borderAlpha))
+            border = sheenBorder(p.amber)
         )
     )
 }

@@ -122,7 +122,6 @@ fun OverviewScreen(
             }
             .sumOf { it.credit }
     }
-    val reminderKeys = remember(snapshot.reminders) { stableUniqueKeys(snapshot.reminders) { "rem_${it.id}" } }
     val isInitialLoading = isSyncing && snapshot.transactions.isEmpty() && snapshot.accounts.isEmpty() && snapshot.holdings.isEmpty()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -554,8 +553,13 @@ fun OverviewScreen(
                                     subtitle = "No unpaid card bills or urgent policy premiums."
                                 )
                             } else {
-                                snapshot.reminders.forEach { rem ->
-                                    ReminderRowCard(rem, privacyMasked, onPayCard, onMarkPolicyPaid)
+                                GroupedCardContainer(tone = CardTone.AMBER) {
+                                    snapshot.reminders.forEachIndexed { idx, rem ->
+                                        ReminderRowItem(rem, privacyMasked, onPayCard, onMarkPolicyPaid)
+                                        if (idx < snapshot.reminders.lastIndex) {
+                                            GroupedRowDivider(startInset = 58.dp, endInset = 14.dp)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -606,13 +610,20 @@ fun OverviewScreen(
                         )
                     }
                 } else {
-                    itemsIndexed(snapshot.reminders, key = { idx, _ -> reminderKeys[idx] }, contentType = { _, _ -> "reminder" }) { _, rem ->
-                        ReminderRowCard(
-                            item = rem,
-                            privacyMasked = privacyMasked,
-                            onPayCard = onPayCard,
-                            onMarkPolicyPaid = onMarkPolicyPaid
-                        )
+                    item("reminders_grouped", contentType = "reminder_group") {
+                        GroupedCardContainer(tone = CardTone.AMBER) {
+                            snapshot.reminders.forEachIndexed { idx, rem ->
+                                ReminderRowItem(
+                                    item = rem,
+                                    privacyMasked = privacyMasked,
+                                    onPayCard = onPayCard,
+                                    onMarkPolicyPaid = onMarkPolicyPaid
+                                )
+                                if (idx < snapshot.reminders.lastIndex) {
+                                    GroupedRowDivider(startInset = 58.dp, endInset = 14.dp)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -791,35 +802,37 @@ private data class KpiSpec(
 )
 
 @Composable
-private fun ReminderRowCard(
+private fun ReminderRowItem(
     item: UiReminderItem,
     privacyMasked: Boolean,
     onPayCard: (UiCreditCard) -> Unit,
-    onMarkPolicyPaid: (UiInsurance) -> Unit,
-    modifier: Modifier = Modifier
+    onMarkPolicyPaid: (UiInsurance) -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val icon = if (item.kind == "CARD") FinMngrIcons.CreditCard else FinMngrIcons.Shield
-    GlassCard(modifier = modifier, tone = CardTone.AMBER, contentPadding = 12.dp) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            EntityBadgeIcon(icon = icon, tint = p.amber, containerColor = p.amberBg, size = 34.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(item.title, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(item.subtitle, color = p.amber, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                TnumText(FinMngrFormat.formatInr(item.amount, privacyMasked), color = p.textPrimary, fontSize = 13.5.sp)
-                Spacer(Modifier.height(4.dp))
-                if (item.cardRef != null) {
-                    PillChip("Mark Paid", textColor = p.mint, containerColor = p.greenBg) {
-                        onPayCard(item.cardRef)
-                    }
-                } else if (item.policyRef != null) {
-                    PillChip("Pay +1 Yr", textColor = p.mint, containerColor = p.greenBg) {
-                        onMarkPolicyPaid(item.policyRef)
-                    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        EntityBadgeIcon(icon = icon, tint = p.amber, containerColor = p.amberBg, size = 34.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(item.title, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.subtitle, color = p.amber, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            TnumText(FinMngrFormat.formatInr(item.amount, privacyMasked), color = p.textPrimary, fontSize = 13.5.sp)
+            Spacer(Modifier.height(4.dp))
+            if (item.cardRef != null) {
+                PillChip("Mark Paid", textColor = p.mint, containerColor = p.greenBg) {
+                    onPayCard(item.cardRef)
+                }
+            } else if (item.policyRef != null) {
+                PillChip("Pay +1 Yr", textColor = p.mint, containerColor = p.greenBg) {
+                    onMarkPolicyPaid(item.policyRef)
                 }
             }
         }

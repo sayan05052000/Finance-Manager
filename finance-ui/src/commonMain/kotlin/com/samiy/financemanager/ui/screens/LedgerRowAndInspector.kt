@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,6 +101,7 @@ internal fun TransactionLedgerRow(
     highlighted: Boolean,
     selectionMode: Boolean = false,
     selectedForBatch: Boolean = false,
+    shape: RoundedCornerShape = RoundedCornerShape(16.dp),
     onToggleSelect: () -> Unit = {},
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -114,11 +117,16 @@ internal fun TransactionLedgerRow(
         tx.isExpense -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
         else -> Triple(p.textSecondary, p.bgPill, FinMngrIcons.SwapHoriz)
     }
-    GlassCard(
-        modifier = modifier,
-        tone = if (highlighted) CardTone.SKY else CardTone.NEUTRAL,
-        contentPadding = 12.dp,
-        onClick = onClick
+    val rowBg = if (highlighted) p.blueBg.copy(alpha = if (p.isDark) 0.55f else 0.78f) else p.bgCard
+    val rowBorder = if (highlighted) p.sky.copy(alpha = 0.45f) else p.border.copy(alpha = 0.78f)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(rowBg)
+            .border(BorderStroke(0.75.dp, rowBorder), shape)
+            .clickable(onClick = onClick)
+            .padding(12.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (selectionMode) {

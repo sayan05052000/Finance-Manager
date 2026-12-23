@@ -433,19 +433,20 @@ fun MetricKpiCard(
                     .background(valueColor)
             )
             Text(
-                text = title,
-                color = p.textSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                text = title.uppercase(),
+                color = p.textMuted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.75.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(7.dp))
         TnumText(
             text = value,
             color = valueColor,
-            fontSize = 17.5.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.ExtraBold
         )
         Spacer(Modifier.height(3.dp))

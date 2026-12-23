@@ -900,7 +900,7 @@ private fun ChatDraftPreviewCard(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                     ) {
-                        Text("Save", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Save", color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = onEditInForm,

@@ -208,8 +208,8 @@ internal fun FinMngrTopBar(
                     PlatformTooltip("Private Offline Chat Assistant (100% Local)") {
                         Surface(
                             shape = chatShape,
-                            color = p.accentBg,
-                            border = BorderStroke(1.dp, p.mint.copy(alpha = 0.6f)),
+                            color = p.accentBg.copy(alpha = if (p.isDark) 0.75f else 0.90f),
+                            border = BorderStroke(0.8.dp, p.mint.copy(alpha = 0.34f)),
                             modifier = Modifier
                                 .tourAnchor(TourTarget.CHAT_BUTTON)
                                 .clip(chatShape)
@@ -245,8 +245,8 @@ internal fun FinMngrTopBar(
                     PlatformTooltip("User Guide & Interactive Tour") {
                         Surface(
                             shape = guideShape,
-                            color = p.purpleBg,
-                            border = BorderStroke(1.dp, p.violet.copy(alpha = 0.6f)),
+                            color = p.purpleBg.copy(alpha = if (p.isDark) 0.75f else 0.90f),
+                            border = BorderStroke(0.8.dp, p.violet.copy(alpha = 0.34f)),
                             modifier = Modifier
                                 .tourAnchor(TourTarget.GUIDE_BUTTON)
                                 .clip(guideShape)
@@ -638,6 +638,7 @@ internal fun DesktopNavRail(
     appVersion: String,
     allowVitalTableManagement: Boolean,
     holdingsEnabled: Boolean = true,
+    expandedSidebar: Boolean = false,
     onSelectTab: (FinMngrTab) -> Unit,
     onQuickAdd: () -> Unit,
     onOpenCategories: () -> Unit,
@@ -648,6 +649,168 @@ internal fun DesktopNavRail(
     val p = FinMngrThemeTokens.palette
     val visibleTabs = remember(holdingsEnabled) {
         FinMngrTab.entries.filter { holdingsEnabled || it != FinMngrTab.HOLDINGS }
+    }
+    if (expandedSidebar) {
+        Row(modifier = Modifier.fillMaxHeight()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(214.dp)
+                    .background(p.bgSidebar)
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                ) {
+                    FinMngrBrandMark(size = 34.dp)
+                    Column {
+                        Text(
+                            "FinMngr",
+                            color = p.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            "v$appVersion",
+                            color = p.textMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onQuickAdd,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                    modifier = Modifier
+                        .tourAnchor(TourTarget.ADD_BUTTON)
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .platformHandPointer()
+                ) {
+                    Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Quick Add",
+                        color = p.onColor(p.accentCyan),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "WORKSPACE",
+                    color = p.textMuted,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.9.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+                visibleTabs.forEach { tab ->
+                    val selected = tab == activeTab
+                    val anchorMod = when (tab) {
+                        FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
+                        FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
+                        FinMngrTab.HOLDINGS -> Modifier.tourAnchor(TourTarget.HOLDINGS_TAB)
+                        FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
+                        FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
+                    }
+                    val animBg by animateColorAsState(
+                        targetValue = if (selected) p.accentBg else Color.Transparent,
+                        animationSpec = tween(170),
+                        label = "side_bg_${tab.name}"
+                    )
+                    val animFg by animateColorAsState(
+                        targetValue = if (selected) p.accentCyan else p.textSecondary,
+                        animationSpec = tween(170),
+                        label = "side_fg_${tab.name}"
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = anchorMod
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(animBg)
+                            .platformHandPointer()
+                            .clickable { onSelectTab(tab) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(if (selected) p.accentCyan else Color.Transparent)
+                        )
+                        Icon(tabIcon(tab), contentDescription = tab.label, tint = animFg, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = if (tab == FinMngrTab.ACCOUNTS) "Accounts" else tab.label,
+                            color = animFg,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                HorizontalDivider(color = p.border.copy(alpha = 0.7f), modifier = Modifier.padding(vertical = 6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .platformHandPointer()
+                        .clickable(onClick = onOpenCommandPalette)
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Icon(FinMngrIcons.Search, "Command Palette", tint = p.textSecondary, modifier = Modifier.size(17.dp))
+                        Text("Search", color = p.textSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = p.bgPill,
+                        border = BorderStroke(0.6.dp, p.border)
+                    ) {
+                        Text(
+                            "Ctrl+K",
+                            color = p.textMuted,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .platformHandPointer()
+                        .clickable(onClick = onOpenCategories)
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Icon(FinMngrIcons.Category, "Manage Categories", tint = p.sky, modifier = Modifier.size(17.dp))
+                    Text(
+                        if (allowVitalTableManagement) "Categories & Setup" else "Categories",
+                        color = p.textSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Box(modifier = Modifier.fillMaxHeight().width(0.8.dp).background(p.border))
+        }
+        return
     }
     Row(modifier = Modifier.fillMaxHeight()) {
         NavigationRail(

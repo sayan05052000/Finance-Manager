@@ -589,7 +589,7 @@ fun LedgerScreen(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = bottomPadding),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             groupedByDate.forEach { (dateLabel, dateEntries) ->
                                 stickyHeader(key = "hdr_$dateLabel", contentType = "date_hdr") {
@@ -598,7 +598,7 @@ fun LedgerScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(p.bgCanvas.copy(alpha = 0.96f))
-                                            .padding(top = 6.dp, bottom = 3.dp, start = 2.dp, end = 2.dp),
+                                            .padding(top = 12.dp, bottom = 5.dp, start = 2.dp, end = 2.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -620,7 +620,15 @@ fun LedgerScreen(
                                     items = dateEntries,
                                     key = { _, (_, k) -> k },
                                     contentType = { _, _ -> "tx_row" }
-                                ) { _, (tx, rowKey) ->
+                                ) { entryIdx, (tx, rowKey) ->
+                                    val isFirst = entryIdx == 0
+                                    val isLast = entryIdx == dateEntries.lastIndex
+                                    val rowShape = RoundedCornerShape(
+                                        topStart = if (isFirst) 16.dp else 4.dp,
+                                        topEnd = if (isFirst) 16.dp else 4.dp,
+                                        bottomStart = if (isLast) 16.dp else 4.dp,
+                                        bottomEnd = if (isLast) 16.dp else 4.dp
+                                    )
                                     val isSel = isMasterDetail && selectedTx?.id == tx.id && selectedTx?.syncId == tx.syncId
                                     val isChecked = rowKey in selectedBatchKeys
                                     val toggleBatchSelect = {
@@ -634,6 +642,7 @@ fun LedgerScreen(
                                             highlighted = isSel || isChecked,
                                             selectionMode = true,
                                             selectedForBatch = isChecked,
+                                            shape = rowShape,
                                             onToggleSelect = toggleBatchSelect,
                                             onClick = toggleBatchSelect,
                                             onEdit = { onOpenEditTx(tx) },
@@ -670,7 +679,7 @@ fun LedgerScreen(
                                                     Box(
                                                         modifier = Modifier
                                                             .fillMaxSize()
-                                                            .clip(RoundedCornerShape(16.dp))
+                                                            .clip(rowShape)
                                                             .background(bgColor)
                                                             .padding(horizontal = 18.dp),
                                                         contentAlignment = if (isRepeatSwipe) Alignment.CenterStart else Alignment.CenterEnd
@@ -700,6 +709,7 @@ fun LedgerScreen(
                                                 tx = tx,
                                                 privacyMasked = privacyMasked,
                                                 highlighted = isSel,
+                                                shape = rowShape,
                                                 onClick = {
                                                     selectedTx = tx
                                                     if (!isMasterDetail) onInspectTx(tx)

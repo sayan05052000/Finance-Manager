@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v10.0.0] - 2026-12-23
+
+### Studio Glass & Spatial Precision Overhaul (`versionCode 106`)
+- **Adaptive Expanded Desktop Sidebar (`FinMngrChrome.kt`, `FinMngrApp.kt`):** Wide screens (`>= 960dp`) now render a sleek `214.dp` Linear/Mercury-style sidebar with brand header, full-width pill **`+ Quick Add`**, horizontal icon+label nav rows with an active left indicator bar, and a footer with **`Search  Ctrl+K`** keycap badge and **`Categories`**. Medium (`720–959dp`) keeps the compact `86.dp` rail.
+- **Specular Glass Borders & Editorial KPI Cards (`FinMngrTheme.kt`, `FinMngrComponents.kt`):** Upgraded all card borders to subtle vertical specular gradients (`0.85.dp` top-lit glass sheen) and redesigned `MetricKpiCard` with uppercase tracked `10.sp` eyebrow labels and bolder `19.sp` figures.
+- **Grouped Ledger Date-Stacks & Reminders (`LedgerScreen.kt`, `LedgerRowAndInspector.kt`, `OverviewScreen.kt`):** Grouped Ledger transactions by date using seamless stacked corners (`16.dp` outer / `4.dp` inner, `2.dp` hairline gap) while keeping full `SwipeToDismissBox` swipe-to-delete and swipe-to-repeat gestures intact; grouped `Upcoming Due` reminders into a single continuous `GroupedCardContainer(tone = CardTone.AMBER)` with `0.6.dp` inset hairlines.
+- **Tonal Top Bar, Chat Contrast & Spatial Tab Transitions (`FinMngrChrome.kt`, `ChatAssistantDialog.kt`, `FinMngrApp.kt`):** Softened top-bar `Chat` and `Guide` pills to calm frosted `0.8.dp` borders, applied `p.onColor(p.accentCyan)` on the Chat draft `Save` button, and upgraded `Crossfade` to spatial `AnimatedContent` (`fadeIn + slideInVertically` / `fadeOut`).
+
 ## [v9.0.0] - 2026-12-23
 
 ### Flagship Visual Overhaul (`versionCode 105`)

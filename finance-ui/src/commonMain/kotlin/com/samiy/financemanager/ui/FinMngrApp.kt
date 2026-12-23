@@ -1,14 +1,15 @@
 package com.samiy.financemanager.ui
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -403,6 +404,7 @@ fun FinMngrApp(
                                 appVersion = snapshot.appVersion,
                                 allowVitalTableManagement = allowVitalTableManagement,
                                 holdingsEnabled = allowHoldings,
+                                expandedSidebar = containerWidth >= 960.dp,
                                 onSelectTab = {
                                     actions.onHapticTick()
                                     onSelectTab(it)
@@ -560,10 +562,13 @@ fun FinMngrApp(
                                         }
                                     }
                             ) {
-                                Crossfade(
+                                AnimatedContent(
                                     targetState = activeTab,
-                                    animationSpec = tween(durationMillis = 160),
-                                    label = "tab_crossfade"
+                                    transitionSpec = {
+                                        (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 48 }) togetherWith
+                                            fadeOut(tween(130))
+                                    },
+                                    label = "tab_spatial_transition"
                                 ) { targetTab ->
                                     tabStateHolder.SaveableStateProvider(key = targetTab) {
                                         when (targetTab) {
