@@ -1,6 +1,10 @@
 package com.samiy.financemanager.ui.screens
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,26 +29,35 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.ui.charts.CycleSpendSparkline
 import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EmptyStatePanel
 import com.samiy.financemanager.ui.components.EntityBadgeIcon
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.GroupedCardContainer
+import com.samiy.financemanager.ui.components.GroupedRowDivider
 import com.samiy.financemanager.ui.components.MetricKpiCard
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
+import com.samiy.financemanager.ui.components.SectionEyebrow
 import com.samiy.financemanager.ui.components.ShimmerPlaceholderCard
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.stableUniqueKeys
@@ -110,7 +123,6 @@ fun OverviewScreen(
             .sumOf { it.credit }
     }
     val reminderKeys = remember(snapshot.reminders) { stableUniqueKeys(snapshot.reminders) { "rem_${it.id}" } }
-    val recentKeys = remember(recent) { stableUniqueKeys(recent) { "ov_${it.id}_${it.syncId}" } }
     val isInitialLoading = isSyncing && snapshot.transactions.isEmpty() && snapshot.accounts.isEmpty() && snapshot.holdings.isEmpty()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -219,20 +231,53 @@ fun OverviewScreen(
             }
 
             item("hero", contentType = "hero") {
-                GlassCard(tone = CardTone.NEUTRAL, contentPadding = 16.dp) {
+                val heroShape = RoundedCornerShape(18.dp)
+                val primaryGlow = p.accentCyan.copy(alpha = if (p.isDark) 0.14f else 0.11f)
+                val secondaryGlow = p.violet.copy(alpha = if (p.isDark) 0.10f else 0.08f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(heroShape)
+                        .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.72f else 0.90f), p.bgCard)))
+                        .drawWithCache {
+                            val topRight = Brush.radialGradient(
+                                colors = listOf(primaryGlow, Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.12f),
+                                radius = (size.width * 0.72f).coerceAtLeast(1f)
+                            )
+                            val botLeft = Brush.radialGradient(
+                                colors = listOf(secondaryGlow, Color.Transparent),
+                                center = Offset(size.width * 0.10f, size.height * 0.95f),
+                                radius = (size.width * 0.56f).coerceAtLeast(1f)
+                            )
+                            onDrawBehind {
+                                drawRect(topRight)
+                                drawRect(botLeft)
+                            }
+                        }
+                        .border(BorderStroke(0.8.dp, p.border), heroShape)
+                        .padding(16.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Estimated Net Worth", color = p.textSecondary, fontSize = 11.5.sp)
+                            Text(
+                                "ESTIMATED NET WORTH",
+                                color = p.textMuted,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.9.sp
+                            )
                             Spacer(Modifier.height(4.dp))
-                            TnumText(
+                            Text(
                                 text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked),
                                 color = p.textPrimary,
-                                fontSize = 27.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                style = MaterialTheme.typography.displaySmall.merge(FinMngrThemeTokens.tabularNumStyle),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         PillChip(
@@ -243,12 +288,21 @@ fun OverviewScreen(
                             onClick = { onNavigateTab(FinMngrTab.CYCLE) }
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "${cyc.cycleName.ifBlank { cyc.cycleMonth }} • ${cyc.cycleStart} – ${cyc.cycleEnd}",
                         color = p.textMuted,
                         fontSize = 11.5.sp
                     )
+                    if (!privacyMasked) {
+                        Spacer(Modifier.height(8.dp))
+                        CycleSpendSparkline(
+                            transactions = snapshot.transactions,
+                            currentCycle = cyc,
+                            lineColor = if (cyc.remainder >= 0) p.accentCyan else p.rose,
+                            modifier = Modifier.fillMaxWidth().height(34.dp)
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -527,8 +581,13 @@ fun OverviewScreen(
                                     onPrimaryClick = onOpenAddTx
                                 )
                             } else {
-                                recent.forEach { tx ->
-                                    RecentTxCard(tx, privacyMasked) { onInspectTx(tx) }
+                                GroupedCardContainer {
+                                    recent.forEachIndexed { idx, tx ->
+                                        RecentTxRow(tx, privacyMasked) { onInspectTx(tx) }
+                                        if (idx < recent.lastIndex) {
+                                            GroupedRowDivider(startInset = 58.dp, endInset = 14.dp)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -584,8 +643,15 @@ fun OverviewScreen(
                         )
                     }
                 } else {
-                    itemsIndexed(recent, key = { idx, _ -> recentKeys[idx] }, contentType = { _, _ -> "tx" }) { _, tx ->
-                        RecentTxCard(tx, privacyMasked) { onInspectTx(tx) }
+                    item("recent_grouped", contentType = "tx_group") {
+                        GroupedCardContainer {
+                            recent.forEachIndexed { idx, tx ->
+                                RecentTxRow(tx, privacyMasked) { onInspectTx(tx) }
+                                if (idx < recent.lastIndex) {
+                                    GroupedRowDivider(startInset = 58.dp, endInset = 14.dp)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -605,14 +671,11 @@ fun OverviewScreen(
 @Composable
 private fun RemindersHeaderRow(count: Int) {
     val p = FinMngrThemeTokens.palette
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Upcoming Due Dates (Next 14d)", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Text("$count due", color = p.amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    }
+    SectionEyebrow(
+        label = "Upcoming Due (Next 14d)",
+        trailingText = "$count due",
+        trailingColor = if (count > 0) p.amber else p.mint
+    )
 }
 
 @Composable
@@ -622,11 +685,17 @@ private fun RecentActivityHeaderRow(
 ) {
     val p = FinMngrThemeTokens.palette
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, start = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Recent Activity", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "RECENT ACTIVITY",
+            color = p.textMuted,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.85.sp
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onExportCsv != null) {
                 PillChip(
@@ -667,7 +736,7 @@ private fun exportSummaryCsv(
 }
 
 @Composable
-private fun RecentTxCard(tx: UiTransaction, privacyMasked: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun RecentTxRow(tx: UiTransaction, privacyMasked: Boolean, onClick: () -> Unit) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
     val (amtColor, badgeBg, icon) = when {
@@ -675,36 +744,40 @@ private fun RecentTxCard(tx: UiTransaction, privacyMasked: Boolean, modifier: Mo
         amt > 0 -> Triple(p.mint, p.greenBg, FinMngrIcons.ArrowDownward)
         else -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
     }
-    GlassCard(modifier = modifier, contentPadding = 12.dp, onClick = onClick) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 34.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    tx.subCategory.ifBlank { tx.type },
-                    color = p.textPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    "${tx.formattedDate} • ${tx.displaySource}" +
-                        tx.displayDestination.takeIf { it.isNotBlank() }?.let { " → $it" }.orEmpty() +
-                        if (tx.description.isNotBlank()) " • ${tx.description}" else "",
-                    color = p.textMuted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            TnumText(
-                text = (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
-                color = amtColor,
-                fontSize = 13.5.sp
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 34.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                tx.subCategory.ifBlank { tx.type },
+                color = p.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "${tx.formattedDate} • ${tx.displaySource}" +
+                    tx.displayDestination.takeIf { it.isNotBlank() }?.let { " → $it" }.orEmpty() +
+                    if (tx.description.isNotBlank()) " • ${tx.description}" else "",
+                color = p.textMuted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.width(8.dp))
+        TnumText(
+            text = (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
+            color = amtColor,
+            fontSize = 13.5.sp
+        )
     }
 }
 

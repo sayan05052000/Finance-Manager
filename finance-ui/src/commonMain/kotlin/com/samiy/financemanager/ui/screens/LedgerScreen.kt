@@ -589,7 +589,7 @@ fun LedgerScreen(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = bottomPadding),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             groupedByDate.forEach { (dateLabel, dateEntries) ->
                                 stickyHeader(key = "hdr_$dateLabel", contentType = "date_hdr") {
@@ -597,16 +597,17 @@ fun LedgerScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(p.bgCanvas.copy(alpha = 0.94f))
-                                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                                            .background(p.bgCanvas.copy(alpha = 0.96f))
+                                            .padding(top = 6.dp, bottom = 3.dp, start = 2.dp, end = 2.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "$dateLabel • ${dateEntries.size} ${if (dateEntries.size == 1) "entry" else "entries"}",
-                                            color = p.textSecondary,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
+                                            text = "$dateLabel • ${dateEntries.size} ${if (dateEntries.size == 1) "entry" else "entries"}".uppercase(),
+                                            color = p.textMuted,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp
                                         )
                                         TnumText(
                                             text = (if (dayNet > 0) "+" else "") + FinMngrFormat.formatInr(dayNet, privacyMasked, 0),
@@ -669,7 +670,7 @@ fun LedgerScreen(
                                                     Box(
                                                         modifier = Modifier
                                                             .fillMaxSize()
-                                                            .clip(RoundedCornerShape(18.dp))
+                                                            .clip(RoundedCornerShape(16.dp))
                                                             .background(bgColor)
                                                             .padding(horizontal = 18.dp),
                                                         contentAlignment = if (isRepeatSwipe) Alignment.CenterStart else Alignment.CenterEnd

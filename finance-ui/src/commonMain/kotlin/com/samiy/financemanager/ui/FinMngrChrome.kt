@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -558,35 +559,74 @@ internal fun MobileBottomBar(
     val visibleTabs = remember(holdingsEnabled) {
         FinMngrTab.entries.filter { holdingsEnabled || it != FinMngrTab.HOLDINGS }
     }
-    Column {
-        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(p.border))
-        NavigationBar(
-            containerColor = p.headerStart,
-            tonalElevation = 0.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(100.dp),
+            color = p.bgCard.copy(alpha = 0.96f),
+            border = BorderStroke(0.8.dp, p.borderLuminous.copy(alpha = 0.72f)),
+            shadowElevation = 10.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            visibleTabs.forEach { tab ->
-                val selected = tab == activeTab
-                val anchorMod = when (tab) {
-                    FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
-                    FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
-                    FinMngrTab.HOLDINGS -> Modifier.tourAnchor(TourTarget.HOLDINGS_TAB)
-                    FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
-                    FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
-                }
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelectTab(tab) },
-                    icon = { Icon(tabIcon(tab), contentDescription = tab.label, modifier = Modifier.size(20.dp)) },
-                    label = { Text(tab.label, fontSize = 10.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                    modifier = anchorMod,
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = p.accentCyan,
-                        selectedTextColor = p.accentCyan,
-                        indicatorColor = p.accentBg,
-                        unselectedIconColor = p.textMuted,
-                        unselectedTextColor = p.textMuted
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                visibleTabs.forEach { tab ->
+                    val selected = tab == activeTab
+                    val anchorMod = when (tab) {
+                        FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
+                        FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
+                        FinMngrTab.HOLDINGS -> Modifier.tourAnchor(TourTarget.HOLDINGS_TAB)
+                        FinMngrTab.LEDGER -> Modifier.tourAnchor(TourTarget.LEDGER_TAB)
+                        FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
+                    }
+                    val animBg by animateColorAsState(
+                        targetValue = if (selected) p.accentBg else Color.Transparent,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "dock_bg_${tab.name}"
                     )
-                )
+                    val animFg by animateColorAsState(
+                        targetValue = if (selected) p.accentCyan else p.textMuted,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "dock_fg_${tab.name}"
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = anchorMod
+                            .weight(1f)
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(animBg)
+                            .platformHandPointer()
+                            .clickable { onSelectTab(tab) }
+                            .padding(vertical = 7.dp, horizontal = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = tabIcon(tab),
+                            contentDescription = tab.label,
+                            tint = animFg,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = tab.label,
+                            color = animFg,
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

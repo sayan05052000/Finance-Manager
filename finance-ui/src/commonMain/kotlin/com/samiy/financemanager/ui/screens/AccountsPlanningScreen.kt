@@ -932,7 +932,14 @@ private fun SectionHeaderRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(
+            text = title.uppercase(),
+            color = p.textMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.85.sp,
+            modifier = Modifier.weight(1f)
+        )
         if (trailingText != null) {
             TnumText(trailingText, trailingColor ?: p.mint, 12.5.sp)
         }

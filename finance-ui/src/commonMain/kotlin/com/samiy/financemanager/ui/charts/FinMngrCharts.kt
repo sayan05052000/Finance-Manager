@@ -1,5 +1,7 @@
 package com.samiy.financemanager.ui.charts
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,7 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +62,7 @@ import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiBudget
 import com.samiy.financemanager.ui.model.UiCycleSummary
+import com.samiy.financemanager.ui.model.UiExpenseTracker
 import com.samiy.financemanager.ui.model.UiHolding
 import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.model.UiSavingsBreakdown
@@ -939,6 +945,288 @@ fun HoldingsAllocationCard(
                     borderColor = if (active) col else p.border,
                     onClick = { onSelectBucket(if (active) null else bucket.name) }
                 )
+            }
+        }
+    }
+}
+
+/** Compact gradient-filled spend sparkline embedded in the Overview hero card. */
+@Composable
+fun CycleSpendSparkline(
+    transactions: List<UiTransaction>,
+    currentCycle: UiCycleSummary,
+    lineColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val points = remember(transactions, currentCycle.cycleYear, currentCycle.cycleMonthNumber) {
+        val byDay = linkedMapOf<Long, Double>()
+        transactions.forEach { tx ->
+            if (tx.cycleYear == currentCycle.cycleYear &&
+                tx.cycleMonth == currentCycle.cycleMonthNumber &&
+                tx.isExpense
+            ) {
+                val spend = if (tx.debitWithoutSign > 0.0) tx.debitWithoutSign else max(0.0, -tx.effectiveAmount)
+                if (spend > 0.0) {
+                    byDay[tx.epochDay] = (byDay[tx.epochDay] ?: 0.0) + spend
+                }
+            }
+        }
+        val sortedDays = byDay.entries.sortedBy { it.key }.takeLast(16)
+        if (sortedDays.isEmpty()) {
+            emptyList()
+        } else {
+            var running = 0.0
+            buildList {
+                add(0f)
+                sortedDays.forEach { entry ->
+                    running += entry.value
+                    add(running.toFloat())
+                }
+            }
+        }
+    }
+    val p = FinMngrThemeTokens.palette
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 2f || h <= 2f) return@Canvas
+        if (points.size < 2) {
+            drawLine(
+                color = p.border.copy(alpha = 0.8f),
+                start = Offset(0f, h * 0.78f),
+                end = Offset(w, h * 0.78f),
+                strokeWidth = 1.4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            return@Canvas
+        }
+        val maxVal = (points.maxOrNull() ?: 1f).coerceAtLeast(1f)
+        val padTop = 5.dp.toPx()
+        val padBot = 3.dp.toPx()
+        val plotH = (h - padTop - padBot).coerceAtLeast(1f)
+        val coords = points.mapIndexed { idx, v ->
+            val x = (idx.toFloat() / (points.size - 1).coerceAtLeast(1)) * w
+            val y = padTop + (1f - (v / maxVal).coerceIn(0f, 1f)) * plotH
+            Offset(x, y)
+        }
+        val strokePath = Path().apply {
+            moveTo(coords.first().x, coords.first().y)
+            for (i in 1 until coords.size) {
+                val prev = coords[i - 1]
+                val curr = coords[i]
+                val midX = (prev.x + curr.x) * 0.5f
+                cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
+            }
+        }
+        val fillPath = Path().apply {
+            addPath(strokePath)
+            lineTo(coords.last().x, h)
+            lineTo(coords.first().x, h)
+            close()
+        }
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(lineColor.copy(alpha = if (p.isDark) 0.24f else 0.18f), Color.Transparent),
+                startY = 0f,
+                endY = h
+            )
+        )
+        drawPath(
+            path = strokePath,
+            color = lineColor,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        val tip = coords.last()
+        drawCircle(color = lineColor.copy(alpha = 0.28f), radius = 5.5.dp.toPx(), center = tip)
+        drawCircle(color = lineColor, radius = 2.6.dp.toPx(), center = tip)
+    }
+}
+
+/** Circular pace gauge comparing budget spent fraction against cycle days elapsed. */
+@Composable
+fun CyclePaceGaugeRing(
+    spendFrac: Float,
+    elapsedFrac: Float,
+    isOverBudget: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val p = FinMngrThemeTokens.palette
+    val ringColor = when {
+        isOverBudget -> p.rose
+        spendFrac > elapsedFrac + 0.12f -> p.amber
+        else -> p.accentCyan
+    }
+    val animSpend by animateFloatAsState(
+        targetValue = spendFrac.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 520),
+        label = "pace_spend"
+    )
+    val pctLabel = "${(spendFrac * 100f).toInt().coerceAtLeast(0)}%"
+    Box(modifier = modifier.size(74.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = 6.5.dp.toPx()
+            val inset = strokePx / 2f + 2.dp.toPx()
+            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+            val topLeft = Offset(inset, inset)
+            drawArc(
+                color = p.bgPill,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+            if (animSpend > 0.005f) {
+                drawArc(
+                    color = ringColor,
+                    startAngle = -90f,
+                    sweepAngle = animSpend * 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+            // Pace tick marking where we are in the cycle timeline.
+            val angleRad = Math.toRadians((-90.0 + (elapsedFrac.coerceIn(0f, 1f) * 360.0)))
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val r = arcSize.width / 2f
+            val innerR = r - strokePx * 0.72f
+            val outerR = r + strokePx * 0.72f
+            drawLine(
+                color = p.textPrimary.copy(alpha = 0.85f),
+                start = Offset(cx + (kotlin.math.cos(angleRad) * innerR).toFloat(), cy + (kotlin.math.sin(angleRad) * innerR).toFloat()),
+                end = Offset(cx + (kotlin.math.cos(angleRad) * outerR).toFloat(), cy + (kotlin.math.sin(angleRad) * outerR).toFloat()),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            TnumText(pctLabel, color = ringColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Text("used", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** Donut chart displaying top 5 spending categories (+ Other) with tap-to-filter legend. */
+@Composable
+fun CategoryDonutChartCard(
+    tracker: List<UiExpenseTracker>,
+    privacyMasked: Boolean,
+    onSelectCategory: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = FinMngrThemeTokens.palette
+    val slices = remember(tracker) {
+        val positive = tracker.filter { it.currentMonthCost > 0.01 }.sortedByDescending { it.currentMonthCost }
+        if (positive.isEmpty()) return@remember emptyList()
+        if (positive.size <= 5) {
+            positive.map { it.subCategory.ifBlank { it.expenseType } to it.currentMonthCost }
+        } else {
+            val top = positive.take(5).map { it.subCategory.ifBlank { it.expenseType } to it.currentMonthCost }
+            val otherSum = positive.drop(5).sumOf { it.currentMonthCost }
+            if (otherSum > 0.01) top + ("Other" to otherSum) else top
+        }
+    }
+    val total = remember(slices) { slices.sumOf { it.second }.coerceAtLeast(0.0) }
+    if (slices.isEmpty() || total <= 0.0) return
+
+    val colors = remember(p) { listOf(p.accentCyan, p.sky, p.violet, p.amber, p.rose, p.textMuted) }
+
+    GlassCard(modifier = modifier, contentPadding = 16.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("Top Spending Breakdown", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Tap a category to view entries", color = p.textMuted, fontSize = 10.5.sp)
+            }
+            Text("${slices.size} groups", color = p.textMuted, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.size(110.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokePx = 14.dp.toPx()
+                    val inset = strokePx / 2f
+                    val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                    val topLeft = Offset(inset, inset)
+                    val gapDeg = if (slices.size > 1) 2.5f else 0f
+                    var startDeg = -90f
+                    slices.forEachIndexed { idx, (_, value) ->
+                        val rawSweep = ((value / total) * 360.0).toFloat()
+                        val drawSweep = (rawSweep - gapDeg).coerceAtLeast(1.5f)
+                        drawArc(
+                            color = colors[idx % colors.size],
+                            startAngle = startDeg,
+                            sweepAngle = drawSweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                        )
+                        startDeg += rawSweep
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("TOTAL", color = p.textMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                    TnumText(
+                        FinMngrFormat.formatCompactInr(total, privacyMasked),
+                        color = p.textPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                slices.forEachIndexed { idx, (label, value) ->
+                    val col = colors[idx % colors.size]
+                    val pct = ((value / total) * 100.0).toInt()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = label != "Other") { onSelectCategory(label) }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(col))
+                        Text(
+                            text = label,
+                            color = p.textPrimary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "$pct%",
+                            color = p.textMuted,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        TnumText(
+                            text = FinMngrFormat.formatCompactInr(value, privacyMasked),
+                            color = p.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }

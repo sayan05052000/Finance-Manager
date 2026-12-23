@@ -1,5 +1,9 @@
 package com.samiy.financemanager.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -26,6 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -35,16 +43,18 @@ import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.charts.CategoryDonutChartCard
 import com.samiy.financemanager.ui.charts.CycleBarChartCard
+import com.samiy.financemanager.ui.charts.CyclePaceGaugeRing
 import com.samiy.financemanager.ui.charts.DailyTrajectoryChartCard
-import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
-import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.GroupedCardContainer
+import com.samiy.financemanager.ui.components.GroupedRowDivider
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
+import com.samiy.financemanager.ui.components.SectionEyebrow
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.TourTarget
-import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.components.tourAnchor
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiBudget
@@ -88,12 +98,7 @@ fun CycleBudgetScreen(
             compareByDescending<UiBudget> { it.year }.thenByDescending { it.monthNumber }
         ).take(12)
     }
-    val trackerKeys = remember(sortedTracker) {
-        stableUniqueKeys(sortedTracker) { "tr_${it.subCategory}_${it.expenseType}" }
-    }
-    val budgetKeys = remember(sortedBudgets) {
-        stableUniqueKeys(sortedBudgets) { "b_${it.year}_${it.monthNumber}_${it.month}" }
-    }
+    val elapsedFrac = ((30 - cyc.daysLeft.coerceIn(0, 30)) / 30f).coerceIn(0f, 1f)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 820.dp
@@ -105,30 +110,68 @@ fun CycleBudgetScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("cycle_hero", contentType = "hero") {
-                GlassCard(tone = if (cyc.remainder < 0) CardTone.ROSE else CardTone.NEUTRAL, contentPadding = 16.dp) {
+                val heroShape = RoundedCornerShape(18.dp)
+                val heroGlow = (if (cyc.remainder < 0) p.rose else p.accentCyan).copy(alpha = if (p.isDark) 0.14f else 0.12f)
+                val heroBorder = if (cyc.remainder < 0) p.rose.copy(alpha = 0.42f) else p.border
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(heroShape)
+                        .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.72f else 0.90f), p.bgCard)))
+                        .drawWithCache {
+                            val radial = Brush.radialGradient(
+                                colors = listOf(heroGlow, Color.Transparent),
+                                center = Offset(size.width * 0.90f, size.height * 0.18f),
+                                radius = (size.width * 0.72f).coerceAtLeast(1f)
+                            )
+                            onDrawBehind { drawRect(radial) }
+                        }
+                        .border(BorderStroke(0.8.dp, heroBorder), heroShape)
+                        .padding(16.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 cyc.cycleName.ifBlank { cyc.cycleMonth },
                                 color = p.textPrimary,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 "${cyc.cycleStart} – ${cyc.cycleEnd} • ${cyc.daysLeft} days left",
                                 color = p.textMuted,
-                                fontSize = 12.sp
+                                fontSize = 11.5.sp
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            val paceLabel = when {
+                                cyc.remainder < 0 -> "Over budget"
+                                spendFrac > elapsedFrac + 0.12f -> "Spending ahead of pace"
+                                else -> "On track for this cycle"
+                            }
+                            PillChip(
+                                label = paceLabel,
+                                textColor = when {
+                                    cyc.remainder < 0 -> p.rose
+                                    spendFrac > elapsedFrac + 0.12f -> p.amber
+                                    else -> p.mint
+                                },
+                                containerColor = when {
+                                    cyc.remainder < 0 -> p.redBg
+                                    spendFrac > elapsedFrac + 0.12f -> p.amberBg
+                                    else -> p.greenBg
+                                },
+                                modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
                             )
                         }
-                        PillChip(
-                            "${FinMngrFormat.formatDecimal((spendFrac * 100).toDouble(), 0)}% used",
-                            if (cyc.remainder >= 0) p.mint else p.rose,
-                            if (cyc.remainder >= 0) p.greenBg else p.redBg,
-                            modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
+                        CyclePaceGaugeRing(
+                            spendFrac = spendFrac,
+                            elapsedFrac = elapsedFrac,
+                            isOverBudget = cyc.remainder < 0
                         )
                     }
                     if (allowBudgetEdit || onExportCycleCsv != null) {
@@ -208,13 +251,6 @@ fun CycleBudgetScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    AnimatedLinearProgressBar(
-                        progress = spendFrac,
-                        color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
-                        trackColor = p.bgPill,
-                        modifier = Modifier.fillMaxWidth().height(7.dp)
-                    )
                     Spacer(Modifier.height(14.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -256,6 +292,16 @@ fun CycleBudgetScreen(
                 }
             }
 
+            if (snapshot.expenseTracker.any { it.currentMonthCost > 0.01 }) {
+                item("donut_chart", contentType = "chart") {
+                    CategoryDonutChartCard(
+                        tracker = snapshot.expenseTracker,
+                        privacyMasked = privacyMasked,
+                        onSelectCategory = onInspectSubCategory
+                    )
+                }
+            }
+
             if (isWide) {
                 item("charts_row", contentType = "charts") {
                     Row(
@@ -278,13 +324,10 @@ fun CycleBudgetScreen(
 
             item("tracker_hdr", contentType = "hdr") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Spending by Category", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text("Compared with last cycle", color = p.textMuted, fontSize = 10.5.sp)
-                        }
-                        Text("${sortedTracker.size} items • Tap to view", color = p.textMuted, fontSize = 11.sp)
-                    }
+                    SectionEyebrow(
+                        label = "Spending by Category",
+                        trailingText = "${sortedTracker.size} items • Tap to view"
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("All", "Non-Zero", "Over").forEach { opt ->
                             val active = trackerFilter == opt
@@ -314,31 +357,42 @@ fun CycleBudgetScreen(
                         )
                     }
                 }
-            }
-
-            itemsIndexed(sortedTracker, key = { idx, _ -> trackerKeys[idx] }, contentType = { _, _ -> "tracker" }) { _, item ->
-                GlassCard(contentPadding = 12.dp, onClick = { onInspectSubCategory(item.subCategory) }) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(item.subCategory, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                "${item.expenseType.ifBlank { "Category" }} • Last cycle: ${FinMngrFormat.formatInr(item.previousMonthCost, privacyMasked, 0)}",
-                                color = p.textMuted,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            TnumText(FinMngrFormat.formatInr(item.currentMonthCost, privacyMasked), p.textPrimary, 13.5.sp)
-                            Spacer(Modifier.height(3.dp))
-                            val diff = item.currentMonthCost - item.previousMonthCost
-                            val badgeColor = if (item.isGood) p.mint else p.rose
-                            val badgeBg = if (item.isGood) p.greenBg else p.redBg
-                            val sign = if (diff >= 0) "+" else "-"
-                            PillChip(
-                                label = "$sign${FinMngrFormat.formatCompactInr(abs(diff), privacyMasked)}",
-                                textColor = badgeColor,
-                                containerColor = badgeBg
-                            )
+            } else {
+                item("tracker_grouped", contentType = "tracker_group") {
+                    GroupedCardContainer {
+                        sortedTracker.forEachIndexed { idx, item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onInspectSubCategory(item.subCategory) }
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.subCategory, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        "${item.expenseType.ifBlank { "Category" }} • Last cycle: ${FinMngrFormat.formatInr(item.previousMonthCost, privacyMasked, 0)}",
+                                        color = p.textMuted,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    TnumText(FinMngrFormat.formatInr(item.currentMonthCost, privacyMasked), p.textPrimary, 13.5.sp)
+                                    Spacer(Modifier.height(3.dp))
+                                    val diff = item.currentMonthCost - item.previousMonthCost
+                                    val badgeColor = if (item.isGood) p.mint else p.rose
+                                    val badgeBg = if (item.isGood) p.greenBg else p.redBg
+                                    val sign = if (diff >= 0) "+" else "-"
+                                    PillChip(
+                                        label = "$sign${FinMngrFormat.formatCompactInr(abs(diff), privacyMasked)}",
+                                        textColor = badgeColor,
+                                        containerColor = badgeBg
+                                    )
+                                }
+                            }
+                            if (idx < sortedTracker.lastIndex) {
+                                GroupedRowDivider(startInset = 14.dp, endInset = 14.dp)
+                            }
                         }
                     }
                 }
@@ -346,29 +400,41 @@ fun CycleBudgetScreen(
 
             if (sortedBudgets.isNotEmpty()) {
                 item("budget_hdr", contentType = "hdr") {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Historical Cycle Budgets", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("Tap to open in Ledger", color = p.textMuted, fontSize = 11.sp)
-                    }
+                    SectionEyebrow(
+                        label = "Past Cycle Budgets",
+                        trailingText = "Tap to open in Ledger"
+                    )
                 }
-                itemsIndexed(sortedBudgets, key = { idx, _ -> budgetKeys[idx] }, contentType = { _, _ -> "budget" }) { _, b ->
-                    val canonicalCycleLabel = runCatching {
-                        val mName = Month.of(b.monthNumber.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US)
-                        "$mName ${b.year}"
-                    }.getOrElse { "${b.month} ${b.year}".trim() }
-                    GlassCard(contentPadding = 12.dp, onClick = { onInspectCycle(canonicalCycleLabel) }) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column {
-                                Text("${b.month} ${b.year}", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text("Invested: ${FinMngrFormat.formatInr(b.investment, privacyMasked, 0)}", color = p.amber, fontSize = 11.sp)
+                item("budgets_grouped", contentType = "budget_group") {
+                    GroupedCardContainer {
+                        sortedBudgets.forEachIndexed { idx, b ->
+                            val canonicalCycleLabel = runCatching {
+                                val mName = Month.of(b.monthNumber.coerceIn(1, 12)).getDisplayName(TextStyle.FULL, Locale.US)
+                                "$mName ${b.year}"
+                            }.getOrElse { "${b.month} ${b.year}".trim() }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onInspectCycle(canonicalCycleLabel) }
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("${b.month} ${b.year}", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Invested: ${FinMngrFormat.formatInr(b.investment, privacyMasked, 0)}", color = p.amber, fontSize = 11.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    TnumText("${FinMngrFormat.formatInr(b.spend, privacyMasked, 0)} / ${FinMngrFormat.formatInr(b.budget, privacyMasked, 0)}", p.textPrimary, 12.5.sp)
+                                    Text(
+                                        "${if (b.remainder >= 0) "Saved" else "Over by"}: ${FinMngrFormat.formatInr(abs(b.remainder), privacyMasked, 0)}",
+                                        color = if (b.remainder >= 0) p.mint else p.rose,
+                                        fontSize = 11.sp
+                                    )
+                                }
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                TnumText("${FinMngrFormat.formatInr(b.spend, privacyMasked, 0)} / ${FinMngrFormat.formatInr(b.budget, privacyMasked, 0)}", p.textPrimary, 12.5.sp)
-                                Text(
-                                    "${if (b.remainder >= 0) "Saved" else "Over by"}: ${FinMngrFormat.formatInr(abs(b.remainder), privacyMasked, 0)}",
-                                    color = if (b.remainder >= 0) p.mint else p.rose,
-                                    fontSize = 11.sp
-                                )
+                            if (idx < sortedBudgets.lastIndex) {
+                                GroupedRowDivider(startInset = 14.dp, endInset = 14.dp)
                             }
                         }
                     }

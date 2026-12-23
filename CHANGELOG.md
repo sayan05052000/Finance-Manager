@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v9.0.0] - 2026-12-23
+
+### Flagship Visual Overhaul (`versionCode 105`)
+- **Floating Pill Navigation Dock (`FinMngrChrome.kt`, `FinMngrApp.kt`):** Replaced the flat full-width mobile bottom bar with a floating glass pill dock (`RoundedCornerShape(100.dp)`, hairline border, shadow elevation, animated active tab pill) while keeping every `TourTarget.*_TAB` anchor intact and increasing mobile list bottom padding to `108.dp`.
+- **Signature Ambient Hero Cards (`OverviewScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`):** Added subtle radial mesh washes inside the 3 hero cards, bumped Overview Net Worth to `31.sp` (`displaySmall`, `-0.85.sp` tracking) with an embedded **`CycleSpendSparkline`** (`FinMngrCharts.kt`), added an animated **`CyclePaceGaugeRing`** (comparing `% spent` vs `% of cycle days elapsed`) on Cycle, and bumped Holdings valuation to `30.sp`.
+- **Category Spending Donut Chart (`FinMngrCharts.kt`, `CycleBudgetScreen.kt`):** Added `CategoryDonutChartCard` showing the top 5 spending categories + *Other* with a center total readout and tap-to-filter legend.
+- **Grouped Inset Lists & Editorial Eyebrows (`FinMngrComponents.kt`, `OverviewScreen.kt`, `CycleBudgetScreen.kt`, `LedgerScreen.kt`, `AccountsPlanningScreen.kt`):** Added `GroupedCardContainer`, `GroupedRowDivider` (`0.6.dp` inset hairlines), and tracked uppercase `SectionEyebrow` headings; grouped Recent Activity, Spending by Category, and Past Cycle Budgets into continuous rounded containers; and upgraded the canvas glow to a subtle dual-corner aurora (`FinMngrApp.kt`).
+
 ## [v8.11.0] - 2026-12-23
 
 ### Design System Polish: Hairline Borders, Tactile Chips & Cycle Spacing (`versionCode 104`)

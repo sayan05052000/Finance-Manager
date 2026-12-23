@@ -878,3 +878,69 @@ fun ObsidianDateField(
         }
     }
 }
+
+/** Calm uppercase tracked eyebrow heading used to separate dashboard sections cleanly. */
+@Composable
+fun SectionEyebrow(
+    label: String,
+    trailingText: String? = null,
+    trailingColor: Color = FinMngrThemeTokens.palette.textMuted,
+    modifier: Modifier = Modifier
+) {
+    val p = FinMngrThemeTokens.palette
+    Row(
+        modifier = modifier.fillMaxWidth().padding(top = 6.dp, start = 2.dp, end = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label.uppercase(),
+            color = p.textMuted,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.85.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (!trailingText.isNullOrBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = trailingText,
+                color = trailingColor,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** Single continuous rounded surface for Apple Wallet / Monarch style grouped inset rows. */
+@Composable
+fun GroupedCardContainer(
+    modifier: Modifier = Modifier,
+    tone: CardTone = CardTone.NEUTRAL,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    GlassCard(
+        modifier = modifier,
+        tone = tone,
+        cornerRadius = 16.dp,
+        contentPadding = 0.dp,
+        content = content
+    )
+}
+
+/** Whisper-thin inset hairline divider separating rows inside a [GroupedCardContainer]. */
+@Composable
+fun GroupedRowDivider(startInset: Dp = 56.dp, endInset: Dp = 14.dp) {
+    val p = FinMngrThemeTokens.palette
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = startInset, end = endInset)
+            .height(0.6.dp)
+            .background(p.border.copy(alpha = 0.85f))
+    )
+}

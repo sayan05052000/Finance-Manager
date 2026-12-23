@@ -387,7 +387,7 @@ fun FinMngrApp(
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val containerWidth = maxWidth
                     val useRail = containerWidth >= 720.dp
-                    val listBottomPad = if (useRail) 24.dp else 92.dp
+                    val listBottomPad = if (useRail) 24.dp else 108.dp
                     val quickAddAction: () -> Unit = remember(activeTab, allowHoldings) {
                         {
                             actions.onHapticTick()
@@ -534,8 +534,9 @@ fun FinMngrApp(
                                 }
                             }
                         ) { innerPadding ->
-                            val glowPrimary = p.accentCyan.copy(alpha = if (p.isDark) 0.028f else 0.055f)
-                            val glowSecondary = p.mint.copy(alpha = if (p.isDark) 0.012f else 0.025f)
+                            val glowPrimary = p.accentCyan.copy(alpha = if (p.isDark) 0.042f else 0.07f)
+                            val glowSecondary = p.mint.copy(alpha = if (p.isDark) 0.016f else 0.03f)
+                            val glowCorner = p.violet.copy(alpha = if (p.isDark) 0.028f else 0.045f)
                             PullToRefreshBox(
                                 isRefreshing = isSyncing || driveSyncingBusy,
                                 onRefresh = triggerManualSync,
@@ -543,12 +544,20 @@ fun FinMngrApp(
                                     .fillMaxSize()
                                     .padding(innerPadding)
                                     .drawWithCache {
-                                        val glowBrush = Brush.radialGradient(
+                                        val topRightAurora = Brush.radialGradient(
                                             colors = listOf(glowPrimary, glowSecondary, Color.Transparent),
-                                            center = Offset(size.width * 0.82f, size.height * 0.08f),
-                                            radius = (size.maxDimension * 0.65f).coerceAtLeast(1f)
+                                            center = Offset(size.width * 0.86f, size.height * 0.06f),
+                                            radius = (size.maxDimension * 0.62f).coerceAtLeast(1f)
                                         )
-                                        onDrawBehind { drawRect(brush = glowBrush) }
+                                        val bottomLeftAurora = Brush.radialGradient(
+                                            colors = listOf(glowCorner, Color.Transparent),
+                                            center = Offset(size.width * 0.08f, size.height * 0.92f),
+                                            radius = (size.maxDimension * 0.52f).coerceAtLeast(1f)
+                                        )
+                                        onDrawBehind {
+                                            drawRect(brush = topRightAurora)
+                                            drawRect(brush = bottomLeftAurora)
+                                        }
                                     }
                             ) {
                                 Crossfade(

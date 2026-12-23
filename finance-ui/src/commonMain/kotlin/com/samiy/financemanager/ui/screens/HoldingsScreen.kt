@@ -1,6 +1,9 @@
 package com.samiy.financemanager.ui.screens
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,6 +41,11 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -139,11 +148,35 @@ fun HoldingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
-                GlassCard(tone = CardTone.NEUTRAL, contentPadding = 16.dp) {
+                val heroShape = RoundedCornerShape(18.dp)
+                val heroGlow = (if (displayedRet >= 0) p.mint else p.rose).copy(alpha = if (p.isDark) 0.13f else 0.11f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(heroShape)
+                        .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.72f else 0.90f), p.bgCard)))
+                        .drawWithCache {
+                            val radial = Brush.radialGradient(
+                                colors = listOf(heroGlow, Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.16f),
+                                radius = (size.width * 0.75f).coerceAtLeast(1f)
+                            )
+                            onDrawBehind { drawRect(radial) }
+                        }
+                        .border(BorderStroke(0.8.dp, p.border), heroShape)
+                        .padding(16.dp)
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(selectedType ?: "Total Portfolio Valuation", color = p.textSecondary, fontSize = 11.5.sp)
-                            TnumText(FinMngrFormat.formatInr(displayedVal, privacyMasked), p.textPrimary, 24.sp, FontWeight.ExtraBold)
+                            Text(
+                                (selectedType ?: "Total Portfolio Valuation").uppercase(),
+                                color = p.textMuted,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.85.sp
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            TnumText(FinMngrFormat.formatInr(displayedVal, privacyMasked), p.textPrimary, 30.sp, FontWeight.ExtraBold)
                         }
                         PillChip(
                             label = "${if (displayedRet >= 0) "+" else ""}${FinMngrFormat.formatDecimal(displayedRoi, 2)}% ROI",
