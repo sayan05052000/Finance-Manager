@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v8.11.0] - 2026-12-23
+
+### Design System Polish: Hairline Borders, Tactile Chips & Cycle Spacing (`versionCode 104`)
+- **Crisper Neutral Cards (`FinMngrTheme.kt`, `FinMngrComponents.kt`):** Switched neutral `GlassCard` borders from `1.dp borderLuminous` to whisper-thin `0.8.dp p.border` (keeping `borderLuminous` for hover/focus), tightened card corners from `20.dp` → `16.dp` (`EntityBadgeIcon` `11.dp` → `10.dp`), and softened callout tint/border alpha (`0.36f/0.34f` dark, `0.72f/0.26f` light).
+- **Tactile `PillChip` Feedback (`FinMngrComponents.kt`):** Added `0.968f` press-scale animation on clickable `PillChip`s (matching `GlassCard`) and refined chip outlines to `0.8.dp`.
+- **Cycle Budget Spacing & Plain Labels (`CycleBudgetScreen.kt`):** Added `10.dp` spacing between the 3 hero columns (`Monthly Budget`, `Total Spent`, `Left to Spend`) and updated `"Sub-Category Tracker (vs Past Cycle)"` → `"Spending by Category"` (`"Compared with last cycle"`) and `"Over Past Cycle"` → `"Higher than Last"`.
+
 ## [v8.10.0] - 2026-12-22
 
 ### Desktop Header, Overflow Menu, Holdings, Ledger & Accounts Polish (`versionCode 103`)

@@ -249,12 +249,12 @@ data class FinMngrCardStyles(
 )
 
 private fun buildCardStyles(p: FinMngrPalette): FinMngrCardStyles {
-    val tintAlpha = if (p.isDark) 0.42f else 0.78f
-    val borderAlpha = if (p.isDark) 0.42f else 0.30f
+    val tintAlpha = if (p.isDark) 0.36f else 0.72f
+    val borderAlpha = if (p.isDark) 0.34f else 0.26f
     return FinMngrCardStyles(
         neutral = FinMngrCardStyle(
-            brush = Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.70f else 0.82f), p.bgCard)),
-            border = BorderStroke(1.dp, p.borderLuminous)
+            brush = Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.56f else 0.78f), p.bgCard)),
+            border = BorderStroke(0.8.dp, p.border)
         ),
         emerald = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.greenBg.copy(alpha = tintAlpha), p.bgCard)),

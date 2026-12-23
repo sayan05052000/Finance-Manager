@@ -216,7 +216,7 @@ fun CycleBudgetScreen(
                         modifier = Modifier.fillMaxWidth().height(7.dp)
                     )
                     Spacer(Modifier.height(14.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Monthly Budget", color = p.textSecondary, fontSize = 11.sp)
                             TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, 16.5.sp)
@@ -279,14 +279,17 @@ fun CycleBudgetScreen(
             item("tracker_hdr", contentType = "hdr") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Sub-Category Tracker (vs Past Cycle)", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Spending by Category", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Compared with last cycle", color = p.textMuted, fontSize = 10.5.sp)
+                        }
                         Text("${sortedTracker.size} items • Tap to view", color = p.textMuted, fontSize = 11.sp)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("All", "Non-Zero", "Over").forEach { opt ->
                             val active = trackerFilter == opt
                             PillChip(
-                                label = if (opt == "Over") "Over Past Cycle" else opt,
+                                label = if (opt == "Over") "Higher than Last" else opt,
                                 textColor = if (active) p.accentCyan else p.textSecondary,
                                 containerColor = if (active) p.accentBg else p.bgPill,
                                 borderColor = if (active) p.accentCyan else p.border,
@@ -354,7 +357,7 @@ fun CycleBudgetScreen(
                         "$mName ${b.year}"
                     }.getOrElse { "${b.month} ${b.year}".trim() }
                     GlassCard(contentPadding = 12.dp, onClick = { onInspectCycle(canonicalCycleLabel) }) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column {
                                 Text("${b.month} ${b.year}", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Text("Invested: ${FinMngrFormat.formatInr(b.investment, privacyMasked, 0)}", color = p.amber, fontSize = 11.sp)

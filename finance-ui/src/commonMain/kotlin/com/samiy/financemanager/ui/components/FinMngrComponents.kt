@@ -210,13 +210,13 @@ fun ShimmerPlaceholderCard(
     }
 }
 
-private val DefaultGlassCardShape = RoundedCornerShape(20.dp)
+private val DefaultGlassCardShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     tone: CardTone = CardTone.NEUTRAL,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 16.dp,
     contentPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -231,7 +231,7 @@ fun GlassCard(
         CardTone.ROSE -> styles.rose
         CardTone.AMBER -> styles.amber
     }
-    val shape = if (cornerRadius == 20.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val shape = if (cornerRadius == 16.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val interactionModifier = if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
@@ -282,7 +282,7 @@ fun EntityBadgeIcon(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(containerColor),
         contentAlignment = Alignment.Center
     ) {
@@ -333,8 +333,14 @@ fun PillChip(
     val interactiveMod = if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
-        val effectiveBorder = borderColor ?: if (hovered) {
-            palette.accentCyan.copy(alpha = 0.55f)
+        val pressed by interactionSource.collectIsPressedAsState()
+        val pressScale by animateFloatAsState(
+            targetValue = if (pressed) 0.968f else 1f,
+            animationSpec = tween(durationMillis = 100),
+            label = "pill_press_scale"
+        )
+        val effectiveBorder = borderColor ?: if (hovered || pressed) {
+            palette.accentCyan.copy(alpha = if (pressed) 0.68f else 0.48f)
         } else {
             palette.border.copy(alpha = 0.55f)
         }
@@ -345,13 +351,17 @@ fun PillChip(
         )
         Surface(
             modifier = modifier
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
                 .then(if (resolvedMinHeight != Dp.Unspecified) Modifier.defaultMinSize(minHeight = resolvedMinHeight) else Modifier)
                 .clip(shape)
                 .platformHandPointer()
                 .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick),
             shape = shape,
             color = animContainer,
-            border = if (animBorder != Color.Transparent) BorderStroke(1.dp, animBorder) else null
+            border = if (animBorder != Color.Transparent) BorderStroke(0.8.dp, animBorder) else null
         ) {
             PillChipContent(label, textColor, dotColor, horizontalPadding = 11.dp, verticalPadding = 6.dp)
         }
@@ -361,7 +371,7 @@ fun PillChip(
                 .then(if (resolvedMinHeight != Dp.Unspecified) Modifier.defaultMinSize(minHeight = resolvedMinHeight) else Modifier),
             shape = shape,
             color = animContainer,
-            border = borderColor?.let { BorderStroke(1.dp, it) }
+            border = borderColor?.let { BorderStroke(0.8.dp, it) }
         ) {
             PillChipContent(label, textColor, dotColor, horizontalPadding = 11.dp, verticalPadding = 5.dp)
         }
