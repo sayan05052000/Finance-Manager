@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v11.0.0] - 2026-12-24
+
+### Modern Vault, Wallet & Keypad Overhaul (`versionCode 107`)
+- **Aurora Vault Lock Screen (`SecurityAndPeerDialogs.kt`):** Upgraded `PinLockGate` with a dual-corner ambient aurora backdrop, glowing gradient vault lock ring (`62.dp`), elevated frosted card surface, and specular border gradient.
+- **Tactile Calculator Keypad (`AppCalculatorKeyboard.kt`):** Redesigned keycaps with elevated `p.bgCard` digit keys, tonal `p.bgPill` operator keys, `0.7.dp` hairline borders, `12.dp` dock shadow on mobile, and `p.onColor(p.accentCyan)` on the `=` submit key.
+- **Accounts Wallet & Progress Rings (`AccountsPlanningScreen.kt`):** Wrapped section tabs inside an animated segmented capsule track, upgraded Credit Cards to metallic gradient wallet faces with radial accent sheen, and added animated `CompactProgressRing` gauges to **Financial Goals** (`46.dp`) and **Annual Insurance Shield** (`50.dp`).
+- **Editorial Receipt Inspector & Charts (`LedgerRowAndInspector.kt`, `FinMngrCharts.kt`):** Redesigned the desktop Transaction Inspector with a `44.dp` header badge, `TRANSACTION DETAILS` eyebrow, `26.sp` hero amount, and `0.6.dp` divider; refined `RangePillRow` border (`0.8.dp`) and contrast (`p.onColor(p.accentCyan)`).
+
 ## [v10.0.0] - 2026-12-23
 
 ### Studio Glass & Spatial Precision Overhaul (`versionCode 106`)

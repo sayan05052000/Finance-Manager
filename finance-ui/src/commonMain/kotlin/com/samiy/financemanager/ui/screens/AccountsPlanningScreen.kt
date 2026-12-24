@@ -1,7 +1,14 @@
 package com.samiy.financemanager.ui.screens
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,7 +46,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -375,28 +389,58 @@ fun AccountsPlanningScreen(
                     if (hasFilter && filteredCount != totalCount) " ($filteredCount/$totalCount)" else " ($totalCount)"
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = p.bgPill.copy(alpha = 0.72f),
+                        border = BorderStroke(0.75.dp, p.border),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        PlanningSection.entries.forEach { s ->
-                            val active = section == s
-                            val countTag = when (s) {
-                                PlanningSection.ALL -> ""
-                                PlanningSection.BANKS -> countLabel(filteredAccounts.size, snapshot.accounts.size)
-                                PlanningSection.LOANS -> countLabel(filteredLoans.size, snapshot.loans.size)
-                                PlanningSection.CARDS -> countLabel(filteredCards.size, snapshot.creditCards.size)
-                                PlanningSection.SIPS -> countLabel(filteredSips.size, snapshot.sips.size)
-                                PlanningSection.GOALS -> countLabel(filteredGoals.size, snapshot.goals.size)
-                                PlanningSection.INSURANCE -> countLabel(filteredInsurance.size, snapshot.insurance.size)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PlanningSection.entries.forEach { s ->
+                                val active = section == s
+                                val countTag = when (s) {
+                                    PlanningSection.ALL -> ""
+                                    PlanningSection.BANKS -> countLabel(filteredAccounts.size, snapshot.accounts.size)
+                                    PlanningSection.LOANS -> countLabel(filteredLoans.size, snapshot.loans.size)
+                                    PlanningSection.CARDS -> countLabel(filteredCards.size, snapshot.creditCards.size)
+                                    PlanningSection.SIPS -> countLabel(filteredSips.size, snapshot.sips.size)
+                                    PlanningSection.GOALS -> countLabel(filteredGoals.size, snapshot.goals.size)
+                                    PlanningSection.INSURANCE -> countLabel(filteredInsurance.size, snapshot.insurance.size)
+                                }
+                                val animSegBg by animateColorAsState(
+                                    targetValue = if (active) p.bgCard else Color.Transparent,
+                                    animationSpec = tween(160),
+                                    label = "seg_bg_${s.name}"
+                                )
+                                val animSegFg by animateColorAsState(
+                                    targetValue = if (active) p.accentCyan else p.textSecondary,
+                                    animationSpec = tween(160),
+                                    label = "seg_fg_${s.name}"
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(animSegBg)
+                                        .then(if (active) Modifier.border(BorderStroke(0.7.dp, p.borderLuminous.copy(alpha = 0.65f)), RoundedCornerShape(100.dp)) else Modifier)
+                                        .clickable { section = s }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        text = "${s.title}$countTag",
+                                        color = animSegFg,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
                             }
-                            PillChip(
-                                label = "${s.title}$countTag",
-                                textColor = if (active) p.accentCyan else p.textSecondary,
-                                containerColor = if (active) p.accentBg else p.bgPill,
-                                borderColor = if (active) p.accentCyan else p.border,
-                                onClick = { section = s }
-                            )
                         }
                     }
                     Row(
@@ -626,7 +670,42 @@ fun AccountsPlanningScreen(
                         card.isPaid -> "Paid" to p.mint
                         else -> card.status to p.amber
                     }
-                    GlassCard(modifier = cardMod, tone = if (card.isDueSoon || card.isOverdue) CardTone.ROSE else CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onOpenCardTx(card) }) {
+                    val cardShape = RoundedCornerShape(16.dp)
+                    val metallicAccent = when {
+                        card.isDueSoon || card.isOverdue -> p.rose
+                        card.isPaid -> p.mint
+                        else -> p.amber
+                    }
+                    val cardGlow = metallicAccent.copy(alpha = if (p.isDark) 0.16f else 0.14f)
+                    val cardBorder = if (card.isDueSoon || card.isOverdue) {
+                        p.rose.copy(alpha = 0.45f)
+                    } else {
+                        p.borderLuminous.copy(alpha = 0.65f)
+                    }
+                    Column(
+                        modifier = cardMod
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        p.bgCardSecondary.copy(alpha = if (p.isDark) 0.88f else 0.96f),
+                                        p.bgCard
+                                    )
+                                )
+                            )
+                            .drawWithCache {
+                                val sheen = Brush.radialGradient(
+                                    colors = listOf(cardGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.92f, size.height * 0.12f),
+                                    radius = (size.width * 0.68f).coerceAtLeast(1f)
+                                )
+                                onDrawBehind { drawRect(sheen) }
+                            }
+                            .border(BorderStroke(0.85.dp, cardBorder), cardShape)
+                            .clickable { onOpenCardTx(card) }
+                            .padding(14.dp)
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             EntityBadgeIcon(FinMngrIcons.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
@@ -798,15 +877,20 @@ fun AccountsPlanningScreen(
                 }
                 adaptiveSectionItems(filteredGoals, goalKeys, "goal", isWide) { goal, cardMod ->
                     val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
+                    val goalColor = if (pct >= 100.0) p.mint else p.violet
                     GlassCard(modifier = cardMod, tone = CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityBadgeIcon(FinMngrIcons.Flag, p.violet, p.purpleBg, 34.dp)
-                            Spacer(Modifier.width(10.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            CompactProgressRing(
+                                progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
+                                ringColor = goalColor,
+                                centerLabel = "${pct.toInt().coerceAtMost(999)}%",
+                                size = 46.dp
+                            )
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(goal.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                                 Text(goal.contributionSummary, color = p.textMuted, fontSize = 11.sp)
                             }
-                            TnumText("${FinMngrFormat.formatDecimal(pct, 1)}%", if (pct >= 100.0) p.mint else p.violet, 13.5.sp)
                         }
                         Spacer(Modifier.height(8.dp))
                         AnimatedLinearProgressBar(
@@ -836,24 +920,28 @@ fun AccountsPlanningScreen(
                     val pct = if (snapshot.totalAnnualInsurancePremiums > 0) {
                         (snapshot.insuranceFundedAmount / snapshot.totalAnnualInsurancePremiums) * 100.0
                     } else 0.0
+                    val shieldColor = if (pct >= 100) p.mint else p.amber
                     GlassCard(tone = CardTone.NEUTRAL, contentPadding = 14.dp) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Annual Insurance Shield", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                            TnumText("${FinMngrFormat.formatDecimal(pct, 1)}% Funded", if (pct >= 100) p.mint else p.amber, 12.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CompactProgressRing(
+                                progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
+                                ringColor = shieldColor,
+                                centerLabel = "${pct.toInt().coerceAtMost(999)}%",
+                                size = 50.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Annual Insurance Shield", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Saved: ${FinMngrFormat.formatInr(snapshot.insuranceFundedAmount, privacyMasked, 0)} / Yearly Cost: ${FinMngrFormat.formatInr(snapshot.totalAnnualInsurancePremiums, privacyMasked, 0)}",
+                                    color = p.textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        AnimatedLinearProgressBar(
-                            progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
-                            color = if (pct >= 100) p.mint else p.amber,
-                            trackColor = p.bgPill,
-                            modifier = Modifier.fillMaxWidth().height(7.dp)
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Saved: ${FinMngrFormat.formatInr(snapshot.insuranceFundedAmount, privacyMasked, 0)} / Yearly Cost: ${FinMngrFormat.formatInr(snapshot.totalAnnualInsurancePremiums, privacyMasked, 0)}",
-                            color = p.textSecondary,
-                            fontSize = 11.sp
-                        )
                     }
                 }
 
@@ -913,6 +1001,50 @@ fun AccountsPlanningScreen(
         }
 
         PlatformLazyListScrollbar(listState)
+    }
+}
+
+@Composable
+private fun CompactProgressRing(
+    progress: Float,
+    ringColor: Color,
+    centerLabel: String,
+    size: Dp
+) {
+    val p = FinMngrThemeTokens.palette
+    val anim by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(420),
+        label = "compact_ring"
+    )
+    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = 4.5.dp.toPx()
+            val inset = strokePx / 2f + 1.dp.toPx()
+            val arcSize = Size(this.size.width - inset * 2f, this.size.height - inset * 2f)
+            val topLeft = Offset(inset, inset)
+            drawArc(
+                color = p.bgPill,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+            if (anim > 0.005f) {
+                drawArc(
+                    color = ringColor,
+                    startAngle = -90f,
+                    sweepAngle = anim * 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+        }
+        TnumText(centerLabel, color = ringColor, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 

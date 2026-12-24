@@ -57,8 +57,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -129,10 +133,28 @@ fun PinLockGate(
         }
     }
 
+    val auroraPrimary = p.accentCyan.copy(alpha = if (p.isDark) 0.14f else 0.16f)
+    val auroraSecondary = p.violet.copy(alpha = if (p.isDark) 0.12f else 0.10f)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(p.bgCanvas)
+            .drawWithCache {
+                val topGlow = Brush.radialGradient(
+                    colors = listOf(auroraPrimary, Color.Transparent),
+                    center = Offset(size.width * 0.25f, size.height * 0.18f),
+                    radius = (size.maxDimension * 0.65f).coerceAtLeast(1f)
+                )
+                val botGlow = Brush.radialGradient(
+                    colors = listOf(auroraSecondary, Color.Transparent),
+                    center = Offset(size.width * 0.80f, size.height * 0.82f),
+                    radius = (size.maxDimension * 0.58f).coerceAtLeast(1f)
+                )
+                onDrawBehind {
+                    drawRect(topGlow)
+                    drawRect(botGlow)
+                }
+            }
             .navigationBarsPadding()
             .imePadding()
             .padding(20.dp),
@@ -140,25 +162,40 @@ fun PinLockGate(
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
+            color = p.bgCard.copy(alpha = if (p.isDark) 0.94f else 0.98f),
+            border = BorderStroke(
+                width = 0.85.dp,
+                brush = Brush.verticalGradient(
+                    listOf(p.borderLuminous.copy(alpha = 0.85f), p.border.copy(alpha = 0.65f))
+                )
+            ),
+            shadowElevation = 14.dp,
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
-                    .padding(22.dp)
+                    .padding(24.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(62.dp)
                         .clip(CircleShape)
-                        .background(p.accentBg),
+                        .background(
+                            Brush.linearGradient(listOf(p.accentBg, p.bgCardSecondary))
+                        )
+                        .border(
+                            BorderStroke(
+                                1.2.dp,
+                                Brush.linearGradient(listOf(p.accentCyan.copy(alpha = 0.85f), p.mint.copy(alpha = 0.3f)))
+                            ),
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(FinMngrIcons.Lock, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(24.dp))
+                    Icon(FinMngrIcons.Lock, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(26.dp))
                 }
 
                 Text(

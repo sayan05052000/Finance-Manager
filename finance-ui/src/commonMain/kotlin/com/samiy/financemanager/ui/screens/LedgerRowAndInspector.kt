@@ -76,6 +76,7 @@ import com.samiy.financemanager.ui.components.EmptyStatePanel
 import com.samiy.financemanager.ui.components.EntityBadgeIcon
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.GroupedRowDivider
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
@@ -204,17 +205,48 @@ internal fun LedgerInspectorPane(
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
+    val (amtColor, badgeBg, icon) = when {
+        tx.isBalancingOut -> Triple(p.sky, p.blueBg, FinMngrIcons.SwapHoriz)
+        amt > 0 -> Triple(p.mint, p.greenBg, FinMngrIcons.ArrowDownward)
+        tx.isExpense -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
+        else -> Triple(p.textSecondary, p.bgPill, FinMngrIcons.SwapHoriz)
+    }
     GlassCard(tone = CardTone.NEUTRAL, contentPadding = 18.dp, modifier = Modifier.fillMaxWidth()) {
-        Text("Transaction Inspector", color = p.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 44.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "TRANSACTION DETAILS",
+                    color = p.textMuted,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.85.sp
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    tx.subCategory.ifBlank { tx.type },
+                    color = p.textPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         TnumText(
             (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
-            color = if (amt >= 0) p.mint else p.rose,
-            fontSize = 22.sp
+            color = amtColor,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
+        GroupedRowDivider(startInset = 0.dp, endInset = 0.dp)
+        Spacer(Modifier.height(6.dp))
         InspectorLine("Date", "${tx.formattedDate} (${tx.cycleLabel})")
         InspectorLine("Type", if (tx.isBalancingOut) "${tx.type} (Balance adjustment)" else tx.type)
         InspectorLine("Source", tx.displaySource)

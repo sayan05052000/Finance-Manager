@@ -2,6 +2,7 @@ package com.samiy.financemanager.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -187,11 +188,12 @@ fun AppCalculatorKeyboard(
     val keyHeight = if (edgeToEdge) 48.dp else 42.dp
     val keyFont = if (edgeToEdge) 18.sp else 15.sp
     val keyShape = RoundedCornerShape(if (edgeToEdge) 12.dp else 10.dp)
-    val surfaceShape = if (edgeToEdge) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp) else RoundedCornerShape(16.dp)
+    val surfaceShape = if (edgeToEdge) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(16.dp)
     Surface(
         shape = surfaceShape,
-        color = p.bgCardSecondary,
-        border = BorderStroke(1.dp, p.borderLuminous),
+        color = p.bgSidebar,
+        border = BorderStroke(0.85.dp, p.borderLuminous.copy(alpha = 0.72f)),
+        shadowElevation = if (edgeToEdge) 12.dp else 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -236,19 +238,24 @@ fun AppCalculatorKeyboard(
                     row.forEach { (label, token) ->
                         val isOp = token in listOf("+", "-", "*", "/", "/2", "(", ")", "%")
                         val isDestructive = token == "C" || token == "⌫"
+                        val keyBg = when {
+                            isDestructive -> p.redBg
+                            isOp -> p.bgPill
+                            else -> p.bgCard
+                        }
+                        val keyBorder = when {
+                            isDestructive -> p.rose.copy(alpha = 0.28f)
+                            isOp -> p.borderLuminous.copy(alpha = 0.55f)
+                            else -> p.border.copy(alpha = 0.85f)
+                        }
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(keyHeight)
                                 .clip(keyShape)
-                                .background(
-                                    when {
-                                        isDestructive -> p.redBg
-                                        isOp -> p.accentBg
-                                        else -> p.bgPill
-                                    }
-                                )
+                                .background(keyBg)
+                                .border(BorderStroke(0.7.dp, keyBorder), keyShape)
                                 .clickable {
                                     haptic.performHapticFeedback(
                                         if (token == "C") HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
@@ -280,7 +287,8 @@ fun AppCalculatorKeyboard(
                         .weight(1.5f)
                         .height(keyHeight)
                         .clip(keyShape)
-                        .background(p.bgPill)
+                        .background(p.bgCard)
+                        .border(BorderStroke(0.7.dp, p.border.copy(alpha = 0.85f)), keyShape)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onValueChange(applyAmountMathTokenWithCursor(value, "0"))
@@ -294,7 +302,8 @@ fun AppCalculatorKeyboard(
                         .weight(1f)
                         .height(keyHeight)
                         .clip(keyShape)
-                        .background(p.bgPill)
+                        .background(p.bgCard)
+                        .border(BorderStroke(0.7.dp, p.border.copy(alpha = 0.85f)), keyShape)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onValueChange(applyAmountMathTokenWithCursor(value, "."))
@@ -309,6 +318,7 @@ fun AppCalculatorKeyboard(
                         .height(keyHeight)
                         .clip(keyShape)
                         .background(if (evaluated != null) p.accentCyan else p.accentBg)
+                        .border(BorderStroke(0.8.dp, p.accentCyan.copy(alpha = if (evaluated != null) 0f else 0.35f)), keyShape)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             if (evaluated != null) {
@@ -320,7 +330,7 @@ fun AppCalculatorKeyboard(
                 ) {
                     Text(
                         text = if (evaluated != null) "= ₹${formatEditableNumber(evaluated)}" else "Done →",
-                        color = if (evaluated != null) p.onAccent else p.accentCyan,
+                        color = if (evaluated != null) p.onColor(p.accentCyan) else p.accentCyan,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold
                     )

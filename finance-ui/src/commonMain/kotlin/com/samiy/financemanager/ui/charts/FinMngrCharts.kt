@@ -91,7 +91,7 @@ private fun RangePillRow(
     Surface(
         shape = RoundedCornerShape(100.dp),
         color = p.bgPill,
-        border = BorderStroke(1.dp, p.border)
+        border = BorderStroke(0.8.dp, p.border)
     ) {
         Row(modifier = Modifier.padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             options.forEach { opt ->
@@ -105,7 +105,7 @@ private fun RangePillRow(
                 ) {
                     Text(
                         opt,
-                        color = if (active) p.onAccent else p.textSecondary,
+                        color = if (active) p.onColor(p.accentCyan) else p.textSecondary,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold
                     )
