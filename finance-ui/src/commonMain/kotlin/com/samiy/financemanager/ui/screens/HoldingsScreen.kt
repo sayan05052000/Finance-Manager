@@ -148,23 +148,23 @@ fun HoldingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(18.dp)
-                val heroGlow = (if (displayedRet >= 0) p.mint else p.rose).copy(alpha = if (p.isDark) 0.13f else 0.11f)
+                val heroShape = RoundedCornerShape(20.dp)
+                val heroGlow = (if (displayedRet >= 0) p.mint else p.rose).copy(alpha = if (p.isDark) 0.06f else 0.05f)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(heroShape)
-                        .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.72f else 0.90f), p.bgCard)))
+                        .background(p.bgCard)
                         .drawWithCache {
                             val radial = Brush.radialGradient(
                                 colors = listOf(heroGlow, Color.Transparent),
-                                center = Offset(size.width * 0.88f, size.height * 0.16f),
-                                radius = (size.width * 0.75f).coerceAtLeast(1f)
+                                center = Offset(size.width * 0.88f, size.height * 0.14f),
+                                radius = (size.width * 0.65f).coerceAtLeast(1f)
                             )
                             onDrawBehind { drawRect(radial) }
                         }
-                        .border(BorderStroke(0.8.dp, p.border), heroShape)
-                        .padding(16.dp)
+                        .border(BorderStroke(0.6.dp, p.border.copy(alpha = if (p.isDark) 0.62f else 0.85f)), heroShape)
+                        .padding(20.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -248,22 +248,24 @@ fun HoldingsScreen(
                     OutlinedButton(
                         onClick = { onOpenMfHistory(null) },
                         shape = RoundedCornerShape(100.dp),
+                        border = BorderStroke(0.6.dp, p.borderLuminous),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
                     ) {
-                        Icon(FinMngrIcons.History, null, tint = p.sky, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp)
+                        Icon(FinMngrIcons.History, null, tint = p.textSecondary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp)
                     }
                     if (onRefreshNav != null && snapshot.holdings.isNotEmpty()) {
                         OutlinedButton(
                             onClick = onRefreshNav,
                             enabled = !isSyncing,
                             shape = RoundedCornerShape(100.dp),
+                            border = BorderStroke(0.6.dp, p.borderLuminous),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
                         ) {
-                            Icon(FinMngrIcons.Refresh, null, tint = p.mint, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(FinMngrIcons.Refresh, null, tint = p.textSecondary, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -434,7 +436,7 @@ private fun HoldingItemCard(
             EntityBadgeIcon(
                 icon = FinMngrIcons.TrendingUp,
                 tint = retColor,
-                containerColor = if (h.returns >= 0) p.greenBg else p.redBg,
+                containerColor = p.bgCardSecondary,
                 size = 34.dp
             )
             Spacer(Modifier.width(10.dp))

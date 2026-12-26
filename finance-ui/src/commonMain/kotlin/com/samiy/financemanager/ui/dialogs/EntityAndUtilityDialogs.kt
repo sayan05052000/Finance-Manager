@@ -196,7 +196,8 @@ internal fun EntityTransactionsDialog(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
+            border = BorderStroke(0.6.dp, p.border.copy(alpha = if (p.isDark) 0.72f else 0.9f)),
+            shadowElevation = 18.dp,
             modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
@@ -311,7 +312,8 @@ fun QueueInspectorDialog(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
+            border = BorderStroke(0.6.dp, p.border.copy(alpha = if (p.isDark) 0.72f else 0.9f)),
+            shadowElevation = 18.dp,
             modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).navigationBarsPadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
@@ -435,7 +437,8 @@ fun CommandPaletteDialog(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
+            border = BorderStroke(0.6.dp, p.border.copy(alpha = if (p.isDark) 0.72f else 0.9f)),
+            shadowElevation = 18.dp,
             modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth(0.92f)
@@ -502,7 +505,8 @@ fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
+            border = BorderStroke(0.6.dp, p.border.copy(alpha = if (p.isDark) 0.72f else 0.9f)),
+            shadowElevation = 18.dp,
             modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.92f)
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -528,7 +532,8 @@ fun ThemePickerDialog(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
+            border = BorderStroke(0.6.dp, p.border.copy(alpha = if (p.isDark) 0.72f else 0.9f)),
+            shadowElevation = 18.dp,
             modifier = Modifier
                 .widthIn(max = 500.dp)
                 .fillMaxWidth(0.92f)
@@ -561,10 +566,10 @@ fun ThemePickerDialog(
                     val selected = preset == currentPreset
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = if (selected) p.accentBg else p.bgCardSecondary.copy(alpha = 0.7f),
+                        color = if (selected) p.bgCardSecondary else p.bgCardSecondary.copy(alpha = 0.42f),
                         border = BorderStroke(
-                            if (selected) 1.5.dp else 1.dp,
-                            if (selected) p.accentCyan else p.border
+                            if (selected) 1.dp else 0.55.dp,
+                            if (selected) p.accentCyan.copy(alpha = 0.65f) else p.border.copy(alpha = 0.55f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()

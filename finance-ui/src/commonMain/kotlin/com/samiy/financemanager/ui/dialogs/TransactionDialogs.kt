@@ -461,12 +461,7 @@ fun TransactionFormDialog(
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = p.bgCard,
-                        border = BorderStroke(
-                            width = 0.85.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(p.borderLuminous.copy(alpha = 0.82f), p.border.copy(alpha = 0.65f))
-                            )
-                        ),
+                        border = BorderStroke(0.6.dp, p.border.copy(alpha = if (p.isDark) 0.72f else 0.9f)),
                         shadowElevation = 18.dp,
                         modifier = Modifier
                             .widthIn(max = 540.dp)
@@ -500,7 +495,7 @@ fun TransactionFormDialog(
                                 initialDraft != null -> "Review Chat Transaction"
                                 else -> "Log Transaction"
                             },
-                            color = p.accentCyan,
+                            color = p.textPrimary,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -509,9 +504,8 @@ fun TransactionFormDialog(
                     if (!isEdit && onOpenChatAssistant != null) {
                         PillChip(
                             label = "Type in Chat",
-                            textColor = p.mint,
-                            containerColor = p.greenBg,
-                            borderColor = p.mint.copy(alpha = 0.45f),
+                            textColor = p.textPrimary,
+                            containerColor = p.bgCardSecondary,
                             onClick = onOpenChatAssistant
                         )
                     }
@@ -529,8 +523,7 @@ fun TransactionFormDialog(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(100.dp),
-                        color = p.bgPill.copy(alpha = 0.85f),
-                        border = BorderStroke(0.75.dp, p.border),
+                        color = p.bgCardSecondary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(

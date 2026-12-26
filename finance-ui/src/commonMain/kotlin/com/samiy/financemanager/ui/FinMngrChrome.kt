@@ -119,19 +119,18 @@ internal fun FinMngrTopBar(
     val themePreset = FinMngrThemeTokens.preset
     val cyc = snapshot.currentCycle
     val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
-    val animHeaderStart by animateColorAsState(p.headerStart, tween(240), label = "hdr_start")
-    val animHeaderEnd by animateColorAsState(p.headerEnd, tween(240), label = "hdr_end")
+    val animHeaderStart by animateColorAsState(p.bgCanvas, tween(240), label = "hdr_start")
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.horizontalGradient(listOf(animHeaderStart, animHeaderEnd)))
+            .background(animHeaderStart)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = if (compactHeader) 12.dp else 18.dp, vertical = 8.dp),
+                .padding(horizontal = if (compactHeader) 14.dp else 22.dp, vertical = if (compactHeader) 8.dp else 11.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
@@ -151,40 +150,22 @@ internal fun FinMngrTopBar(
                                 else -> activeTab.label
                             },
                             color = p.textPrimary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (activeTab != FinMngrTab.OVERVIEW) {
-                            Surface(
-                                shape = RoundedCornerShape(100.dp),
-                                color = p.greenBg,
-                                border = BorderStroke(0.8.dp, p.mint.copy(alpha = 0.35f))
-                            ) {
-                                TnumText(
-                                    text = "Net Worth ${FinMngrFormat.formatCompactInr(snapshot.estimatedNetWorth, privacyMasked)}",
-                                    color = p.mint,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
                     } else {
-                        FinMngrBrandMark(size = 32.dp)
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("FinMngr", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                                Text("v${snapshot.appVersion}", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
-                            }
-                            TnumText(
-                                text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0),
-                                color = p.mint,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
+                        FinMngrBrandMark(size = 28.dp)
+                        Text(
+                            "FinMngr",
+                            color = p.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.2).sp,
+                            maxLines = 1
+                        )
                     }
                 }
 
@@ -208,8 +189,8 @@ internal fun FinMngrTopBar(
                     PlatformTooltip("Private Offline Chat Assistant (100% Local)") {
                         Surface(
                             shape = chatShape,
-                            color = p.accentBg.copy(alpha = if (p.isDark) 0.75f else 0.90f),
-                            border = BorderStroke(0.8.dp, p.mint.copy(alpha = 0.34f)),
+                            color = p.bgCardSecondary,
+                            border = BorderStroke(0.6.dp, p.border.copy(alpha = 0.65f)),
                             modifier = Modifier
                                 .tourAnchor(TourTarget.CHAT_BUTTON)
                                 .clip(chatShape)
@@ -220,67 +201,45 @@ internal fun FinMngrTopBar(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier.padding(
-                                    horizontal = if (compactHeader) 9.dp else 11.dp,
-                                    vertical = 6.dp
+                                    horizontal = if (compactHeader) 10.dp else 12.dp,
+                                    vertical = 7.dp
                                 )
                             ) {
                                 Icon(
                                     imageVector = FinMngrIcons.AutoAwesome,
                                     contentDescription = "Offline Chat Assistant",
-                                    tint = p.mint,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = p.accentCyan,
+                                    modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = "Chat",
-                                    color = p.mint,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    color = p.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
                                 )
                             }
                         }
                     }
 
-                    val guideShape = RoundedCornerShape(100.dp)
+                    val iconBtnSize = if (compactHeader) 34.dp else 36.dp
                     PlatformTooltip("User Guide & Interactive Tour") {
-                        Surface(
-                            shape = guideShape,
-                            color = p.purpleBg.copy(alpha = if (p.isDark) 0.75f else 0.90f),
-                            border = BorderStroke(0.8.dp, p.violet.copy(alpha = 0.34f)),
+                        IconButton(
+                            onClick = onOpenGuideClick,
                             modifier = Modifier
                                 .tourAnchor(TourTarget.GUIDE_BUTTON)
-                                .clip(guideShape)
+                                .size(iconBtnSize)
                                 .platformHandPointer()
-                                .clickable(onClick = onOpenGuideClick)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(if (compactHeader) 0.dp else 5.dp),
-                                modifier = Modifier.padding(
-                                    horizontal = if (compactHeader) 8.dp else 10.dp,
-                                    vertical = 6.dp
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = FinMngrIcons.MenuBook,
-                                    contentDescription = "User Guide & Tour",
-                                    tint = p.violet,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                if (!compactHeader) {
-                                    Text(
-                                        text = "Guide",
-                                        color = p.violet,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = FinMngrIcons.MenuBook,
+                                contentDescription = "User Guide & Tour",
+                                tint = p.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
 
-                    val iconBtnSize = if (compactHeader) 34.dp else 38.dp
                     var overflowOpen by remember { mutableStateOf(false) }
                     Box(modifier = Modifier.tourAnchor(TourTarget.MENU_BUTTON)) {
                         PlatformTooltip("More actions & settings") {
@@ -392,30 +351,30 @@ internal fun FinMngrTopBar(
                         }
                     }
 
-                    val authShape = RoundedCornerShape(100.dp)
-                    val displayAuth = if (compactHeader) {
-                        val handle = authLabel.substringBefore('@').trim()
-                        if (handle.isEmpty() || handle.equals("Sign In", true)) "Sign In"
-                        else handle.first().uppercaseChar().toString()
-                    } else {
-                        authLabel.substringBefore('@').ifBlank { authLabel }.take(14)
-                    }
+                    val avatarInitial = authLabel.substringBefore('@').trim()
+                        .firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+                    val avatarSize = if (compactHeader) 30.dp else 32.dp
                     PlatformTooltip("Google Account, Drive Sync & Workspace ($authLabel)") {
                         Surface(
-                            shape = authShape,
-                            color = p.bgPill,
-                            border = BorderStroke(1.dp, p.mint.copy(alpha = 0.65f)),
-                            modifier = Modifier.tourAnchor(TourTarget.AUTH_BUTTON).clip(authShape).platformHandPointer().clickable(onClick = onAuthClick)
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = p.bgCardSecondary,
+                            border = BorderStroke(0.6.dp, p.border.copy(alpha = 0.75f)),
+                            modifier = Modifier
+                                .tourAnchor(TourTarget.AUTH_BUTTON)
+                                .size(avatarSize)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .platformHandPointer()
+                                .clickable(onClick = onAuthClick)
                         ) {
-                            Text(
-                                text = displayAuth,
-                                color = p.mint,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = if (compactHeader) 9.dp else 10.dp, vertical = 6.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = avatarInitial,
+                                    color = p.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -462,7 +421,7 @@ internal fun FinMngrTopBar(
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(p.border))
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(p.border.copy(alpha = 0.55f)))
     }
 }
 
@@ -570,9 +529,9 @@ internal fun MobileBottomBar(
     ) {
         Surface(
             shape = RoundedCornerShape(100.dp),
-            color = p.bgCard.copy(alpha = 0.96f),
-            border = BorderStroke(0.8.dp, p.borderLuminous.copy(alpha = 0.72f)),
-            shadowElevation = 10.dp,
+            color = p.bgCard.copy(alpha = 0.97f),
+            border = BorderStroke(0.6.dp, p.border.copy(alpha = 0.8f)),
+            shadowElevation = 8.dp,
             modifier = Modifier.weight(1f)
         ) {
             Row(
@@ -592,7 +551,7 @@ internal fun MobileBottomBar(
                         FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
                     }
                     val animBg by animateColorAsState(
-                        targetValue = if (selected) p.accentBg else Color.Transparent,
+                        targetValue = if (selected) p.bgCardSecondary else Color.Transparent,
                         animationSpec = tween(durationMillis = 180),
                         label = "dock_bg_${tab.name}"
                     )
@@ -742,12 +701,12 @@ internal fun DesktopNavRail(
                         FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
                     }
                     val animBg by animateColorAsState(
-                        targetValue = if (selected) p.accentBg else Color.Transparent,
+                        targetValue = if (selected) p.bgCardSecondary else Color.Transparent,
                         animationSpec = tween(170),
                         label = "side_bg_${tab.name}"
                     )
                     val animFg by animateColorAsState(
-                        targetValue = if (selected) p.accentCyan else p.textSecondary,
+                        targetValue = if (selected) p.textPrimary else p.textSecondary,
                         animationSpec = tween(170),
                         label = "side_fg_${tab.name}"
                     )
@@ -764,17 +723,22 @@ internal fun DesktopNavRail(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(3.dp)
-                                .height(16.dp)
+                                .width(2.5.dp)
+                                .height(15.dp)
                                 .clip(RoundedCornerShape(100.dp))
                                 .background(if (selected) p.accentCyan else Color.Transparent)
                         )
-                        Icon(tabIcon(tab), contentDescription = tab.label, tint = animFg, modifier = Modifier.size(18.dp))
+                        Icon(
+                            tabIcon(tab),
+                            contentDescription = tab.label,
+                            tint = if (selected) p.accentCyan else p.textMuted,
+                            modifier = Modifier.size(17.dp)
+                        )
                         Text(
                             text = if (tab == FinMngrTab.ACCOUNTS) "Accounts" else tab.label,
                             color = animFg,
                             fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1
                         )
                     }
@@ -819,7 +783,7 @@ internal fun DesktopNavRail(
                         .clickable(onClick = onOpenCategories)
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                 ) {
-                    Icon(FinMngrIcons.Category, "Manage Categories", tint = p.sky, modifier = Modifier.size(17.dp))
+                    Icon(FinMngrIcons.Category, "Manage Categories", tint = p.textSecondary, modifier = Modifier.size(17.dp))
                     Text(
                         if (allowVitalTableManagement) "Categories & Setup" else "Categories",
                         color = p.textSecondary,
@@ -830,7 +794,7 @@ internal fun DesktopNavRail(
                     )
                 }
             }
-            Box(modifier = Modifier.fillMaxHeight().width(0.8.dp).background(p.border))
+            Box(modifier = Modifier.fillMaxHeight().width(0.5.dp).background(p.border.copy(alpha = 0.6f)))
         }
         return
     }

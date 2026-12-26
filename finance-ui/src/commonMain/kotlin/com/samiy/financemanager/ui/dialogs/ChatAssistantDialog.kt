@@ -509,12 +509,7 @@ fun ChatAssistantDialog(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
-            border = BorderStroke(
-                width = 0.85.dp,
-                brush = Brush.verticalGradient(
-                    listOf(p.borderLuminous.copy(alpha = 0.82f), p.border.copy(alpha = 0.65f))
-                )
-            ),
+            border = BorderStroke(0.6.dp, p.border.copy(alpha = if (p.isDark) 0.72f else 0.9f)),
             shadowElevation = 18.dp,
             modifier = Modifier
                 .widthIn(max = 580.dp)
@@ -595,21 +590,21 @@ fun ChatAssistantDialog(
                             add("Choose theme")
                         }.take(6)
                     }
-                    val welcomeGlow = p.accentCyan.copy(alpha = if (p.isDark) 0.11f else 0.09f)
+                    val welcomeGlow = p.accentCyan.copy(alpha = if (p.isDark) 0.055f else 0.045f)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.65f else 0.85f))
+                            .background(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.55f else 0.75f))
                             .drawWithCache {
                                 val radial = Brush.radialGradient(
                                     colors = listOf(welcomeGlow, Color.Transparent),
                                     center = Offset(size.width * 0.85f, size.height * 0.15f),
-                                    radius = (size.width * 0.72f).coerceAtLeast(1f)
+                                    radius = (size.width * 0.68f).coerceAtLeast(1f)
                                 )
                                 onDrawBehind { drawRect(radial) }
                             }
-                            .border(BorderStroke(0.75.dp, p.border), RoundedCornerShape(16.dp))
+                            .border(BorderStroke(0.55.dp, p.border.copy(alpha = 0.6f)), RoundedCornerShape(16.dp))
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -618,7 +613,7 @@ fun ChatAssistantDialog(
                                 "Ask or log anything offline",
                                 color = p.textPrimary,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 "Add entries, mark cards or SIPs paid, or check budget — zero cloud or external AI calls.",
@@ -630,9 +625,9 @@ fun ChatAssistantDialog(
                             starters.forEach { sample ->
                                 PillChip(
                                     label = sample,
-                                    textColor = p.accentCyan,
+                                    textColor = p.textPrimary,
                                     containerColor = p.bgCard,
-                                    borderColor = p.borderLuminous.copy(alpha = 0.65f),
+                                    borderColor = p.border.copy(alpha = 0.65f),
                                     onClick = { sendText(sample) }
                                 )
                             }
@@ -791,8 +786,8 @@ fun ChatAssistantDialog(
                         keyboardActions = KeyboardActions(onSend = { sendText(input) }),
                         shape = RoundedCornerShape(100.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = p.accentCyan.copy(alpha = 0.65f),
-                            unfocusedBorderColor = p.border,
+                            focusedBorderColor = p.borderLuminous,
+                            unfocusedBorderColor = Color.Transparent,
                             focusedContainerColor = p.bgCardSecondary,
                             unfocusedContainerColor = p.bgCardSecondary,
                             focusedTextColor = p.textPrimary,

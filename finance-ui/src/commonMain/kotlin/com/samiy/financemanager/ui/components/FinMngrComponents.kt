@@ -210,13 +210,13 @@ fun ShimmerPlaceholderCard(
     }
 }
 
-private val DefaultGlassCardShape = RoundedCornerShape(16.dp)
+private val DefaultGlassCardShape = RoundedCornerShape(18.dp)
 
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     tone: CardTone = CardTone.NEUTRAL,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 18.dp,
     contentPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -231,7 +231,7 @@ fun GlassCard(
         CardTone.ROSE -> styles.rose
         CardTone.AMBER -> styles.amber
     }
-    val shape = if (cornerRadius == 16.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val shape = if (cornerRadius == 18.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val interactionModifier = if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
@@ -242,7 +242,7 @@ fun GlassCard(
             label = "card_press_scale"
         )
         val borderTint = if (hovered || pressed) {
-            BorderStroke(1.1.dp, palette.accentCyan.copy(alpha = if (pressed) 0.72f else 0.48f))
+            BorderStroke(0.8.dp, palette.borderLuminous.copy(alpha = if (pressed) 0.9f else 0.72f))
         } else {
             style.border
         }
@@ -340,9 +340,9 @@ fun PillChip(
             label = "pill_press_scale"
         )
         val effectiveBorder = borderColor ?: if (hovered || pressed) {
-            palette.accentCyan.copy(alpha = if (pressed) 0.68f else 0.48f)
+            palette.borderLuminous.copy(alpha = if (pressed) 0.9f else 0.7f)
         } else {
-            palette.border.copy(alpha = 0.55f)
+            palette.border.copy(alpha = 0.28f)
         }
         val animBorder by animateColorAsState(
             targetValue = effectiveBorder,
@@ -421,39 +421,28 @@ fun MetricKpiCard(
     onClick: (() -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
-    GlassCard(modifier = modifier, tone = tone, contentPadding = 14.dp, onClick = onClick) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.5.dp)
-                    .clip(CircleShape)
-                    .background(valueColor)
-            )
-            Text(
-                text = title.uppercase(),
-                color = p.textMuted,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.75.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.height(7.dp))
+    GlassCard(modifier = modifier, tone = tone, contentPadding = 16.dp, onClick = onClick) {
+        Text(
+            text = title.uppercase(),
+            color = p.textMuted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.75.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(8.dp))
         TnumText(
             text = value,
             color = valueColor,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.ExtraBold
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = subtitle?.takeIf { it.isNotBlank() } ?: " ",
             color = p.textMuted,
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -516,10 +505,10 @@ fun FinMngrSearchField(
                 }
             }
         },
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = p.accentCyan,
-            unfocusedBorderColor = p.borderLuminous,
+            focusedBorderColor = p.accentCyan.copy(alpha = 0.5f),
+            unfocusedBorderColor = Color.Transparent,
             focusedContainerColor = p.bgCardSecondary,
             unfocusedContainerColor = p.bgCardSecondary,
             focusedTextColor = p.textPrimary,
@@ -548,7 +537,7 @@ fun EmptyStatePanel(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            EntityBadgeIcon(icon = icon, tint = p.accentCyan, containerColor = p.greenBg, size = 44.dp)
+            EntityBadgeIcon(icon = icon, tint = p.textSecondary, containerColor = p.bgCardSecondary, size = 44.dp)
             Spacer(Modifier.height(10.dp))
             Text(
                 title,
@@ -927,7 +916,7 @@ fun GroupedCardContainer(
     GlassCard(
         modifier = modifier,
         tone = tone,
-        cornerRadius = 16.dp,
+        cornerRadius = 18.dp,
         contentPadding = 0.dp,
         content = content
     )
@@ -941,7 +930,7 @@ fun GroupedRowDivider(startInset: Dp = 56.dp, endInset: Dp = 14.dp) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = startInset, end = endInset)
-            .height(0.6.dp)
-            .background(p.border.copy(alpha = 0.85f))
+            .height(0.5.dp)
+            .background(p.border.copy(alpha = 0.65f))
     )
 }

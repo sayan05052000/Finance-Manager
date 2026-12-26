@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -325,43 +327,51 @@ fun LedgerScreen(
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    shape = RoundedCornerShape(100.dp),
+                    color = p.bgCardSecondary,
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
-                        val active = typeFilter == value
-                        val color = when {
-                            !active -> p.textSecondary
-                            value == "Expense" -> p.rose
-                            value == "Income" -> p.mint
-                            value == "Do not Consider" -> p.sky
-                            else -> p.accentCyan
+                    Row(
+                        modifier = Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
+                            val active = typeFilter == value
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(if (active) p.bgCard else Color.Transparent)
+                                    .then(
+                                        if (active) Modifier.border(
+                                            BorderStroke(0.55.dp, p.border.copy(alpha = 0.8f)),
+                                            RoundedCornerShape(100.dp)
+                                        ) else Modifier
+                                    )
+                                    .clickable { typeFilter = value }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (active) p.textPrimary else p.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
                         }
-                        val bg = when {
-                            !active -> p.bgPill
-                            value == "Expense" -> p.redBg
-                            value == "Income" -> p.greenBg
-                            value == "Do not Consider" -> p.blueBg
-                            else -> p.accentBg
-                        }
-                        PillChip(
-                            label = label,
-                            textColor = color,
-                            containerColor = bg,
-                            borderColor = if (active) color else p.border,
-                            onClick = { typeFilter = value }
-                        )
                     }
                 }
+                Spacer(Modifier.width(8.dp))
                 PillChip(
-                    label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Bulk Select",
+                    label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
                     textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
-                    containerColor = if (selectionMode) p.accentCyan else p.bgPill,
-                    borderColor = if (selectionMode) p.accentCyan else p.border,
+                    containerColor = if (selectionMode) p.accentCyan else p.bgCardSecondary,
                     onClick = {
                         selectionMode = !selectionMode
                         confirmBatchDelete = false
@@ -539,26 +549,27 @@ fun LedgerScreen(
             val netFiltered = totalCredits - totalSpend
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = p.bgCard,
-                border = BorderStroke(0.8.dp, p.border),
+                color = p.bgCard.copy(alpha = 0.72f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "${filtered.size} ${if (filtered.size == 1) "entry" else "entries"}",
-                        color = p.textSecondary,
+                        color = p.textMuted,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Medium
                     )
-                    TnumText("Spent: ${FinMngrFormat.formatInr(totalSpend, privacyMasked, 0)}", p.rose, 11.5.sp)
-                    TnumText("Earned: ${FinMngrFormat.formatInr(totalCredits, privacyMasked, 0)}", p.mint, 11.5.sp)
+                    TnumText("Spent ${FinMngrFormat.formatInr(totalSpend, privacyMasked, 0)}", p.textSecondary, 11.5.sp, FontWeight.SemiBold)
+                    TnumText("Earned ${FinMngrFormat.formatInr(totalCredits, privacyMasked, 0)}", p.mint, 11.5.sp, FontWeight.SemiBold)
                     TnumText(
-                        "Net: ${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
-                        if (netFiltered >= 0) p.accentCyan else p.amber,
-                        11.5.sp
+                        "Net ${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
+                        if (netFiltered >= 0) p.textPrimary else p.rose,
+                        11.5.sp,
+                        FontWeight.SemiBold
                     )
                 }
             }
@@ -647,6 +658,7 @@ fun LedgerScreen(
                                             highlighted = isSel || isChecked,
                                             selectionMode = true,
                                             selectedForBatch = isChecked,
+                                            showInlineActions = !isMasterDetail,
                                             shape = rowShape,
                                             onToggleSelect = toggleBatchSelect,
                                             onClick = toggleBatchSelect,
@@ -714,6 +726,7 @@ fun LedgerScreen(
                                                 tx = tx,
                                                 privacyMasked = privacyMasked,
                                                 highlighted = isSel,
+                                                showInlineActions = !isMasterDetail,
                                                 shape = rowShape,
                                                 onClick = {
                                                     selectedTx = tx

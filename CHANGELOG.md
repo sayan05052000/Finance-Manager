@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v13.0.0] - 2026-12-26
+
+### Atelier Quiet Wealth — Anti-Clutter UI/UX & Theme Overhaul (`versionCode 109`)
+- **Calm Luxury Theme System (`FinMngrTheme.kt`, `EntityAndUtilityDialogs.kt`, `UserGuideDialog.kt`):** Redesigned all 5 palettes with velvety tonal surfaces, muted jewel accents, and whisper-thin `0.6.dp` hairlines (`Midnight Slate`, `Deep Indigo`, `Warm Graphite`, `Pure Alabaster`, `Soft Linen`), retiring neon pitch-black/electric-green borders and glossy box gradients across routine cards.
+- **Quiet Top Bar, Sidebar & Floating Dock (`FinMngrChrome.kt`, `FinMngrApp.kt`):** Simplified desktop top bar to the active tab title + quiet `Chat` chip, muted `Guide` icon, `⋮`, and circular monogram avatar (dropped redundant `Net Worth` pills on secondary tabs); removed mobile header version/balance duplication; calmed sidebar active states to soft neutral highlight pills with a thin emerald bar; and removed the persistent cross-tab budget strip from `Holdings`, `Ledger`, and `Accounts` during normal use (kept mounted during the guided tour).
+- **De-Cluttered Overview (`OverviewScreen.kt`):** Replaced rainbow hero pills with a borderless clickable inline stat strip (`Cash`, `Cards`, `Loans`, `Cycle In`), removed the duplicate `+ Add Entry` button beside `+ Quick Add` / mobile `+`, unified KPI typography in calm primary ink (coloring only active dues/over-budget), calmed `Upcoming Due` to a neutral grouped container, and neutralized `Recent Activity` icon tiles so amounts carry semantic color cleanly.
+- **Streamlined Accounts & Planning (`AccountsPlanningScreen.kt`):** Replaced the giant `Categories` card with a compact whisper row (`Categories · N subcategories  Manage →`, keeping `TourTarget.ACCOUNTS_CATEGORIES`); upgraded desktop and mobile section tabs to borderless soft segmented capsules; and simplified Bank, Loan & Credit Card faces (tap card to open Transactions, single compact `+ Add` ghost pill right of balance — eliminating repeated dual buttons).
+- **Cleaner Ledger, Cycle, Holdings & Dialogs (`LedgerScreen.kt`, `LedgerRowAndInspector.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `FinMngrCharts.kt`, `TransactionDialogs.kt`, `ChatAssistantDialog.kt`):** Replaced Ledger's 4 separate colored filter pills with a unified segmented capsule, softened the summary band to a borderless tint, hid repeated per-row inline action icons on desktop master-detail (keeping Inspector & mobile swipe actions), calmed `Cycle` / `Holdings` heroes and `RangePillRow`, and softened dialog borders, focus rings, and starter chips.
+
 ## [v12.0.0] - 2026-12-26
 
 ### Crystal Craft Visual Overhaul — Screenshot-Verified (`versionCode 108`)

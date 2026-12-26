@@ -110,24 +110,24 @@ fun CycleBudgetScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("cycle_hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(18.dp)
-                val heroGlow = (if (cyc.remainder < 0) p.rose else p.accentCyan).copy(alpha = if (p.isDark) 0.14f else 0.12f)
-                val heroBorder = if (cyc.remainder < 0) p.rose.copy(alpha = 0.42f) else p.border
+                val heroShape = RoundedCornerShape(20.dp)
+                val heroGlow = (if (cyc.remainder < 0) p.rose else p.accentCyan).copy(alpha = if (p.isDark) 0.06f else 0.05f)
+                val heroBorder = if (cyc.remainder < 0) p.rose.copy(alpha = 0.28f) else p.border.copy(alpha = if (p.isDark) 0.62f else 0.85f)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(heroShape)
-                        .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.72f else 0.90f), p.bgCard)))
+                        .background(p.bgCard)
                         .drawWithCache {
                             val radial = Brush.radialGradient(
                                 colors = listOf(heroGlow, Color.Transparent),
-                                center = Offset(size.width * 0.90f, size.height * 0.18f),
-                                radius = (size.width * 0.72f).coerceAtLeast(1f)
+                                center = Offset(size.width * 0.90f, size.height * 0.14f),
+                                radius = (size.width * 0.65f).coerceAtLeast(1f)
                             )
                             onDrawBehind { drawRect(radial) }
                         }
-                        .border(BorderStroke(0.8.dp, heroBorder), heroShape)
-                        .padding(16.dp)
+                        .border(BorderStroke(0.6.dp, heroBorder), heroShape)
+                        .padding(20.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -255,9 +255,9 @@ fun CycleBudgetScreen(
                             TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, 17.5.sp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("TOTAL SPENT", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                            Text("TOTAL SPENT", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.7.sp)
                             Spacer(Modifier.height(2.dp))
-                            TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0), p.rose, 17.5.sp)
+                            TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0), p.textPrimary, 17.5.sp, FontWeight.SemiBold)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -338,9 +338,9 @@ fun CycleBudgetScreen(
                             val active = trackerFilter == opt
                             PillChip(
                                 label = if (opt == "Over") "Higher than Last" else opt,
-                                textColor = if (active) p.accentCyan else p.textSecondary,
-                                containerColor = if (active) p.accentBg else p.bgPill,
-                                borderColor = if (active) p.accentCyan else p.border,
+                                textColor = if (active) p.textPrimary else p.textSecondary,
+                                containerColor = if (active) p.bgCardSecondary else Color.Transparent,
+                                borderColor = if (active) p.borderLuminous.copy(alpha = 0.65f) else p.border.copy(alpha = 0.45f),
                                 onClick = { trackerFilter = opt }
                             )
                         }
