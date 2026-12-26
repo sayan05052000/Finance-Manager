@@ -24,11 +24,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -388,7 +385,7 @@ fun FinMngrApp(
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val containerWidth = maxWidth
                     val useRail = containerWidth >= 720.dp
-                    val listBottomPad = if (useRail) 24.dp else 108.dp
+                    val listBottomPad = if (useRail) 24.dp else 94.dp
                     val quickAddAction: () -> Unit = remember(activeTab, allowHoldings) {
                         {
                             actions.onHapticTick()
@@ -514,25 +511,12 @@ fun FinMngrApp(
                                     MobileBottomBar(
                                         activeTab = activeTab,
                                         holdingsEnabled = allowHoldings,
+                                        onQuickAdd = quickAddAction,
                                         onSelectTab = {
                                             actions.onHapticTick()
                                             onSelectTab(it)
                                         }
                                     )
-                                }
-                            },
-                            floatingActionButton = {
-                                if (!useRail) {
-                                    FloatingActionButton(
-                                        onClick = quickAddAction,
-                                        containerColor = p.accentCyan,
-                                        contentColor = p.onAccent,
-                                        shape = CircleShape,
-                                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
-                                        modifier = Modifier.tourAnchor(TourTarget.ADD_BUTTON)
-                                    ) {
-                                        Icon(FinMngrIcons.Add, "Quick Add")
-                                    }
                                 }
                             }
                         ) { innerPadding ->

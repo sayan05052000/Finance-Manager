@@ -3,6 +3,7 @@ import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -504,28 +509,45 @@ fun ChatAssistantDialog(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
+            border = BorderStroke(
+                width = 0.85.dp,
+                brush = Brush.verticalGradient(
+                    listOf(p.borderLuminous.copy(alpha = 0.82f), p.border.copy(alpha = 0.65f))
+                )
+            ),
+            shadowElevation = 18.dp,
             modifier = Modifier
                 .widthIn(max = 580.dp)
                 .fillMaxWidth(0.94f)
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(p.accentBg),
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(p.accentBg, p.bgCardSecondary)
+                                    )
+                                )
+                                .border(
+                                    BorderStroke(
+                                        1.dp,
+                                        Brush.linearGradient(listOf(p.accentCyan.copy(alpha = 0.7f), p.mint.copy(alpha = 0.25f)))
+                                    ),
+                                    RoundedCornerShape(12.dp)
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(FinMngrIcons.AutoAwesome, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(18.dp))
+                            Icon(FinMngrIcons.AutoAwesome, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(19.dp))
                         }
                         Column {
                             Text("Private Chat Assistant", color = p.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
@@ -573,32 +595,44 @@ fun ChatAssistantDialog(
                             add("Choose theme")
                         }.take(6)
                     }
+                    val welcomeGlow = p.accentCyan.copy(alpha = if (p.isDark) 0.11f else 0.09f)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(p.bgCardSecondary)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .background(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.65f else 0.85f))
+                            .drawWithCache {
+                                val radial = Brush.radialGradient(
+                                    colors = listOf(welcomeGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.85f, size.height * 0.15f),
+                                    radius = (size.width * 0.72f).coerceAtLeast(1f)
+                                )
+                                onDrawBehind { drawRect(radial) }
+                            }
+                            .border(BorderStroke(0.75.dp, p.border), RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            "Log transactions, manage SIPs/cards/goals/budget, or ask anything offline.",
-                            color = p.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "100% local & private — zero external AI or cloud calls. Type \"help\" for all commands.",
-                            color = p.textMuted,
-                            fontSize = 11.5.sp
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "Ask or log anything offline",
+                                color = p.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                "Add entries, mark cards or SIPs paid, or check budget — zero cloud or external AI calls.",
+                                color = p.textSecondary,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             starters.forEach { sample ->
                                 PillChip(
                                     label = sample,
                                     textColor = p.accentCyan,
-                                    containerColor = p.bgPill,
-                                    borderColor = p.borderLuminous,
+                                    containerColor = p.bgCard,
+                                    borderColor = p.borderLuminous.copy(alpha = 0.65f),
                                     onClick = { sendText(sample) }
                                 )
                             }
@@ -616,11 +650,15 @@ fun ChatAssistantDialog(
                                 horizontalAlignment = if (msg.isUser) Alignment.End else Alignment.Start
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = if (msg.isUser) {
+                                        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
+                                    } else {
+                                        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)
+                                    },
                                     color = if (msg.isUser) p.accentBg else p.bgCardSecondary,
                                     border = BorderStroke(
-                                        0.9.dp,
-                                        if (msg.isUser) p.accentCyan.copy(alpha = 0.5f) else p.borderLuminous
+                                        0.75.dp,
+                                        if (msg.isUser) p.accentCyan.copy(alpha = 0.38f) else p.border
                                     ),
                                     modifier = Modifier.widthIn(max = 460.dp)
                                 ) {
@@ -751,10 +789,10 @@ fun ChatAssistantDialog(
                         },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { sendText(input) }),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(100.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = p.accentCyan,
-                            unfocusedBorderColor = p.borderLuminous,
+                            focusedBorderColor = p.accentCyan.copy(alpha = 0.65f),
+                            unfocusedBorderColor = p.border,
                             focusedContainerColor = p.bgCardSecondary,
                             unfocusedContainerColor = p.bgCardSecondary,
                             focusedTextColor = p.textPrimary,
@@ -775,9 +813,9 @@ fun ChatAssistantDialog(
                     Surface(
                         shape = CircleShape,
                         color = if (input.isNotBlank()) p.accentCyan else p.bgPill,
-                        border = BorderStroke(1.dp, if (input.isNotBlank()) p.accentCyan else p.borderLuminous),
+                        border = BorderStroke(0.8.dp, if (input.isNotBlank()) p.accentCyan else p.border),
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(46.dp)
                             .clip(CircleShape)
                             .platformHandPointer()
                             .clickable(enabled = input.isNotBlank()) { sendText(input) }
@@ -786,7 +824,7 @@ fun ChatAssistantDialog(
                             Icon(
                                 FinMngrIcons.Send,
                                 contentDescription = "Send",
-                                tint = if (input.isNotBlank()) p.onAccent else p.textMuted,
+                                tint = if (input.isNotBlank()) p.onColor(p.accentCyan) else p.textMuted,
                                 modifier = Modifier.size(18.dp)
                             )
                         }

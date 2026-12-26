@@ -575,37 +575,73 @@ fun ThemePickerDialog(
                             }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                                Box(
+                            // Live mini UI thumbnail previewing actual theme surface, card, accent & chart bar.
+                            Column(
+                                modifier = Modifier
+                                    .width(68.dp)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(pal.bgCanvas)
+                                    .border(0.8.dp, pal.borderLuminous, RoundedCornerShape(10.dp))
+                                    .padding(5.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(20.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(100.dp))
+                                            .background(pal.textPrimary.copy(alpha = 0.7f))
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(pal.accentCyan)
+                                    )
+                                }
+                                Column(
                                     modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(pal.bgCanvas)
-                                        .border(1.dp, pal.borderLuminous, CircleShape)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(5.dp))
                                         .background(pal.bgCard)
-                                        .border(1.dp, pal.borderLuminous, CircleShape)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(pal.accentCyan)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(pal.violet)
-                                )
+                                        .border(0.5.dp, pal.border, RoundedCornerShape(5.dp))
+                                        .padding(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1.4f)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(100.dp))
+                                                .background(pal.accentCyan)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(0.9f)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(100.dp))
+                                                .background(pal.violet)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .width(28.dp)
+                                            .height(3.dp)
+                                            .clip(RoundedCornerShape(100.dp))
+                                            .background(pal.textMuted.copy(alpha = 0.55f))
+                                    )
+                                }
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(

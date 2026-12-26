@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -303,9 +305,10 @@ fun OverviewScreen(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    FlowRow(
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         PillChip(
                             label = "Cash ${FinMngrFormat.formatCompactInr(snapshot.totalBankBalance, privacyMasked)}",
@@ -368,10 +371,10 @@ fun OverviewScreen(
 
             item("quick_actions", contentType = "actions") {
                 val subCount = snapshot.categories.sumOf { it.subCategories.size }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = onOpenAddTx,
@@ -498,7 +501,7 @@ fun OverviewScreen(
             item("kpis", contentType = "kpis") {
                 val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
                 val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
-                    "Billed + Unbilled: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
+                    "Gross ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
                 } else {
                     "Safe today: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/day"
                 }

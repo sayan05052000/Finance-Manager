@@ -303,7 +303,7 @@ fun AccountsPlanningScreen(
                     MetricKpiCard(
                         "Credit Card Due",
                         FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0),
-                        "Billed + Unbilled: ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid: ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}",
+                        "Gross ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}",
                         p.amber,
                         CardTone.NEUTRAL,
                         m,
@@ -389,80 +389,163 @@ fun AccountsPlanningScreen(
                     if (hasFilter && filteredCount != totalCount) " ($filteredCount/$totalCount)" else " ($totalCount)"
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(100.dp),
-                        color = p.bgPill.copy(alpha = 0.72f),
-                        border = BorderStroke(0.75.dp, p.border),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    if (isWide) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PlanningSection.entries.forEach { s ->
-                                val active = section == s
-                                val countTag = when (s) {
-                                    PlanningSection.ALL -> ""
-                                    PlanningSection.BANKS -> countLabel(filteredAccounts.size, snapshot.accounts.size)
-                                    PlanningSection.LOANS -> countLabel(filteredLoans.size, snapshot.loans.size)
-                                    PlanningSection.CARDS -> countLabel(filteredCards.size, snapshot.creditCards.size)
-                                    PlanningSection.SIPS -> countLabel(filteredSips.size, snapshot.sips.size)
-                                    PlanningSection.GOALS -> countLabel(filteredGoals.size, snapshot.goals.size)
-                                    PlanningSection.INSURANCE -> countLabel(filteredInsurance.size, snapshot.insurance.size)
-                                }
-                                val animSegBg by animateColorAsState(
-                                    targetValue = if (active) p.bgCard else Color.Transparent,
-                                    animationSpec = tween(160),
-                                    label = "seg_bg_${s.name}"
-                                )
-                                val animSegFg by animateColorAsState(
-                                    targetValue = if (active) p.accentCyan else p.textSecondary,
-                                    animationSpec = tween(160),
-                                    label = "seg_fg_${s.name}"
-                                )
-                                Box(
+                            Surface(
+                                shape = RoundedCornerShape(100.dp),
+                                color = p.bgPill.copy(alpha = 0.72f),
+                                border = BorderStroke(0.75.dp, p.border),
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
+                                Row(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(100.dp))
-                                        .background(animSegBg)
-                                        .then(if (active) Modifier.border(BorderStroke(0.7.dp, p.borderLuminous.copy(alpha = 0.65f)), RoundedCornerShape(100.dp)) else Modifier)
-                                        .clickable { section = s }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "${s.title}$countTag",
-                                        color = animSegFg,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1
+                                    PlanningSection.entries.forEach { s ->
+                                        val active = section == s
+                                        val countTag = when (s) {
+                                            PlanningSection.ALL -> ""
+                                            PlanningSection.BANKS -> countLabel(filteredAccounts.size, snapshot.accounts.size)
+                                            PlanningSection.LOANS -> countLabel(filteredLoans.size, snapshot.loans.size)
+                                            PlanningSection.CARDS -> countLabel(filteredCards.size, snapshot.creditCards.size)
+                                            PlanningSection.SIPS -> countLabel(filteredSips.size, snapshot.sips.size)
+                                            PlanningSection.GOALS -> countLabel(filteredGoals.size, snapshot.goals.size)
+                                            PlanningSection.INSURANCE -> countLabel(filteredInsurance.size, snapshot.insurance.size)
+                                        }
+                                        val animSegBg by animateColorAsState(
+                                            targetValue = if (active) p.bgCard else Color.Transparent,
+                                            animationSpec = tween(160),
+                                            label = "seg_w_bg_${s.name}"
+                                        )
+                                        val animSegFg by animateColorAsState(
+                                            targetValue = if (active) p.accentCyan else p.textSecondary,
+                                            animationSpec = tween(160),
+                                            label = "seg_w_fg_${s.name}"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(100.dp))
+                                                .background(animSegBg)
+                                                .then(if (active) Modifier.border(BorderStroke(0.7.dp, p.borderLuminous.copy(alpha = 0.65f)), RoundedCornerShape(100.dp)) else Modifier)
+                                                .clickable { section = s }
+                                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                        ) {
+                                            Text(
+                                                text = "${s.title}$countTag",
+                                                color = animSegFg,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FinMngrSearchField(
+                                    query = accountsQuery,
+                                    onQueryChange = { accountsQuery = it },
+                                    placeholder = "Filter…",
+                                    modifier = Modifier.width(200.dp)
+                                )
+                                PillChip(
+                                    label = if (nonZeroOnly) "Non-Zero Only" else "Non-Zero",
+                                    textColor = if (nonZeroOnly) p.accentCyan else p.textSecondary,
+                                    containerColor = if (nonZeroOnly) p.accentBg else p.bgPill,
+                                    dotColor = if (nonZeroOnly) p.accentCyan else null,
+                                    borderColor = if (nonZeroOnly) p.accentCyan else p.border,
+                                    minTouchHeight = 40.dp,
+                                    onClick = { toggleNonZero(!nonZeroOnly) }
+                                )
+                            }
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(100.dp),
+                            color = p.bgPill.copy(alpha = 0.72f),
+                            border = BorderStroke(0.75.dp, p.border),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                PlanningSection.entries.forEach { s ->
+                                    val active = section == s
+                                    val countTag = when (s) {
+                                        PlanningSection.ALL -> ""
+                                        PlanningSection.BANKS -> countLabel(filteredAccounts.size, snapshot.accounts.size)
+                                        PlanningSection.LOANS -> countLabel(filteredLoans.size, snapshot.loans.size)
+                                        PlanningSection.CARDS -> countLabel(filteredCards.size, snapshot.creditCards.size)
+                                        PlanningSection.SIPS -> countLabel(filteredSips.size, snapshot.sips.size)
+                                        PlanningSection.GOALS -> countLabel(filteredGoals.size, snapshot.goals.size)
+                                        PlanningSection.INSURANCE -> countLabel(filteredInsurance.size, snapshot.insurance.size)
+                                    }
+                                    val animSegBg by animateColorAsState(
+                                        targetValue = if (active) p.bgCard else Color.Transparent,
+                                        animationSpec = tween(160),
+                                        label = "seg_bg_${s.name}"
                                     )
+                                    val animSegFg by animateColorAsState(
+                                        targetValue = if (active) p.accentCyan else p.textSecondary,
+                                        animationSpec = tween(160),
+                                        label = "seg_fg_${s.name}"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(100.dp))
+                                            .background(animSegBg)
+                                            .then(if (active) Modifier.border(BorderStroke(0.7.dp, p.borderLuminous.copy(alpha = 0.65f)), RoundedCornerShape(100.dp)) else Modifier)
+                                            .clickable { section = s }
+                                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                                    ) {
+                                        Text(
+                                            text = "${s.title}$countTag",
+                                            color = animSegFg,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FinMngrSearchField(
-                            query = accountsQuery,
-                            onQueryChange = { accountsQuery = it },
-                            placeholder = "Filter banks, loans, cards…",
-                            modifier = Modifier.weight(1f)
-                        )
-                        PillChip(
-                            label = if (nonZeroOnly) "Non-Zero Only" else "Non-Zero",
-                            textColor = if (nonZeroOnly) p.accentCyan else p.textSecondary,
-                            containerColor = if (nonZeroOnly) p.accentBg else p.bgPill,
-                            dotColor = if (nonZeroOnly) p.accentCyan else null,
-                            borderColor = if (nonZeroOnly) p.accentCyan else p.border,
-                            minTouchHeight = 40.dp,
-                            onClick = { toggleNonZero(!nonZeroOnly) }
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FinMngrSearchField(
+                                query = accountsQuery,
+                                onQueryChange = { accountsQuery = it },
+                                placeholder = "Filter banks, loans, cards…",
+                                modifier = Modifier.weight(1f)
+                            )
+                            PillChip(
+                                label = if (nonZeroOnly) "Non-Zero Only" else "Non-Zero",
+                                textColor = if (nonZeroOnly) p.accentCyan else p.textSecondary,
+                                containerColor = if (nonZeroOnly) p.accentBg else p.bgPill,
+                                dotColor = if (nonZeroOnly) p.accentCyan else null,
+                                borderColor = if (nonZeroOnly) p.accentCyan else p.border,
+                                minTouchHeight = 40.dp,
+                                onClick = { toggleNonZero(!nonZeroOnly) }
+                            )
+                        }
                     }
                     if (nonZeroOnly && totalZeroItems > 0) {
                         FlowRow(

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v12.0.0] - 2026-12-26
+
+### Crystal Craft Visual Overhaul — Screenshot-Verified (`versionCode 108`)
+- **Integrated Mobile Dock `+` Action (`FinMngrChrome.kt`, `FinMngrApp.kt`):** Moved the floating `+` quick-add button cleanly beside the mobile floating pill dock (`[ Dock | (+) ]`), completely eliminating FAB overlap over `Upcoming Due` / `Cash Wallet` / `Ledger` buttons across every mobile screen while keeping `TourTarget.ADD_BUTTON` mounted.
+- **Overhauled Transaction Entry Sheet (`TransactionDialogs.kt`):** Added an animated 3-segment semantic control (`Expense` / `Income` / `Transfer`), moved `Target Bal ▾` beside the `AMOUNT & MATH` eyebrow, placed `+ Manage` inline beside `Sub-Category`, added specular `0.85.dp` gradient dialog border + `18.dp` elevation, top hairline footer divider, and full-pill `Save Entry` button (`p.onColor(p.accentCyan)`).
+- **Overhauled Chat Assistant (`ChatAssistantDialog.kt`):** Added glowing gradient AI badge, open emerald-washed welcome card (`"Ask or log anything offline"`), asymmetric tail-rounded bubbles (`18/18/4/18` vs `18/18/18/4`), and a floating pill composer bar (`RoundedCornerShape(100.dp)`) with integrated circular Send button.
+- **Live Theme Thumbnails & Guide Polish (`EntityAndUtilityDialogs.kt`, `UserGuideDialog.kt`):** Replaced plain overlapping color dots in `ThemePickerDialog` with mini live UI card previews showing each theme's real canvas, header, card, and accent bar; cleaned up remaining `+ Loan / Receivable` jargon in `UserGuideDialog`.
+- **Pixel-Audited Fixes (`OverviewScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `LedgerScreen.kt`, `AccountsPlanningScreen.kt`):** Made Overview hero pills & Quick Actions single-line scrollable on mobile (zero orphan wraps) and shortened Card Due KPI subtitle (`Gross … • Paid …`); fixed Ledger desktop scrollbar overlapping date totals (`end = 12.dp`) and replaced `7 txs` / `Exp:` / `In:` with `entries` / `Spent:` / `Earned:`; merged Cycle hero badges/actions into one clean row with consistent precision; removed nested bordered KPI boxes inside the Holdings hero (`INVESTED | TOTAL RETURNS`); compacted Accounts desktop toolbar (eliminating the stretched full-width search bar); and tightened Bank/Loan action layout.
+
 ## [v11.0.0] - 2026-12-24
 
 ### Modern Vault, Wallet & Keypad Overhaul (`versionCode 107`)

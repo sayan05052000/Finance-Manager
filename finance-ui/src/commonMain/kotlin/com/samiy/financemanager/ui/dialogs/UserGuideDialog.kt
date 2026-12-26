@@ -117,7 +117,7 @@ fun UserGuideDialog(
                         bullets = listOf(
                             "1. Categories: Tap Categories on Home (or in ⋮ / Cycle / Accounts) to add spending groups like Food, Rent, Travel.",
                             "2. + Bank Account: Add each bank/wallet and current balance from Home setup or Accounts → Banks → + Account.",
-                            "3. + Loan / Receivable: Optional — track EMIs, money lent to friends, or credit pools under Accounts → Loans → + Loan / Ledger.",
+                            "3. + Loan: Optional — track EMIs, money lent to friends, or credit pools under Accounts → Loans → + Loan.",
                             "4. Set Budget & Cycle Date: Tap Set Budget on Home (or Cycle) to pick your monthly spend limit and cycle start day (1st–28th).",
                             "5. Cards, SIPs, Goals & Insurance: Add these anytime under Accounts using + Add Card, + Add SIP, + Add Goal, or + Add Policy."
                         ),

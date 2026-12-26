@@ -184,24 +184,47 @@ fun HoldingsScreen(
                             containerColor = if (displayedRet >= 0) p.greenBg else p.redBg
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.85f))
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MetricKpiCard(
-                            "Invested",
-                            FinMngrFormat.formatInr(displayedInv, privacyMasked, 0),
-                            "${filteredHoldings.size} schemes",
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "INVESTED",
+                                color = p.textMuted,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            TnumText(FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), p.textPrimary, 17.5.sp)
+                            Text("${filteredHoldings.size} schemes", color = p.textMuted, fontSize = 10.5.sp)
+                        }
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.width(0.6.dp).height(40.dp).background(p.border.copy(alpha = 0.85f))
                         )
-                        MetricKpiCard(
-                            "Returns",
-                            FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
-                            "Today: ${FinMngrFormat.formatInr(displayed1D, privacyMasked, 0)}",
-                            valueColor = if (displayedRet >= 0) p.mint else p.rose,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "TOTAL RETURNS",
+                                color = p.textMuted,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            TnumText(
+                                (if (displayedRet >= 0) "+" else "") + FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
+                                if (displayedRet >= 0) p.mint else p.rose,
+                                17.5.sp
+                            )
+                            Text("Today: ${FinMngrFormat.formatInr(displayed1D, privacyMasked, 0)}", color = p.textMuted, fontSize = 10.5.sp)
+                        }
                     }
                 }
             }

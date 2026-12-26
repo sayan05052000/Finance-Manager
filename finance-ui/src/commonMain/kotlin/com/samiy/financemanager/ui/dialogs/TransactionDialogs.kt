@@ -1,10 +1,12 @@
 package com.samiy.financemanager.ui.dialogs
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.InterceptPlatformTextInput
@@ -458,7 +461,13 @@ fun TransactionFormDialog(
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = p.bgCard,
-                        border = BorderStroke(1.dp, p.borderLuminous),
+                        border = BorderStroke(
+                            width = 0.85.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(p.borderLuminous.copy(alpha = 0.82f), p.border.copy(alpha = 0.65f))
+                            )
+                        ),
+                        shadowElevation = 18.dp,
                         modifier = Modifier
                             .widthIn(max = 540.dp)
                             .fillMaxWidth(if (showMobileCalcDock) 1f else if (isMobileTouchPlatform) 0.96f else 0.92f)
@@ -518,40 +527,98 @@ fun TransactionFormDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Expense", "Income", "Do not Consider").forEach { t ->
-                            val active = txType.equals(t, true)
-                            PillChip(
-                                label = if (t == "Do not Consider") "Transfer" else t,
-                                textColor = if (active) p.accentCyan else p.textSecondary,
-                                containerColor = if (active) p.accentBg else p.bgPill,
-                                borderColor = if (active) p.accentCyan else p.border,
-                                onClick = {
-                                    txType = t
-                                    if (t == "Do not Consider") {
-                                        showDestination = true
-                                        showMoreOptions = true
-                                    }
-                                    if (t == "Income" && taggedCard.isNotBlank()) {
-                                        offsetUnbilled = false
-                                    } else if (t == "Expense" && taggedCard.isNotBlank()) {
-                                        offsetUnbilled = true
-                                    }
-                                    if (showTargetBalance && targetBalanceValue.text.isNotBlank()) {
-                                        useTargetOnSubmit = true
-                                    }
-                                    if (!targetFocused) {
-                                        debitFocused = !t.equals("Income", true)
-                                        creditFocused = t.equals("Income", true)
-                                    }
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = p.bgPill.copy(alpha = 0.85f),
+                        border = BorderStroke(0.75.dp, p.border),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            listOf("Expense", "Income", "Do not Consider").forEach { t ->
+                                val active = txType.equals(t, true)
+                                val activeTint = when (t) {
+                                    "Income" -> p.mint
+                                    "Do not Consider" -> p.sky
+                                    else -> p.rose
                                 }
-                            )
+                                val animBg by animateColorAsState(
+                                    targetValue = if (active) p.bgCard else Color.Transparent,
+                                    animationSpec = tween(160),
+                                    label = "tx_seg_bg_$t"
+                                )
+                                val animFg by animateColorAsState(
+                                    targetValue = if (active) activeTint else p.textSecondary,
+                                    animationSpec = tween(160),
+                                    label = "tx_seg_fg_$t"
+                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(animBg)
+                                        .then(
+                                            if (active) Modifier.border(
+                                                BorderStroke(0.75.dp, activeTint.copy(alpha = 0.42f)),
+                                                RoundedCornerShape(100.dp)
+                                            ) else Modifier
+                                        )
+                                        .clickable {
+                                            txType = t
+                                            if (t == "Do not Consider") {
+                                                showDestination = true
+                                                showMoreOptions = true
+                                            }
+                                            if (t == "Income" && taggedCard.isNotBlank()) {
+                                                offsetUnbilled = false
+                                            } else if (t == "Expense" && taggedCard.isNotBlank()) {
+                                                offsetUnbilled = true
+                                            }
+                                            if (showTargetBalance && targetBalanceValue.text.isNotBlank()) {
+                                                useTargetOnSubmit = true
+                                            }
+                                            if (!targetFocused) {
+                                                debitFocused = !t.equals("Income", true)
+                                                creditFocused = t.equals("Income", true)
+                                            }
+                                        }
+                                        .padding(vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = if (t == "Do not Consider") "Transfer" else t,
+                                        color = animFg,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
                         }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (txType.equals("Do not Consider", true)) {
+                                "Updates balances without affecting budget"
+                            } else {
+                                "AMOUNT & MATH"
+                            },
+                            color = if (txType.equals("Do not Consider", true)) p.sky else p.textMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = if (txType.equals("Do not Consider", true)) 0.sp else 0.8.sp,
+                            modifier = Modifier.weight(1f)
+                        )
                         PillChip(
                             label = if (showTargetBalance) "Target Bal ▲" else "Target Bal ▾",
                             textColor = if (showTargetBalance) p.mint else p.textSecondary,
                             containerColor = if (showTargetBalance) p.greenBg else p.bgPill,
-                            borderColor = if (showTargetBalance) p.mint else p.border,
+                            borderColor = if (showTargetBalance) p.mint.copy(alpha = 0.55f) else p.border,
                             onClick = {
                                 val next = !showTargetBalance
                                 showTargetBalance = next
@@ -563,13 +630,6 @@ fun TransactionFormDialog(
                                     useTargetOnSubmit = true
                                 }
                             }
-                        )
-                    }
-                    if (txType.equals("Do not Consider", true)) {
-                        Text(
-                            "Transfers & adjustments update balances without eating into your monthly budget.",
-                            color = p.sky,
-                            fontSize = 11.sp
                         )
                     }
 
@@ -763,29 +823,45 @@ fun TransactionFormDialog(
                         }
                     }
 
-                    SearchablePickerField("Sub-Category", subCategory, subCatOpts, allowCustom = true, onSelected = { subCategory = it })
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SearchablePickerField(
+                            label = "Sub-Category",
+                            selectedKey = subCategory,
+                            options = subCatOpts,
+                            allowCustom = true,
+                            onSelected = { subCategory = it },
+                            modifier = Modifier.weight(1f)
+                        )
                         PillChip(
-                            label = if (snapshot.allSubCategories.isEmpty()) "+ Create Category" else "+ Manage Categories",
+                            label = if (snapshot.allSubCategories.isEmpty()) "+ Create" else "+ Manage",
                             textColor = p.accentCyan,
-                            containerColor = p.greenBg,
+                            containerColor = p.accentBg,
+                            minTouchHeight = 44.dp,
                             onClick = onOpenCategories
                         )
-                        if (allowVitalTableManagement && snapshot.accounts.isEmpty()) {
-                            PillChip(
-                                label = "+ Add Bank Account",
-                                textColor = p.mint,
-                                containerColor = p.greenBg,
-                                onClick = onOpenAddAccount
-                            )
-                        }
-                        if (allowVitalTableManagement && snapshot.loans.isEmpty()) {
-                            PillChip(
-                                label = "+ Add Loan / Pool",
-                                textColor = p.sky,
-                                containerColor = p.blueBg,
-                                onClick = onOpenAddLoan
-                            )
+                    }
+                    if (allowVitalTableManagement && (snapshot.accounts.isEmpty() || snapshot.loans.isEmpty())) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (snapshot.accounts.isEmpty()) {
+                                PillChip(
+                                    label = "+ Add Bank Account",
+                                    textColor = p.mint,
+                                    containerColor = p.greenBg,
+                                    onClick = onOpenAddAccount
+                                )
+                            }
+                            if (snapshot.loans.isEmpty()) {
+                                PillChip(
+                                    label = "+ Add Loan",
+                                    textColor = p.sky,
+                                    containerColor = p.blueBg,
+                                    onClick = onOpenAddLoan
+                                )
+                            }
                         }
                     }
 
@@ -1056,7 +1132,13 @@ fun TransactionFormDialog(
                 }
 
                 Spacer(Modifier.height(10.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.85f)))
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
@@ -1065,8 +1147,8 @@ fun TransactionFormDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                     ) {
                         Text(
-                            if (isEdit) "Update" else "Save",
-                            color = p.onAccent,
+                            if (isEdit) "Update Entry" else "Save Entry",
+                            color = p.onColor(p.accentCyan),
                             fontWeight = FontWeight.Bold
                         )
                     }

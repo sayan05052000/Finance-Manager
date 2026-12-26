@@ -553,30 +553,32 @@ private fun SyncSpinningIcon(
 internal fun MobileBottomBar(
     activeTab: FinMngrTab,
     holdingsEnabled: Boolean = true,
+    onQuickAdd: () -> Unit = {},
     onSelectTab: (FinMngrTab) -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val visibleTabs = remember(holdingsEnabled) {
         FinMngrTab.entries.filter { holdingsEnabled || it != FinMngrTab.HOLDINGS }
     }
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 10.dp),
-        contentAlignment = Alignment.Center
+            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
             shape = RoundedCornerShape(100.dp),
             color = p.bgCard.copy(alpha = 0.96f),
             border = BorderStroke(0.8.dp, p.borderLuminous.copy(alpha = 0.72f)),
             shadowElevation = 10.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.weight(1f)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = 5.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -608,25 +610,45 @@ internal fun MobileBottomBar(
                             .background(animBg)
                             .platformHandPointer()
                             .clickable { onSelectTab(tab) }
-                            .padding(vertical = 7.dp, horizontal = 4.dp)
+                            .padding(vertical = 7.dp, horizontal = 2.dp)
                     ) {
                         Icon(
                             imageVector = tabIcon(tab),
                             contentDescription = tab.label,
                             tint = animFg,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = tab.label,
                             color = animFg,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+            }
+        }
+        Surface(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = p.accentCyan,
+            shadowElevation = 10.dp,
+            modifier = Modifier
+                .tourAnchor(TourTarget.ADD_BUTTON)
+                .size(52.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .platformHandPointer()
+                .clickable(onClick = onQuickAdd)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = FinMngrIcons.Add,
+                    contentDescription = "Quick Add",
+                    tint = p.onColor(p.accentCyan),
+                    modifier = Modifier.size(24.dp)
+                )
             }
         }
     }

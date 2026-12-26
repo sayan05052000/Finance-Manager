@@ -540,16 +540,21 @@ fun LedgerScreen(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = p.bgCard,
-                border = BorderStroke(1.dp, p.border),
+                border = BorderStroke(0.8.dp, p.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("${filtered.size} txs", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    TnumText("Exp: ${FinMngrFormat.formatInr(totalSpend, privacyMasked, 0)}", p.rose, 11.5.sp)
-                    TnumText("In: ${FinMngrFormat.formatInr(totalCredits, privacyMasked, 0)}", p.mint, 11.5.sp)
+                    Text(
+                        "${filtered.size} ${if (filtered.size == 1) "entry" else "entries"}",
+                        color = p.textSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TnumText("Spent: ${FinMngrFormat.formatInr(totalSpend, privacyMasked, 0)}", p.rose, 11.5.sp)
+                    TnumText("Earned: ${FinMngrFormat.formatInr(totalCredits, privacyMasked, 0)}", p.mint, 11.5.sp)
                     TnumText(
                         "Net: ${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
                         if (netFiltered >= 0) p.accentCyan else p.amber,
@@ -588,7 +593,7 @@ fun LedgerScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = bottomPadding),
+                            contentPadding = PaddingValues(end = 12.dp, bottom = bottomPadding),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             groupedByDate.forEach { (dateLabel, dateEntries) ->

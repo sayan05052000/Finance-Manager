@@ -153,20 +153,93 @@ fun CycleBudgetScreen(
                                 spendFrac > elapsedFrac + 0.12f -> "Spending ahead of pace"
                                 else -> "On track for this cycle"
                             }
-                            PillChip(
-                                label = paceLabel,
-                                textColor = when {
-                                    cyc.remainder < 0 -> p.rose
-                                    spendFrac > elapsedFrac + 0.12f -> p.amber
-                                    else -> p.mint
-                                },
-                                containerColor = when {
-                                    cyc.remainder < 0 -> p.redBg
-                                    spendFrac > elapsedFrac + 0.12f -> p.amberBg
-                                    else -> p.greenBg
-                                },
-                                modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
-                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                PillChip(
+                                    label = paceLabel,
+                                    textColor = when {
+                                        cyc.remainder < 0 -> p.rose
+                                        spendFrac > elapsedFrac + 0.12f -> p.amber
+                                        else -> p.mint
+                                    },
+                                    containerColor = when {
+                                        cyc.remainder < 0 -> p.redBg
+                                        spendFrac > elapsedFrac + 0.12f -> p.amberBg
+                                        else -> p.greenBg
+                                    },
+                                    modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
+                                )
+                                if (allowBudgetEdit) {
+                                    PillChip(
+                                        label = "Starts: ${FinanceCoreMath.ordinalDay(cyc.cycleStartDay)}",
+                                        textColor = p.amber,
+                                        containerColor = p.amberBg,
+                                        onClick = onEditBudget
+                                    )
+                                    PillChip("Categories", p.sky, p.blueBg, onClick = onOpenCategories)
+                                    PillChip(
+                                        "Set Budget",
+                                        p.accentCyan,
+                                        p.greenBg,
+                                        modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS),
+                                        onClick = onEditBudget
+                                    )
+                                }
+                                if (onExportCycleCsv != null) {
+                                    PillChip(
+                                        label = "Export CSV",
+                                        textColor = p.textSecondary,
+                                        containerColor = p.bgPill,
+                                        onClick = {
+                                            val slug = cyc.cycleName.ifBlank { cyc.cycleMonth }
+                                                .lowercase()
+                                                .replace(Regex("[^a-z0-9]+"), "-")
+                                                .trim('-')
+                                                .ifBlank { "cycle" }
+                                            val headers = listOf("Section", "Label", "Category", "Current", "Previous_or_Budget", "Variance_or_Surplus")
+                                            val rows = buildList {
+                                                add(
+                                                    listOf(
+                                                        "Active Cycle",
+                                                        cyc.cycleName.ifBlank { cyc.cycleMonth },
+                                                        "${cyc.cycleStart} - ${cyc.cycleEnd}",
+                                                        cyc.totalSpend.toString(),
+                                                        cyc.budget.toString(),
+                                                        cyc.remainder.toString()
+                                                    )
+                                                )
+                                                sortedTracker.forEach { item ->
+                                                    add(
+                                                        listOf(
+                                                            "Sub-Category",
+                                                            item.subCategory,
+                                                            item.expenseType,
+                                                            item.currentMonthCost.toString(),
+                                                            item.previousMonthCost.toString(),
+                                                            (item.currentMonthCost - item.previousMonthCost).toString()
+                                                        )
+                                                    )
+                                                }
+                                                sortedBudgets.forEach { b ->
+                                                    add(
+                                                        listOf(
+                                                            "Historical Cycle",
+                                                            "${b.month} ${b.year}",
+                                                            "Inv=${b.investment}",
+                                                            b.spend.toString(),
+                                                            b.budget.toString(),
+                                                            b.remainder.toString()
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                            onExportCycleCsv("finmngr-cycle-$slug.csv", headers, rows)
+                                        }
+                                    )
+                                }
+                            }
                         }
                         CyclePaceGaugeRing(
                             spendFrac = spendFrac,
@@ -174,99 +247,31 @@ fun CycleBudgetScreen(
                             isOverBudget = cyc.remainder < 0
                         )
                     }
-                    if (allowBudgetEdit || onExportCycleCsv != null) {
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (allowBudgetEdit) {
-                                PillChip(
-                                    label = "Starts: ${FinanceCoreMath.ordinalDay(cyc.cycleStartDay)}",
-                                    textColor = p.amber,
-                                    containerColor = p.amberBg,
-                                    onClick = onEditBudget
-                                )
-                                PillChip("Categories", p.sky, p.blueBg, onClick = onOpenCategories)
-                                PillChip(
-                                    "Set Budget",
-                                    p.accentCyan,
-                                    p.greenBg,
-                                    modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS),
-                                    onClick = onEditBudget
-                                )
-                            }
-                            if (onExportCycleCsv != null) {
-                                PillChip(
-                                    label = "Export CSV",
-                                    textColor = p.mint,
-                                    containerColor = p.greenBg,
-                                    onClick = {
-                                        val slug = cyc.cycleName.ifBlank { cyc.cycleMonth }
-                                            .lowercase()
-                                            .replace(Regex("[^a-z0-9]+"), "-")
-                                            .trim('-')
-                                            .ifBlank { "cycle" }
-                                        val headers = listOf("Section", "Label", "Category", "Current", "Previous_or_Budget", "Variance_or_Surplus")
-                                        val rows = buildList {
-                                            add(
-                                                listOf(
-                                                    "Active Cycle",
-                                                    cyc.cycleName.ifBlank { cyc.cycleMonth },
-                                                    "${cyc.cycleStart} - ${cyc.cycleEnd}",
-                                                    cyc.totalSpend.toString(),
-                                                    cyc.budget.toString(),
-                                                    cyc.remainder.toString()
-                                                )
-                                            )
-                                            sortedTracker.forEach { item ->
-                                                add(
-                                                    listOf(
-                                                        "Sub-Category",
-                                                        item.subCategory,
-                                                        item.expenseType,
-                                                        item.currentMonthCost.toString(),
-                                                        item.previousMonthCost.toString(),
-                                                        (item.currentMonthCost - item.previousMonthCost).toString()
-                                                    )
-                                                )
-                                            }
-                                            sortedBudgets.forEach { b ->
-                                                add(
-                                                    listOf(
-                                                        "Historical Cycle",
-                                                        "${b.month} ${b.year}",
-                                                        "Inv=${b.investment}",
-                                                        b.spend.toString(),
-                                                        b.budget.toString(),
-                                                        b.remainder.toString()
-                                                    )
-                                                )
-                                            }
-                                        }
-                                        onExportCycleCsv("finmngr-cycle-$slug.csv", headers, rows)
-                                    }
-                                )
-                            }
-                        }
-                    }
                     Spacer(Modifier.height(14.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Monthly Budget", color = p.textSecondary, fontSize = 11.sp)
-                            TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, 16.5.sp)
+                            Text("MONTHLY BUDGET", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                            Spacer(Modifier.height(2.dp))
+                            TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, 17.5.sp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Total Spent", color = p.textSecondary, fontSize = 11.sp)
-                            TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 2), p.rose, 16.5.sp)
+                            Text("TOTAL SPENT", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                            Spacer(Modifier.height(2.dp))
+                            TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0), p.rose, 17.5.sp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (cyc.remainder >= 0) "Left to Spend" else "Over Budget", color = if (cyc.remainder >= 0) p.mint else p.rose, fontSize = 11.sp)
+                            Text(
+                                (if (cyc.remainder >= 0) "LEFT TO SPEND" else "OVER BUDGET"),
+                                color = if (cyc.remainder >= 0) p.mint else p.rose,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.7.sp
+                            )
+                            Spacer(Modifier.height(2.dp))
                             TnumText(
-                                FinMngrFormat.formatInr(cyc.remainder, privacyMasked, 2),
+                                FinMngrFormat.formatInr(cyc.remainder, privacyMasked, 0),
                                 if (cyc.remainder >= 0) p.mint else p.rose,
-                                16.5.sp
+                                17.5.sp
                             )
                         }
                     }
