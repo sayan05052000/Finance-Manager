@@ -500,7 +500,7 @@ fun FinMngrApp(
                                         modal.snoozedUpdatePopupVer = null
                                         onCheckForUpdate?.invoke()
                                     },
-                                    showCycleStrip = modal.guidedTourActive,
+                                    showCycleStrip = (activeTab != FinMngrTab.OVERVIEW && activeTab != FinMngrTab.CYCLE) || modal.guidedTourActive,
                                     activeTab = activeTab,
                                     showWideHeader = useRail,
                                     onAuthClick = actions::onOpenAccountDialog
@@ -520,9 +520,9 @@ fun FinMngrApp(
                                 }
                             }
                         ) { innerPadding ->
-                            val glowPrimary = p.accentCyan.copy(alpha = if (p.isDark) 0.022f else 0.032f)
-                            val glowSecondary = p.mint.copy(alpha = if (p.isDark) 0.008f else 0.015f)
-                            val glowCorner = p.violet.copy(alpha = if (p.isDark) 0.016f else 0.022f)
+                            val glowPrimary = p.accentCyan.copy(alpha = if (p.isDark) 0.042f else 0.07f)
+                            val glowSecondary = p.mint.copy(alpha = if (p.isDark) 0.016f else 0.03f)
+                            val glowCorner = p.violet.copy(alpha = if (p.isDark) 0.028f else 0.045f)
                             PullToRefreshBox(
                                 isRefreshing = isSyncing || driveSyncingBusy,
                                 onRefresh = triggerManualSync,

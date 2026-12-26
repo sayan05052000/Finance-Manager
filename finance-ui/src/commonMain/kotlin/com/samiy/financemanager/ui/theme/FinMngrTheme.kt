@@ -62,11 +62,11 @@ enum class FinMngrThemePreset(
     val subtitle: String,
     val isDark: Boolean
 ) {
-    OBSIDIAN_EMERALD("obsidian_emerald", "Midnight Slate", "Velvet obsidian-slate with refined emerald", isDark = true),
-    MIDNIGHT_SAPPHIRE("midnight_sapphire", "Deep Indigo", "Editorial navy-slate with steel blue", isDark = true),
-    CARBON_AMETHYST("carbon_amethyst", "Warm Graphite", "Muted charcoal with soft lavender", isDark = true),
-    MIST_LIGHT("mist_light", "Pure Alabaster", "Airy daylight canvas with crisp white cards", isDark = false),
-    WARM_LINEN("warm_linen", "Soft Linen", "Warm editorial paper with deep mineral teal", isDark = false);
+    OBSIDIAN_EMERALD("obsidian_emerald", "AMOLED Obsidian", "True pitch black with Aurora emerald glow", isDark = true),
+    MIDNIGHT_SAPPHIRE("midnight_sapphire", "Midnight Sapphire", "Deep space navy with luminous cyan & indigo", isDark = true),
+    CARBON_AMETHYST("carbon_amethyst", "Carbon Amethyst", "Velvet graphite with royal amethyst & teal", isDark = true),
+    MIST_LIGHT("mist_light", "Frosted Mist", "Crisp daylight slate with emerald accents", isDark = false),
+    WARM_LINEN("warm_linen", "Warm Paper", "Low-glare warm parchment with deep teal", isDark = false);
 
     companion object {
         fun fromId(id: String?): FinMngrThemePreset? =
@@ -82,152 +82,152 @@ enum class FinMngrThemePreset(
 
 val MidnightSapphirePalette = FinMngrPalette(
     isDark = true,
-    bgCanvas = Color(0xFF0A0E16),
-    bgSidebar = Color(0xFF0E131E),
-    bgCard = Color(0xFF131926),
-    bgCardSecondary = Color(0xFF1B2334),
-    bgPill = Color(0xFF222C40),
-    border = Color(0xFF253046),
-    borderLuminous = Color(0xFF34435F),
-    textPrimary = Color(0xFFF1F5FB),
-    textSecondary = Color(0xFF9EAAC0),
-    textMuted = Color(0xFF6B7890),
-    accentCyan = Color(0xFF56B4F2),
-    accentBg = Color(0xFF14273A),
-    onAccent = Color(0xFF081421),
-    emerald = Color(0xFF2CC592),
-    mint = Color(0xFF4CD1A4),
-    greenBg = Color(0xFF122823),
-    rose = Color(0xFFE57487),
-    redBg = Color(0xFF2A181D),
-    amber = Color(0xFFE3B65B),
-    amberBg = Color(0xFF282115),
-    sky = Color(0xFF6DB5EC),
-    blueBg = Color(0xFF142437),
-    violet = Color(0xFF9C9BF2),
-    purpleBg = Color(0xFF1D1D33),
-    headerStart = Color(0xFF0A0E16),
-    headerEnd = Color(0xFF0A0E16)
+    bgCanvas = Color(0xFF060913),
+    bgSidebar = Color(0xFF0A1020),
+    bgCard = Color(0xFF0E1528),
+    bgCardSecondary = Color(0xFF15203B),
+    bgPill = Color(0xFF1C2947),
+    border = Color(0xFF1E2D4D),
+    borderLuminous = Color(0xFF2E4470),
+    textPrimary = Color(0xFFF3F7FF),
+    textSecondary = Color(0xFFA7B8D9),
+    textMuted = Color(0xFF6B7FA6),
+    accentCyan = Color(0xFF38BDF8),
+    accentBg = Color(0xFF0B2740),
+    onAccent = Color(0xFF041729),
+    emerald = Color(0xFF10B981),
+    mint = Color(0xFF2DD4BF),
+    greenBg = Color(0xFF092524),
+    rose = Color(0xFFFB7185),
+    redBg = Color(0xFF2E121D),
+    amber = Color(0xFFFBBF24),
+    amberBg = Color(0xFF291F0C),
+    sky = Color(0xFF60A5FA),
+    blueBg = Color(0xFF0F2442),
+    violet = Color(0xFF818CF8),
+    purpleBg = Color(0xFF1A1D3D),
+    headerStart = Color(0xFF080D1B),
+    headerEnd = Color(0xFF0F1830)
 )
 
 val CarbonAmethystPalette = FinMngrPalette(
     isDark = true,
-    bgCanvas = Color(0xFF0E0D11),
-    bgSidebar = Color(0xFF131117),
-    bgCard = Color(0xFF18161E),
-    bgCardSecondary = Color(0xFF211E29),
-    bgPill = Color(0xFF2A2634),
-    border = Color(0xFF2E2A3A),
-    borderLuminous = Color(0xFF423C52),
-    textPrimary = Color(0xFFF4F2F8),
-    textSecondary = Color(0xFFA7A1B5),
-    textMuted = Color(0xFF756E84),
-    accentCyan = Color(0xFFA994F6),
-    accentBg = Color(0xFF241E38),
-    onAccent = Color(0xFF140E26),
-    emerald = Color(0xFF2DBFA8),
-    mint = Color(0xFF50CEBA),
-    greenBg = Color(0xFF132724),
-    rose = Color(0xFFE27AA0),
-    redBg = Color(0xFF2B1922),
-    amber = Color(0xFFE2B359),
-    amberBg = Color(0xFF282114),
-    sky = Color(0xFF68B2E8),
-    blueBg = Color(0xFF142434),
-    violet = Color(0xFFBA9BF5),
-    purpleBg = Color(0xFF231D36),
-    headerStart = Color(0xFF0E0D11),
-    headerEnd = Color(0xFF0E0D11)
+    bgCanvas = Color(0xFF08070C),
+    bgSidebar = Color(0xFF0F0D16),
+    bgCard = Color(0xFF14111E),
+    bgCardSecondary = Color(0xFF1D192B),
+    bgPill = Color(0xFF272238),
+    border = Color(0xFF29243C),
+    borderLuminous = Color(0xFF40385E),
+    textPrimary = Color(0xFFF7F5FC),
+    textSecondary = Color(0xFFB5AECB),
+    textMuted = Color(0xFF7B7394),
+    accentCyan = Color(0xFFA78BFA),
+    accentBg = Color(0xFF22183E),
+    onAccent = Color(0xFF120B24),
+    emerald = Color(0xFF14B8A6),
+    mint = Color(0xFF2DD4BF),
+    greenBg = Color(0xFF0A2623),
+    rose = Color(0xFFF472B6),
+    redBg = Color(0xFF2E1324),
+    amber = Color(0xFFFBBF24),
+    amberBg = Color(0xFF291E0B),
+    sky = Color(0xFF38BDF8),
+    blueBg = Color(0xFF0D2236),
+    violet = Color(0xFFC084FC),
+    purpleBg = Color(0xFF23173B),
+    headerStart = Color(0xFF0B0912),
+    headerEnd = Color(0xFF151224)
 )
 
 val WarmLinenPalette = FinMngrPalette(
     isDark = false,
-    bgCanvas = Color(0xFFF6F2EA),
-    bgSidebar = Color(0xFFFAF7F0),
-    bgCard = Color(0xFFFFFDF9),
-    bgCardSecondary = Color(0xFFEEE9DE),
-    bgPill = Color(0xFFE5DFD2),
-    border = Color(0xFFDFD8CA),
-    borderLuminous = Color(0xFFCBC2B1),
-    textPrimary = Color(0xFF1F1D19),
-    textSecondary = Color(0xFF5C574F),
-    textMuted = Color(0xFF837D73),
-    accentCyan = Color(0xFF0E6E67),
-    accentBg = Color(0xFFE2F0EE),
+    bgCanvas = Color(0xFFF7F4EC),
+    bgSidebar = Color(0xFFFCF9F2),
+    bgCard = Color(0xFFFFFFFF),
+    bgCardSecondary = Color(0xFFF1ECE0),
+    bgPill = Color(0xFFE7E0D0),
+    border = Color(0xFFE1D9C8),
+    borderLuminous = Color(0xFFC8BDA8),
+    textPrimary = Color(0xFF1C1917),
+    textSecondary = Color(0xFF57534E),
+    textMuted = Color(0xFF78716C),
+    accentCyan = Color(0xFF0D9488),
+    accentBg = Color(0xFFE0F4F1),
     onAccent = Color.White,
-    emerald = Color(0xFF0E7A5F),
-    mint = Color(0xFF0F6B56),
-    greenBg = Color(0xFFE2F1EC),
-    rose = Color(0xFFC23D54),
-    redBg = Color(0xFFF8E8EB),
-    amber = Color(0xFFA86A14),
-    amberBg = Color(0xFFF7EEDB),
-    sky = Color(0xFF1D6DA5),
-    blueBg = Color(0xFFE4EFF7),
-    violet = Color(0xFF6754B8),
-    purpleBg = Color(0xFFECE9F7),
-    headerStart = Color(0xFFF6F2EA),
-    headerEnd = Color(0xFFF6F2EA)
+    emerald = Color(0xFF059669),
+    mint = Color(0xFF0F766E),
+    greenBg = Color(0xFFDBF3EE),
+    rose = Color(0xFFE11D48),
+    redBg = Color(0xFFFDE8EC),
+    amber = Color(0xFFB45309),
+    amberBg = Color(0xFFFEF0D4),
+    sky = Color(0xFF0284C7),
+    blueBg = Color(0xFFE0F1FC),
+    violet = Color(0xFF7C3AED),
+    purpleBg = Color(0xFFEEE8FD),
+    headerStart = Color(0xFFFCF9F2),
+    headerEnd = Color(0xFFF1ECE0)
 )
 
 val ObsidianDarkPalette = FinMngrPalette(
     isDark = true,
-    bgCanvas = Color(0xFF0B0D10),
-    bgSidebar = Color(0xFF0F1216),
-    bgCard = Color(0xFF13171C),
-    bgCardSecondary = Color(0xFF1B2027),
-    bgPill = Color(0xFF232933),
-    border = Color(0xFF252B35),
-    borderLuminous = Color(0xFF353D4B),
-    textPrimary = Color(0xFFF2F4F7),
-    textSecondary = Color(0xFF9BA3B0),
-    textMuted = Color(0xFF69717F),
-    accentCyan = Color(0xFF2FD49D),
-    accentBg = Color(0xFF142721),
-    onAccent = Color(0xFF081A14),
-    emerald = Color(0xFF26B888),
-    mint = Color(0xFF42CE9F),
-    greenBg = Color(0xFF132620),
-    rose = Color(0xFFE86F82),
-    redBg = Color(0xFF2A181C),
-    amber = Color(0xFFE4B356),
-    amberBg = Color(0xFF292114),
-    sky = Color(0xFF5DA9E9),
-    blueBg = Color(0xFF142333),
-    violet = Color(0xFF9E8DF2),
-    purpleBg = Color(0xFF1E1B30),
-    headerStart = Color(0xFF0B0D10),
-    headerEnd = Color(0xFF0B0D10)
+    bgCanvas = Color(0xFF050508),
+    bgSidebar = Color(0xFF0A0A0F),
+    bgCard = Color(0xFF0E0F14),
+    bgCardSecondary = Color(0xFF161822),
+    bgPill = Color(0xFF202331),
+    border = Color(0xFF232635),
+    borderLuminous = Color(0xFF353A50),
+    textPrimary = Color(0xFFF6F7FB),
+    textSecondary = Color(0xFFAAB0C4),
+    textMuted = Color(0xFF71768A),
+    accentCyan = Color(0xFF00E6A8),
+    accentBg = Color(0xFF0A2B22),
+    onAccent = Color(0xFF031A13),
+    emerald = Color(0xFF10B981),
+    mint = Color(0xFF34D399),
+    greenBg = Color(0xFF0B241B),
+    rose = Color(0xFFFB7185),
+    redBg = Color(0xFF2D121A),
+    amber = Color(0xFFFBBF24),
+    amberBg = Color(0xFF291E0B),
+    sky = Color(0xFF38BDF8),
+    blueBg = Color(0xFF0D2234),
+    violet = Color(0xFFA78BFA),
+    purpleBg = Color(0xFF1D1732),
+    headerStart = Color(0xFF08090D),
+    headerEnd = Color(0xFF10121B)
 )
 
 val MistLightPalette = FinMngrPalette(
     isDark = false,
-    bgCanvas = Color(0xFFF5F6F8),
-    bgSidebar = Color(0xFFFAFAFB),
+    bgCanvas = Color(0xFFF3F7FC),
+    bgSidebar = Color(0xFFFAFBFD),
     bgCard = Color(0xFFFFFFFF),
-    bgCardSecondary = Color(0xFFEFF1F4),
-    bgPill = Color(0xFFE6E9EE),
-    border = Color(0xFFE1E5EC),
-    borderLuminous = Color(0xFFCBD2DD),
-    textPrimary = Color(0xFF111827),
-    textSecondary = Color(0xFF525E70),
-    textMuted = Color(0xFF7B8596),
-    accentCyan = Color(0xFF0B7A5C),
-    accentBg = Color(0xFFE5F2ED),
+    bgCardSecondary = Color(0xFFEEF3F9),
+    bgPill = Color(0xFFE3EAF3),
+    border = Color(0xFFDCE3EE),
+    borderLuminous = Color(0xFFC2CFE2),
+    textPrimary = Color(0xFF0F172A),
+    textSecondary = Color(0xFF475569),
+    textMuted = Color(0xFF64748B),
+    accentCyan = Color(0xFF059669),
+    accentBg = Color(0xFFE5F7F0),
     onAccent = Color.White,
-    emerald = Color(0xFF0E7D5E),
-    mint = Color(0xFF0B6E52),
-    greenBg = Color(0xFFE5F2ED),
-    rose = Color(0xFFC93B52),
-    redBg = Color(0xFFFBE9EC),
-    amber = Color(0xFFB4740E),
-    amberBg = Color(0xFFFAF1DE),
-    sky = Color(0xFF1B72B8),
-    blueBg = Color(0xFFE6F0F9),
-    violet = Color(0xFF6350C8),
-    purpleBg = Color(0xFFEEEBF8),
-    headerStart = Color(0xFFF5F6F8),
-    headerEnd = Color(0xFFF5F6F8)
+    emerald = Color(0xFF059669),
+    mint = Color(0xFF047857),
+    greenBg = Color(0xFFDCF5EB),
+    rose = Color(0xFFE11D48),
+    redBg = Color(0xFFFDE8EE),
+    amber = Color(0xFFD97706),
+    amberBg = Color(0xFFFEF3DC),
+    sky = Color(0xFF0284C7),
+    blueBg = Color(0xFFE2F2FC),
+    violet = Color(0xFF7C3AED),
+    purpleBg = Color(0xFFEEE8FD),
+    headerStart = Color(0xFFFAFBFD),
+    headerEnd = Color(0xFFEFF4FA)
 )
 
 val LocalFinMngrPalette = staticCompositionLocalOf { ObsidianDarkPalette }
@@ -249,39 +249,47 @@ data class FinMngrCardStyles(
 )
 
 private fun buildCardStyles(p: FinMngrPalette): FinMngrCardStyles {
-    val tintAlpha = if (p.isDark) 0.16f else 0.42f
-    val accentBorderAlpha = if (p.isDark) 0.24f else 0.20f
-    fun calmBorder(accent: Color) = BorderStroke(
-        width = 0.6.dp,
-        color = accent.copy(alpha = accentBorderAlpha)
+    val tintAlpha = if (p.isDark) 0.34f else 0.70f
+    val borderAlphaTop = if (p.isDark) 0.42f else 0.30f
+    val borderAlphaBot = if (p.isDark) 0.18f else 0.14f
+    fun sheenBorder(accent: Color) = BorderStroke(
+        width = 0.85.dp,
+        brush = Brush.verticalGradient(
+            colors = listOf(accent.copy(alpha = borderAlphaTop), accent.copy(alpha = borderAlphaBot))
+        )
     )
     return FinMngrCardStyles(
         neutral = FinMngrCardStyle(
-            brush = Brush.verticalGradient(listOf(p.bgCard, p.bgCard)),
+            brush = Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.60f else 0.84f), p.bgCard)),
             border = BorderStroke(
-                width = 0.6.dp,
-                color = p.border.copy(alpha = if (p.isDark) 0.62f else 0.85f)
+                width = 0.85.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        p.borderLuminous.copy(alpha = if (p.isDark) 0.76f else 0.68f),
+                        p.border.copy(alpha = if (p.isDark) 0.58f else 0.72f)
+                    )
+                )
             )
         ),
         emerald = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.greenBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = calmBorder(p.emerald)
+            border = sheenBorder(p.emerald)
         ),
         violet = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.purpleBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = calmBorder(p.violet)
+            border = sheenBorder(p.violet)
         ),
         sky = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.blueBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = calmBorder(p.sky)
+            border = sheenBorder(p.sky)
         ),
         rose = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.redBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = calmBorder(p.rose)
+            border = sheenBorder(p.rose)
         ),
         amber = FinMngrCardStyle(
             brush = Brush.linearGradient(listOf(p.amberBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = calmBorder(p.amber)
+            border = sheenBorder(p.amber)
         )
     )
 }

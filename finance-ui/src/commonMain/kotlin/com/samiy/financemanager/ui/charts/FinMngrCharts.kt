@@ -90,23 +90,24 @@ private fun RangePillRow(
     val p = FinMngrThemeTokens.palette
     Surface(
         shape = RoundedCornerShape(100.dp),
-        color = p.bgCardSecondary
+        color = p.bgPill,
+        border = BorderStroke(0.8.dp, p.border)
     ) {
-        Row(modifier = Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(modifier = Modifier.padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             options.forEach { opt ->
                 val active = opt == selectedRange
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(100.dp))
-                        .background(if (active) p.bgCard else Color.Transparent)
+                        .background(if (active) p.accentCyan else Color.Transparent)
                         .clickable { onSelect(opt) }
                         .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text(
                         opt,
-                        color = if (active) p.textPrimary else p.textSecondary,
+                        color = if (active) p.onColor(p.accentCyan) else p.textSecondary,
                         fontSize = 10.5.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }

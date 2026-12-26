@@ -370,7 +370,7 @@ fun UserGuideDialog(
                     badge = "PRIVACY & SYNC",
                     summary = "Your Account pill (top right) and the ⋮ menu hold all look, safety, backup, and update controls.",
                     bullets = buildList {
-                        add("• 5 Animated Themes (auto-contrast): Switch smoothly between Midnight Slate, Deep Indigo, Warm Graphite, Pure Alabaster & Soft Linen in ⋮ → Themes.")
+                        add("• 5 Animated Themes (auto-contrast): Switch smoothly between AMOLED Obsidian, Midnight Sapphire, Carbon Amethyst, Frosted Mist & Warm Paper in ⋮ → Themes.")
                         add("• Hide Balances: Turns all ₹ amounts into dots so people near your screen can't read them.")
                         add("• Secure PIN & Haptics: Locks the app using hardened masked PIN entry (with optional fingerprint on Android) and subtle tactile feedback.")
                         if (sheetSyncEnabled) {
