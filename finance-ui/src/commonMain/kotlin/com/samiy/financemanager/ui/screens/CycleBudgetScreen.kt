@@ -116,7 +116,7 @@ fun CycleBudgetScreen(
             item("cycle_hero", contentType = "hero") {
                 val heroShape = RoundedCornerShape(20.dp)
                 val heroGlow = (if (cyc.remainder < 0) p.rose else p.accentCyan).copy(alpha = if (p.isDark) 0.14f else 0.12f)
-                val heroBorder = if (cyc.remainder < 0) p.rose.copy(alpha = 0.42f) else p.borderLuminous.copy(alpha = 0.72f)
+                val heroBorder = if (cyc.remainder < 0) p.rose.copy(alpha = 0.42f) else p.borderLuminous
                 val paceLabel = when {
                     cyc.remainder < 0 -> "Over budget"
                     spendFrac > elapsedFrac + 0.12f -> "Spending ahead of pace"
@@ -137,17 +137,17 @@ fun CycleBudgetScreen(
                         modifier = cardMod
                             .fillMaxWidth()
                             .clip(heroShape)
-                            .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.78f else 0.94f), p.bgCard)))
+                            .background(p.bgCard)
                             .drawWithCache {
                                 val radial = Brush.radialGradient(
-                                    colors = listOf(heroGlow, Color.Transparent),
+                                    colors = listOf(heroGlow.copy(alpha = if (p.isDark) 0.08f else 0.06f), Color.Transparent),
                                     center = Offset(size.width * 0.90f, size.height * 0.16f),
                                     radius = (size.width * 0.72f).coerceAtLeast(1f)
                                 )
                                 onDrawBehind { drawRect(radial) }
                             }
-                            .border(BorderStroke(0.9.dp, heroBorder), heroShape)
-                            .padding(18.dp),
+                            .border(BorderStroke(0.75.dp, if (cyc.remainder < 0) p.rose.copy(alpha = 0.35f) else p.border), heroShape)
+                            .padding(20.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
@@ -303,9 +303,9 @@ fun CycleBudgetScreen(
                         modifier = cardMod
                             .fillMaxWidth()
                             .clip(heroShape)
-                            .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.78f else 0.94f), p.bgCard)))
-                            .border(BorderStroke(0.9.dp, p.borderLuminous.copy(alpha = 0.7f)), heroShape)
-                            .padding(18.dp),
+                            .background(p.bgCard)
+                            .border(BorderStroke(0.75.dp, p.border), heroShape)
+                            .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {

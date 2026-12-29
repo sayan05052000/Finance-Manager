@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -323,71 +324,160 @@ fun LedgerScreen(
             }
 
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (isMasterDetail) {
                 Row(
-                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
-                        val active = typeFilter == value
-                        val color = when {
-                            !active -> p.textSecondary
-                            value == "Expense" -> p.rose
-                            value == "Income" -> p.mint
-                            value == "Do not Consider" -> p.sky
-                            else -> p.accentCyan
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = p.bgCardSecondary
+                    ) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
+                                val active = typeFilter == value
+                                val activeText = when {
+                                    value == "Expense" -> p.rose
+                                    value == "Income" -> p.mint
+                                    value == "Do not Consider" -> p.sky
+                                    else -> p.textPrimary
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(if (active) p.bgPill else Color.Transparent)
+                                        .clickable { typeFilter = value }
+                                        .padding(horizontal = 13.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (active) activeText else p.textSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
-                        val bg = when {
-                            !active -> p.bgPill
-                            value == "Expense" -> p.redBg
-                            value == "Income" -> p.greenBg
-                            value == "Do not Consider" -> p.blueBg
-                            else -> p.accentBg
+                    }
+                    if (cycleFilter != "All Cycles") {
+                        PillChip("$cycleFilter ×", p.accentCyan, p.accentBg) { cycleFilter = "All Cycles" }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    PillChip(
+                        label = "CSV",
+                        textColor = p.textSecondary,
+                        containerColor = p.bgCardSecondary,
+                        onClick = {
+                            val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
+                            val rows = filtered.map { tx ->
+                                listOf(
+                                    tx.id.toString(),
+                                    tx.formattedDate,
+                                    tx.type,
+                                    tx.subCategory,
+                                    tx.displaySource,
+                                    tx.effectiveAmount.toString(),
+                                    tx.description
+                                )
+                            }
+                            onExportCsv(headers, rows)
                         }
-                        PillChip(
-                            label = label,
-                            textColor = color,
-                            containerColor = bg,
-                            borderColor = if (active) color else p.border,
-                            onClick = { typeFilter = value }
-                        )
+                    )
+                    PillChip(
+                        label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
+                        textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
+                        containerColor = if (selectionMode) p.accentCyan else p.bgCardSecondary,
+                        onClick = {
+                            selectionMode = !selectionMode
+                            confirmBatchDelete = false
+                            if (!selectionMode) selectedBatchKeys = emptySet()
+                        }
+                    )
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(100.dp),
+                    color = p.bgCardSecondary,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
+                            val active = typeFilter == value
+                            val activeText = when {
+                                value == "Expense" -> p.rose
+                                value == "Income" -> p.mint
+                                value == "Do not Consider" -> p.sky
+                                else -> p.textPrimary
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(if (active) p.bgPill else Color.Transparent)
+                                    .clickable { typeFilter = value }
+                                    .padding(horizontal = 6.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (active) activeText else p.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
-                PillChip(
-                    label = "CSV",
-                    textColor = p.mint,
-                    containerColor = p.greenBg,
-                    onClick = {
-                        val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
-                        val rows = filtered.map { tx ->
-                            listOf(
-                                tx.id.toString(),
-                                tx.formattedDate,
-                                tx.type,
-                                tx.subCategory,
-                                tx.displaySource,
-                                tx.effectiveAmount.toString(),
-                                tx.description
-                            )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (cycleFilter != "All Cycles") {
+                        PillChip("$cycleFilter ×", p.accentCyan, p.accentBg) { cycleFilter = "All Cycles" }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    PillChip(
+                        label = "CSV",
+                        textColor = p.textSecondary,
+                        containerColor = p.bgCardSecondary,
+                        onClick = {
+                            val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
+                            val rows = filtered.map { tx ->
+                                listOf(
+                                    tx.id.toString(),
+                                    tx.formattedDate,
+                                    tx.type,
+                                    tx.subCategory,
+                                    tx.displaySource,
+                                    tx.effectiveAmount.toString(),
+                                    tx.description
+                                )
+                            }
+                            onExportCsv(headers, rows)
                         }
-                        onExportCsv(headers, rows)
-                    }
-                )
-                PillChip(
-                    label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Bulk Select",
-                    textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
-                    containerColor = if (selectionMode) p.accentCyan else p.bgPill,
-                    borderColor = if (selectionMode) p.accentCyan else p.border,
-                    onClick = {
-                        selectionMode = !selectionMode
-                        confirmBatchDelete = false
-                        if (!selectionMode) selectedBatchKeys = emptySet()
-                    }
-                )
+                    )
+                    PillChip(
+                        label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
+                        textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
+                        containerColor = if (selectionMode) p.accentCyan else p.bgCardSecondary,
+                        onClick = {
+                            selectionMode = !selectionMode
+                            confirmBatchDelete = false
+                            if (!selectionMode) selectedBatchKeys = emptySet()
+                        }
+                    )
+                }
             }
 
             if (selectionMode) {
@@ -478,15 +568,13 @@ fun LedgerScreen(
                 }
             }
 
-            if (activeFilterCount > 0) {
-                Spacer(Modifier.height(8.dp))
+            val extraFiltersActive = typeFilter != "All Types" || sourceFilter != "All Sources" || subCatFilter != "All Categories"
+            if (extraFiltersActive) {
+                Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (cycleFilter != "All Cycles") {
-                        PillChip("$cycleFilter ×", p.accentCyan, p.greenBg) { cycleFilter = "All Cycles" }
-                    }
                     if (typeFilter != "All Types") {
                         val prettyType = if (typeFilter == "Do not Consider") "Transfer" else typeFilter
                         PillChip("$prettyType ×", p.sky, p.blueBg) { typeFilter = "All Types" }
@@ -560,40 +648,42 @@ fun LedgerScreen(
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = p.bgCard,
-                border = BorderStroke(0.8.dp, p.borderLuminous.copy(alpha = 0.6f)),
+                border = BorderStroke(0.75.dp, p.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SummaryMiniWell(
                         label = "ENTRIES",
                         value = "${filtered.size}",
                         valueColor = p.textPrimary,
-                        bgColor = p.bgCardSecondary,
+                        bgColor = Color.Transparent,
                         modifier = Modifier.weight(0.75f)
                     )
+                    Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
                     SummaryMiniWell(
                         label = "SPENT",
                         value = FinMngrFormat.formatCompactInr(totalSpend, privacyMasked),
                         valueColor = p.rose,
-                        bgColor = p.redBg.copy(alpha = if (p.isDark) 0.52f else 0.78f),
+                        bgColor = Color.Transparent,
                         modifier = Modifier.weight(1f)
                     )
+                    Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
                     SummaryMiniWell(
                         label = "EARNED",
                         value = FinMngrFormat.formatCompactInr(totalCredits, privacyMasked),
                         valueColor = p.mint,
-                        bgColor = p.greenBg.copy(alpha = if (p.isDark) 0.52f else 0.78f),
+                        bgColor = Color.Transparent,
                         modifier = Modifier.weight(1f)
                     )
+                    Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
                     SummaryMiniWell(
                         label = "NET",
                         value = "${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
-                        valueColor = if (netFiltered >= 0) p.accentCyan else p.amber,
-                        bgColor = (if (netFiltered >= 0) p.accentBg else p.amberBg).copy(alpha = if (p.isDark) 0.58f else 0.80f),
+                        valueColor = if (netFiltered >= 0) p.accentCyan else p.textPrimary,
+                        bgColor = Color.Transparent,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -630,8 +720,8 @@ fun LedgerScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(end = 12.dp, bottom = bottomPadding),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            contentPadding = PaddingValues(end = 10.dp, bottom = bottomPadding),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             groupedByDate.forEach { (dateLabel, dateEntries) ->
                                 stickyHeader(key = "hdr_$dateLabel", contentType = "date_hdr") {
@@ -832,13 +922,13 @@ private fun SummaryMiniWell(
         Text(
             text = label,
             color = p.textMuted,
-            fontSize = 8.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.55.sp,
             maxLines = 1
         )
-        Spacer(Modifier.height(1.dp))
-        TnumText(value, color = valueColor, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(2.dp))
+        TnumText(value, color = valueColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

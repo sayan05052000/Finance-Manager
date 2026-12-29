@@ -133,8 +133,8 @@ internal fun ObsidianTextField(
         ),
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = p.accentCyan,
-            unfocusedBorderColor = p.border,
+            focusedBorderColor = p.accentCyan.copy(alpha = 0.65f),
+            unfocusedBorderColor = Color.Transparent,
             focusedContainerColor = p.bgCardSecondary,
             unfocusedContainerColor = p.bgCardSecondary,
             focusedTextColor = p.textPrimary,
@@ -181,8 +181,8 @@ internal fun ObsidianTextField(
         ),
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = p.accentCyan,
-            unfocusedBorderColor = p.border,
+            focusedBorderColor = p.accentCyan.copy(alpha = 0.65f),
+            unfocusedBorderColor = Color.Transparent,
             focusedContainerColor = p.bgCardSecondary,
             unfocusedContainerColor = p.bgCardSecondary,
             focusedTextColor = p.textPrimary,

@@ -22,10 +22,10 @@ actual fun BoxScope.PlatformLazyListScrollbar(
 ) {
     val p = FinMngrThemeTokens.palette
     val style = LocalScrollbarStyle.current.copy(
-        thickness = 7.dp,
+        thickness = 5.dp,
         shape = RoundedCornerShape(100.dp),
-        unhoverColor = p.borderLuminous.copy(alpha = 0.7f),
-        hoverColor = p.accentCyan.copy(alpha = 0.85f)
+        unhoverColor = p.borderLuminous,
+        hoverColor = p.accentCyan.copy(alpha = 0.72f)
     )
     CompositionLocalProvider(LocalScrollbarStyle provides style) {
         VerticalScrollbar(

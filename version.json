@@ -1,7 +1,7 @@
 {
-  "latestVersion": "15.0.0",
-  "androidVersionCode": 111,
-  "releaseNotes": "v15.0.0 Prism OS Full UI/UX & System Overhaul: contextual greeting & Assets vs Liabilities composition bar in Overview Bento, animated glowing PIN dots with spring shake & keyboard support in PinLockGate, human-friendly Ledger date headers (TODAY/YESTERDAY) + 1-tap CSV button + Digital Receipt Inspector with dashed divider & flow pill, unified Accounts wallet cards (metallic EMV chip on Credit Cards, consistent SIP pills, removed redundant Goal double progress bar, Insurance countdown pills), cohesive segmented Source Account capsule in Transaction Entry, FinMngrSpace/FinMngrRadius design tokens, and deduplicated OverviewScreen wiring in FinMngrApp.",
+  "latestVersion": "16.0.0",
+  "androidVersionCode": 112,
+  "releaseNotes": "v16.0.0 Lumen Modern Fintech Design System: bundled Plus Jakarta Sans variable typeface (tabular numerals + ₹ glyph) across Android and Windows, matte tonal surface elevation replacing glossy sheen & neon box-soup, whisper-thin architectural hairlines across all 5 themes (fixed border alpha override bug), unified hairline-divided KPI strips, calm top bar & dot-indicator bottom dock, single-glance Cycle Pulse gauge (removed duplicate progress bar), statement-grade grouped Ledger rows with muted row actions & fixed mobile segmented control, realistic mini credit card chip emblem, full-bleed circular PIN Lock keypad, and quick math chips moved directly underneath the Amount field.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",

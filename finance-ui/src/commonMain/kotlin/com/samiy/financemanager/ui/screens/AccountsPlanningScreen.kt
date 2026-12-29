@@ -397,8 +397,7 @@ fun AccountsPlanningScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(100.dp),
-                                color = p.bgPill.copy(alpha = 0.72f),
-                                border = BorderStroke(0.75.dp, p.border),
+                                color = p.bgCardSecondary,
                                 modifier = Modifier.weight(1f, fill = false)
                             ) {
                                 Row(
@@ -420,12 +419,12 @@ fun AccountsPlanningScreen(
                                             PlanningSection.INSURANCE -> countLabel(filteredInsurance.size, snapshot.insurance.size)
                                         }
                                         val animSegBg by animateColorAsState(
-                                            targetValue = if (active) p.bgCard else Color.Transparent,
+                                            targetValue = if (active) p.bgPill else Color.Transparent,
                                             animationSpec = tween(160),
                                             label = "seg_w_bg_${s.name}"
                                         )
                                         val animSegFg by animateColorAsState(
-                                            targetValue = if (active) p.accentCyan else p.textSecondary,
+                                            targetValue = if (active) p.textPrimary else p.textSecondary,
                                             animationSpec = tween(160),
                                             label = "seg_w_fg_${s.name}"
                                         )
@@ -433,9 +432,8 @@ fun AccountsPlanningScreen(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(100.dp))
                                                 .background(animSegBg)
-                                                .then(if (active) Modifier.border(BorderStroke(0.7.dp, p.borderLuminous.copy(alpha = 0.65f)), RoundedCornerShape(100.dp)) else Modifier)
                                                 .clickable { section = s }
-                                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                                .padding(horizontal = 12.dp, vertical = 7.dp)
                                         ) {
                                             Text(
                                                 text = "${s.title}$countTag",
@@ -462,9 +460,8 @@ fun AccountsPlanningScreen(
                                 PillChip(
                                     label = if (nonZeroOnly) "Non-Zero Only" else "Non-Zero",
                                     textColor = if (nonZeroOnly) p.accentCyan else p.textSecondary,
-                                    containerColor = if (nonZeroOnly) p.accentBg else p.bgPill,
+                                    containerColor = if (nonZeroOnly) p.accentBg else p.bgCardSecondary,
                                     dotColor = if (nonZeroOnly) p.accentCyan else null,
-                                    borderColor = if (nonZeroOnly) p.accentCyan else p.border,
                                     minTouchHeight = 40.dp,
                                     onClick = { toggleNonZero(!nonZeroOnly) }
                                 )
@@ -510,7 +507,6 @@ fun AccountsPlanningScreen(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(100.dp))
                                             .background(animSegBg)
-                                            .then(if (active) Modifier.border(BorderStroke(0.7.dp, p.borderLuminous.copy(alpha = 0.65f)), RoundedCornerShape(100.dp)) else Modifier)
                                             .clickable { section = s }
                                             .padding(horizontal = 12.dp, vertical = 7.dp)
                                     ) {
@@ -603,17 +599,23 @@ fun AccountsPlanningScreen(
                 adaptiveSectionItems(filteredAccounts, accountKeys, "account", isWide) { acc, cardMod ->
                     GlassCard(modifier = cardMod, contentPadding = 12.dp, onClick = { onOpenAccountTx(acc) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            EntityBadgeIcon(FinMngrIcons.AccountBalance, p.mint, p.greenBg, 34.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(acc.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                                Text("Tap to view transactions", color = p.textMuted, fontSize = 10.5.sp)
-                            }
-                            TnumText(FinMngrFormat.formatInr(acc.currentBalance, privacyMasked), p.mint, 14.sp)
+                            EntityBadgeIcon(FinMngrIcons.AccountBalance, p.mint, p.greenBg, 36.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                acc.name,
+                                color = p.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            TnumText(FinMngrFormat.formatInr(acc.currentBalance, privacyMasked), p.textPrimary, 15.sp, FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
-                        Spacer(Modifier.height(8.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
+                        Spacer(Modifier.height(9.dp))
                         val isFirstBank = acc == filteredAccounts.firstOrNull()
                         val bankAddTxMod = when {
                             isFirstBank && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS)
@@ -621,10 +623,10 @@ fun AccountsPlanningScreen(
                             else -> Modifier
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PillChip("Transactions", p.sky, p.blueBg) { onOpenAccountTx(acc) }
-                            PillChip("+ Add Entry", p.accentCyan, p.greenBg, modifier = bankAddTxMod) { onAddTxForAccount(acc) }
+                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary) { onOpenAccountTx(acc) }
+                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod) { onAddTxForAccount(acc) }
                             if (allowVitalTableManagement) {
-                                PillChip("Edit", p.sky, p.blueBg) { onEditAccount(acc) }
+                                PillChip("Edit", p.textSecondary, p.bgCardSecondary) { onEditAccount(acc) }
                                 PillChip("Delete", p.rose, p.redBg) { onDeleteAccount(acc) }
                             }
                         }
@@ -693,7 +695,7 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), if (ln.isDebt) p.rose else p.mint, 13.5.sp)
                         }
                         Spacer(Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
                         val isFirstLoan = ln == filteredLoans.firstOrNull()
                         val loanAddTxMod = when {
@@ -763,35 +765,28 @@ fun AccountsPlanningScreen(
                         card.isPaid -> p.mint
                         else -> p.amber
                     }
-                    val cardGlow = metallicAccent.copy(alpha = if (p.isDark) 0.16f else 0.14f)
+                    val cardGlow = metallicAccent.copy(alpha = if (p.isDark) 0.09f else 0.07f)
                     val cardBorder = if (card.isDueSoon || card.isOverdue) {
-                        p.rose.copy(alpha = 0.45f)
+                        p.amber.copy(alpha = 0.28f)
                     } else {
-                        p.borderLuminous.copy(alpha = 0.65f)
+                        p.border
                     }
                     Column(
                         modifier = cardMod
                             .fillMaxWidth()
                             .clip(cardShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        p.bgCardSecondary.copy(alpha = if (p.isDark) 0.88f else 0.96f),
-                                        p.bgCard
-                                    )
-                                )
-                            )
+                            .background(p.bgCard)
                             .drawWithCache {
                                 val sheen = Brush.radialGradient(
                                     colors = listOf(cardGlow, Color.Transparent),
-                                    center = Offset(size.width * 0.92f, size.height * 0.12f),
+                                    center = Offset(size.width * 0.92f, size.height * 0.14f),
                                     radius = (size.width * 0.68f).coerceAtLeast(1f)
                                 )
                                 onDrawBehind { drawRect(sheen) }
                             }
-                            .border(BorderStroke(0.85.dp, cardBorder), cardShape)
+                            .border(BorderStroke(0.75.dp, cardBorder), cardShape)
                             .clickable { onOpenCardTx(card) }
-                            .padding(14.dp)
+                            .padding(16.dp)
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             CreditCardChipBadge(metallicAccent)
@@ -862,19 +857,18 @@ fun AccountsPlanningScreen(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
                         val cardAddTxMod = if (card == filteredCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PillChip("Transactions", p.sky, p.blueBg) { onOpenCardTx(card) }
-                            PillChip("+ Add Entry", p.accentCyan, p.greenBg, modifier = cardAddTxMod) { onAddTxForCard(card) }
-                            PillChip("Edit", p.sky, p.blueBg) { onEditCard(card) }
+                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary) { onOpenCardTx(card) }
+                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = cardAddTxMod) { onAddTxForCard(card) }
+                            PillChip("Edit", p.textSecondary, p.bgCardSecondary) { onEditCard(card) }
                             if (card.billedAmount > 0.01 && onPayCardBill != null) {
                                 PillChip(
                                     label = "Pay Bill",
-                                    textColor = p.accentCyan,
-                                    containerColor = p.accentBg,
-                                    borderColor = p.accentCyan.copy(alpha = 0.45f)
+                                    textColor = p.onColor(p.accentCyan),
+                                    containerColor = p.accentCyan
                                 ) { onPayCardBill(card) }
                             }
                             if (card.unbilledAmount > 0) {
@@ -924,7 +918,7 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(sip.currentSip, privacyMasked, 0), p.accentCyan, 14.sp)
                         }
                         Spacer(Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -985,7 +979,7 @@ fun AccountsPlanningScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(goal.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                                Text(goal.contributionSummary, color = p.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(goal.contributionSummary, color = p.textSecondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val remaining = (goal.targetAmount - goal.resolvedCurrent).coerceAtLeast(0.0)
                                 Text(
                                     if (remaining <= 0.01) "Target reached"
@@ -997,7 +991,7 @@ fun AccountsPlanningScreen(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             TnumText(
@@ -1094,7 +1088,7 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(pol.premiumAmount, privacyMasked, 0), p.sky, 13.5.sp)
                         }
                         Spacer(Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PillChip("Edit", p.sky, p.blueBg) { onEditPolicy(pol, false) }
@@ -1120,27 +1114,29 @@ fun AccountsPlanningScreen(
 @Composable
 private fun CreditCardChipBadge(accent: Color) {
     val p = FinMngrThemeTokens.palette
+    val cardTop = if (p.isDark) Color(0xFF262B38) else Color(0xFF1E293B)
+    val cardBot = if (p.isDark) Color(0xFF141820) else Color(0xFF0F172A)
     Box(
         modifier = Modifier
-            .width(38.dp)
-            .height(27.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        accent.copy(alpha = if (p.isDark) 0.55f else 0.72f),
-                        accent.copy(alpha = if (p.isDark) 0.22f else 0.35f)
-                    )
-                )
-            )
-            .border(0.75.dp, accent.copy(alpha = 0.72f), RoundedCornerShape(6.dp))
+            .width(44.dp)
+            .height(29.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(Brush.linearGradient(listOf(cardTop, cardBot)))
+            .border(0.6.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
-            val lineColor = (if (p.isDark) Color.Black else Color.White).copy(alpha = 0.35f)
-            val stroke = 0.9.dp.toPx()
-            drawLine(lineColor, Offset(size.width * 0.35f, 0f), Offset(size.width * 0.35f, size.height), stroke)
-            drawLine(lineColor, Offset(size.width * 0.65f, 0f), Offset(size.width * 0.65f, size.height), stroke)
-            drawLine(lineColor, Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), stroke)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Subtle metallic gold chip rectangle
+            drawRoundRect(
+                color = Color(0xFFE0BA63).copy(alpha = 0.88f),
+                topLeft = Offset(size.width * 0.14f, size.height * 0.34f),
+                size = Size(size.width * 0.24f, size.height * 0.30f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx(), 2.dp.toPx())
+            )
+            // Dual overlapping contactless brand circles
+            val r = size.height * 0.16f
+            val cy = size.height * 0.68f
+            drawCircle(color = accent.copy(alpha = 0.85f), radius = r, center = Offset(size.width * 0.72f, cy))
+            drawCircle(color = Color.White.copy(alpha = 0.45f), radius = r, center = Offset(size.width * 0.82f, cy))
         }
     }
 }

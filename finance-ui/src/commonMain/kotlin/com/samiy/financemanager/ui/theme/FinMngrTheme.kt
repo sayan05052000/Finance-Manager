@@ -15,6 +15,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -82,152 +83,152 @@ enum class FinMngrThemePreset(
 
 val MidnightSapphirePalette = FinMngrPalette(
     isDark = true,
-    bgCanvas = Color(0xFF060913),
-    bgSidebar = Color(0xFF0A1020),
-    bgCard = Color(0xFF0E1528),
-    bgCardSecondary = Color(0xFF15203B),
-    bgPill = Color(0xFF1C2947),
-    border = Color(0xFF1E2D4D),
-    borderLuminous = Color(0xFF2E4470),
-    textPrimary = Color(0xFFF3F7FF),
-    textSecondary = Color(0xFFA7B8D9),
-    textMuted = Color(0xFF6B7FA6),
+    bgCanvas = Color(0xFF070A12),
+    bgSidebar = Color(0xFF0B0F1A),
+    bgCard = Color(0xFF111726),
+    bgCardSecondary = Color(0xFF172033),
+    bgPill = Color(0xFF1E2940),
+    border = Color(0x14FFFFFF),
+    borderLuminous = Color(0x24FFFFFF),
+    textPrimary = Color(0xFFF3F6FC),
+    textSecondary = Color(0xFF9FB0CC),
+    textMuted = Color(0xFF7083A3),
     accentCyan = Color(0xFF38BDF8),
-    accentBg = Color(0xFF0B2740),
+    accentBg = Color(0xFF102438),
     onAccent = Color(0xFF041729),
     emerald = Color(0xFF10B981),
     mint = Color(0xFF2DD4BF),
-    greenBg = Color(0xFF092524),
-    rose = Color(0xFFFB7185),
-    redBg = Color(0xFF2E121D),
-    amber = Color(0xFFFBBF24),
-    amberBg = Color(0xFF291F0C),
+    greenBg = Color(0xFF0F2625),
+    rose = Color(0xFFF46B84),
+    redBg = Color(0xFF2B151D),
+    amber = Color(0xFFF0B429),
+    amberBg = Color(0xFF261F12),
     sky = Color(0xFF60A5FA),
-    blueBg = Color(0xFF0F2442),
+    blueBg = Color(0xFF12233B),
     violet = Color(0xFF818CF8),
-    purpleBg = Color(0xFF1A1D3D),
-    headerStart = Color(0xFF080D1B),
-    headerEnd = Color(0xFF0F1830)
+    purpleBg = Color(0xFF1A1E36),
+    headerStart = Color(0xFF090C15),
+    headerEnd = Color(0xFF090C15)
 )
 
 val CarbonAmethystPalette = FinMngrPalette(
     isDark = true,
-    bgCanvas = Color(0xFF08070C),
-    bgSidebar = Color(0xFF0F0D16),
-    bgCard = Color(0xFF14111E),
-    bgCardSecondary = Color(0xFF1D192B),
-    bgPill = Color(0xFF272238),
-    border = Color(0xFF29243C),
-    borderLuminous = Color(0xFF40385E),
+    bgCanvas = Color(0xFF09080D),
+    bgSidebar = Color(0xFF0E0C14),
+    bgCard = Color(0xFF15121D),
+    bgCardSecondary = Color(0xFF1C1826),
+    bgPill = Color(0xFF252033),
+    border = Color(0x14FFFFFF),
+    borderLuminous = Color(0x24FFFFFF),
     textPrimary = Color(0xFFF7F5FC),
-    textSecondary = Color(0xFFB5AECB),
-    textMuted = Color(0xFF7B7394),
+    textSecondary = Color(0xFFB1A8C4),
+    textMuted = Color(0xFF7F7694),
     accentCyan = Color(0xFFA78BFA),
-    accentBg = Color(0xFF22183E),
+    accentBg = Color(0xFF221A36),
     onAccent = Color(0xFF120B24),
     emerald = Color(0xFF14B8A6),
     mint = Color(0xFF2DD4BF),
-    greenBg = Color(0xFF0A2623),
+    greenBg = Color(0xFF0E2523),
     rose = Color(0xFFF472B6),
-    redBg = Color(0xFF2E1324),
-    amber = Color(0xFFFBBF24),
-    amberBg = Color(0xFF291E0B),
-    sky = Color(0xFF38BDF8),
-    blueBg = Color(0xFF0D2236),
+    redBg = Color(0xFF2B1522),
+    amber = Color(0xFFF0B429),
+    amberBg = Color(0xFF261F12),
+    sky = Color(0xFF4CA8FF),
+    blueBg = Color(0xFF102234),
     violet = Color(0xFFC084FC),
-    purpleBg = Color(0xFF23173B),
-    headerStart = Color(0xFF0B0912),
-    headerEnd = Color(0xFF151224)
+    purpleBg = Color(0xFF231836),
+    headerStart = Color(0xFF0B0910),
+    headerEnd = Color(0xFF0B0910)
 )
 
 val WarmLinenPalette = FinMngrPalette(
     isDark = false,
-    bgCanvas = Color(0xFFF7F4EC),
-    bgSidebar = Color(0xFFFCF9F2),
+    bgCanvas = Color(0xFFF6F3EC),
+    bgSidebar = Color(0xFFFCF9F3),
     bgCard = Color(0xFFFFFFFF),
-    bgCardSecondary = Color(0xFFF1ECE0),
-    bgPill = Color(0xFFE7E0D0),
-    border = Color(0xFFE1D9C8),
-    borderLuminous = Color(0xFFC8BDA8),
-    textPrimary = Color(0xFF1C1917),
-    textSecondary = Color(0xFF57534E),
-    textMuted = Color(0xFF78716C),
-    accentCyan = Color(0xFF0D9488),
-    accentBg = Color(0xFFE0F4F1),
+    bgCardSecondary = Color(0xFFF1ECE2),
+    bgPill = Color(0xFFEAE3D5),
+    border = Color(0x14000000),
+    borderLuminous = Color(0x24000000),
+    textPrimary = Color(0xFF1A1815),
+    textSecondary = Color(0xFF5A544B),
+    textMuted = Color(0xFF7B7368),
+    accentCyan = Color(0xFF0B8A7E),
+    accentBg = Color(0xFFE2F2EF),
     onAccent = Color.White,
     emerald = Color(0xFF059669),
-    mint = Color(0xFF0F766E),
-    greenBg = Color(0xFFDBF3EE),
-    rose = Color(0xFFE11D48),
-    redBg = Color(0xFFFDE8EC),
+    mint = Color(0xFF0B7A6F),
+    greenBg = Color(0xFFE0F2ED),
+    rose = Color(0xFFD6284F),
+    redBg = Color(0xFFFBE9EE),
     amber = Color(0xFFB45309),
-    amberBg = Color(0xFFFEF0D4),
+    amberBg = Color(0xFFFDF0DA),
     sky = Color(0xFF0284C7),
-    blueBg = Color(0xFFE0F1FC),
+    blueBg = Color(0xFFE2F0FB),
     violet = Color(0xFF7C3AED),
-    purpleBg = Color(0xFFEEE8FD),
-    headerStart = Color(0xFFFCF9F2),
-    headerEnd = Color(0xFFF1ECE0)
+    purpleBg = Color(0xFFEDE8FC),
+    headerStart = Color(0xFFFCF9F3),
+    headerEnd = Color(0xFFFCF9F3)
 )
 
 val ObsidianDarkPalette = FinMngrPalette(
     isDark = true,
-    bgCanvas = Color(0xFF050508),
-    bgSidebar = Color(0xFF0A0A0F),
-    bgCard = Color(0xFF0E0F14),
-    bgCardSecondary = Color(0xFF161822),
-    bgPill = Color(0xFF202331),
-    border = Color(0xFF232635),
-    borderLuminous = Color(0xFF353A50),
-    textPrimary = Color(0xFFF6F7FB),
-    textSecondary = Color(0xFFAAB0C4),
-    textMuted = Color(0xFF71768A),
-    accentCyan = Color(0xFF00E6A8),
-    accentBg = Color(0xFF0A2B22),
-    onAccent = Color(0xFF031A13),
+    bgCanvas = Color(0xFF08090C),
+    bgSidebar = Color(0xFF0C0E13),
+    bgCard = Color(0xFF12151C),
+    bgCardSecondary = Color(0xFF181C25),
+    bgPill = Color(0xFF1F2430),
+    border = Color(0x14FFFFFF),
+    borderLuminous = Color(0x24FFFFFF),
+    textPrimary = Color(0xFFF4F6FA),
+    textSecondary = Color(0xFF9EA6B7),
+    textMuted = Color(0xFF737C8F),
+    accentCyan = Color(0xFF10D990),
+    accentBg = Color(0xFF102720),
+    onAccent = Color(0xFF041A12),
     emerald = Color(0xFF10B981),
     mint = Color(0xFF34D399),
-    greenBg = Color(0xFF0B241B),
-    rose = Color(0xFFFB7185),
-    redBg = Color(0xFF2D121A),
-    amber = Color(0xFFFBBF24),
-    amberBg = Color(0xFF291E0B),
-    sky = Color(0xFF38BDF8),
-    blueBg = Color(0xFF0D2234),
+    greenBg = Color(0xFF10251F),
+    rose = Color(0xFFF46B84),
+    redBg = Color(0xFF28161C),
+    amber = Color(0xFFF0B429),
+    amberBg = Color(0xFF262012),
+    sky = Color(0xFF4CA8FF),
+    blueBg = Color(0xFF132030),
     violet = Color(0xFFA78BFA),
-    purpleBg = Color(0xFF1D1732),
-    headerStart = Color(0xFF08090D),
-    headerEnd = Color(0xFF10121B)
+    purpleBg = Color(0xFF1E1A2E),
+    headerStart = Color(0xFF0A0C10),
+    headerEnd = Color(0xFF0A0C10)
 )
 
 val MistLightPalette = FinMngrPalette(
     isDark = false,
-    bgCanvas = Color(0xFFF3F7FC),
-    bgSidebar = Color(0xFFFAFBFD),
+    bgCanvas = Color(0xFFF4F6F9),
+    bgSidebar = Color(0xFFFFFFFF),
     bgCard = Color(0xFFFFFFFF),
-    bgCardSecondary = Color(0xFFEEF3F9),
-    bgPill = Color(0xFFE3EAF3),
-    border = Color(0xFFDCE3EE),
-    borderLuminous = Color(0xFFC2CFE2),
+    bgCardSecondary = Color(0xFFF1F4F8),
+    bgPill = Color(0xFFE9EEF5),
+    border = Color(0x120F172A),
+    borderLuminous = Color(0x200F172A),
     textPrimary = Color(0xFF0F172A),
-    textSecondary = Color(0xFF475569),
-    textMuted = Color(0xFF64748B),
+    textSecondary = Color(0xFF4B5565),
+    textMuted = Color(0xFF6B7485),
     accentCyan = Color(0xFF059669),
-    accentBg = Color(0xFFE5F7F0),
+    accentBg = Color(0xFFE5F6EF),
     onAccent = Color.White,
     emerald = Color(0xFF059669),
     mint = Color(0xFF047857),
-    greenBg = Color(0xFFDCF5EB),
+    greenBg = Color(0xFFE0F4EC),
     rose = Color(0xFFE11D48),
-    redBg = Color(0xFFFDE8EE),
+    redBg = Color(0xFFFCE9EE),
     amber = Color(0xFFD97706),
-    amberBg = Color(0xFFFEF3DC),
+    amberBg = Color(0xFFFEF2DE),
     sky = Color(0xFF0284C7),
-    blueBg = Color(0xFFE2F2FC),
+    blueBg = Color(0xFFE3F1FC),
     violet = Color(0xFF7C3AED),
-    purpleBg = Color(0xFFEEE8FD),
-    headerStart = Color(0xFFFAFBFD),
-    headerEnd = Color(0xFFEFF4FA)
+    purpleBg = Color(0xFFEDE8FC),
+    headerStart = Color(0xFFFFFFFF),
+    headerEnd = Color(0xFFFFFFFF)
 )
 
 val LocalFinMngrPalette = staticCompositionLocalOf { ObsidianDarkPalette }
@@ -249,48 +250,23 @@ data class FinMngrCardStyles(
 )
 
 private fun buildCardStyles(p: FinMngrPalette): FinMngrCardStyles {
-    val tintAlpha = if (p.isDark) 0.34f else 0.70f
-    val borderAlphaTop = if (p.isDark) 0.42f else 0.30f
-    val borderAlphaBot = if (p.isDark) 0.18f else 0.14f
-    fun sheenBorder(accent: Color) = BorderStroke(
-        width = 0.85.dp,
-        brush = Brush.verticalGradient(
-            colors = listOf(accent.copy(alpha = borderAlphaTop), accent.copy(alpha = borderAlphaBot))
-        )
+    // 100% opaque tonal fills prevent glossy alpha bleed and eliminate harsh 2018-style glass sheen.
+    val tintWeight = if (p.isDark) 0.24f else 0.14f
+    val borderAlpha = if (p.isDark) 0.22f else 0.18f
+    fun matteTinted(bg: Color, accent: Color) = FinMngrCardStyle(
+        brush = Brush.verticalGradient(listOf(lerp(p.bgCard, bg, tintWeight), p.bgCard)),
+        border = BorderStroke(0.75.dp, accent.copy(alpha = borderAlpha))
     )
     return FinMngrCardStyles(
         neutral = FinMngrCardStyle(
-            brush = Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.60f else 0.84f), p.bgCard)),
-            border = BorderStroke(
-                width = 0.85.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        p.borderLuminous.copy(alpha = if (p.isDark) 0.76f else 0.68f),
-                        p.border.copy(alpha = if (p.isDark) 0.58f else 0.72f)
-                    )
-                )
-            )
+            brush = Brush.verticalGradient(listOf(p.bgCard, p.bgCard)),
+            border = BorderStroke(0.75.dp, p.border)
         ),
-        emerald = FinMngrCardStyle(
-            brush = Brush.linearGradient(listOf(p.greenBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = sheenBorder(p.emerald)
-        ),
-        violet = FinMngrCardStyle(
-            brush = Brush.linearGradient(listOf(p.purpleBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = sheenBorder(p.violet)
-        ),
-        sky = FinMngrCardStyle(
-            brush = Brush.linearGradient(listOf(p.blueBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = sheenBorder(p.sky)
-        ),
-        rose = FinMngrCardStyle(
-            brush = Brush.linearGradient(listOf(p.redBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = sheenBorder(p.rose)
-        ),
-        amber = FinMngrCardStyle(
-            brush = Brush.linearGradient(listOf(p.amberBg.copy(alpha = tintAlpha), p.bgCard)),
-            border = sheenBorder(p.amber)
-        )
+        emerald = matteTinted(p.greenBg, p.emerald),
+        violet = matteTinted(p.purpleBg, p.violet),
+        sky = matteTinted(p.blueBg, p.sky),
+        rose = matteTinted(p.redBg, p.rose),
+        amber = matteTinted(p.amberBg, p.amber)
     )
 }
 
@@ -310,12 +286,13 @@ fun paletteForPreset(preset: FinMngrThemePreset): FinMngrPalette =
 
 val LocalFinMngrCardStyles = staticCompositionLocalOf { PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD) }
 val LocalFinMngrThemePreset = staticCompositionLocalOf { FinMngrThemePreset.OBSIDIAN_EMERALD }
+val LocalFinMngrFontFamily = staticCompositionLocalOf<FontFamily> { defaultBrandFontFamily() }
 
 object FinMngrSpace {
-    val screenPad = 16.dp
-    val sectionGap = 12.dp
-    val cardPad = 16.dp
-    val heroPad = 18.dp
+    val screenPad = 18.dp
+    val sectionGap = 14.dp
+    val cardPad = 18.dp
+    val heroPad = 20.dp
     val itemGap = 8.dp
 }
 
@@ -323,7 +300,7 @@ object FinMngrRadius {
     val well = 12.dp
     val card = 16.dp
     val hero = 20.dp
-    val sheet = 22.dp
+    val sheet = 24.dp
     val pill = 100.dp
 }
 
@@ -337,10 +314,14 @@ object FinMngrThemeTokens {
     val preset: FinMngrThemePreset
         @Composable get() = LocalFinMngrThemePreset.current
 
-    val tabularNumStyle = TextStyle(
-        fontFeatureSettings = "tnum",
-        fontFamily = FontFamily.SansSerif
-    )
+    val fontFamily: FontFamily
+        @Composable get() = LocalFinMngrFontFamily.current
+
+    val tabularNumStyle: TextStyle
+        @Composable get() = TextStyle(
+            fontFeatureSettings = "tnum",
+            fontFamily = LocalFinMngrFontFamily.current
+        )
 }
 
 private val FinMngrShapes = Shapes(
@@ -349,18 +330,18 @@ private val FinMngrShapes = Shapes(
     large = RoundedCornerShape(22.dp)
 )
 
-private val FinMngrTypography = Typography(
-    displaySmall = TextStyle(fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 36.sp, letterSpacing = (-0.85).sp),
-    headlineMedium = TextStyle(fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 31.sp, letterSpacing = (-0.5).sp),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, letterSpacing = (-0.25).sp),
-    titleMedium = TextStyle(fontSize = 15.5.sp, fontWeight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-0.1).sp),
-    titleSmall = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
-    bodyLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 20.sp),
-    bodyMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
-    bodySmall = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp),
-    labelMedium = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp, letterSpacing = 0.15.sp),
-    labelSmall = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, letterSpacing = 0.1.sp)
+private fun buildTypography(font: FontFamily) = Typography(
+    displaySmall = TextStyle(fontFamily = font, fontSize = 35.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp, letterSpacing = (-1.15).sp),
+    headlineMedium = TextStyle(fontFamily = font, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp, letterSpacing = (-0.6).sp),
+    titleLarge = TextStyle(fontFamily = font, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp, letterSpacing = (-0.35).sp),
+    titleMedium = TextStyle(fontFamily = font, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp, letterSpacing = (-0.15).sp),
+    titleSmall = TextStyle(fontFamily = font, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp),
+    bodyLarge = TextStyle(fontFamily = font, fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 20.sp),
+    bodyMedium = TextStyle(fontFamily = font, fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
+    bodySmall = TextStyle(fontFamily = font, fontSize = 11.5.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontFamily = font, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp),
+    labelMedium = TextStyle(fontFamily = font, fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, letterSpacing = 0.1.sp),
+    labelSmall = TextStyle(fontFamily = font, fontSize = 10.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, letterSpacing = 0.15.sp)
 )
 
 @Composable
@@ -424,6 +405,8 @@ fun FinMngrTheme(
         )
     }
     val cardStyles = PresetCardStyles[resolvedPreset] ?: PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD)
+    val fontFamily = LocalFinMngrFontFamily.current
+    val typography = androidx.compose.runtime.remember(fontFamily) { buildTypography(fontFamily) }
     CompositionLocalProvider(
         LocalFinMngrPalette provides p,
         LocalFinMngrCardStyles provides cardStyles,
@@ -431,7 +414,7 @@ fun FinMngrTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = FinMngrTypography,
+            typography = typography,
             shapes = FinMngrShapes,
             content = content
         )

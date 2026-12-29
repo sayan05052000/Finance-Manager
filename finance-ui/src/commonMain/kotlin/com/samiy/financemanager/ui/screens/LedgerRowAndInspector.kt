@@ -121,18 +121,18 @@ internal fun TransactionLedgerRow(
         tx.isExpense -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
         else -> Triple(p.textSecondary, p.bgPill, FinMngrIcons.SwapHoriz)
     }
-    val rowBg = if (highlighted) p.blueBg.copy(alpha = if (p.isDark) 0.55f else 0.78f) else p.bgCard
-    val rowBorder = if (highlighted) p.sky.copy(alpha = 0.45f) else p.border.copy(alpha = 0.78f)
+    val rowBg = if (highlighted) p.bgCardSecondary else p.bgCard
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(rowBg)
-            .border(BorderStroke(0.75.dp, rowBorder), shape)
             .clickable(onClick = onClick)
-            .padding(12.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (selectionMode) {
                 Checkbox(
                     checked = selectedForBatch,
@@ -146,14 +146,14 @@ internal fun TransactionLedgerRow(
                 Spacer(Modifier.width(4.dp))
             }
             EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 34.dp)
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         tx.subCategory.ifBlank { tx.type },
                         color = p.textPrimary,
                         fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -162,38 +162,40 @@ internal fun TransactionLedgerRow(
                     }
                 }
                 Text(
-                    "${tx.formattedDate} • ${tx.displaySource}" +
-                        tx.displayDestination.takeIf { it.isNotBlank() }?.let { " → $it" }.orEmpty(),
-                    color = p.textSecondary,
-                    fontSize = 11.sp,
+                    tx.displaySource +
+                        tx.displayDestination.takeIf { it.isNotBlank() }?.let { " → $it" }.orEmpty() +
+                        if (tx.description.isNotBlank()) " · ${tx.description}" else "",
+                    color = p.textMuted,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (tx.description.isNotBlank()) {
-                    Text(tx.description, color = p.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
                 TnumText(
                     text = (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
                     color = amtColor,
-                    fontSize = 13.5.sp
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Row {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (onDuplicate != null) {
-                        IconButton(onClick = onDuplicate, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                            Icon(FinMngrIcons.Repeat, "Repeat", tint = p.accentCyan, modifier = Modifier.size(17.dp))
+                        IconButton(onClick = onDuplicate, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))) {
+                            Icon(FinMngrIcons.Repeat, "Repeat", tint = p.textMuted, modifier = Modifier.size(14.dp))
                         }
                     }
-                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                        Icon(FinMngrIcons.Edit, "Edit", tint = p.sky, modifier = Modifier.size(17.dp))
+                    IconButton(onClick = onEdit, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))) {
+                        Icon(FinMngrIcons.Edit, "Edit", tint = p.textMuted, modifier = Modifier.size(14.dp))
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                        Icon(FinMngrIcons.DeleteOutline, "Delete", tint = p.rose, modifier = Modifier.size(17.dp))
+                    IconButton(onClick = onDelete, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))) {
+                        Icon(FinMngrIcons.DeleteOutline, "Delete", tint = p.textMuted, modifier = Modifier.size(14.dp))
                     }
                 }
             }
+        }
+        if (shape.bottomEnd != androidx.compose.foundation.shape.CornerSize(16.dp)) {
+            GroupedRowDivider(startInset = 60.dp, endInset = 14.dp)
         }
     }
 }
@@ -278,7 +280,7 @@ internal fun LedgerInspectorPane(
         Spacer(Modifier.height(12.dp))
         Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
             drawLine(
-                color = p.borderLuminous.copy(alpha = 0.85f),
+                color = p.borderLuminous,
                 start = Offset(0f, 0f),
                 end = Offset(size.width, 0f),
                 strokeWidth = 1.dp.toPx(),
@@ -308,37 +310,37 @@ internal fun LedgerInspectorPane(
             InspectorLine("Notes", tx.description)
         }
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = onEdit,
                 shape = RoundedCornerShape(100.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = p.sky),
+                colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(FinMngrIcons.Edit, null, tint = p.onColor(p.sky))
-                Spacer(Modifier.width(4.dp))
-                Text("Edit", color = p.onColor(p.sky), fontWeight = FontWeight.Bold)
+                Icon(FinMngrIcons.Edit, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Edit", color = p.onColor(p.accentCyan), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
             }
             if (onDuplicate != null) {
-                OutlinedButton(
+                Button(
                     onClick = onDuplicate,
                     shape = RoundedCornerShape(100.dp),
-                    border = BorderStroke(1.dp, p.accentCyan)
+                    colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary)
                 ) {
-                    Icon(FinMngrIcons.Repeat, null, tint = p.accentCyan, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Repeat", color = p.accentCyan, fontWeight = FontWeight.Bold)
+                    Icon(FinMngrIcons.Repeat, null, tint = p.textPrimary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Repeat", color = p.textPrimary, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
                 }
             }
-            OutlinedButton(
+            Button(
                 onClick = onDelete,
                 shape = RoundedCornerShape(100.dp),
-                border = BorderStroke(1.dp, p.rose),
+                colors = ButtonDefaults.buttonColors(containerColor = p.redBg),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose)
-                Spacer(Modifier.width(4.dp))
-                Text("Delete", color = p.rose, fontWeight = FontWeight.Bold)
+                Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Delete", color = p.rose, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
             }
         }
         }

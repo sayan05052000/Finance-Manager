@@ -992,7 +992,7 @@ fun CycleSpendSparkline(
         if (w <= 2f || h <= 2f) return@Canvas
         if (points.size < 2) {
             drawLine(
-                color = p.border.copy(alpha = 0.8f),
+                color = p.border,
                 start = Offset(0f, h * 0.78f),
                 end = Offset(w, h * 0.78f),
                 strokeWidth = 1.4.dp.toPx(),
@@ -1105,8 +1105,8 @@ fun CyclePaceGaugeRing(
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            TnumText(pctLabel, color = ringColor, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-            Text("used", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Medium)
+            TnumText(pctLabel, color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("used", color = p.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

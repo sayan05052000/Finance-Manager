@@ -529,9 +529,9 @@ fun FinMngrApp(
                                 }
                             }
                         ) { innerPadding ->
-                            val glowPrimary = p.accentCyan.copy(alpha = if (p.isDark) 0.042f else 0.07f)
-                            val glowSecondary = p.mint.copy(alpha = if (p.isDark) 0.016f else 0.03f)
-                            val glowCorner = p.violet.copy(alpha = if (p.isDark) 0.028f else 0.045f)
+                            val glowPrimary = p.accentCyan.copy(alpha = if (p.isDark) 0.025f else 0.04f)
+                            val glowSecondary = p.mint.copy(alpha = if (p.isDark) 0.008f else 0.015f)
+                            val glowCorner = p.violet.copy(alpha = if (p.isDark) 0.015f else 0.025f)
                             PullToRefreshBox(
                                 isRefreshing = isSyncing || driveSyncingBusy,
                                 onRefresh = triggerManualSync,

@@ -512,7 +512,7 @@ fun ChatAssistantDialog(
             border = BorderStroke(
                 width = 0.85.dp,
                 brush = Brush.verticalGradient(
-                    listOf(p.borderLuminous.copy(alpha = 0.82f), p.border.copy(alpha = 0.65f))
+                    listOf(p.borderLuminous, p.border)
                 )
             ),
             shadowElevation = 18.dp,
@@ -632,7 +632,7 @@ fun ChatAssistantDialog(
                                     label = sample,
                                     textColor = p.accentCyan,
                                     containerColor = p.bgCard,
-                                    borderColor = p.borderLuminous.copy(alpha = 0.65f),
+                                    borderColor = p.borderLuminous,
                                     onClick = { sendText(sample) }
                                 )
                             }

@@ -182,7 +182,7 @@ fun ShimmerPlaceholderCard(
     val shimmerBrush = Brush.linearGradient(
         colors = listOf(
             p.bgCardSecondary.copy(alpha = 0.45f),
-            p.borderLuminous.copy(alpha = 0.55f),
+            p.borderLuminous,
             p.bgCardSecondary.copy(alpha = 0.45f)
         ),
         start = androidx.compose.ui.geometry.Offset(shift - 250f, 0f),
@@ -340,9 +340,9 @@ fun PillChip(
             label = "pill_press_scale"
         )
         val effectiveBorder = borderColor ?: if (hovered || pressed) {
-            palette.accentCyan.copy(alpha = if (pressed) 0.68f else 0.48f)
+            palette.borderLuminous
         } else {
-            palette.border.copy(alpha = 0.55f)
+            Color.Transparent
         }
         val animBorder by animateColorAsState(
             targetValue = effectiveBorder,
@@ -361,9 +361,9 @@ fun PillChip(
                 .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick),
             shape = shape,
             color = animContainer,
-            border = if (animBorder != Color.Transparent) BorderStroke(0.8.dp, animBorder) else null
+            border = if (animBorder != Color.Transparent) BorderStroke(0.75.dp, animBorder) else null
         ) {
-            PillChipContent(label, textColor, dotColor, horizontalPadding = 11.dp, verticalPadding = 6.dp)
+            PillChipContent(label, textColor, dotColor, horizontalPadding = 12.dp, verticalPadding = 6.dp)
         }
     } else {
         Surface(
@@ -428,32 +428,32 @@ fun MetricKpiCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(6.5.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
                     .background(valueColor)
             )
             Text(
                 text = title.uppercase(),
-                color = p.textMuted,
+                color = p.textSecondary,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.75.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.65.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
         TnumText(
             text = value,
-            color = valueColor,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.ExtraBold
+            color = p.textPrimary,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(3.dp))
         Text(
             text = subtitle?.takeIf { it.isNotBlank() } ?: " ",
             color = p.textMuted,
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -516,10 +516,10 @@ fun FinMngrSearchField(
                 }
             }
         },
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = p.accentCyan,
-            unfocusedBorderColor = p.borderLuminous,
+            focusedBorderColor = p.accentCyan.copy(alpha = 0.55f),
+            unfocusedBorderColor = Color.Transparent,
             focusedContainerColor = p.bgCardSecondary,
             unfocusedContainerColor = p.bgCardSecondary,
             focusedTextColor = p.textPrimary,
@@ -898,8 +898,8 @@ fun SectionEyebrow(
             text = label.uppercase(),
             color = p.textMuted,
             fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.85.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.65.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -942,6 +942,6 @@ fun GroupedRowDivider(startInset: Dp = 56.dp, endInset: Dp = 14.dp) {
             .fillMaxWidth()
             .padding(start = startInset, end = endInset)
             .height(0.6.dp)
-            .background(p.border.copy(alpha = 0.85f))
+            .background(p.border)
     )
 }

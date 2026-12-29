@@ -155,17 +155,17 @@ fun HoldingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(heroShape)
-                        .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.72f else 0.90f), p.bgCard)))
+                        .background(p.bgCard)
                         .drawWithCache {
                             val radial = Brush.radialGradient(
-                                colors = listOf(heroGlow, Color.Transparent),
+                                colors = listOf(heroGlow.copy(alpha = if (p.isDark) 0.08f else 0.06f), Color.Transparent),
                                 center = Offset(size.width * 0.88f, size.height * 0.16f),
-                                radius = (size.width * 0.75f).coerceAtLeast(1f)
+                                radius = (size.width * 0.72f).coerceAtLeast(1f)
                             )
                             onDrawBehind { drawRect(radial) }
                         }
-                        .border(BorderStroke(0.8.dp, p.border), heroShape)
-                        .padding(16.dp)
+                        .border(BorderStroke(0.75.dp, p.border), heroShape)
+                        .padding(20.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -187,7 +187,7 @@ fun HoldingsScreen(
                     }
                     Spacer(Modifier.height(14.dp))
                     androidx.compose.foundation.layout.Box(
-                        modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.85f))
+                        modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border)
                     )
                     Spacer(Modifier.height(12.dp))
                     Row(
@@ -208,7 +208,7 @@ fun HoldingsScreen(
                             Text("${filteredHoldings.size} schemes", color = p.textMuted, fontSize = 10.sp)
                         }
                         androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border.copy(alpha = 0.85f))
+                            modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -227,7 +227,7 @@ fun HoldingsScreen(
                             Text("All-time P&L", color = p.textMuted, fontSize = 10.sp)
                         }
                         androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border.copy(alpha = 0.85f))
+                            modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border)
                         )
                         Column(modifier = Modifier.weight(0.9f)) {
                             Text(

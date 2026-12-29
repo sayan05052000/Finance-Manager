@@ -147,9 +147,8 @@ fun AmountKeyboardAccessoryBar(
         ).forEach { (label, op) ->
             PillChip(
                 label = label,
-                textColor = p.textPrimary,
-                containerColor = p.bgPill,
-                borderColor = p.border,
+                textColor = p.textSecondary,
+                containerColor = p.bgCardSecondary,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onValueChange(applyAmountMathTokenWithCursor(value, op))
@@ -192,7 +191,7 @@ fun AppCalculatorKeyboard(
     Surface(
         shape = surfaceShape,
         color = p.bgSidebar,
-        border = BorderStroke(0.85.dp, p.borderLuminous.copy(alpha = 0.72f)),
+        border = BorderStroke(0.75.dp, p.borderLuminous),
         shadowElevation = if (edgeToEdge) 12.dp else 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -241,12 +240,7 @@ fun AppCalculatorKeyboard(
                         val keyBg = when {
                             isDestructive -> p.redBg
                             isOp -> p.bgPill
-                            else -> p.bgCard
-                        }
-                        val keyBorder = when {
-                            isDestructive -> p.rose.copy(alpha = 0.28f)
-                            isOp -> p.borderLuminous.copy(alpha = 0.55f)
-                            else -> p.border.copy(alpha = 0.85f)
+                            else -> p.bgCardSecondary
                         }
                         Box(
                             contentAlignment = Alignment.Center,
@@ -255,7 +249,6 @@ fun AppCalculatorKeyboard(
                                 .height(keyHeight)
                                 .clip(keyShape)
                                 .background(keyBg)
-                                .border(BorderStroke(0.7.dp, keyBorder), keyShape)
                                 .clickable {
                                     haptic.performHapticFeedback(
                                         if (token == "C") HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
@@ -288,7 +281,7 @@ fun AppCalculatorKeyboard(
                         .height(keyHeight)
                         .clip(keyShape)
                         .background(p.bgCard)
-                        .border(BorderStroke(0.7.dp, p.border.copy(alpha = 0.85f)), keyShape)
+                        .border(BorderStroke(0.7.dp, p.border), keyShape)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onValueChange(applyAmountMathTokenWithCursor(value, "0"))
@@ -303,7 +296,7 @@ fun AppCalculatorKeyboard(
                         .height(keyHeight)
                         .clip(keyShape)
                         .background(p.bgCard)
-                        .border(BorderStroke(0.7.dp, p.border.copy(alpha = 0.85f)), keyShape)
+                        .border(BorderStroke(0.7.dp, p.border), keyShape)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onValueChange(applyAmountMathTokenWithCursor(value, "."))

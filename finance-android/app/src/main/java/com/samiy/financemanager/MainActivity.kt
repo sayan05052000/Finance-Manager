@@ -40,9 +40,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
+import com.samiy.financemanager.ui.theme.LocalFinMngrFontFamily
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsControllerCompat
@@ -316,6 +323,19 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         )
 
         setContent {
+            val brandFont = remember {
+                @OptIn(ExperimentalTextApi::class)
+                runCatching {
+                    FontFamily(
+                        Font(R.font.plus_jakarta_sans, FontWeight.Normal, FontStyle.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+                        Font(R.font.plus_jakarta_sans, FontWeight.Medium, FontStyle.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+                        Font(R.font.plus_jakarta_sans, FontWeight.SemiBold, FontStyle.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+                        Font(R.font.plus_jakarta_sans, FontWeight.Bold, FontStyle.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+                        Font(R.font.plus_jakarta_sans, FontWeight.ExtraBold, FontStyle.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(800)))
+                    )
+                }.getOrDefault(FontFamily.SansSerif)
+            }
+            CompositionLocalProvider(LocalFinMngrFontFamily provides brandFont) {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
             var availableUpdate by remember { mutableStateOf<UiUpdateInfo?>(null) }
@@ -814,6 +834,7 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                         }
                     }
                 )
+            }
             }
         }
 

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v16.0.0] - 2026-12-29
+
+### Lumen — Modern Fintech Design System Overhaul (`versionCode 112`)
+- **Bundled `Plus Jakarta Sans` Typeface (`BrandFont.kt`, `FinMngrTheme.kt`, `MainActivity.kt`):** Shipped the official SIL OFL `Plus Jakarta Sans` variable font (`176 KB`, verified `tnum` tabular numerals + `₹` glyph) across both Android (`res/font/plus_jakarta_sans.ttf`) and Windows Desktop (`resources/fonts/plus_jakarta_sans.ttf`), replacing blocky system fallback fonts and heavy `ExtraBold` defaults with refined `SemiBold`/`Medium` weight hierarchy and tighter negative tracking.
+- **Matte Tonal Elevation & Architectural Hairlines (`FinMngrTheme.kt`, `FinMngrComponents.kt`, 11 UI files):** Eliminated glossy 2018-style white-grey top gradient sheens and rainbow wireframe box-soup by switching all 5 themes to 100% opaque tonal surfaces (`bgCanvas` → `bgCard` → `bgCardSecondary` → `bgPill`) with whisper-thin `rgba(255,255,255,0.08)`/`rgba(15,23,42,0.07)` hairlines and **borderless tonal pills** by default. Fixed the `.border.copy(alpha = 0.65–0.85f)` bug across 11 UI files that had rendered harsh solid-white dividers, borders, and scrollbars.
+- **Calm Navigation Chrome (`FinMngrChrome.kt`):** Simplified desktop & mobile headers (removed redundant `Net Worth` pill from secondary desktop tabs, moved mobile pending badge off the cramped header, replaced outlined rainbow pills with soft tonal `Chat` & `Guide` controls), and upgraded the mobile bottom dock to a sleek emerald bar indicator.
+- **Overview & Cycle Pulse Redesign (`OverviewScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `FinMngrCharts.kt`):** Collapsed the 4 nested rainbow-bordered mini-cards inside the Overview hero into one hairline-divided stat strip; removed the duplicate horizontal progress bar underneath the `Cycle Pulse` circular gauge (now a larger `104.dp` ring); aligned `Upcoming Due` and `Recent Activity` header baselines; and matched Cycle & Holdings heroes to the same matte tonal craft.
+- **Statement-Grade Ledger & Realistic Cards (`LedgerScreen.kt`, `LedgerRowAndInspector.kt`, `AccountsPlanningScreen.kt`):** Merged `Active Cycle ×` inline with the segmented filter bar on desktop, fixed mobile `All | Expense | Income | Transfer` tab clipping, replaced 4 colored summary boxes with a single hairline-divided stat strip, toned down repeating green/blue/red row action icons to quiet monochrome, removed redundant `"Tap to view transactions"` subtitles on bank cards, and replaced the flat credit card rectangle with a realistic dark metallic mini card emblem featuring a gold chip and overlapping contactless circles.
+- **Luxury Lock Screen & Ergonomic Entry Form (`SecurityAndPeerDialogs.kt`, `TransactionDialogs.kt`, `ObsidianTextField.kt`, `AppCalculatorKeyboard.kt`):** Made `PinLockGate` a full-bleed borderless canvas with `66.dp` circular tonal keys, moved the `+ − × ÷ % ÷2 ( )` quick math bar **directly underneath the Amount field**, and dropped wireframe borders on inputs and dialog segmented capsules.
+
 ## [v15.0.0] - 2026-12-29
 
 ### Prism OS — Total UI/UX & System Overhaul (`versionCode 111`)

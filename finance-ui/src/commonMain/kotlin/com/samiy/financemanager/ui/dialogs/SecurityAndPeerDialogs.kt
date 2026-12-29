@@ -184,18 +184,9 @@ fun PinLockGate(
             .padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = p.bgCard.copy(alpha = if (p.isDark) 0.94f else 0.98f),
-            border = BorderStroke(
-                width = 0.85.dp,
-                brush = Brush.verticalGradient(
-                    listOf(p.borderLuminous.copy(alpha = 0.85f), p.border.copy(alpha = 0.65f))
-                )
-            ),
-            shadowElevation = 14.dp,
+        Column(
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = 360.dp)
                 .fillMaxWidth()
                 .onPreviewKeyEvent { ev ->
                     if (!hasPin || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -222,51 +213,42 @@ fun PinLockGate(
                         else -> false
                     }
                 }
+                .padding(horizontal = 8.dp, vertical = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(24.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
                 Box(
                     modifier = Modifier
-                        .size(62.dp)
+                        .size(60.dp)
                         .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(listOf(p.accentBg, p.bgCardSecondary))
-                        )
-                        .border(
-                            BorderStroke(
-                                1.2.dp,
-                                Brush.linearGradient(listOf(p.accentCyan.copy(alpha = 0.85f), p.mint.copy(alpha = 0.3f)))
-                            ),
-                            CircleShape
-                        ),
+                        .background(p.accentBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(FinMngrIcons.Lock, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(26.dp))
                 }
 
-                Text(
-                    if (hasPin) "FinMngr Locked" else "Create Shared Security PIN",
-                    color = p.textPrimary,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    if (hasPin) {
-                        if (fingerprintAvailable) "Unlock with Fingerprint or your shared 4–8 digit PIN"
-                        else "Enter your shared 4–8 digit PIN to continue"
-                    } else {
-                        "Protects both Windows & Android. Set a 4–8 digit PIN or pull your existing PIN from a paired device on Wi-Fi."
-                    },
-                    color = p.textSecondary,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        if (hasPin) "FinMngr" else "Create Security PIN",
+                        color = p.textPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.4).sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        if (hasPin) {
+                            if (fingerprintAvailable) "Enter PIN or use Fingerprint"
+                            else "Enter your 4–8 digit PIN"
+                        } else {
+                            "Protects both Windows & Android. Set a 4–8 digit PIN or pull your existing PIN from a paired device on Wi-Fi."
+                        },
+                        color = p.textSecondary,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 if (hasPin) {
                     val slotCount = maxOf(4, pinInput.length).coerceAtMost(8)
@@ -353,23 +335,21 @@ fun PinLockGate(
                 }
 
                 if (hasPin && fingerprintAvailable) {
-                    OutlinedButton(
+                    TextButton(
                         onClick = onRequestFingerprintUnlock,
-                        shape = RoundedCornerShape(100.dp),
-                        border = BorderStroke(1.dp, p.mint.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(FinMngrIcons.Fingerprint, contentDescription = null, tint = p.mint, modifier = Modifier.size(18.dp))
+                        Icon(FinMngrIcons.Fingerprint, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Unlock with Fingerprint", color = p.mint, fontWeight = FontWeight.Bold)
+                        Text("Unlock with Fingerprint", color = p.accentCyan, fontWeight = FontWeight.Medium)
                     }
                 }
 
                 if (!hasPin) {
-                    OutlinedButton(
+                    Button(
                         onClick = onOpenInitialPeerSync,
                         shape = RoundedCornerShape(100.dp),
-                        border = BorderStroke(1.dp, p.sky.copy(alpha = 0.65f)),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(FinMngrIcons.Devices, contentDescription = null, tint = p.sky, modifier = Modifier.size(18.dp))
@@ -377,7 +357,6 @@ fun PinLockGate(
                         Text("Sync PIN & Data from Peer", color = p.sky, fontWeight = FontWeight.SemiBold)
                     }
                 }
-            }
         }
     }
 }
@@ -467,21 +446,19 @@ private fun NumericPinPad(
             listOf("CLR", "0", "DEL")
         )
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)
             ) {
                 row.forEach { key ->
-                    val shape = RoundedCornerShape(14.dp)
+                    val isUtility = key == "CLR" || key == "DEL"
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .clip(shape)
-                            .background(if (key == "CLR" || key == "DEL") p.bgPill.copy(alpha = 0.72f) else p.bgCardSecondary)
-                            .border(0.8.dp, p.borderLuminous.copy(alpha = 0.7f), shape)
+                            .size(66.dp)
+                            .clip(CircleShape)
+                            .background(if (isUtility) Color.Transparent else p.bgCardSecondary)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 when (key) {
@@ -493,13 +470,13 @@ private fun NumericPinPad(
                         contentAlignment = Alignment.Center
                     ) {
                         if (key == "DEL") {
-                            Icon(FinMngrIcons.Backspace, contentDescription = "Backspace", tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                            Icon(FinMngrIcons.Backspace, contentDescription = "Backspace", tint = p.textSecondary, modifier = Modifier.size(20.dp))
                         } else {
                             Text(
                                 key,
-                                color = if (key == "CLR") p.textMuted else p.textPrimary,
-                                fontSize = if (key == "CLR") 11.5.sp else 16.sp,
-                                fontWeight = FontWeight.Bold
+                                color = if (isUtility) p.textMuted else p.textPrimary,
+                                fontSize = if (isUtility) 12.sp else 22.sp,
+                                fontWeight = if (isUtility) FontWeight.Medium else FontWeight.Medium
                             )
                         }
                     }

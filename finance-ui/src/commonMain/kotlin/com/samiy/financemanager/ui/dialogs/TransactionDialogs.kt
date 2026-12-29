@@ -464,7 +464,7 @@ fun TransactionFormDialog(
                         border = BorderStroke(
                             width = 0.85.dp,
                             brush = Brush.verticalGradient(
-                                listOf(p.borderLuminous.copy(alpha = 0.82f), p.border.copy(alpha = 0.65f))
+                                listOf(p.borderLuminous, p.border)
                             )
                         ),
                         shadowElevation = 18.dp,
@@ -529,8 +529,7 @@ fun TransactionFormDialog(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(100.dp),
-                        color = p.bgPill.copy(alpha = 0.85f),
-                        border = BorderStroke(0.75.dp, p.border),
+                        color = p.bgCardSecondary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -545,7 +544,7 @@ fun TransactionFormDialog(
                                     else -> p.rose
                                 }
                                 val animBg by animateColorAsState(
-                                    targetValue = if (active) p.bgCard else Color.Transparent,
+                                    targetValue = if (active) p.bgPill else Color.Transparent,
                                     animationSpec = tween(160),
                                     label = "tx_seg_bg_$t"
                                 )
@@ -560,12 +559,6 @@ fun TransactionFormDialog(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(100.dp))
                                         .background(animBg)
-                                        .then(
-                                            if (active) Modifier.border(
-                                                BorderStroke(0.75.dp, activeTint.copy(alpha = 0.42f)),
-                                                RoundedCornerShape(100.dp)
-                                            ) else Modifier
-                                        )
                                         .clickable {
                                             txType = t
                                             if (t == "Do not Consider") {
@@ -783,6 +776,12 @@ fun TransactionFormDialog(
                                     }
                                 )
                             }
+                            if (!isMobileTouchPlatform && !showDesktopCalcPad && (amountInputFocused || hasMathOperator(activeFieldValue.text))) {
+                                AmountKeyboardAccessoryBar(
+                                    value = activeFieldValue,
+                                    onValueChange = updateActiveFieldValue
+                                )
+                            }
                         }
                     }
 
@@ -822,8 +821,7 @@ fun TransactionFormDialog(
                                 PillChip(
                                     label = cat,
                                     textColor = if (active) p.accentCyan else p.textSecondary,
-                                    containerColor = if (active) p.accentBg else p.bgPill,
-                                    borderColor = if (active) p.accentCyan else p.border,
+                                    containerColor = if (active) p.accentBg else p.bgCardSecondary,
                                     onClick = { subCategory = cat }
                                 )
                             }
@@ -881,8 +879,7 @@ fun TransactionFormDialog(
                     )
                     Surface(
                         shape = RoundedCornerShape(100.dp),
-                        color = p.bgPill.copy(alpha = 0.85f),
-                        border = BorderStroke(0.75.dp, p.border),
+                        color = p.bgCardSecondary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -893,7 +890,7 @@ fun TransactionFormDialog(
                                 val active = sourceMode == modeKey
                                 val activeTint = if (modeKey == "account") p.mint else p.sky
                                 val animBg by animateColorAsState(
-                                    targetValue = if (active) p.bgCard else Color.Transparent,
+                                    targetValue = if (active) p.bgPill else Color.Transparent,
                                     animationSpec = tween(160),
                                     label = "src_seg_bg_$modeKey"
                                 )
@@ -908,12 +905,6 @@ fun TransactionFormDialog(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(100.dp))
                                         .background(animBg)
-                                        .then(
-                                            if (active) Modifier.border(
-                                                BorderStroke(0.75.dp, activeTint.copy(alpha = 0.42f)),
-                                                RoundedCornerShape(100.dp)
-                                            ) else Modifier
-                                        )
                                         .clickable {
                                             sourceMode = modeKey
                                             if (modeKey == "account") {
@@ -1159,26 +1150,19 @@ fun TransactionFormDialog(
                     }
                 }
 
-                if (!isMobileTouchPlatform && (amountInputFocused || showDesktopCalcPad || hasMathOperator(activeFieldValue.text))) {
+                if (!isMobileTouchPlatform && showDesktopCalcPad) {
                     Spacer(Modifier.height(8.dp))
-                    if (showDesktopCalcPad) {
-                        AppCalculatorKeyboard(
-                            value = activeFieldValue,
-                            targetLabel = activeTargetLabel,
-                            edgeToEdge = false,
-                            onValueChange = updateActiveFieldValue,
-                            onNextField = { notesFocus.requestFocus() }
-                        )
-                    } else {
-                        AmountKeyboardAccessoryBar(
-                            value = activeFieldValue,
-                            onValueChange = updateActiveFieldValue
-                        )
-                    }
+                    AppCalculatorKeyboard(
+                        value = activeFieldValue,
+                        targetLabel = activeTargetLabel,
+                        edgeToEdge = false,
+                        onValueChange = updateActiveFieldValue,
+                        onNextField = { notesFocus.requestFocus() }
+                    )
                 }
 
                 Spacer(Modifier.height(10.dp))
-                Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.85f)))
+                Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
