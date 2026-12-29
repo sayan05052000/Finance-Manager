@@ -700,7 +700,7 @@ fun PeerSyncDialog(
                                     checked = driveSyncEnabled,
                                     onCheckedChange = onToggleDriveSync,
                                     colors = SwitchDefaults.colors(
-                                        checkedThumbColor = p.onAccent,
+                                        checkedThumbColor = p.onColor(p.mint),
                                         checkedTrackColor = p.mint
                                     )
                                 )
@@ -733,13 +733,13 @@ fun PeerSyncDialog(
                                     colors = ButtonDefaults.buttonColors(containerColor = p.mint)
                                 ) {
                                     if (driveSyncing) {
-                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = p.onAccent)
+                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = p.onColor(p.mint))
                                         Spacer(Modifier.width(6.dp))
                                     } else {
-                                        Icon(FinMngrIcons.CloudSync, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                                        Icon(FinMngrIcons.CloudSync, null, tint = p.onColor(p.mint), modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                     }
-                                    Text(if (driveSyncing) "Syncing Drive…" else "Sync via Google Drive", color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (driveSyncing) "Syncing Drive…" else "Sync via Google Drive", color = p.onColor(p.mint), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             if (onOpenGoogleSetup != null) {

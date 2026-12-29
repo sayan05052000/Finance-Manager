@@ -161,17 +161,17 @@ object OfflineSyncBridge {
             state.tombstones.add(
                 SyncTombstone(
                     entityType = "transaction",
-                    syncId = tx.syncId ?: "",
+                    syncId = tx.syncId,
                     id = tx.id,
-                    date = tx.date ?: "",
-                    subCategory = tx.subCategory ?: "",
-                    taggedCreditCard = tx.taggedCreditCard ?: "",
+                    date = tx.date,
+                    subCategory = tx.subCategory,
+                    taggedCreditCard = tx.taggedCreditCard,
                     credit = tx.credit,
                     debitWithoutSign = tx.debitWithoutSign,
                     debit = tx.debit,
                     net = tx.net,
                     isEffectingUnbilled = tx.isOffsetUnbilled,
-                    ccOffsetTarget = tx.ccOffsetTarget ?: "",
+                    ccOffsetTarget = tx.ccOffsetTarget,
                     mutationId = SyncProtocol.newSyncId()
                 )
             )

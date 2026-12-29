@@ -30,7 +30,6 @@ import com.samiy.financemanager.data.model.Account
 import com.samiy.financemanager.data.model.BudgetItem
 import com.samiy.financemanager.data.model.CategoryItem
 import com.samiy.financemanager.data.model.CreditCard
-import com.samiy.financemanager.data.model.CurrentCycle
 import com.samiy.financemanager.data.model.FinanceDatabase
 import com.samiy.financemanager.data.model.GoalItem
 import com.samiy.financemanager.data.model.InsurancePolicy
@@ -157,7 +156,7 @@ class FinanceRepository private constructor(context: Context) {
         if (changedAccount || firstLoginForOtherEmail || databaseNeedsReload || !hasLiveDatabase.get()) {
             val cachedJson = EncryptedCacheHelper.readCacheJson(appContext, cleanNew)
             val target = cachedJson?.let { FinanceCoreJson.decodeOrNull<FinanceDatabase>(it) } ?: FinanceDatabase()
-            target.transactions?.let { Collections.sort(it, Transaction.DATE_DESC_COMPARATOR) }
+            Collections.sort(target.transactions, Transaction.DATE_DESC_COMPARATOR)
             CalculationEngine.recalculate(target)
             _database = target
             databaseAccountEmail = cleanNew
@@ -200,22 +199,22 @@ class FinanceRepository private constructor(context: Context) {
         if (hasUserCoreEntities) return false
 
         val legacyPolicyIds = setOf("438739536", "2856101499307900", "C321850816", "403779399", "403779398")
-        val hasLegacyPolicy = db.insurance?.any { it?.policyNumber?.trim() in legacyPolicyIds } == true
-        val hasLegacyGoal = db.goals?.any {
-            it?.name.equals("Health And Life Insurance", true) && abs(it.targetAmount - 60000.0) < 0.01
-        } == true
-        val hasLegacyTracker = db.expenseTracker?.any {
-            it?.subCategory.equals("Ishita Loan Repayment", true) || it?.subCategory.equals("Brother LIC Policies", true)
-        } == true
-        val hasLegacyNumbers = abs((db.portfolioSummary?.currentValuation ?: 0.0) - 385139.11) < 0.01 ||
-            abs((db.currentCycle?.totalSpend ?: 0.0) - 24340.28) < 0.01 ||
-            abs((db.currentCycle?.budget ?: 0.0) - 54550.0) < 0.01
+        val hasLegacyPolicy = db.insurance.any { it.policyNumber.trim() in legacyPolicyIds }
+        val hasLegacyGoal = db.goals.any {
+            it.name.equals("Health And Life Insurance", true) && abs(it.targetAmount - 60000.0) < 0.01
+        }
+        val hasLegacyTracker = db.expenseTracker.any {
+            it.subCategory.equals("Ishita Loan Repayment", true) || it.subCategory.equals("Brother LIC Policies", true)
+        }
+        val hasLegacyNumbers = abs(db.portfolioSummary.currentValuation - 385139.11) < 0.01 ||
+            abs(db.currentCycle.totalSpend - 24340.28) < 0.01 ||
+            abs(db.currentCycle.budget - 54550.0) < 0.01
 
         if (!hasLegacyPolicy && !hasLegacyGoal && !hasLegacyTracker && !hasLegacyNumbers) return false
 
-        db.insurance?.clear()
-        db.goals?.clear()
-        db.expenseTracker?.clear()
+        db.insurance.clear()
+        db.goals.clear()
+        db.expenseTracker.clear()
         db.portfolioSummary = com.samiy.financemanager.data.model.PortfolioSummary()
         db.currentCycle = com.samiy.financemanager.data.model.CurrentCycle()
         CalculationEngine.recalculate(db)
@@ -281,7 +280,7 @@ class FinanceRepository private constructor(context: Context) {
                 }
             }
 
-            target.transactions?.let { Collections.sort(it, Transaction.DATE_DESC_COMPARATOR) }
+            Collections.sort(target.transactions, Transaction.DATE_DESC_COMPARATOR)
             val scrubbed = sanitizeContaminatedPreV68IfNeeded(target, signedInEmail)
             CalculationEngine.recalculate(target)
             val sameAccount = if (loadEmail == null) {
@@ -361,7 +360,7 @@ class FinanceRepository private constructor(context: Context) {
     fun notifySyncStarted(message: String?) {
         mainHandler.post {
             for (l in syncStatusListeners) {
-                runCatching { l.onSyncStarted(message) }
+                try { l.onSyncStarted(message) } catch (_: Exception) {}
             }
         }
     }
@@ -369,7 +368,7 @@ class FinanceRepository private constructor(context: Context) {
     fun notifySyncFinished(message: String?, isError: Boolean) {
         mainHandler.post {
             for (l in syncStatusListeners) {
-                runCatching { l.onSyncFinished(message, isError) }
+                try { l.onSyncFinished(message, isError) } catch (_: Exception) {}
             }
         }
     }
@@ -381,7 +380,7 @@ class FinanceRepository private constructor(context: Context) {
         databaseStateFlow.value = snapshot
         mainHandler.post {
             for (l in syncListeners) {
-                runCatching { l.onDatabaseSynced(snapshot) }
+                try { l.onDatabaseSynced(snapshot) } catch (_: Exception) {}
             }
         }
     }
@@ -402,12 +401,9 @@ class FinanceRepository private constructor(context: Context) {
                     freshDb.budget = prev.budget
                 }
                 val prevCycle = prev.currentCycle
-                if (prevCycle != null) {
-                    if (freshDb.currentCycle == null) freshDb.currentCycle = CurrentCycle()
-                    if (!prevCycle.receivables.isNullOrEmpty() && freshDb.currentCycle.receivables.isNullOrEmpty()) {
-                        freshDb.currentCycle.receivables = prevCycle.receivables
-                        freshDb.currentCycle.totalReceivables = prevCycle.totalReceivables
-                    }
+                if (!prevCycle.receivables.isNullOrEmpty() && freshDb.currentCycle.receivables.isNullOrEmpty()) {
+                    freshDb.currentCycle.receivables = prevCycle.receivables
+                    freshDb.currentCycle.totalReceivables = prevCycle.totalReceivables
                 }
                 mergeRecentLocalTransactions(prev, freshDb)
             }
@@ -415,7 +411,7 @@ class FinanceRepository private constructor(context: Context) {
             if (!pendingLocal.isEmpty()) {
                 applyPendingDeltaToDatabase(freshDb, pendingLocal)
             }
-            freshDb.transactions?.let { Collections.sort(it, Transaction.DATE_DESC_COMPARATOR) }
+            Collections.sort(freshDb.transactions, Transaction.DATE_DESC_COMPARATOR)
             CalculationEngine.recalculate(freshDb)
             hasLiveDatabase.set(true)
             _database = freshDb
@@ -454,7 +450,7 @@ class FinanceRepository private constructor(context: Context) {
             val partialTx = sinceYearRequested > 1900 &&
                 (metaObj?.get("partialTransactions") as? KxJsonPrimitive)?.content == "true"
             val existingTxs = _database?.transactions
-            if (partialTx && existingTxs != null && freshDb.transactions != null) {
+            if (partialTx && existingTxs != null) {
                 freshDb.transactions = SyncProtocol.mergeSinceYearTransactions(
                     existingTxs,
                     freshDb.transactions,
@@ -478,9 +474,9 @@ class FinanceRepository private constructor(context: Context) {
         val cur = _database
         if (force || cur == null) return 0
         val curYear = FinanceCoreMath.currentIstDate().year
-        val hasOlderArchive = cur.transactions?.any {
-            it != null && it.resolvedYear in 1901..(curYear - 2)
-        } == true
+        val hasOlderArchive = cur.transactions.any {
+            it.resolvedYear in 1901..(curYear - 2)
+        }
         return SyncProtocol.computeIncrementalSinceYear(false, hasOlderArchive, curYear)
     }
 
@@ -544,12 +540,10 @@ class FinanceRepository private constructor(context: Context) {
             var hasPositiveAmount = false
             var anyActual = false
             for (m in mfList) {
-                if (m != null) {
-                    if (!m.isRedeem && m.amount > 0) hasPositiveAmount = true
-                    if (m.actualInvested != 0.0) {
-                        anyActual = true
-                        break
-                    }
+                if (!m.isRedeem && m.amount > 0) hasPositiveAmount = true
+                if (m.actualInvested != 0.0) {
+                    anyActual = true
+                    break
                 }
             }
             needsMfActualRefresh = hasPositiveAmount && !anyActual
@@ -741,7 +735,7 @@ class FinanceRepository private constructor(context: Context) {
         if (targetDb !== _database || currentEmail.isNullOrBlank() ||
             !currentEmail.equals(databaseAccountEmail, ignoreCase = true)
         ) return
-        targetDb.transactions?.let { Collections.sort(it, Transaction.DATE_DESC_COMPARATOR) }
+        Collections.sort(targetDb.transactions, Transaction.DATE_DESC_COMPARATOR)
         CalculationEngine.recalculate(targetDb)
         hasLiveDatabase.set(true)
         _database = targetDb
@@ -787,9 +781,9 @@ class FinanceRepository private constructor(context: Context) {
                     return@execute
                 }
                 val rawCard = tx.taggedCreditCard.orEmpty().trim()
-                if (rawCard.isNotEmpty() && currentDb.creditCards != null) {
+                if (rawCard.isNotEmpty()) {
                     val foundCard = currentDb.creditCards.any {
-                        it != null && it.cardName.trim().equals(rawCard, ignoreCase = true)
+                        it.cardName.trim().equals(rawCard, ignoreCase = true)
                     }
                     if (!foundCard) {
                         val err = "Tagged credit card '${tx.taggedCreditCard}' does not exist"
@@ -819,21 +813,21 @@ class FinanceRepository private constructor(context: Context) {
                 if (entity.isNotEmpty()) {
                     var prevRem = 0.0
                     var foundPrev = false
-                    currentDb.transactions?.firstOrNull {
+                    currentDb.transactions.firstOrNull {
                         resolveTransactionEntity(it).equals(entity, ignoreCase = true)
                     }?.let {
                         prevRem = it.remainder
                         foundPrev = true
                     }
                     if (!foundPrev) {
-                        val accMatch = currentDb.accounts?.firstOrNull {
-                            it != null && it.name.trim().equals(entity, ignoreCase = true)
+                        val accMatch = currentDb.accounts.firstOrNull {
+                            it.name.trim().equals(entity, ignoreCase = true)
                         }
                         if (accMatch != null) {
                             prevRem = accMatch.currentBalance
                         } else {
-                            currentDb.loans?.firstOrNull {
-                                it != null && it.name.trim().equals(entity, ignoreCase = true)
+                            currentDb.loans.firstOrNull {
+                                it.name.trim().equals(entity, ignoreCase = true)
                             }?.let { prevRem = it.outstanding }
                         }
                     }
@@ -846,15 +840,14 @@ class FinanceRepository private constructor(context: Context) {
                     applyCreditCardTransactionEffect(currentDb, rawCard, tx)
                 }
 
-                val latestLocalId = currentDb.transactions.orEmpty()
-                    .mapNotNull { it?.id?.takeIf { id -> id < 0 } }
+                val latestLocalId = currentDb.transactions
+                    .mapNotNull { it.id.takeIf { id -> id < 0 } }
                     .minOrNull()
                 tx.id = latestLocalId?.minus(1L) ?: -maxOf(1L, System.currentTimeMillis() % 1_000_000_000L)
                 tx.syncId = if (SyncProtocol.isValidSyncId(tx.syncId)) tx.syncId else SyncProtocol.newSyncId()
                 tx.syncUpdatedAt = SyncProtocol.nowIsoUtc()
                 tx.syncState = SyncProtocol.SYNC_STATE_DIRTY
 
-                if (currentDb.transactions == null) currentDb.transactions = ArrayList()
                 currentDb.transactions.add(0, tx)
 
                 val txObj = buildBatchTransactionJson(tx, "add")
@@ -879,8 +872,7 @@ class FinanceRepository private constructor(context: Context) {
                 requireCurrentAccount(expectedAccountEmail)
                 val currentDb = ensureInMemoryDatabase()
                 requireCurrentAccount(expectedAccountEmail)
-                val hasValidIdOrSync = tx != null && (tx.id > 1 || tx.id < 0 || SyncProtocol.isValidSyncId(tx.syncId))
-                if (!hasValidIdOrSync || tx == null) {
+                if (tx == null || !(tx.id > 1 || tx.id < 0 || SyncProtocol.isValidSyncId(tx.syncId))) {
                     mainHandler.post { callback?.onError("Invalid transaction row ID") }
                     return@execute
                 }
@@ -896,8 +888,8 @@ class FinanceRepository private constructor(context: Context) {
 
                 var existing: Transaction? = null
                 var existingIdx = -1
-                currentDb.transactions?.forEachIndexed { idx, candidate ->
-                    if (existing == null && candidate != null) {
+                currentDb.transactions.forEachIndexed { idx, candidate ->
+                    if (existing == null) {
                         val idMatch = tx.id != 0L && candidate.id == tx.id
                         val syncMatch = SyncProtocol.isValidSyncId(tx.syncId) && tx.syncId.equals(candidate.syncId, ignoreCase = true)
                         if (idMatch || syncMatch) {
@@ -932,7 +924,6 @@ class FinanceRepository private constructor(context: Context) {
                     applyCreditCardTransactionEffect(currentDb, newCard, tx)
                 }
 
-                if (currentDb.transactions == null) currentDb.transactions = ArrayList()
                 if (existingIdx >= 0) {
                     currentDb.transactions[existingIdx] = tx
                 } else {
@@ -963,11 +954,7 @@ class FinanceRepository private constructor(context: Context) {
                 val currentDb = ensureInMemoryDatabase()
                 requireCurrentAccount(expectedAccountEmail)
                 val txList = currentDb.transactions
-                if (txList == null) {
-                    mainHandler.post { callback?.onError("No transactions found in current database") }
-                    return@execute
-                }
-                val toRemove = txList.firstOrNull { it != null && it.id == transactionId }
+                val toRemove = txList.firstOrNull { it.id == transactionId }
                 if (toRemove == null) {
                     val err = "Transaction #$transactionId does not exist or was already deleted"
                     mainHandler.post { callback?.onError(err) }
@@ -1102,7 +1089,6 @@ class FinanceRepository private constructor(context: Context) {
                     if (tx.syncUpdatedAt.isNullOrBlank()) tx.syncUpdatedAt = SyncProtocol.nowIsoUtc()
                     val isRedeem = tx.units < 0
 
-                    if (db.mutualFundTransactions == null) db.mutualFundTransactions = ArrayList()
                     db.mutualFundTransactions.add(0, tx)
                     applyMfTxEffectToHoldings(db, tx, false)
 
@@ -1164,7 +1150,7 @@ class FinanceRepository private constructor(context: Context) {
                         val it = db.mutualFundTransactions.iterator()
                         while (it.hasNext()) {
                             val cur = it.next()
-                            if (cur != null && tx.syncId.trim().equals(cur.syncId.trim(), ignoreCase = true)) {
+                            if (tx.syncId.trim().equals(cur.syncId.trim(), ignoreCase = true)) {
                                 it.remove()
                                 removed = true
                                 break
@@ -1175,7 +1161,7 @@ class FinanceRepository private constructor(context: Context) {
                         val it = db.mutualFundTransactions.iterator()
                         while (it.hasNext()) {
                             val cur = it.next()
-                            if (cur === tx || (cur != null &&
+                            if (cur === tx || (
                                 cur.id == tx.id &&
                                 cur.schemeName.equals(tx.schemeName.orEmpty(), ignoreCase = true) &&
                                 abs(cur.units - tx.units) <= 0.001 &&
@@ -1256,8 +1242,7 @@ class FinanceRepository private constructor(context: Context) {
                 override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
                     val cat = categoryName.trim()
                     val sub = subCategory.trim()
-                    if (currentDb.categories == null) currentDb.categories = ArrayList()
-                    val existing = currentDb.categories.firstOrNull { it != null && it.name.trim().equals(cat, true) }
+                    val existing = currentDb.categories.firstOrNull { it.name.trim().equals(cat, true) }
                     if (existing != null) {
                         if (existing.subCategories.none { it.trim().equals(sub, true) }) {
                             existing.subCategories.add(sub)
@@ -1286,7 +1271,7 @@ class FinanceRepository private constructor(context: Context) {
                 override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
                     val cat = categoryName.trim()
                     val sub = subCategory.trim()
-                    val group = currentDb.categories?.firstOrNull { it != null && it.name.trim().equals(cat, true) }
+                    val group = currentDb.categories.firstOrNull { it.name.trim().equals(cat, true) }
                     if (group != null) {
                         group.subCategories.removeAll { it.trim().equals(sub, true) }
                         if (group.subCategories.isEmpty()) currentDb.categories.remove(group)
@@ -1307,7 +1292,7 @@ class FinanceRepository private constructor(context: Context) {
             object : LocalRawActionBuilder {
                 override fun validate(currentDb: FinanceDatabase?): String? {
                     if (name.isBlank()) return "Account name is required"
-                    if (oldName.isNullOrBlank() && currentDb?.accounts?.any { it != null && it.name.trim().equals(name.trim(), true) } == true) {
+                    if (oldName.isNullOrBlank() && currentDb?.accounts?.any { it.name.trim().equals(name.trim(), true) } == true) {
                         return "Account '${name.trim()}' already exists"
                     }
                     return null
@@ -1316,9 +1301,8 @@ class FinanceRepository private constructor(context: Context) {
                 override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
                     val clean = name.trim()
                     val oldClean = oldName?.trim().orEmpty().ifBlank { clean }
-                    if (currentDb.accounts == null) currentDb.accounts = ArrayList()
                     val existing = currentDb.accounts.firstOrNull {
-                        it != null && (it.name.trim().equals(oldClean, true) || it.name.trim().equals(clean, true))
+                        it.name.trim().equals(oldClean, true) || it.name.trim().equals(clean, true)
                     }
                     val isEdit = !oldName.isNullOrBlank() && existing != null
                     if (existing != null) {
@@ -1352,7 +1336,7 @@ class FinanceRepository private constructor(context: Context) {
 
                 override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
                     val clean = name.trim()
-                    currentDb.accounts?.removeAll { it != null && it.name.trim().equals(clean, true) }
+                    currentDb.accounts.removeAll { it.name.trim().equals(clean, true) }
                     return buildJsonObject {
                         put("action", "deleteAccount")
                         put("name", clean)
@@ -1368,7 +1352,7 @@ class FinanceRepository private constructor(context: Context) {
             object : LocalRawActionBuilder {
                 override fun validate(currentDb: FinanceDatabase?): String? {
                     if (name.isBlank()) return "Loan / Ledger name is required"
-                    if (oldName.isNullOrBlank() && currentDb?.loans?.any { it != null && it.name.trim().equals(name.trim(), true) } == true) {
+                    if (oldName.isNullOrBlank() && currentDb?.loans?.any { it.name.trim().equals(name.trim(), true) } == true) {
                         return "Loan '${name.trim()}' already exists"
                     }
                     return null
@@ -1377,9 +1361,8 @@ class FinanceRepository private constructor(context: Context) {
                 override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
                     val clean = name.trim()
                     val oldClean = oldName?.trim().orEmpty().ifBlank { clean }
-                    if (currentDb.loans == null) currentDb.loans = ArrayList()
                     val existing = currentDb.loans.firstOrNull {
-                        it != null && (it.name.trim().equals(oldClean, true) || it.name.trim().equals(clean, true))
+                        it.name.trim().equals(oldClean, true) || it.name.trim().equals(clean, true)
                     }
                     val isEdit = !oldName.isNullOrBlank() && existing != null
                     if (existing != null) {
@@ -1419,7 +1402,7 @@ class FinanceRepository private constructor(context: Context) {
 
                 override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
                     val clean = name.trim()
-                    currentDb.loans?.removeAll { it != null && it.name.trim().equals(clean, true) }
+                    currentDb.loans.removeAll { it.name.trim().equals(clean, true) }
                     return buildJsonObject {
                         put("action", "deleteLoan")
                         put("name", clean)
@@ -1447,8 +1430,7 @@ class FinanceRepository private constructor(context: Context) {
                     if (budgetAmount < 0.0) "Budget cannot be negative" else null
 
                 override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
-                    if (currentDb.budget == null) currentDb.budget = ArrayList()
-                    val existing = currentDb.budget.firstOrNull { it != null && it.year == year && it.monthNumber == monthNumber }
+                    val existing = currentDb.budget.firstOrNull { it.year == year && it.monthNumber == monthNumber }
                     val target = existing ?: BudgetItem().also { currentDb.budget.add(it) }
                     target.apply {
                         this.year = year
@@ -1474,9 +1456,6 @@ class FinanceRepository private constructor(context: Context) {
             }
         )
     }
-
-    @Throws(Exception::class)
-    fun checkJsonResponseForErrorSafe() {}
 
     @Throws(Exception::class)
     private fun checkJsonResponseForError(jsonStr: String?) {
@@ -1630,7 +1609,7 @@ class FinanceRepository private constructor(context: Context) {
             currentDb
         }
 
-        nextDb.transactions?.let { Collections.sort(it, Transaction.DATE_DESC_COMPARATOR) }
+        Collections.sort(nextDb.transactions, Transaction.DATE_DESC_COMPARATOR)
         sanitizeContaminatedPreV68IfNeeded(nextDb, currentEmail)
         CalculationEngine.recalculate(nextDb)
         requireCurrentAccount(expectedAccountEmail)
@@ -1749,7 +1728,7 @@ class FinanceRepository private constructor(context: Context) {
                 if (locked != null && locked.appContext === appCtx) {
                     locked
                 } else {
-                    runCatching { locked?.executor?.shutdown() }
+                    try { locked?.executor?.shutdown() } catch (_: Exception) {}
                     FinanceRepository(appCtx).also { instance = it }
                 }
             }

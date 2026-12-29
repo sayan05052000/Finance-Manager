@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v18.1.1] - 2026-12-29
+
+### Zero-Warning Build, State-Based Text Fields & Cleanup (`versionCode 117`)
+- **State-Based `BasicTextField` Migration (`ObsidianTextField.kt`, `FinMngrComponents.kt`, `ChatAssistantDialog.kt`):** Migrated all 4 remaining deprecated `BasicTextField(value, ...)` calls to Compose's modern `BasicTextField(state: TextFieldState, ...)` with `rememberTextFieldState`, `snapshotFlow`, and a `lastEmitted` race-guard for bidirectional text/cursor sync with `AppCalculatorKeyboard` (preserving exact cursor selection when inserting math chips). Removed ~60 leftover unused imports across `ObsidianTextField.kt` and `ChatAssistantDialog.kt`.
+- **Mint Button Contrast Fix (`SecurityAndPeerDialogs.kt`):** Replaced `p.onAccent` with `p.onColor(p.mint)` on the `PeerSyncDialog` Google Drive toggle thumb and `Sync via Google Drive` button icon, spinner, and text so contrast stays crisp across all 5 themes.
+- **Zero Compiler Warnings Across All 4 Modules (235 → 0):** Cleaned up all Kotlin 2.5 nullability/branch warnings across `FinanceRepository.kt` (62 warnings including 4 unused `runCatching` calls and unused `CurrentCycle` import), `PlanningRepositoryDelegate.kt` (46), `OptimisticDatabaseMutator.kt` (41), `FinanceRepositorySyncApplier.kt` (25), `CalculationEngine.kt` (23), `FinanceDatabase.kt` (17), `TransactionEntity.kt` (12), and `OfflineSyncBridge.kt` (5), and deleted the dead empty `checkJsonResponseForErrorSafe()` stub.
+
 ## [v18.1.0] - 2026-12-29
 
 ### Uniform Sizing & Full Alignment Pass (`versionCode 116`)

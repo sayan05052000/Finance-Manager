@@ -50,7 +50,7 @@ object CalculationEngine {
         if (db == null) return
 
         val rollup = FinanceCoreRollup.summarizePortfolio(db.holdings)
-        val ps = db.portfolioSummary ?: PortfolioSummary().also { db.portfolioSummary = it }
+        val ps = db.portfolioSummary
         ps.totalInvested = rollup.totalInvested
         ps.currentValuation = rollup.currentValuation
         ps.oneDayGain = rollup.oneDayGain
@@ -79,7 +79,7 @@ object CalculationEngine {
     fun refreshCycleClockIfDateChanged(db: FinanceDatabase?): Boolean {
         if (db == null) return false
         val todayKey = FinanceCoreMath.currentIstDate().toString()
-        if (todayKey != lastRecalculatedDayKey || db.currentCycle == null || db.currentCycle.daysLeft <= 0) {
+        if (todayKey != lastRecalculatedDayKey || db.currentCycle.daysLeft <= 0) {
             recalculate(db)
             return true
         }
@@ -89,7 +89,7 @@ object CalculationEngine {
     @JvmStatic
     fun updateCurrentCycle(db: FinanceDatabase?) {
         if (db == null) return
-        val cycle = db.currentCycle ?: CurrentCycle().also { db.currentCycle = it }
+        val cycle = db.currentCycle
 
         val todayIst = FinanceCoreMath.currentIstDate()
         lastRecalculatedDayKey = todayIst.toString()
@@ -132,38 +132,36 @@ object CalculationEngine {
         val pastSubCatSpend = HashMap<String, Double>()
 
         val txList = db.transactions
-        val hasTxList = !txList.isNullOrEmpty()
-        if (txList != null) {
-            for (t in txList) {
-                if (t.isInCycle(cYear, cMonth, cycleStartDay)) {
-                    if (t.isExpense) {
-                        val contribution = t.expenseContribution
-                        totalSpend += contribution
-                        val sc = t.subCategory?.trim()?.takeIf { it.isNotEmpty() } ?: "Other"
-                        subCatSpend[sc] = (subCatSpend[sc] ?: 0.0) + contribution
-                    }
-                    val subCatLower = t.subCategory?.trim()?.lowercase(Locale.ROOT).orEmpty()
-                    val catLower = t.category?.trim()?.lowercase(Locale.ROOT).orEmpty()
-                    if (subCatLower.contains("interest") || catLower.contains("interest")) {
-                        val acc = t.account?.trim().orEmpty()
-                        val ln = t.loans?.trim().orEmpty()
-                        val hasAccount = acc.isNotEmpty() && !acc.equals("none", ignoreCase = true) && acc != "-"
-                        val hasLoan = ln.isNotEmpty() && !ln.equals("none", ignoreCase = true) && ln != "-"
-                        if (hasAccount && !hasLoan) {
-                            val amt = when {
-                                t.credit > 0 -> t.credit
-                                t.net > 0 -> t.net
-                                t.debit > 0 -> t.debit
-                                else -> 0.0
-                            }
-                            interestOccurredAccounts += amt
-                        }
-                    }
-                } else if (t.isInCycle(pastYear, pastMonth, cycleStartDay) && t.isExpense) {
+        val hasTxList = txList.isNotEmpty()
+        for (t in txList) {
+            if (t.isInCycle(cYear, cMonth, cycleStartDay)) {
+                if (t.isExpense) {
                     val contribution = t.expenseContribution
-                    val sc = t.subCategory?.trim()?.takeIf { it.isNotEmpty() } ?: "Other"
-                    pastSubCatSpend[sc] = (pastSubCatSpend[sc] ?: 0.0) + contribution
+                    totalSpend += contribution
+                    val sc = t.subCategory.trim().takeIf { it.isNotEmpty() } ?: "Other"
+                    subCatSpend[sc] = (subCatSpend[sc] ?: 0.0) + contribution
                 }
+                val subCatLower = t.subCategory.trim().lowercase(Locale.ROOT)
+                val catLower = t.category.trim().lowercase(Locale.ROOT)
+                if (subCatLower.contains("interest") || catLower.contains("interest")) {
+                    val acc = t.account.trim()
+                    val ln = t.loans.trim()
+                    val hasAccount = acc.isNotEmpty() && !acc.equals("none", ignoreCase = true) && acc != "-"
+                    val hasLoan = ln.isNotEmpty() && !ln.equals("none", ignoreCase = true) && ln != "-"
+                    if (hasAccount && !hasLoan) {
+                        val amt = when {
+                            t.credit > 0 -> t.credit
+                            t.net > 0 -> t.net
+                            t.debit > 0 -> t.debit
+                            else -> 0.0
+                        }
+                        interestOccurredAccounts += amt
+                    }
+                }
+            } else if (t.isInCycle(pastYear, pastMonth, cycleStartDay) && t.isExpense) {
+                val contribution = t.expenseContribution
+                val sc = t.subCategory.trim().takeIf { it.isNotEmpty() } ?: "Other"
+                pastSubCatSpend[sc] = (pastSubCatSpend[sc] ?: 0.0) + contribution
             }
         }
 
@@ -177,10 +175,6 @@ object CalculationEngine {
             cycle.interestThisCycle = round2(interestOccurredAccounts)
         }
 
-        if (db.expenseTracker == null) {
-            db.expenseTracker = ArrayList()
-        }
-
         val subCatSpendLower = HashMap<String, Double>(subCatSpend.size)
         for ((k, v) in subCatSpend) {
             subCatSpendLower[k.trim().lowercase(Locale.ROOT)] = v
@@ -188,7 +182,7 @@ object CalculationEngine {
 
         val trackedSubCats = HashSet<String>()
         for (item in db.expenseTracker) {
-            val scName = item.subCategory ?: continue
+            val scName = item.subCategory
             val lowerKey = scName.trim().lowercase(Locale.ROOT)
             trackedSubCats.add(lowerKey)
             item.currentMonthCost = when {
@@ -216,23 +210,14 @@ object CalculationEngine {
             }
         }
 
-        if (db.goals == null) {
-            db.goals = ArrayList()
-        } else {
-            for (g in db.goals) {
-                if (g == null) continue
-                val rule = g.contributionJson?.trim().orEmpty()
-                if (rule.isNotEmpty() && rule != "{}") {
-                    g.currentAmount = calculateGoalBalance(g, db)
-                }
-                g.achievedPercent = if (g.targetAmount > 0) {
-                    round((g.currentAmount / g.targetAmount) * 1000.0) / 10.0
-                } else 0.0
+        for (g in db.goals) {
+            val rule = g.contributionJson.trim()
+            if (rule.isNotEmpty() && rule != "{}") {
+                g.currentAmount = calculateGoalBalance(g, db)
             }
-        }
-
-        if (db.insurance == null) {
-            db.insurance = ArrayList()
+            g.achievedPercent = if (g.targetAmount > 0) {
+                round((g.currentAmount / g.targetAmount) * 1000.0) / 10.0
+            } else 0.0
         }
 
         if (subCatSpend.isNotEmpty()) {
@@ -256,7 +241,7 @@ object CalculationEngine {
         val items = ArrayList<GoalContributionItem>()
         if (g == null) return items
 
-        val rawJson = g.contributionJson?.trim().orEmpty()
+        val rawJson = g.contributionJson.trim()
         if (rawJson.isEmpty() || rawJson == "{}") {
             if (g.currentAmount > 0) {
                 items.add(manualContributionItem(g.currentAmount))
@@ -266,10 +251,10 @@ object CalculationEngine {
 
         val parsed = FinanceCoreRollup.parseGoalContributions(rawJson)
         if (!parsed.isEmpty) {
-            if (db?.accounts != null && parsed.accounts.isNotEmpty()) {
+            if (db != null && parsed.accounts.isNotEmpty()) {
                 val accBalances = HashMap<String, Double>(db.accounts.size)
                 for (a in db.accounts) {
-                    a?.name?.let { accBalances[it.trim().uppercase(Locale.US)] = a.currentBalance }
+                    accBalances[a.name.trim().uppercase(Locale.US)] = a.currentBalance
                 }
                 for ((accName, pctPoints) in parsed.accounts) {
                     val balanceVal = accBalances[accName.trim().uppercase(Locale.US)] ?: 0.0
@@ -284,7 +269,7 @@ object CalculationEngine {
                 }
             }
 
-            if (db?.holdings != null && parsed.mutualFunds.isNotEmpty()) {
+            if (db != null && parsed.mutualFunds.isNotEmpty()) {
                 for (rule in parsed.mutualFunds) {
                     val rawValue = rule.value
                     val valLower = rawValue.lowercase(Locale.US)
@@ -299,14 +284,13 @@ object CalculationEngine {
 
                     var categoryTotal = 0.0
                     for (h in db.holdings) {
-                        if (h == null) continue
-                        val match = (h.savingsCategory?.trim()?.equals(valLower, ignoreCase = true) == true) ||
-                            (h.savingsType?.trim()?.equals(valLower, ignoreCase = true) == true) ||
-                            (h.schemeName?.trim()?.equals(valLower, ignoreCase = true) == true)
+                        val match = h.savingsCategory.trim().equals(valLower, ignoreCase = true) ||
+                            h.savingsType.trim().equals(valLower, ignoreCase = true) ||
+                            h.schemeName.trim().equals(valLower, ignoreCase = true)
                         if (match) {
                             categoryTotal += h.currentValue
                             item.holdingDetails.add(HoldingContributionDetail().apply {
-                                schemeName = h.schemeName?.trim()?.takeIf { it.isNotEmpty() } ?: "Fund Holding"
+                                schemeName = h.schemeName.trim().takeIf { it.isNotEmpty() } ?: "Fund Holding"
                                 currentValue = h.currentValue
                                 contributedValue = round2(h.currentValue * (pctPoints / 100.0))
                             })

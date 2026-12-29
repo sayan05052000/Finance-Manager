@@ -60,19 +60,17 @@ internal fun FinanceRepository.applyPendingDeltaToDatabaseInternal(db: FinanceDa
         // 1. Tombstones
         for (tomb in delta.tombstones) {
             if (tomb.entityType.equals("goal", true)) {
-                db.goals?.removeAll { it != null && it.name.trim().equals(tomb.name.trim(), true) }
+                db.goals.removeAll { it.name.trim().equals(tomb.name.trim(), true) }
             } else {
-                val list = db.transactions ?: continue
+                val list = db.transactions
                 val target = list.firstOrNull {
-                    it != null && (
-                        (SyncProtocol.isValidSyncId(tomb.syncId) && it.syncId.equals(tomb.syncId, true)) ||
-                            (tomb.id != 0L && it.id == tomb.id)
-                        )
+                    (SyncProtocol.isValidSyncId(tomb.syncId) && it.syncId.equals(tomb.syncId, true)) ||
+                        (tomb.id != 0L && it.id == tomb.id)
                 }
                 if (target != null) {
                     val revNet = -computeTransactionNet(target)
                     OptimisticDatabaseMutator.applyTransactionEntityBalances(db, target, revNet)
-                    val card = target.taggedCreditCard.orEmpty().trim()
+                    val card = target.taggedCreditCard.trim()
                     if (card.isNotEmpty()) {
                         revertCreditCardTransactionEffect(db, card, target)
                     }
@@ -82,8 +80,7 @@ internal fun FinanceRepository.applyPendingDeltaToDatabaseInternal(db: FinanceDa
         }
 
         // 2. Dirty transactions (add or edit)
-        if (db.transactions == null) db.transactions = ArrayList()
-        val txList = db.transactions!!
+        val txList = db.transactions
         val cycleDay = if (GoogleAuthManager.getInstance(appContext).isSheetAuthorized) {
             FinanceCoreMath.DEFAULT_CYCLE_START_DAY
         } else {
@@ -107,10 +104,8 @@ internal fun FinanceRepository.applyPendingDeltaToDatabaseInternal(db: FinanceDa
             val ccTarget = FinanceCoreJson.str(obj, "ccOffsetTarget", if (effUnbilled) "unbilled" else "billed")
 
             val existing = txList.firstOrNull {
-                it != null && (
-                    (SyncProtocol.isValidSyncId(syncId) && it.syncId.equals(syncId, true)) ||
-                        (txId != 0L && it.id == txId)
-                    )
+                (SyncProtocol.isValidSyncId(syncId) && it.syncId.equals(syncId, true)) ||
+                    (txId != 0L && it.id == txId)
             }
             if (existing != null) {
                 val oldNet = computeTransactionNet(existing)
@@ -205,9 +200,9 @@ internal fun FinanceRepository.applyPendingDeltaToDatabaseInternal(db: FinanceDa
             "deleteMutualFundTransaction" -> {
                 val txObj = FinanceCoreJson.obj(obj, "transaction")
                 val sid = FinanceCoreJson.str(txObj, "syncId").ifBlank { FinanceCoreJson.str(obj, "syncId") }.trim()
-                val mfList = db.mutualFundTransactions ?: return
+                val mfList = db.mutualFundTransactions
                 val match = mfList.firstOrNull {
-                    it != null && SyncProtocol.isValidSyncId(sid) && it.syncId.equals(sid, true)
+                    SyncProtocol.isValidSyncId(sid) && it.syncId.equals(sid, true)
                 } ?: return
                 applyMfTxEffectToHoldings(db, match, true)
                 mfList.remove(match)
@@ -216,9 +211,8 @@ internal fun FinanceRepository.applyPendingDeltaToDatabaseInternal(db: FinanceDa
                 val s = FinanceCoreJson.obj(obj, "sip") ?: obj
                 val name = FinanceCoreJson.str(s, "fundName").trim()
                 if (name.isBlank()) return
-                if (db.sips == null) db.sips = ArrayList()
-                val existing = db.sips!!.firstOrNull { it != null && it.fundName.trim().equals(name, true) }
-                val target = existing ?: SipItem().also { db.sips!!.add(it) }
+                val existing = db.sips.firstOrNull { it.fundName.trim().equals(name, true) }
+                val target = existing ?: SipItem().also { db.sips.add(it) }
                 target.apply {
                     fundName = name
                     role = FinanceCoreJson.str(s, "role", role.ifBlank { "Core" })
@@ -239,7 +233,7 @@ internal fun FinanceRepository.applyPendingDeltaToDatabaseInternal(db: FinanceDa
                 val status = FinanceCoreJson.str(obj, "status")
                 val cur = FinanceCoreJson.str(obj, "currentStatus")
                 val nxt = FinanceCoreJson.str(obj, "nextStatus")
-                db.sips?.firstOrNull { it != null && it.fundName.trim().equals(name, true) }?.apply {
+                db.sips.firstOrNull { it.fundName.trim().equals(name, true) }?.apply {
                     if (status.isNotBlank()) {
                         if ("next".equals(targetMonth, true)) nextStatus = status else currentStatus = status
                     } else {
@@ -251,31 +245,30 @@ internal fun FinanceRepository.applyPendingDeltaToDatabaseInternal(db: FinanceDa
             }
             "deleteSip" -> {
                 val name = FinanceCoreJson.str(obj, "fundName").trim()
-                db.sips?.removeAll { it != null && it.fundName.trim().equals(name, true) }
+                db.sips.removeAll { it.fundName.trim().equals(name, true) }
             }
             "addCreditCard", "updateCreditCard" -> {
                 val c = FinanceCoreJson.obj(obj, "card") ?: obj
                 val name = FinanceCoreJson.str(c, "cardName").trim()
                 if (name.isBlank()) return
-                if (db.creditCards == null) db.creditCards = ArrayList()
                 val billed = FinanceCoreJson.num(c, "billedAmount")
                 val unbilled = FinanceCoreJson.num(c, "unbilledAmount")
                 val due = FinanceCoreJson.str(c, "dueDate")
                 val st = FinanceCoreJson.str(c, "status", if (billed <= 0.01) "Paid" else "Unpaid")
-                val existing = db.creditCards!!.firstOrNull { it != null && it.cardName.trim().equals(name, true) }
+                val existing = db.creditCards.firstOrNull { it.cardName.trim().equals(name, true) }
                 if (existing != null) {
                     existing.billedAmount = billed
                     if (due.isNotBlank()) existing.dueDate = due
                     existing.status = st
                     existing.syncUpdatedAt = SyncProtocol.nowIsoUtc()
                 } else {
-                    db.creditCards!!.add(CreditCard(0, name, billed, unbilled, due, "", st))
+                    db.creditCards.add(CreditCard(0, name, billed, unbilled, due, "", st))
                 }
             }
             "markCreditCardBillGenerated" -> {
                 val c = FinanceCoreJson.obj(obj, "card") ?: obj
                 val name = FinanceCoreJson.str(c, "cardName").trim()
-                db.creditCards?.firstOrNull { it != null && it.cardName.trim().equals(name, true) }?.apply {
+                db.creditCards.firstOrNull { it.cardName.trim().equals(name, true) }?.apply {
                     billedAmount += unbilledAmount
                     unbilledAmount = 0.0
                     status = if (billedAmount <= 0.01) "Paid" else "Unpaid"
@@ -286,7 +279,7 @@ internal fun FinanceRepository.applyPendingDeltaToDatabaseInternal(db: FinanceDa
                 val c = FinanceCoreJson.obj(obj, "card") ?: obj
                 val name = FinanceCoreJson.str(c, "cardName").trim()
                 val nextDue = FinanceCoreJson.str(c, "nextDueDate").ifBlank { FinanceCoreJson.str(obj, "nextDueDate") }
-                db.creditCards?.firstOrNull { it != null && it.cardName.trim().equals(name, true) }?.apply {
+                db.creditCards.firstOrNull { it.cardName.trim().equals(name, true) }?.apply {
                     billedAmount = 0.0
                     if (nextDue.isNotBlank()) dueDate = nextDue
                     status = "Paid"

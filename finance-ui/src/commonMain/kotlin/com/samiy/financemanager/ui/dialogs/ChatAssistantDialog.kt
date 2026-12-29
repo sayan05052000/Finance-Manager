@@ -29,8 +29,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -39,8 +41,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +51,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -780,6 +782,25 @@ fun ChatAssistantDialog(
                 ) {
                     var chatFocused by remember { mutableStateOf(false) }
                     val fontFamily = FinMngrThemeTokens.fontFamily
+                    val inputState = rememberTextFieldState(initialText = input)
+                    var lastEmitted by remember { mutableStateOf(input) }
+                    val latestInput by rememberUpdatedState(input)
+                    LaunchedEffect(input) {
+                        if (input != lastEmitted && inputState.text.toString() != input) {
+                            lastEmitted = input
+                            inputState.setTextAndPlaceCursorAtEnd(input)
+                        } else if (input == inputState.text.toString()) {
+                            lastEmitted = input
+                        }
+                    }
+                    LaunchedEffect(inputState) {
+                        snapshotFlow { inputState.text.toString() }.collect { current ->
+                            if (current != lastEmitted && current != latestInput) {
+                                lastEmitted = current
+                                input = current
+                            }
+                        }
+                    }
                     Surface(
                         shape = RoundedCornerShape(100.dp),
                         color = p.bgCardSecondary,
@@ -797,7 +818,7 @@ fun ChatAssistantDialog(
                                 .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
-                            if (input.isEmpty()) {
+                            if (inputState.text.isEmpty()) {
                                 Text(
                                     "e.g. \"320 coffee hdfc\" or \"budget left?\"",
                                     color = p.textMuted,
@@ -807,9 +828,8 @@ fun ChatAssistantDialog(
                                 )
                             }
                             BasicTextField(
-                                value = input,
-                                onValueChange = { input = it },
-                                singleLine = true,
+                                state = inputState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 textStyle = TextStyle(
                                     color = p.textPrimary,
                                     fontSize = 13.sp,
@@ -818,14 +838,14 @@ fun ChatAssistantDialog(
                                 ),
                                 cursorBrush = SolidColor(p.accentCyan),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { sendText(input) }),
+                                onKeyboardAction = { sendText(inputState.text.toString()) },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .optionalFocusRequester(inputFocus)
                                     .onFocusChanged { chatFocused = it.isFocused }
                                     .onPreviewKeyEvent { ev ->
                                         if (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter) {
-                                            sendText(input)
+                                            sendText(inputState.text.toString())
                                             true
                                         } else {
                                             false

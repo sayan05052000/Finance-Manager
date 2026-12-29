@@ -74,10 +74,10 @@ class FinanceDatabase : JavaSerializable {
         get() = FinanceCoreRollup.totalBankBalance(accounts)
 
     val totalCreditCardBilledAmount: Double
-        get() = creditCards?.sumOf { if (it != null && it.billedAmount > 0) it.billedAmount else 0.0 } ?: 0.0
+        get() = creditCards.sumOf { if (it.billedAmount > 0) it.billedAmount else 0.0 }
 
     val totalCreditCardUnbilledAmount: Double
-        get() = creditCards?.sumOf { if (it != null && it.unbilledAmount > 0) it.unbilledAmount else 0.0 } ?: 0.0
+        get() = creditCards.sumOf { if (it.unbilledAmount > 0) it.unbilledAmount else 0.0 }
 
     val totalLoanDebt: Double
         get() = FinanceCoreRollup.totalLoanDebt(loans)
@@ -96,9 +96,9 @@ class FinanceDatabase : JavaSerializable {
 
     private val fallbackPaymentReceivable: Double
         get() {
-            val recs = currentCycle?.receivables ?: return 0.0
+            val recs = currentCycle.receivables
             for (r in recs) {
-                if (r != null && "PAYMENT".equals(r.source?.trim(), ignoreCase = true)) {
+                if ("PAYMENT".equals(r.source.trim(), ignoreCase = true)) {
                     return r.amount
                 }
             }
@@ -107,15 +107,15 @@ class FinanceDatabase : JavaSerializable {
 
     val estimatedNetWorth: Double
         get() {
-            val holdingsVal = portfolioSummary?.currentValuation ?: 0.0
+            val holdingsVal = portfolioSummary.currentValuation
             return FinanceCoreRollup.estimatedNetWorth(totalBankBalance, holdingsVal, totalLoanDebt)
         }
 
     val categoryNames: List<String>
         get() {
             val names = ArrayList<String>()
-            categories?.forEach { c ->
-                val trimmed = c?.name?.trim().orEmpty()
+            categories.forEach { c ->
+                val trimmed = c.name.trim()
                 if (trimmed.isNotEmpty()) names.add(trimmed)
             }
             return names
@@ -125,9 +125,9 @@ class FinanceDatabase : JavaSerializable {
         get() {
             val list = ArrayList<String>()
             val seen = HashSet<String>()
-            categories?.forEach { c ->
-                c?.subCategories?.forEach { sc ->
-                    val trimmed = sc?.trim().orEmpty()
+            categories.forEach { c ->
+                c.subCategories.forEach { sc ->
+                    val trimmed = sc.trim()
                     if (trimmed.isNotEmpty() && seen.add(trimmed)) {
                         list.add(trimmed)
                     }
@@ -137,10 +137,10 @@ class FinanceDatabase : JavaSerializable {
         }
 
     val totalAnnualInsurancePremiums: Double
-        get() = insurance?.sumOf { it?.premiumAmount ?: 0.0 } ?: 0.0
+        get() = insurance.sumOf { it.premiumAmount }
 
     val healthAndLifeInsuranceGoal: GoalItem?
-        get() = goals?.firstOrNull {
-            it?.name?.lowercase(Locale.ROOT)?.contains("health and life insurance") == true
+        get() = goals.firstOrNull {
+            it.name.lowercase(Locale.ROOT).contains("health and life insurance")
         }
 }

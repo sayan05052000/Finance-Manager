@@ -67,27 +67,27 @@ data class TransactionEntity(
     companion object {
         fun fromModel(tx: Transaction): TransactionEntity = TransactionEntity(
             id = tx.id,
-            date = tx.date ?: "",
+            date = tx.date,
             credit = tx.credit,
             debit = tx.debit,
             net = tx.net,
             remainder = tx.remainder,
-            subCategory = tx.subCategory ?: "",
-            type = tx.type ?: "Expense",
-            loans = tx.loans ?: "",
-            account = tx.account ?: "",
-            category = tx.category ?: "",
+            subCategory = tx.subCategory,
+            type = tx.type,
+            loans = tx.loans,
+            account = tx.account,
+            category = tx.category,
             year = tx.year,
             month = tx.month,
             debitWithoutSign = tx.debitWithoutSign,
-            description = tx.description ?: "",
-            taggedCreditCard = tx.taggedCreditCard ?: "",
+            description = tx.description,
+            taggedCreditCard = tx.taggedCreditCard,
             epochDay = tx.epochDay,
             isEffectingUnbilled = tx.isEffectingUnbilled ?: true,
-            ccOffsetTarget = tx.ccOffsetTarget ?: "",
-            syncId = tx.syncId ?: "",
-            syncUpdatedAt = tx.syncUpdatedAt ?: "",
-            syncState = tx.syncState ?: SyncProtocol.SYNC_STATE_CLEAN
+            ccOffsetTarget = tx.ccOffsetTarget,
+            syncId = tx.syncId,
+            syncUpdatedAt = tx.syncUpdatedAt,
+            syncState = tx.syncState
         )
     }
 }

@@ -926,6 +926,26 @@ fun ObsidianDateField(
     val fontFamily = FinMngrThemeTokens.fontFamily
     var showCalendar by remember { mutableStateOf(false) }
     var isFocused by remember { mutableStateOf(false) }
+    val textState = rememberTextFieldState(initialText = value)
+    var lastEmitted by remember { mutableStateOf(value) }
+    val latestValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) {
+        if (value != lastEmitted && textState.text.toString() != value) {
+            lastEmitted = value
+            textState.setTextAndPlaceCursorAtEnd(value)
+        } else if (value == textState.text.toString()) {
+            lastEmitted = value
+        }
+    }
+    LaunchedEffect(textState) {
+        snapshotFlow { textState.text.toString() }.collect { current ->
+            if (current != lastEmitted && current != latestValue) {
+                lastEmitted = current
+                latestOnValueChange(current)
+            }
+        }
+    }
 
     ObsidianFieldContainer(
         label = label,
@@ -948,7 +968,7 @@ fun ObsidianDateField(
         }
     ) {
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty() && placeholder.isNotEmpty()) {
+            if (textState.text.isEmpty() && placeholder.isNotEmpty()) {
                 Text(
                     placeholder,
                     color = p.textMuted,
@@ -959,9 +979,8 @@ fun ObsidianDateField(
                 )
             }
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
+                state = textState,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 enabled = enabled,
                 textStyle = TextStyle(
                     color = if (enabled) p.textPrimary else p.textSecondary,

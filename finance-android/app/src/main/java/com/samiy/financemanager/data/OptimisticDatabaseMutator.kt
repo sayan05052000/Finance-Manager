@@ -39,22 +39,22 @@ object OptimisticDatabaseMutator {
     @JvmStatic
     fun resolveTransactionEntity(tx: Transaction?): String {
         if (tx == null) return ""
-        val acc = tx.account?.trim().orEmpty()
-        return if (acc.isNotEmpty()) acc else tx.loans?.trim().orEmpty()
+        val acc = tx.account.trim()
+        return if (acc.isNotEmpty()) acc else tx.loans.trim()
     }
 
     @JvmStatic
     fun updateEntityBalance(targetDb: FinanceDatabase?, entityName: String?, delta: Double) {
         val name = entityName?.trim().orEmpty()
         if (targetDb == null || name.isEmpty() || delta == 0.0) return
-        targetDb.accounts?.forEach { a ->
-            if (a != null && a.name != null && a.name.trim().equals(name, ignoreCase = true)) {
+        targetDb.accounts.forEach { a ->
+            if (a.name.trim().equals(name, ignoreCase = true)) {
                 a.currentBalance = round((a.currentBalance + delta) * 100.0) / 100.0
                 return
             }
         }
-        targetDb.loans?.forEach { l ->
-            if (l != null && l.name != null && l.name.trim().equals(name, ignoreCase = true)) {
+        targetDb.loans.forEach { l ->
+            if (l.name.trim().equals(name, ignoreCase = true)) {
                 l.outstanding = round((l.outstanding + delta) * 100.0) / 100.0
                 return
             }
@@ -70,8 +70,8 @@ object OptimisticDatabaseMutator {
     @JvmStatic
     fun applyTransactionEntityBalances(targetDb: FinanceDatabase?, tx: Transaction?, netDelta: Double) {
         if (targetDb == null || tx == null || netDelta == 0.0) return
-        val acc = tx.account?.trim().orEmpty()
-        val loan = tx.loans?.trim().orEmpty()
+        val acc = tx.account.trim()
+        val loan = tx.loans.trim()
         if (acc.isNotEmpty()) {
             updateEntityBalance(targetDb, acc, netDelta)
         }
@@ -85,9 +85,9 @@ object OptimisticDatabaseMutator {
     fun buildBatchTransactionJson(tx: Transaction, op: String): JsonObject = buildJsonObject {
         put("op", op)
         if (tx.id != 0L) put("id", tx.id)
-        put("syncId", tx.syncId ?: "")
-        put("syncUpdatedAt", tx.syncUpdatedAt ?: "")
-        put("date", tx.date ?: "")
+        put("syncId", tx.syncId)
+        put("syncUpdatedAt", tx.syncUpdatedAt)
+        put("date", tx.date)
         if (tx.credit != 0.0) put("credit", tx.credit)
         else if ("edit" == op) put("credit", 0)
         else put("credit", "")
@@ -108,21 +108,21 @@ object OptimisticDatabaseMutator {
         if (tx.remainder != 0.0) put("remainder", tx.remainder)
         else if ("edit" != op) put("remainder", "")
 
-        put("type", tx.type ?: "")
+        put("type", tx.type)
         put("category", "")
-        put("subCategory", tx.subCategory ?: "")
-        put("account", tx.account ?: "")
-        put("loans", tx.loans ?: "")
+        put("subCategory", tx.subCategory)
+        put("account", tx.account)
+        put("loans", tx.loans)
         put("year", tx.year)
         put("month", tx.month)
-        val tagged = tx.taggedCreditCard?.trim().orEmpty()
+        val tagged = tx.taggedCreditCard.trim()
         if (tagged.isNotEmpty()) {
             put("taggedCreditCard", tagged)
         } else if ("edit" == op) {
             put("taggedCreditCard", "")
         }
         put("isEffectingUnbilled", tx.isOffsetUnbilled)
-        val offset = tx.ccOffsetTarget?.trim().orEmpty()
+        val offset = tx.ccOffsetTarget.trim()
         if (offset.isNotEmpty()) {
             put("ccOffsetTarget", offset)
         }
@@ -132,30 +132,29 @@ object OptimisticDatabaseMutator {
     fun findMatchingHoldingForMfTx(currentDb: FinanceDatabase?, mfTx: MutualFundTransaction?): Holding? {
         val holdings = currentDb?.holdings ?: return null
         if (mfTx == null) return null
-        val tCode = mfTx.schemeCode?.trim().orEmpty()
-        val tId = mfTx.schemeId?.trim().orEmpty()
-        val tName = mfTx.schemeName?.trim().orEmpty()
-        val tSavings = mfTx.subCategory?.trim().orEmpty()
-        val tPlatform = mfTx.platform?.trim().orEmpty()
+        val tCode = mfTx.schemeCode.trim()
+        val tId = mfTx.schemeId.trim()
+        val tName = mfTx.schemeName.trim()
+        val tSavings = mfTx.subCategory.trim()
+        val tPlatform = mfTx.platform.trim()
 
         fun schemeMatches(h: Holding): Boolean =
-            (tCode.isNotEmpty() && h.schemeCode?.trim().equals(tCode, ignoreCase = true)) ||
-                (tId.isNotEmpty() && h.schemeId?.trim().equals(tId, ignoreCase = true)) ||
-                (tName.isNotEmpty() && h.schemeName?.trim().equals(tName, ignoreCase = true))
+            (tCode.isNotEmpty() && h.schemeCode.trim().equals(tCode, ignoreCase = true)) ||
+                (tId.isNotEmpty() && h.schemeId.trim().equals(tId, ignoreCase = true)) ||
+                (tName.isNotEmpty() && h.schemeName.trim().equals(tName, ignoreCase = true))
 
         for (h in holdings) {
-            if (h == null || !schemeMatches(h)) continue
-            val bucketMatch = tSavings.isEmpty() || h.savingsType.isNullOrBlank() || h.savingsType.trim().equals(tSavings, ignoreCase = true)
-            val platMatch = tPlatform.isEmpty() || h.source.isNullOrBlank() || h.source.trim().equals(tPlatform, ignoreCase = true)
+            if (!schemeMatches(h)) continue
+            val bucketMatch = tSavings.isEmpty() || h.savingsType.isBlank() || h.savingsType.trim().equals(tSavings, ignoreCase = true)
+            val platMatch = tPlatform.isEmpty() || h.source.isBlank() || h.source.trim().equals(tPlatform, ignoreCase = true)
             if (bucketMatch && platMatch) return h
         }
-        return holdings.firstOrNull { it != null && schemeMatches(it) }
+        return holdings.firstOrNull { schemeMatches(it) }
     }
 
     @JvmStatic
     fun applyMfTxEffectToHoldings(currentDb: FinanceDatabase?, mfTx: MutualFundTransaction?, reverse: Boolean) {
         if (currentDb == null || mfTx == null) return
-        if (currentDb.holdings == null) currentDb.holdings = ArrayList()
         val deltaUnits = if (reverse) -mfTx.units else mfTx.units
         if (abs(deltaUnits) <= 0.00001) return
 
@@ -200,13 +199,13 @@ object OptimisticDatabaseMutator {
                 reverse = reverse
             )
             val h = Holding().apply {
-                schemeName = mfTx.schemeName ?: ""
-                schemeCode = mfTx.schemeCode ?: ""
-                schemeId = mfTx.schemeId ?: ""
-                category = mfTx.fundCategory ?: "Equity"
-                subCategory = mfTx.fundSubCategory ?: "Small Cap"
-                savingsType = mfTx.subCategory ?: "Mutual Fund"
-                source = mfTx.platform ?: "Groww"
+                schemeName = mfTx.schemeName
+                schemeCode = mfTx.schemeCode
+                schemeId = mfTx.schemeId
+                category = mfTx.fundCategory
+                subCategory = mfTx.fundSubCategory
+                savingsType = mfTx.subCategory
+                source = mfTx.platform
                 units = delta.units
                 nav = mfTx.nav
                 avgBuyingNav = delta.avgBuyingNav
@@ -234,7 +233,7 @@ object OptimisticDatabaseMutator {
         val target = cardName?.trim().orEmpty()
         if (target.isEmpty() || tx == null) return
         val card: CreditCard = cards.firstOrNull {
-            it != null && it.cardName != null && it.cardName.trim().equals(target, ignoreCase = true)
+            it.cardName.trim().equals(target, ignoreCase = true)
         } ?: return
 
         if (tx.isOffsetUnbilled) {
@@ -263,7 +262,7 @@ object OptimisticDatabaseMutator {
         val target = cardName?.trim().orEmpty()
         if (target.isEmpty() || tx == null) return
         val card: CreditCard = cards.firstOrNull {
-            it != null && it.cardName != null && it.cardName.trim().equals(target, ignoreCase = true)
+            it.cardName.trim().equals(target, ignoreCase = true)
         } ?: return
 
         if (tx.isOffsetUnbilled) {

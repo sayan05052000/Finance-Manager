@@ -1,7 +1,7 @@
 {
-  "latestVersion": "18.1.0",
-  "androidVersionCode": 116,
-  "releaseNotes": "v18.1.0 Uniform Sizing & Full Alignment Pass: unified ObsidianTextField, ObsidianDateField, and SearchablePickerField onto a single 52dp inline-label field container (zero mixed heights, borders, or floating-label overhang across every form, especially Goal Account/% rows); matched Chat input capsule (46dp) to Send circle; turned TransactionFormDialog math bar into 8 equal-width rounded keys; locked all header pills/buttons to 34dp and all desktop toolbar controls (Ledger, Accounts, Holdings) to 40dp; aligned Overview Upcoming Due amounts & Mark Paid/Pay +1 Yr buttons; aligned Ledger sticky date-header totals directly over row amounts and stabilized Pending row heights; fixed Cycle Top Spending Breakdown donut overflow on mobile and equalized desktop chart heights; wrapped Holdings bucket chips with FlowRow and unified 36dp quick-action buttons; baseline-aligned Cards/SIPs/Goals/Insurance card footers and fixed uniform Bank/Loan action widths; fixed Chat Confirm Delete button contrast.",
+  "latestVersion": "18.1.1",
+  "androidVersionCode": 117,
+  "releaseNotes": "v18.1.1 Zero-Warning & Modern Input Cleanup: migrated all remaining deprecated BasicTextField(value, ...) inputs (ObsidianTextField, ObsidianDateField, ChatAssistantDialog) to state-based BasicTextField(state: TextFieldState) with race-free bidirectional cursor/text sync for AppCalculatorKeyboard; updated mint Switch and Google Drive Sync button contrast in PeerSyncDialog to p.onColor(p.mint); eliminated all 235 Kotlin compiler warnings across finance-core, finance-ui, finance-windows, and finance-android (redundant nullability checks, unused runCatching results, and unused CurrentCycle import); removed dead stub checkJsonResponseForErrorSafe().",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",
