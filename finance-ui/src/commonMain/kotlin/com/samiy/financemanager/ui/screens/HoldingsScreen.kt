@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.samiy.financemanager.ui.charts.HoldingsAllocationCard
 import com.samiy.financemanager.ui.charts.HoldingsGrowthChartCard
+import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EmptyStatePanel
 import com.samiy.financemanager.ui.components.EntityBadgeIcon
@@ -191,7 +192,7 @@ fun HoldingsScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -203,11 +204,11 @@ fun HoldingsScreen(
                                 letterSpacing = 0.8.sp
                             )
                             Spacer(Modifier.height(2.dp))
-                            TnumText(FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), p.textPrimary, 17.5.sp)
-                            Text("${filteredHoldings.size} schemes", color = p.textMuted, fontSize = 10.5.sp)
+                            TnumText(FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), p.textPrimary, 17.sp)
+                            Text("${filteredHoldings.size} schemes", color = p.textMuted, fontSize = 10.sp)
                         }
                         androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.width(0.6.dp).height(40.dp).background(p.border.copy(alpha = 0.85f))
+                            modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border.copy(alpha = 0.85f))
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -221,9 +222,34 @@ fun HoldingsScreen(
                             TnumText(
                                 (if (displayedRet >= 0) "+" else "") + FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
                                 if (displayedRet >= 0) p.mint else p.rose,
-                                17.5.sp
+                                17.sp
                             )
-                            Text("Today: ${FinMngrFormat.formatInr(displayed1D, privacyMasked, 0)}", color = p.textMuted, fontSize = 10.5.sp)
+                            Text("All-time P&L", color = p.textMuted, fontSize = 10.sp)
+                        }
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border.copy(alpha = 0.85f))
+                        )
+                        Column(modifier = Modifier.weight(0.9f)) {
+                            Text(
+                                "TODAY",
+                                color = p.textMuted,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            TnumText(
+                                (if (displayed1D >= 0) "+" else "") + FinMngrFormat.formatInr(displayed1D, privacyMasked, 0),
+                                if (displayed1D >= 0) p.mint else p.rose,
+                                17.sp
+                            )
+                            val dayPct = if (displayedVal > 0.0) (displayed1D / displayedVal) * 100.0 else 0.0
+                            Text(
+                                "${if (dayPct >= 0) "+" else ""}${FinMngrFormat.formatDecimal(dayPct, 2)}%",
+                                color = if (displayed1D >= 0) p.mint else p.rose,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
@@ -484,6 +510,15 @@ private fun HoldingItemCard(
                 color = oneDColor,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold
+            )
+        }
+        if (sharePct > 0.1) {
+            Spacer(Modifier.height(7.dp))
+            AnimatedLinearProgressBar(
+                progress = (sharePct / 100.0).toFloat().coerceIn(0f, 1f),
+                color = if (h.returns >= 0) p.accentCyan else p.rose,
+                trackColor = p.bgPill.copy(alpha = 0.7f),
+                modifier = Modifier.fillMaxWidth().height(3.dp)
             )
         }
     }

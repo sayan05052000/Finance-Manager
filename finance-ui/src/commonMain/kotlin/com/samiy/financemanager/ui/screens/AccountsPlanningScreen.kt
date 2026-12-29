@@ -611,6 +611,8 @@ fun AccountsPlanningScreen(
                             }
                             TnumText(FinMngrFormat.formatInr(acc.currentBalance, privacyMasked), p.mint, 14.sp)
                         }
+                        Spacer(Modifier.height(10.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
                         Spacer(Modifier.height(8.dp))
                         val isFirstBank = acc == filteredAccounts.firstOrNull()
                         val bankAddTxMod = when {
@@ -690,6 +692,8 @@ fun AccountsPlanningScreen(
                             }
                             TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), if (ln.isDebt) p.rose else p.mint, 13.5.sp)
                         }
+                        Spacer(Modifier.height(10.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
                         Spacer(Modifier.height(8.dp))
                         val isFirstLoan = ln == filteredLoans.firstOrNull()
                         val loanAddTxMod = when {
@@ -800,6 +804,15 @@ fun AccountsPlanningScreen(
                                         textColor = statusTag.second,
                                         containerColor = statusTag.second.copy(alpha = 0.14f)
                                     )
+                                    val daysRem = card.daysRemaining
+                                    if (!card.isPaid && daysRem != null && daysRem in -30..30) {
+                                        val countdownText = if (daysRem < 0) "${-daysRem}d late" else "${daysRem}d"
+                                        PillChip(
+                                            label = countdownText,
+                                            textColor = if (daysRem < 0) p.rose else p.amber,
+                                            containerColor = if (daysRem < 0) p.redBg else p.amberBg
+                                        )
+                                    }
                                 }
                                 Text(
                                     "Due: ${card.dueDate.ifBlank { "—" }} • Unbilled: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)}",

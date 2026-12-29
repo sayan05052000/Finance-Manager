@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.ui.charts.CyclePaceGaugeRing
 import com.samiy.financemanager.ui.charts.CycleSpendSparkline
 import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.CardTone
@@ -232,139 +233,255 @@ fun OverviewScreen(
             }
 
             item("hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(18.dp)
-                val primaryGlow = p.accentCyan.copy(alpha = if (p.isDark) 0.14f else 0.11f)
-                val secondaryGlow = p.violet.copy(alpha = if (p.isDark) 0.10f else 0.08f)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(heroShape)
-                        .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.72f else 0.90f), p.bgCard)))
-                        .drawWithCache {
-                            val topRight = Brush.radialGradient(
-                                colors = listOf(primaryGlow, Color.Transparent),
-                                center = Offset(size.width * 0.88f, size.height * 0.12f),
-                                radius = (size.width * 0.72f).coerceAtLeast(1f)
+                val heroShape = RoundedCornerShape(20.dp)
+                val primaryGlow = p.accentCyan.copy(alpha = if (p.isDark) 0.16f else 0.12f)
+                val secondaryGlow = p.violet.copy(alpha = if (p.isDark) 0.11f else 0.08f)
+                val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
+                val elapsedFrac = ((30 - cyc.daysLeft.coerceIn(0, 30)) / 30f).coerceIn(0f, 1f)
+                val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
+                val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
+                    "Paid ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
+                } else {
+                    "${snapshot.creditCards.size} cards"
+                }
+
+                val wealthCard: @Composable (Modifier) -> Unit = { cardMod ->
+                    Column(
+                        modifier = cardMod
+                            .fillMaxWidth()
+                            .clip(heroShape)
+                            .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.78f else 0.94f), p.bgCard)))
+                            .drawWithCache {
+                                val topRight = Brush.radialGradient(
+                                    colors = listOf(primaryGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.88f, size.height * 0.12f),
+                                    radius = (size.width * 0.72f).coerceAtLeast(1f)
+                                )
+                                val botLeft = Brush.radialGradient(
+                                    colors = listOf(secondaryGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.10f, size.height * 0.95f),
+                                    radius = (size.width * 0.56f).coerceAtLeast(1f)
+                                )
+                                onDrawBehind {
+                                    drawRect(topRight)
+                                    drawRect(botLeft)
+                                }
+                            }
+                            .border(
+                                BorderStroke(
+                                    0.9.dp,
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            p.borderLuminous.copy(alpha = if (p.isDark) 0.82f else 0.72f),
+                                            p.border.copy(alpha = 0.65f)
+                                        )
+                                    )
+                                ),
+                                heroShape
                             )
-                            val botLeft = Brush.radialGradient(
-                                colors = listOf(secondaryGlow, Color.Transparent),
-                                center = Offset(size.width * 0.10f, size.height * 0.95f),
-                                radius = (size.width * 0.56f).coerceAtLeast(1f)
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "ESTIMATED NET WORTH",
+                                        color = p.textMuted,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.9.sp
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked),
+                                        color = p.textPrimary,
+                                        style = MaterialTheme.typography.displaySmall.merge(FinMngrThemeTokens.tabularNumStyle).copy(
+                                            fontSize = if (isTwoCol) 34.sp else 30.sp
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (cycleIncome > 0.01) {
+                                    PillChip(
+                                        label = "+${FinMngrFormat.formatCompactInr(cycleIncome, privacyMasked)} In",
+                                        textColor = p.sky,
+                                        containerColor = p.blueBg,
+                                        borderColor = p.sky.copy(alpha = 0.35f),
+                                        onClick = { onNavigateTab(FinMngrTab.LEDGER) }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "${cyc.cycleName.ifBlank { cyc.cycleMonth }} • ${cyc.cycleStart} – ${cyc.cycleEnd}",
+                                color = p.textMuted,
+                                fontSize = 11.5.sp
                             )
-                            onDrawBehind {
-                                drawRect(topRight)
-                                drawRect(botLeft)
+                            if (!privacyMasked) {
+                                Spacer(Modifier.height(10.dp))
+                                CycleSpendSparkline(
+                                    transactions = snapshot.transactions,
+                                    currentCycle = cyc,
+                                    lineColor = if (cyc.remainder >= 0) p.accentCyan else p.rose,
+                                    modifier = Modifier.fillMaxWidth().height(if (isTwoCol) 44.dp else 34.dp)
+                                )
                             }
                         }
-                        .border(BorderStroke(0.8.dp, p.border), heroShape)
-                        .padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
+                        Spacer(Modifier.height(14.dp))
+                        val tiles = buildList {
+                            add(BentoTileSpec("Cash", FinMngrFormat.formatCompactInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} banks", p.mint, p.greenBg, onOpenBanks))
+                            if (sheetSyncEnabled) {
+                                val todaySign = if (snapshot.totalHoldingsOneDayChange >= 0) "+" else ""
+                                add(BentoTileSpec("Holdings", FinMngrFormat.formatCompactInr(snapshot.totalHoldingsCurrent, privacyMasked), "$todaySign${FinMngrFormat.formatCompactInr(snapshot.totalHoldingsOneDayChange, privacyMasked)} today", p.sky, p.blueBg) { onNavigateTab(FinMngrTab.HOLDINGS) })
+                            }
+                            add(BentoTileSpec("Card Due", FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, p.amberBg, onOpenCards))
+                            add(BentoTileSpec("Loans", FinMngrFormat.formatCompactInr(snapshot.totalLoanDebt, privacyMasked), "${snapshot.loans.size} entries", p.rose, p.redBg, onOpenLoans))
+                        }
+                        if (isTwoCol) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                tiles.forEach { t ->
+                                    BentoWellTile(t, Modifier.weight(1f))
+                                }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    tiles.take(2).forEach { t -> BentoWellTile(t, Modifier.weight(1f)) }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    tiles.drop(2).forEach { t -> BentoWellTile(t, Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val cycleGlow = (if (cyc.remainder < 0) p.rose else p.accentCyan).copy(alpha = if (p.isDark) 0.14f else 0.10f)
+                val cycleCard: @Composable (Modifier) -> Unit = { cardMod ->
+                    Column(
+                        modifier = cardMod
+                            .fillMaxWidth()
+                            .clip(heroShape)
+                            .background(Brush.verticalGradient(listOf(p.bgCardSecondary.copy(alpha = if (p.isDark) 0.78f else 0.94f), p.bgCard)))
+                            .drawWithCache {
+                                val glow = Brush.radialGradient(
+                                    colors = listOf(cycleGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.85f, size.height * 0.18f),
+                                    radius = (size.width * 0.75f).coerceAtLeast(1f)
+                                )
+                                onDrawBehind { drawRect(glow) }
+                            }
+                            .border(
+                                BorderStroke(
+                                    0.9.dp,
+                                    if (cyc.remainder < 0) p.rose.copy(alpha = 0.45f) else p.borderLuminous.copy(alpha = if (p.isDark) 0.75f else 0.70f)
+                                ),
+                                heroShape
+                            )
+                            .clickable { onNavigateTab(FinMngrTab.CYCLE) }
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                "ESTIMATED NET WORTH",
+                                "CYCLE PULSE",
                                 color = p.textMuted,
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.9.sp
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked),
-                                color = p.textPrimary,
-                                style = MaterialTheme.typography.displaySmall.merge(FinMngrThemeTokens.tabularNumStyle),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        PillChip(
-                            label = if (isSyncing) "Syncing…" else "${cyc.daysLeft}d left",
-                            textColor = p.mint,
-                            containerColor = p.greenBg,
-                            borderColor = p.mint.copy(alpha = 0.4f),
-                            onClick = { onNavigateTab(FinMngrTab.CYCLE) }
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "${cyc.cycleName.ifBlank { cyc.cycleMonth }} • ${cyc.cycleStart} – ${cyc.cycleEnd}",
-                        color = p.textMuted,
-                        fontSize = 11.5.sp
-                    )
-                    if (!privacyMasked) {
-                        Spacer(Modifier.height(8.dp))
-                        CycleSpendSparkline(
-                            transactions = snapshot.transactions,
-                            currentCycle = cyc,
-                            lineColor = if (cyc.remainder >= 0) p.accentCyan else p.rose,
-                            modifier = Modifier.fillMaxWidth().height(34.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        PillChip(
-                            label = "Cash ${FinMngrFormat.formatCompactInr(snapshot.totalBankBalance, privacyMasked)}",
-                            textColor = p.mint,
-                            containerColor = p.greenBg,
-                            onClick = onOpenBanks
-                        )
-                        if (snapshot.creditCardDueAmount > 0.01) {
                             PillChip(
-                                label = "Cards ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}",
-                                textColor = p.amber,
-                                containerColor = p.amberBg,
-                                onClick = onOpenCards
+                                label = if (isSyncing) "Syncing…" else "${cyc.daysLeft}d left",
+                                textColor = if (cyc.remainder < 0) p.rose else p.mint,
+                                containerColor = if (cyc.remainder < 0) p.redBg else p.greenBg,
+                                borderColor = (if (cyc.remainder < 0) p.rose else p.mint).copy(alpha = 0.35f)
                             )
                         }
-                        if (snapshot.totalLoanDebt > 0.01) {
-                            PillChip(
-                                label = "Loans ${FinMngrFormat.formatCompactInr(snapshot.totalLoanDebt, privacyMasked)}",
-                                textColor = p.rose,
-                                containerColor = p.redBg,
-                                onClick = onOpenLoans
-                            )
-                        }
-                        if (cycleIncome > 0.01) {
-                            PillChip(
-                                label = "Cycle In +${FinMngrFormat.formatCompactInr(cycleIncome, privacyMasked)}",
-                                textColor = p.sky,
-                                containerColor = p.blueBg,
-                                onClick = { onNavigateTab(FinMngrTab.LEDGER) }
-                            )
-                        }
-                    }
-                    if (cyc.budget > 0) {
-                        val cycFrac = (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f)
                         Spacer(Modifier.height(10.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TnumText(
-                                "Spent: ${FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0)} / ${FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0)}",
-                                color = p.textSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CyclePaceGaugeRing(
+                                spendFrac = spendFrac,
+                                elapsedFrac = elapsedFrac,
+                                isOverBudget = cyc.remainder < 0,
+                                modifier = Modifier.size(if (isTwoCol) 84.dp else 68.dp)
                             )
-                            TnumText(
-                                "Safe today: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/day",
-                                color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    if (cyc.remainder >= 0) "Left to spend" else "Over budget",
+                                    color = p.textMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                TnumText(
+                                    FinMngrFormat.formatInr(kotlin.math.abs(cyc.remainder), privacyMasked, 0),
+                                    color = if (cyc.remainder >= 0) p.mint else p.rose,
+                                    fontSize = if (isTwoCol) 23.sp else 20.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    "Spent ${FinMngrFormat.formatCompactInr(cyc.totalSpend, privacyMasked)} of ${FinMngrFormat.formatCompactInr(cyc.budget, privacyMasked)}",
+                                    color = p.textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(12.dp))
                         AnimatedLinearProgressBar(
-                            progress = cycFrac,
+                            progress = spendFrac,
                             color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
                             trackColor = p.bgPill,
                             modifier = Modifier.fillMaxWidth().height(5.dp)
                         )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (cyc.canSpendPerDay >= 0) p.accentBg.copy(alpha = 0.72f) else p.redBg.copy(alpha = 0.72f))
+                                .padding(horizontal = 11.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Safe today", color = p.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            TnumText(
+                                "${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked, 0)}/day",
+                                color = if (cyc.canSpendPerDay >= 0) p.accentCyan else p.rose,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                if (isTwoCol) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        wealthCard(Modifier.weight(1.55f).fillMaxHeight())
+                        cycleCard(Modifier.weight(1f).fillMaxHeight())
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        wealthCard(Modifier)
+                        cycleCard(Modifier)
                     }
                 }
             }
@@ -376,47 +493,54 @@ fun OverviewScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
-                        onClick = onOpenAddTx,
-                        shape = RoundedCornerShape(100.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
-                    ) {
-                        Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            "Add Entry",
-                            color = p.onColor(p.accentCyan),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    if (isWide) {
+                        Button(
+                            onClick = onOpenAddTx,
+                            shape = RoundedCornerShape(100.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 8.dp)
+                        ) {
+                            Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "Add Entry",
+                                color = p.onColor(p.accentCyan),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                     if (sheetSyncEnabled) {
                         OutlinedButton(
                             onClick = onOpenAddMf,
                             shape = RoundedCornerShape(100.dp),
-                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+                            border = BorderStroke(0.8.dp, p.sky.copy(alpha = 0.4f)),
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                         ) {
-                            Icon(FinMngrIcons.ShowChart, null, tint = p.mint, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Icon(FinMngrIcons.ShowChart, null, tint = p.sky, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
                             Text("MF Trade", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     OutlinedButton(
                         onClick = onOpenSipTracer,
                         shape = RoundedCornerShape(100.dp),
-                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+                        border = BorderStroke(0.8.dp, p.amber.copy(alpha = 0.4f)),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                     ) {
+                        Icon(FinMngrIcons.Repeat, null, tint = p.amber, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text("SIPs (${snapshot.sips.size})", color = p.amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = onOpenCategories,
                         shape = RoundedCornerShape(100.dp),
-                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+                        border = BorderStroke(0.8.dp, p.violet.copy(alpha = 0.4f)),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                     ) {
-                        Icon(FinMngrIcons.Category, null, tint = p.accentCyan, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Categories ($subCount)", color = p.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Icon(FinMngrIcons.Category, null, tint = p.violet, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Categories ($subCount)", color = p.violet, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -492,52 +616,6 @@ fun OverviewScreen(
                                     borderColor = if (driveSyncEnabled) p.mint else p.border,
                                     onClick = onOpenAccountSettings
                                 )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item("kpis", contentType = "kpis") {
-                val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
-                val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
-                    "Gross ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
-                } else {
-                    "Safe today: ${FinMngrFormat.formatInr(cyc.canSpendPerDay, privacyMasked)}/day"
-                }
-                val cards = buildList {
-                    add(KpiSpec("Bank Balance", FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} accounts", p.mint, CardTone.NEUTRAL) { onOpenBanks() })
-                    if (sheetSyncEnabled) {
-                        add(KpiSpec("Holdings Value", FinMngrFormat.formatInr(snapshot.totalHoldingsCurrent, privacyMasked), "Today: ${FinMngrFormat.formatInr(snapshot.totalHoldingsOneDayChange, privacyMasked)}", p.sky, CardTone.NEUTRAL) { onNavigateTab(FinMngrTab.HOLDINGS) })
-                    }
-                    add(KpiSpec("Cycle Spent", FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked), "Left: ${FinMngrFormat.formatInr(cyc.remainder, privacyMasked)}", if (cyc.remainder < 0) p.rose else p.textPrimary, if (cyc.remainder < 0) CardTone.ROSE else CardTone.NEUTRAL) { onNavigateTab(FinMngrTab.CYCLE) })
-                    add(KpiSpec("Credit Card Due", FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, p.amber, CardTone.NEUTRAL) { onOpenCards() })
-                }
-                if (isWide) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        cards.forEach { spec ->
-                            MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f).fillMaxHeight(), spec.onClick)
-                        }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            cards.take(2).forEach { spec ->
-                                MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f).fillMaxHeight(), spec.onClick)
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            cards.drop(2).forEach { spec ->
-                                MetricKpiCard(spec.title, spec.value, spec.sub, spec.color, spec.tone, Modifier.weight(1f).fillMaxHeight(), spec.onClick)
                             }
                         }
                     }
@@ -791,6 +869,60 @@ private fun RecentTxRow(tx: UiTransaction, privacyMasked: Boolean, onClick: () -
             text = (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
             color = amtColor,
             fontSize = 13.5.sp
+        )
+    }
+}
+
+private data class BentoTileSpec(
+    val label: String,
+    val value: String,
+    val sub: String,
+    val accent: Color,
+    val bg: Color,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun BentoWellTile(spec: BentoTileSpec, modifier: Modifier = Modifier) {
+    val p = FinMngrThemeTokens.palette
+    val tileShape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .clip(tileShape)
+            .background(spec.bg.copy(alpha = if (p.isDark) 0.45f else 0.72f))
+            .border(BorderStroke(0.65.dp, spec.accent.copy(alpha = 0.25f)), tileShape)
+            .clickable(onClick = spec.onClick)
+            .padding(horizontal = 11.dp, vertical = 9.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.5.dp)
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(spec.accent)
+            )
+            Text(
+                text = spec.label.uppercase(),
+                color = p.textMuted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.65.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        TnumText(spec.value, color = spec.accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(1.dp))
+        Text(
+            text = spec.sub,
+            color = p.textSecondary,
+            fontSize = 9.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

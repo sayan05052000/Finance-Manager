@@ -538,27 +538,43 @@ fun LedgerScreen(
             Spacer(Modifier.height(8.dp))
             val netFiltered = totalCredits - totalSpend
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = p.bgCard,
-                border = BorderStroke(0.8.dp, p.border),
+                border = BorderStroke(0.8.dp, p.borderLuminous.copy(alpha = 0.6f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "${filtered.size} ${if (filtered.size == 1) "entry" else "entries"}",
-                        color = p.textSecondary,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                    SummaryMiniWell(
+                        label = "ENTRIES",
+                        value = "${filtered.size}",
+                        valueColor = p.textPrimary,
+                        bgColor = p.bgCardSecondary,
+                        modifier = Modifier.weight(0.75f)
                     )
-                    TnumText("Spent: ${FinMngrFormat.formatInr(totalSpend, privacyMasked, 0)}", p.rose, 11.5.sp)
-                    TnumText("Earned: ${FinMngrFormat.formatInr(totalCredits, privacyMasked, 0)}", p.mint, 11.5.sp)
-                    TnumText(
-                        "Net: ${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
-                        if (netFiltered >= 0) p.accentCyan else p.amber,
-                        11.5.sp
+                    SummaryMiniWell(
+                        label = "SPENT",
+                        value = FinMngrFormat.formatCompactInr(totalSpend, privacyMasked),
+                        valueColor = p.rose,
+                        bgColor = p.redBg.copy(alpha = if (p.isDark) 0.52f else 0.78f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    SummaryMiniWell(
+                        label = "EARNED",
+                        value = FinMngrFormat.formatCompactInr(totalCredits, privacyMasked),
+                        valueColor = p.mint,
+                        bgColor = p.greenBg.copy(alpha = if (p.isDark) 0.52f else 0.78f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    SummaryMiniWell(
+                        label = "NET",
+                        value = "${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
+                        valueColor = if (netFiltered >= 0) p.accentCyan else p.amber,
+                        bgColor = (if (netFiltered >= 0) p.accentBg else p.amberBg).copy(alpha = if (p.isDark) 0.58f else 0.80f),
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -770,6 +786,35 @@ fun LedgerScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SummaryMiniWell(
+    label: String,
+    value: String,
+    valueColor: Color,
+    bgColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val p = FinMngrThemeTokens.palette
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgColor)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            color = p.textMuted,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(1.dp))
+        TnumText(value, color = valueColor, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 

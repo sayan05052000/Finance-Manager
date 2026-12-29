@@ -111,6 +111,7 @@ internal fun FinMngrTopBar(
     onInstallUpdateClick: (UiUpdateInfo) -> Unit = {},
     onCheckForUpdateClick: () -> Unit = {},
     showCycleStrip: Boolean = true,
+    showInlineCyclePill: Boolean = false,
     activeTab: FinMngrTab = FinMngrTab.OVERVIEW,
     showWideHeader: Boolean = false,
     onAuthClick: () -> Unit
@@ -169,6 +170,40 @@ internal fun FinMngrTopBar(
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
+                            }
+                        }
+                        if (showInlineCyclePill) {
+                            val pillTint = if (cyc.remainder < 0) p.rose else p.amber
+                            val pillBg = if (cyc.remainder < 0) p.redBg else p.amberBg
+                            val shortMonth = cyc.cycleMonth.substringBefore(' ').take(3).ifBlank { "Cyc" }
+                            Surface(
+                                shape = RoundedCornerShape(100.dp),
+                                color = pillBg,
+                                border = BorderStroke(0.8.dp, pillTint.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .tourAnchor(TourTarget.CYCLE_STRIP)
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .platformHandPointer()
+                                    .clickable(onClick = onCyclePillClick)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(pillTint)
+                                    )
+                                    TnumText(
+                                        text = "$shortMonth • ${cyc.daysLeft}d • ${FinMngrFormat.formatCompactInr(cyc.canSpendPerDay, privacyMasked)}/d",
+                                        color = pillTint,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -422,11 +457,11 @@ internal fun FinMngrTopBar(
             }
 
             AnimatedVisibility(
-                visible = showCycleStrip,
+                visible = showCycleStrip && !showInlineCyclePill,
                 enter = expandVertically(tween(200)) + fadeIn(tween(180)),
                 exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
             ) {
-                val stripShape = RoundedCornerShape(10.dp)
+                val stripShape = RoundedCornerShape(12.dp)
                 Surface(
                     shape = stripShape,
                     color = p.bgCard,
@@ -553,6 +588,8 @@ private fun SyncSpinningIcon(
 internal fun MobileBottomBar(
     activeTab: FinMngrTab,
     holdingsEnabled: Boolean = true,
+    upcomingDueCount: Int = 0,
+    pendingQueueCount: Int = 0,
     onQuickAdd: () -> Unit = {},
     onSelectTab: (FinMngrTab) -> Unit
 ) {
@@ -612,12 +649,25 @@ internal fun MobileBottomBar(
                             .clickable { onSelectTab(tab) }
                             .padding(vertical = 7.dp, horizontal = 2.dp)
                     ) {
-                        Icon(
-                            imageVector = tabIcon(tab),
-                            contentDescription = tab.label,
-                            tint = animFg,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box {
+                            Icon(
+                                imageVector = tabIcon(tab),
+                                contentDescription = tab.label,
+                                tint = animFg,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            val showDot = (tab == FinMngrTab.OVERVIEW && upcomingDueCount > 0) ||
+                                (tab == FinMngrTab.LEDGER && pendingQueueCount > 0)
+                            if (showDot) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(6.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(p.amber)
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = tab.label,
@@ -661,10 +711,13 @@ internal fun DesktopNavRail(
     allowVitalTableManagement: Boolean,
     holdingsEnabled: Boolean = true,
     expandedSidebar: Boolean = false,
+    upcomingDueCount: Int = 0,
+    pendingQueueCount: Int = 0,
     onSelectTab: (FinMngrTab) -> Unit,
     onQuickAdd: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenCommandPalette: () -> Unit,
+    onOpenThemes: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
     onOpenGuide: () -> Unit = {}
 ) {
@@ -677,7 +730,7 @@ internal fun DesktopNavRail(
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(214.dp)
+                    .width(220.dp)
                     .background(p.bgSidebar)
                     .padding(horizontal = 12.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -775,8 +828,29 @@ internal fun DesktopNavRail(
                             color = animFg,
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
                         )
+                        val badgeCount = when {
+                            tab == FinMngrTab.OVERVIEW && upcomingDueCount > 0 -> upcomingDueCount
+                            tab == FinMngrTab.LEDGER && pendingQueueCount > 0 -> pendingQueueCount
+                            else -> 0
+                        }
+                        if (badgeCount > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(100.dp),
+                                color = p.amberBg,
+                                border = BorderStroke(0.6.dp, p.amber.copy(alpha = 0.45f))
+                            ) {
+                                TnumText(
+                                    text = "$badgeCount",
+                                    color = p.amber,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                )
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -827,6 +901,25 @@ internal fun DesktopNavRail(
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .platformHandPointer()
+                        .clickable(onClick = onOpenThemes)
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Icon(FinMngrIcons.Palette, "Themes", tint = p.accentCyan, modifier = Modifier.size(17.dp))
+                    Text(
+                        "Themes",
+                        color = p.textSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
                     )
                 }
             }

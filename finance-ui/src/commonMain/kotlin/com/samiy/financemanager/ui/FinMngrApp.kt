@@ -402,6 +402,8 @@ fun FinMngrApp(
                                 allowVitalTableManagement = allowVitalTableManagement,
                                 holdingsEnabled = allowHoldings,
                                 expandedSidebar = containerWidth >= 960.dp,
+                                upcomingDueCount = snapshot.reminders.size,
+                                pendingQueueCount = if (sheetSyncEnabled) snapshot.pendingQueueCount else 0,
                                 onSelectTab = {
                                     actions.onHapticTick()
                                     onSelectTab(it)
@@ -409,6 +411,10 @@ fun FinMngrApp(
                                 onQuickAdd = quickAddAction,
                                 onOpenCategories = { modal.showCategoryManager = true },
                                 onOpenCommandPalette = onOpenCommandPalette,
+                                onOpenThemes = {
+                                    actions.onHapticTick()
+                                    modal.showThemePickerDialog = true
+                                },
                                 onOpenAssistant = {
                                     actions.onHapticTick()
                                     modal.showChatDialog = true
@@ -500,7 +506,8 @@ fun FinMngrApp(
                                         modal.snoozedUpdatePopupVer = null
                                         onCheckForUpdate?.invoke()
                                     },
-                                    showCycleStrip = (activeTab != FinMngrTab.OVERVIEW && activeTab != FinMngrTab.CYCLE) || modal.guidedTourActive,
+                                    showCycleStrip = (!useRail && activeTab != FinMngrTab.OVERVIEW && activeTab != FinMngrTab.CYCLE) || (!useRail && modal.guidedTourActive),
+                                    showInlineCyclePill = useRail && (activeTab != FinMngrTab.OVERVIEW && activeTab != FinMngrTab.CYCLE || modal.guidedTourActive),
                                     activeTab = activeTab,
                                     showWideHeader = useRail,
                                     onAuthClick = actions::onOpenAccountDialog
@@ -511,6 +518,8 @@ fun FinMngrApp(
                                     MobileBottomBar(
                                         activeTab = activeTab,
                                         holdingsEnabled = allowHoldings,
+                                        upcomingDueCount = snapshot.reminders.size,
+                                        pendingQueueCount = if (sheetSyncEnabled) snapshot.pendingQueueCount else 0,
                                         onQuickAdd = quickAddAction,
                                         onSelectTab = {
                                             actions.onHapticTick()

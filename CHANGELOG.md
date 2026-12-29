@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v14.0.0] - 2026-12-29
+
+### Prism Craft — Rich Bento & UX Overhaul (`versionCode 110`)
+- **Built on `v12.0.0` Crystal Craft Aesthetics:** Preserves the vibrant obsidian contrast, luminous emerald brand energy, color-coded scannability, prominent `Chat` / `Guide` header pills, and unmistakable card action buttons (`Transactions` + `+ Add Entry`) across all 5 rich themes.
+- **Asymmetric Overview Bento (`OverviewScreen.kt`):** Pairs the **Wealth Spotlight** (`Net Worth`, sparkline, and 4 color-coded breakdown wells: `Cash`, `Holdings`, `Card Due`, `Loans`) side-by-side with a live **Cycle Pulse** card (`CyclePaceGaugeRing`, `Left to spend`, progress bar, and `Safe today` well) on desktop (stacked cleanly on mobile), eliminating the duplicate 4-card KPI row below and keeping more content above the fold.
+- **Smart Navigation Chrome & Live Badges (`FinMngrChrome.kt`, `FinMngrApp.kt`):** Adds a sleek inline Cycle Pulse pill (`Dec • 11d • ₹1.5k/d`) directly into the desktop top bar on secondary tabs (reclaiming 44px of vertical space on `Holdings`, `Ledger`, and `Accounts` while keeping `TourTarget.CYCLE_STRIP` mounted); adds live amber badge counts/dots for `Upcoming Due` and pending sync queue items; and adds a 1-click **`Themes`** shortcut in the expanded desktop sidebar footer (`220.dp`).
+- **2-Column Cycle Bento & Inline Category Share Bars (`CycleBudgetScreen.kt`):** Splits the Cycle hero into a wide stats/actions card alongside a dedicated `CYCLE PACE` gauge card on desktop, and adds proportional inline horizontal share bars inside **Spending by Category** rows.
+- **3-Column Holdings Hero & Weight Bars (`HoldingsScreen.kt`):** Upgrades the portfolio hero with **`INVESTED` | `TOTAL RETURNS` | `TODAY`** (showing live 1-day P&L and %), and adds inline portfolio weight bars inside every holding card.
+- **Refined Accounts & Ledger UX (`AccountsPlanningScreen.kt`, `LedgerScreen.kt`):** Adds live due-date countdown pills (`7d` / `Xd late`) on Credit Cards and crisp hairline dividers above Bank/Loan action footers; upgrades the Ledger summary bar to a 4-well semantic bento strip (`ENTRIES`, `SPENT`, `EARNED`, `NET`).
+
 ## [v12.0.0] - 2026-12-26
 
 ### Crystal Craft Visual Overhaul — Screenshot-Verified (`versionCode 108`)
