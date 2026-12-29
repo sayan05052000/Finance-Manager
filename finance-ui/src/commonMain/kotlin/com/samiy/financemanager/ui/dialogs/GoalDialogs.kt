@@ -283,11 +283,11 @@ fun GoalFormDialog(
                                     )
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                SearchablePickerField("Account", row.key, rowAccOpts, onSelected = { accAllocRows[idx] = row.copy(key = it); errorMsg = null }, modifier = Modifier.weight(1.4f))
-                                ObsidianTextField("%", row.pct, { accAllocRows[idx] = row.copy(pct = it); errorMsg = null }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
-                                IconButton(onClick = { accAllocRows.removeAt(idx); errorMsg = null }) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose) }
-                            }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    SearchablePickerField("Account", row.key, rowAccOpts, onSelected = { accAllocRows[idx] = row.copy(key = it); errorMsg = null }, modifier = Modifier.weight(1.4f))
+                                    ObsidianTextField("%", row.pct, { accAllocRows[idx] = row.copy(pct = it); errorMsg = null }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
+                                    IconButton(onClick = { accAllocRows.removeAt(idx); errorMsg = null }, modifier = Modifier.size(40.dp)) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose, modifier = Modifier.size(20.dp)) }
+                                }
                         }
                         if (mfBuckets.isNotEmpty()) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -324,7 +324,7 @@ fun GoalFormDialog(
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     SearchablePickerField("MF Bucket", row.key, rowMfOpts, onSelected = { mfAllocRows[idx] = row.copy(key = it); errorMsg = null }, modifier = Modifier.weight(1.4f))
                                     ObsidianTextField("%", row.pct, { mfAllocRows[idx] = row.copy(pct = it); errorMsg = null }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
-                                    IconButton(onClick = { mfAllocRows.removeAt(idx); errorMsg = null }) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose) }
+                                    IconButton(onClick = { mfAllocRows.removeAt(idx); errorMsg = null }, modifier = Modifier.size(40.dp)) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose, modifier = Modifier.size(20.dp)) }
                                 }
                             }
                         }

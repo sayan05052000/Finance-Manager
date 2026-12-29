@@ -648,6 +648,77 @@ data class PickerOption(
     val enabled: Boolean = true
 )
 
+/** Shared 52.dp inline-label field shell so text inputs, date fields, and pickers align identically. */
+@Composable
+fun ObsidianFieldContainer(
+    label: String,
+    focused: Boolean = false,
+    enabled: Boolean = true,
+    trailing: (@Composable (() -> Unit))? = null,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val shape = RoundedCornerShape(12.dp)
+    val borderColor = when {
+        focused && enabled -> p.accentCyan.copy(alpha = 0.78f)
+        else -> p.border
+    }
+    val borderWidth = if (focused && enabled) 1.25.dp else 0.75.dp
+    val clickMod = if (onClick != null) {
+        Modifier
+            .clip(shape)
+            .clickable(enabled = enabled, onClick = onClick)
+    } else {
+        Modifier.clip(shape)
+    }
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .then(clickMod),
+        shape = shape,
+        color = if (enabled) p.bgCardSecondary else p.bgCardSecondary.copy(alpha = 0.65f),
+        border = BorderStroke(borderWidth, borderColor)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = if (trailing != null) 4.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = label,
+                    color = when {
+                        focused && enabled -> p.accentCyan
+                        else -> p.textMuted
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                content()
+            }
+            if (trailing != null) {
+                Box(
+                    modifier = Modifier.size(38.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    trailing()
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SearchablePickerField(
     label: String,
@@ -663,34 +734,31 @@ fun SearchablePickerField(
     val displayLabel = options.firstOrNull { it.key.equals(selectedKey, ignoreCase = true) }?.label
         ?: selectedKey.ifBlank { "Select $label" }
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled) { showPicker = true },
-        shape = RoundedCornerShape(12.dp),
-        color = p.bgCardSecondary
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(label, color = p.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    displayLabel,
-                    color = if (selectedKey.isBlank()) p.textMuted else p.textPrimary,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+    ObsidianFieldContainer(
+        label = label,
+        focused = showPicker,
+        enabled = enabled,
+        onClick = { showPicker = true },
+        modifier = modifier,
+        trailing = if (enabled) {
+            {
+                Icon(
+                    FinMngrIcons.ArrowDropDown,
+                    contentDescription = null,
+                    tint = p.textSecondary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            if (enabled) {
-                Icon(FinMngrIcons.ArrowDropDown, contentDescription = null, tint = p.textSecondary)
-            }
-        }
+        } else null
+    ) {
+        Text(
+            displayLabel,
+            color = if (selectedKey.isBlank()) p.textMuted else p.textPrimary,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 
     if (enabled && showPicker) {
@@ -855,40 +923,60 @@ fun ObsidianDateField(
     placeholder: String = "dd/MM/yyyy"
 ) {
     val p = FinMngrThemeTokens.palette
+    val fontFamily = FinMngrThemeTokens.fontFamily
     var showCalendar by remember { mutableStateOf(false) }
+    var isFocused by remember { mutableStateOf(false) }
 
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label, fontSize = 11.5.sp) },
-        placeholder = { Text(placeholder, color = p.textMuted, fontSize = 12.sp) },
-        singleLine = true,
+    ObsidianFieldContainer(
+        label = label,
+        focused = isFocused || showCalendar,
         enabled = enabled,
-        trailingIcon = {
+        modifier = modifier,
+        trailing = {
             IconButton(
                 onClick = { if (enabled) showCalendar = true },
-                enabled = enabled
+                enabled = enabled,
+                modifier = Modifier.size(34.dp)
             ) {
                 Icon(
                     imageVector = FinMngrIcons.CalendarMonth,
                     contentDescription = "Choose $label from calendar",
-                    tint = if (enabled) p.accentCyan else p.textMuted
+                    tint = if (enabled) p.accentCyan else p.textMuted,
+                    modifier = Modifier.size(18.dp)
                 )
             }
-        },
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = p.accentCyan,
-            unfocusedBorderColor = p.border,
-            focusedContainerColor = p.bgCardSecondary,
-            unfocusedContainerColor = p.bgCardSecondary,
-            focusedTextColor = p.textPrimary,
-            unfocusedTextColor = p.textPrimary,
-            focusedLabelColor = p.accentCyan,
-            unfocusedLabelColor = p.textSecondary
-        ),
-        modifier = modifier.fillMaxWidth()
-    )
+        }
+    ) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty() && placeholder.isNotEmpty()) {
+                Text(
+                    placeholder,
+                    color = p.textMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                enabled = enabled,
+                textStyle = TextStyle(
+                    color = if (enabled) p.textPrimary else p.textSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal
+                ),
+                cursorBrush = SolidColor(p.accentCyan),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { isFocused = it.isFocused }
+            )
+        }
+    }
 
     if (showCalendar) {
         val datePickerState = rememberDatePickerState(

@@ -272,45 +272,55 @@ fun HoldingsScreen(
             }
 
             item("quick_actions", contentType = "actions") {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = { onOpenAddMf(null) },
-                        shape = RoundedCornerShape(100.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Buy / Redeem", color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = { onOpenMfHistory(null) },
-                        shape = RoundedCornerShape(100.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
-                    ) {
-                        Icon(FinMngrIcons.History, null, tint = p.sky, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    }
-                    if (onRefreshNav != null && snapshot.holdings.isNotEmpty()) {
                         Button(
-                            onClick = onRefreshNav,
-                            enabled = !isSyncing,
+                            onClick = { onOpenAddMf(null) },
+                            shape = RoundedCornerShape(100.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Buy / Redeem", color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Button(
+                            onClick = { onOpenMfHistory(null) },
                             shape = RoundedCornerShape(100.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(36.dp)
                         ) {
-                            Icon(FinMngrIcons.Refresh, null, tint = p.mint, modifier = Modifier.size(16.dp))
+                            Icon(FinMngrIcons.History, null, tint = p.sky, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                if (isTwoCol) "All MF Trades (${snapshot.mutualFundTransactions.size})"
+                                else "Trades (${snapshot.mutualFundTransactions.size})",
+                                color = p.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                        if (onRefreshNav != null && snapshot.holdings.isNotEmpty()) {
+                            Button(
+                                onClick = onRefreshNav,
+                                enabled = !isSyncing,
+                                shape = RoundedCornerShape(100.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Icon(FinMngrIcons.Refresh, null, tint = p.mint, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
                         }
                     }
-                }
             }
 
             if (snapshot.savingsBreakdown.isNotEmpty()) {
@@ -387,7 +397,7 @@ fun HoldingsScreen(
                                     label = label,
                                     textColor = if (active) p.accentCyan else p.textSecondary,
                                     containerColor = if (active) p.accentBg else p.bgCardSecondary,
-                                    minTouchHeight = 36.dp,
+                                    minTouchHeight = 40.dp,
                                     onClick = { sortMode = key }
                                 )
                             }
@@ -397,7 +407,7 @@ fun HoldingsScreen(
                             textColor = if (activeOnly) p.mint else p.textSecondary,
                             containerColor = if (activeOnly) p.greenBg else p.bgCardSecondary,
                             dotColor = if (activeOnly) p.mint else null,
-                            minTouchHeight = 36.dp,
+                            minTouchHeight = 40.dp,
                             onClick = { activeOnly = !activeOnly }
                         )
                     }

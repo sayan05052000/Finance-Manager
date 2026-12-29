@@ -844,13 +844,28 @@ fun TransactionFormDialog(
                             onSelected = { subCategory = it },
                             modifier = Modifier.weight(1f)
                         )
-                        PillChip(
-                            label = if (snapshot.allSubCategories.isEmpty()) "+ Create" else "+ Manage",
-                            textColor = p.accentCyan,
-                            containerColor = p.accentBg,
-                            minTouchHeight = 48.dp,
-                            onClick = onOpenCategories
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = p.accentBg,
+                            border = BorderStroke(0.75.dp, p.accentCyan.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .height(52.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onOpenCategories)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp)
+                            ) {
+                                Text(
+                                    text = if (snapshot.allSubCategories.isEmpty()) "+ Create" else "+ Manage",
+                                    color = p.accentCyan,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                     if (allowVitalTableManagement && (snapshot.accounts.isEmpty() || snapshot.loans.isEmpty())) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

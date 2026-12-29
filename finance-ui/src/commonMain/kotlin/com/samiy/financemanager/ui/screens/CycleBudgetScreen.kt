@@ -199,6 +199,7 @@ fun CycleBudgetScreen(
                                     label = paceLabel,
                                     textColor = paceColor,
                                     containerColor = paceBg,
+                                    minTouchHeight = 30.dp,
                                     modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
                                 )
                                 if (allowBudgetEdit) {
@@ -206,13 +207,15 @@ fun CycleBudgetScreen(
                                         label = "Starts: ${FinanceCoreMath.ordinalDay(cyc.cycleStartDay)}",
                                         textColor = p.amber,
                                         containerColor = p.amberBg,
+                                        minTouchHeight = 30.dp,
                                         onClick = onEditBudget
                                     )
-                                    PillChip("Categories", p.sky, p.blueBg, onClick = onOpenCategories)
+                                    PillChip("Categories", p.sky, p.blueBg, minTouchHeight = 30.dp, onClick = onOpenCategories)
                                     PillChip(
                                         "Set Budget",
                                         p.accentCyan,
                                         p.greenBg,
+                                        minTouchHeight = 30.dp,
                                         modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS),
                                         onClick = onEditBudget
                                     )
@@ -222,6 +225,7 @@ fun CycleBudgetScreen(
                                         label = "Export CSV",
                                         textColor = p.textSecondary,
                                         containerColor = p.bgPill,
+                                        minTouchHeight = 30.dp,
                                         onClick = {
                                             val slug = cyc.cycleName.ifBlank { cyc.cycleMonth }
                                                 .lowercase()
@@ -276,18 +280,19 @@ fun CycleBudgetScreen(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 val heroStatSize = if (isWide) 19.sp else 15.sp
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("MONTHLY BUDGET", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, maxLines = 1)
+                                    Text(if (isWide) "MONTHLY BUDGET" else "BUDGET", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, maxLines = 1)
                                     Spacer(Modifier.height(2.dp))
                                     TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, heroStatSize, FontWeight.ExtraBold, maxLines = 1)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("TOTAL SPENT", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, maxLines = 1)
+                                    Text(if (isWide) "TOTAL SPENT" else "SPENT", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, maxLines = 1)
                                     Spacer(Modifier.height(2.dp))
                                     TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0), p.rose, heroStatSize, FontWeight.ExtraBold, maxLines = 1)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        (if (cyc.remainder >= 0) "LEFT TO SPEND" else "OVER BUDGET"),
+                                        if (cyc.remainder >= 0) (if (isWide) "LEFT TO SPEND" else "LEFT")
+                                        else (if (isWide) "OVER BUDGET" else "OVER"),
                                         color = if (cyc.remainder >= 0) p.mint else p.rose,
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Bold,
@@ -408,12 +413,11 @@ fun CycleBudgetScreen(
             if (isWide) {
                 item("charts_row", contentType = "charts") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        CycleBarChartCard(snapshot.budget, cyc, privacyMasked, Modifier.weight(1f))
-                        DailyTrajectoryChartCard(snapshot.transactions, cyc, privacyMasked, Modifier.weight(1f))
+                        CycleBarChartCard(snapshot.budget, cyc, privacyMasked, Modifier.weight(1f).fillMaxHeight())
+                        DailyTrajectoryChartCard(snapshot.transactions, cyc, privacyMasked, Modifier.weight(1f).fillMaxHeight())
                     }
                 }
             } else {

@@ -265,31 +265,43 @@ fun TransactionDetailsDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(100.dp)) {
-                        Text("Close", color = p.textSecondary, maxLines = 1)
+                    val btnPad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(100.dp),
+                        contentPadding = btnPad,
+                        modifier = Modifier.height(38.dp)
+                    ) {
+                        Text("Close", color = p.textSecondary, fontSize = 12.5.sp, maxLines = 1)
                     }
                     if (onDuplicate != null) {
                         OutlinedButton(
                             onClick = { onDismiss(); onDuplicate() },
                             shape = RoundedCornerShape(100.dp),
-                            border = BorderStroke(1.dp, p.accentCyan)
+                            border = BorderStroke(1.dp, p.accentCyan),
+                            contentPadding = btnPad,
+                            modifier = Modifier.height(38.dp)
                         ) {
-                            Text("Repeat", color = p.accentCyan, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Repeat", color = p.accentCyan, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     OutlinedButton(
                         onClick = { onDelete(); onDismiss() },
                         shape = RoundedCornerShape(100.dp),
-                        border = BorderStroke(1.dp, p.rose)
+                        border = BorderStroke(1.dp, p.rose),
+                        contentPadding = btnPad,
+                        modifier = Modifier.height(38.dp)
                     ) {
-                        Text("Delete", color = p.rose, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Delete", color = p.rose, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                     Button(
                         onClick = { onDismiss(); onEdit() },
                         shape = RoundedCornerShape(100.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.sky)
+                        colors = ButtonDefaults.buttonColors(containerColor = p.sky),
+                        contentPadding = btnPad,
+                        modifier = Modifier.height(38.dp)
                     ) {
-                        Text("Edit", color = p.onColor(p.sky), fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Edit", color = p.onColor(p.sky), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }

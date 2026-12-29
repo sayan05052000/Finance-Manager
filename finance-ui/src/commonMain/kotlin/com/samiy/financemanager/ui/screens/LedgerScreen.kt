@@ -330,11 +330,13 @@ fun LedgerScreen(
                     )
                     Surface(
                         shape = RoundedCornerShape(100.dp),
-                        color = p.bgCardSecondary
+                        color = p.bgCardSecondary,
+                        modifier = Modifier.height(40.dp)
                     ) {
                         Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            modifier = Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf("All Types" to "All", "Expense" to "Expense", "Income" to "Income", "Do not Consider" to "Transfer").forEach { (value, label) ->
                                 val active = typeFilter == value
@@ -345,11 +347,13 @@ fun LedgerScreen(
                                     else -> p.textPrimary
                                 }
                                 Box(
+                                    contentAlignment = Alignment.Center,
                                     modifier = Modifier
+                                        .fillMaxHeight()
                                         .clip(RoundedCornerShape(100.dp))
                                         .background(if (active) p.bgPill else Color.Transparent)
                                         .clickable { typeFilter = value }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        .padding(horizontal = 13.dp)
                                 ) {
                                     Text(
                                         text = label,
@@ -363,21 +367,21 @@ fun LedgerScreen(
                         }
                     }
                     if (cycleFilter != "All Cycles") {
-                        PillChip("$cycleFilter ×", p.accentCyan, p.accentBg, minTouchHeight = 36.dp) { cycleFilter = "All Cycles" }
+                        PillChip("$cycleFilter ×", p.accentCyan, p.accentBg, minTouchHeight = 40.dp) { cycleFilter = "All Cycles" }
                     }
                     Spacer(Modifier.weight(1f))
                     PillChip(
                         label = "Filters${if (activeFilterCount > 0) " ($activeFilterCount)" else ""} ▾",
                         textColor = if (filtersExpanded || activeFilterCount > 0) p.accentCyan else p.textSecondary,
                         containerColor = if (filtersExpanded || activeFilterCount > 0) p.accentBg else p.bgCardSecondary,
-                        minTouchHeight = 36.dp,
+                        minTouchHeight = 40.dp,
                         onClick = { filtersExpanded = !filtersExpanded }
                     )
                     PillChip(
                         label = "CSV",
                         textColor = p.textSecondary,
                         containerColor = p.bgCardSecondary,
-                        minTouchHeight = 36.dp,
+                        minTouchHeight = 40.dp,
                         onClick = {
                             val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
                             val rows = filtered.map { tx ->
@@ -398,7 +402,7 @@ fun LedgerScreen(
                         label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
                         textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
                         containerColor = if (selectionMode) p.accentCyan else p.bgCardSecondary,
-                        minTouchHeight = 36.dp,
+                        minTouchHeight = 40.dp,
                         onClick = {
                             selectionMode = !selectionMode
                             confirmBatchDelete = false
@@ -770,7 +774,12 @@ fun LedgerScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(p.bgCanvas.copy(alpha = 0.96f))
-                                            .padding(top = 12.dp, bottom = 5.dp, start = 2.dp, end = 2.dp),
+                                            .padding(
+                                                top = 12.dp,
+                                                bottom = 5.dp,
+                                                start = 2.dp,
+                                                end = if (isMasterDetail) 110.dp else 14.dp
+                                            ),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {

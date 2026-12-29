@@ -28,8 +28,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -774,42 +778,62 @@ fun ChatAssistantDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        singleLine = true,
-                        placeholder = {
-                            Text(
-                                "e.g. \"320 coffee hdfc\" or \"budget left?\"",
-                                color = p.textMuted,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { sendText(input) }),
+                    var chatFocused by remember { mutableStateOf(false) }
+                    val fontFamily = FinMngrThemeTokens.fontFamily
+                    Surface(
                         shape = RoundedCornerShape(100.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = p.accentCyan.copy(alpha = 0.65f),
-                            unfocusedBorderColor = p.border,
-                            focusedContainerColor = p.bgCardSecondary,
-                            unfocusedContainerColor = p.bgCardSecondary,
-                            focusedTextColor = p.textPrimary,
-                            unfocusedTextColor = p.textPrimary
+                        color = p.bgCardSecondary,
+                        border = BorderStroke(
+                            if (chatFocused) 1.25.dp else 0.75.dp,
+                            if (chatFocused) p.accentCyan.copy(alpha = 0.75f) else p.border
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .optionalFocusRequester(inputFocus)
-                            .onPreviewKeyEvent { ev ->
-                                if (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter) {
-                                    sendText(input)
-                                    true
-                                } else {
-                                    false
-                                }
+                            .height(46.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (input.isEmpty()) {
+                                Text(
+                                    "e.g. \"320 coffee hdfc\" or \"budget left?\"",
+                                    color = p.textMuted,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                    )
+                            BasicTextField(
+                                value = input,
+                                onValueChange = { input = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = p.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontFamily = fontFamily,
+                                    fontWeight = FontWeight.Normal
+                                ),
+                                cursorBrush = SolidColor(p.accentCyan),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(onSend = { sendText(input) }),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .optionalFocusRequester(inputFocus)
+                                    .onFocusChanged { chatFocused = it.isFocused }
+                                    .onPreviewKeyEvent { ev ->
+                                        if (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter) {
+                                            sendText(input)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                            )
+                        }
+                    }
                     Surface(
                         shape = CircleShape,
                         color = if (input.isNotBlank()) p.accentCyan else p.bgPill,
@@ -1010,7 +1034,7 @@ private fun ChatActionConfirmCard(
                     ) {
                         Text(
                             text = if (action.isDestructive) "Confirm Delete" else "Confirm",
-                            color = p.onAccent,
+                            color = if (action.isDestructive) p.onColor(p.rose) else p.onColor(p.accentCyan),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )

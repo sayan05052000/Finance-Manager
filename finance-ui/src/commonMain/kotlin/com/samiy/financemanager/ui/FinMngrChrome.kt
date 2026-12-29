@@ -215,6 +215,7 @@ internal fun FinMngrTopBar(
                                 textColor = p.amber,
                                 containerColor = p.amberBg,
                                 dotColor = p.amber,
+                                minTouchHeight = 34.dp,
                                 onClick = onQueueClick
                             )
                         }
@@ -294,7 +295,7 @@ internal fun FinMngrTopBar(
                         }
                     }
 
-                    val iconBtnSize = if (compactHeader) 34.dp else 38.dp
+                    val iconBtnSize = 34.dp
                     var overflowOpen by remember { mutableStateOf(false) }
                     Box(modifier = Modifier.tourAnchor(TourTarget.MENU_BUTTON)) {
                         PlatformTooltip("More actions & settings") {

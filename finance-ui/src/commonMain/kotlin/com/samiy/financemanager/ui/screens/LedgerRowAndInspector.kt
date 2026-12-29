@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -131,7 +132,10 @@ internal fun TransactionLedgerRow(
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 60.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (selectionMode) {
@@ -159,7 +163,20 @@ internal fun TransactionLedgerRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (tx.syncState == "DIRTY") {
-                        PillChip("Pending", p.amber, p.amberBg)
+                        Surface(
+                            shape = RoundedCornerShape(100.dp),
+                            color = p.amberBg
+                        ) {
+                            Text(
+                                text = "Pending",
+                                color = p.amber,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 12.sp,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
                 Text(
@@ -364,9 +381,17 @@ private fun InspectorLine(label: String, value: String) {
     val p = FinMngrThemeTokens.palette
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
     ) {
         Text(label, color = p.textMuted, fontSize = 12.sp)
-        Text(value, color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+        Text(
+            value,
+            color = p.textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

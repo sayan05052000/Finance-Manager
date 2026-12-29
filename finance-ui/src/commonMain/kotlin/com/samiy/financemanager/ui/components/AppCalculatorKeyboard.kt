@@ -125,13 +125,9 @@ fun AmountKeyboardAccessoryBar(
 ) {
     val p = FinMngrThemeTokens.palette
     val haptic = LocalHapticFeedback.current
-    val evaluated = remember(value.text) {
-        if (hasMathOperator(value.text)) FinanceCoreMath.evaluateAmountExpression(value.text) else null
-    }
+    val keyShape = RoundedCornerShape(10.dp)
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -145,27 +141,29 @@ fun AmountKeyboardAccessoryBar(
             "(" to "(",
             ")" to ")"
         ).forEach { (label, op) ->
-            PillChip(
-                label = label,
-                textColor = p.textSecondary,
-                containerColor = p.bgCardSecondary,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onValueChange(applyAmountMathTokenWithCursor(value, op))
+            Surface(
+                shape = keyShape,
+                color = p.bgCardSecondary,
+                border = BorderStroke(0.75.dp, p.border),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(keyShape)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onValueChange(applyAmountMathTokenWithCursor(value, op))
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = label,
+                        color = p.textPrimary,
+                        fontSize = if (label == "÷2") 12.sp else 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
                 }
-            )
-        }
-        if (evaluated != null) {
-            PillChip(
-                label = "= ${formatEditableNumber(evaluated)}",
-                textColor = p.onAccent,
-                containerColor = p.accentCyan,
-                borderColor = p.accentCyan,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onValueChange(applyAmountMathTokenWithCursor(value, "="))
-                }
-            )
+            }
         }
     }
 }

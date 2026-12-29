@@ -378,6 +378,7 @@ fun AccountsPlanningScreen(
                             label = "Manage →",
                             textColor = p.accentCyan,
                             containerColor = p.accentBg,
+                            minTouchHeight = 30.dp,
                             modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CATEGORIES)
                         ) { onOpenCategories() }
                     }
@@ -399,12 +400,13 @@ fun AccountsPlanningScreen(
                             Surface(
                                 shape = RoundedCornerShape(100.dp),
                                 color = p.bgCardSecondary,
-                                modifier = Modifier.weight(1f, fill = false)
+                                modifier = Modifier.height(40.dp).weight(1f, fill = false)
                             ) {
                                 Row(
                                     modifier = Modifier
+                                        .fillMaxHeight()
                                         .horizontalScroll(rememberScrollState())
-                                        .padding(4.dp),
+                                        .padding(3.dp),
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -430,11 +432,13 @@ fun AccountsPlanningScreen(
                                             label = "seg_w_fg_${s.name}"
                                         )
                                         Box(
+                                            contentAlignment = Alignment.Center,
                                             modifier = Modifier
+                                                .fillMaxHeight()
                                                 .clip(RoundedCornerShape(100.dp))
                                                 .background(animSegBg)
                                                 .clickable { section = s }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                                .padding(horizontal = 12.dp)
                                         ) {
                                             Text(
                                                 text = "${s.title}$countTag",
@@ -473,18 +477,19 @@ fun AccountsPlanningScreen(
                             shape = RoundedCornerShape(100.dp),
                             color = p.bgPill.copy(alpha = 0.72f),
                             border = BorderStroke(0.75.dp, p.border),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().height(38.dp)
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .fillMaxSize()
                                     .horizontalScroll(rememberScrollState())
-                                    .padding(4.dp),
+                                    .padding(3.dp),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 PlanningSection.entries.forEach { s ->
                                     val active = section == s
+                                    val shortTitle = if (s == PlanningSection.INSURANCE) "Ins." else s.title
                                     val countTag = when (s) {
                                         PlanningSection.ALL -> ""
                                         PlanningSection.BANKS -> countLabel(filteredAccounts.size, snapshot.accounts.size)
@@ -505,14 +510,16 @@ fun AccountsPlanningScreen(
                                         label = "seg_fg_${s.name}"
                                     )
                                     Box(
+                                        contentAlignment = Alignment.Center,
                                         modifier = Modifier
+                                            .fillMaxHeight()
                                             .clip(RoundedCornerShape(100.dp))
                                             .background(animSegBg)
                                             .clickable { section = s }
-                                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                                            .padding(horizontal = 10.dp)
                                     ) {
                                         Text(
-                                            text = "${s.title}$countTag",
+                                            text = "$shortTitle$countTag",
                                             color = animSegFg,
                                             fontSize = 11.5.sp,
                                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -634,11 +641,11 @@ fun AccountsPlanningScreen(
                                             modifier = Modifier.width(124.dp)
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenAccountTx(acc) }
-                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod, minTouchHeight = 30.dp) { onAddTxForAccount(acc) }
+                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(104.dp)) { onOpenAccountTx(acc) }
+                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod.width(100.dp), minTouchHeight = 30.dp) { onAddTxForAccount(acc) }
                                             if (allowVitalTableManagement) {
-                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditAccount(acc) }
-                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteAccount(acc) }
+                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditAccount(acc) }
+                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteAccount(acc) }
                                             }
                                         }
                                     }
@@ -677,11 +684,11 @@ fun AccountsPlanningScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 28.dp) { onOpenAccountTx(acc) }
-                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod, minTouchHeight = 28.dp) { onAddTxForAccount(acc) }
+                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenAccountTx(acc) }
+                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod, minTouchHeight = 30.dp) { onAddTxForAccount(acc) }
                                             if (allowVitalTableManagement) {
-                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 28.dp) { onEditAccount(acc) }
-                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 28.dp) { onDeleteAccount(acc) }
+                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditAccount(acc) }
+                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteAccount(acc) }
                                             }
                                         }
                                     }
@@ -782,11 +789,11 @@ fun AccountsPlanningScreen(
                                             modifier = Modifier.width(124.dp)
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenLoanTx(ln) }
-                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = loanAddTxMod, minTouchHeight = 30.dp) { onAddTxForLoan(ln) }
+                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(104.dp)) { onOpenLoanTx(ln) }
+                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = loanAddTxMod.width(100.dp), minTouchHeight = 30.dp) { onAddTxForLoan(ln) }
                                             if (allowVitalTableManagement) {
-                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditLoan(ln) }
-                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteLoan(ln) }
+                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditLoan(ln) }
+                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteLoan(ln) }
                                             }
                                         }
                                     }
@@ -820,11 +827,11 @@ fun AccountsPlanningScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 28.dp) { onOpenLoanTx(ln) }
-                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = loanAddTxMod, minTouchHeight = 28.dp) { onAddTxForLoan(ln) }
+                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenLoanTx(ln) }
+                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = loanAddTxMod, minTouchHeight = 30.dp) { onAddTxForLoan(ln) }
                                             if (allowVitalTableManagement) {
-                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 28.dp) { onEditLoan(ln) }
-                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 28.dp) { onDeleteLoan(ln) }
+                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditLoan(ln) }
+                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteLoan(ln) }
                                             }
                                         }
                                     }
@@ -979,26 +986,28 @@ fun AccountsPlanningScreen(
                                 }
                             }
                         }
+                        Spacer(Modifier.weight(1f))
                         Spacer(Modifier.height(10.dp))
                         Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
                         val cardAddTxMod = if (card == filteredCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary) { onOpenCardTx(card) }
-                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = cardAddTxMod) { onAddTxForCard(card) }
-                            PillChip("Edit", p.textSecondary, p.bgCardSecondary) { onEditCard(card) }
+                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenCardTx(card) }
+                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, minTouchHeight = 30.dp, modifier = cardAddTxMod) { onAddTxForCard(card) }
+                            PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditCard(card) }
                             if (card.billedAmount > 0.01 && onPayCardBill != null) {
                                 PillChip(
                                     label = "Pay Bill",
                                     textColor = p.onColor(p.accentCyan),
-                                    containerColor = p.accentCyan
+                                    containerColor = p.accentCyan,
+                                    minTouchHeight = 30.dp
                                 ) { onPayCardBill(card) }
                             }
                             if (card.unbilledAmount > 0) {
-                                PillChip("Bill Generated", p.amber, p.amberBg) { onMarkCardBilled(card) }
+                                PillChip("Bill Generated", p.amber, p.amberBg, minTouchHeight = 30.dp) { onMarkCardBilled(card) }
                             }
                             if (card.billedAmount > 0 || !card.isPaid) {
-                                PillChip("Mark Paid +1m", p.mint, p.greenBg) { onMarkCardPaid(card) }
+                                PillChip("Mark Paid +1m", p.mint, p.greenBg, minTouchHeight = 30.dp) { onMarkCardPaid(card) }
                             }
                         }
                     }
@@ -1040,6 +1049,7 @@ fun AccountsPlanningScreen(
                             }
                             TnumText(FinMngrFormat.formatInr(sip.currentSip, privacyMasked, 0), p.accentCyan, 14.sp)
                         }
+                        Spacer(Modifier.weight(1f))
                         Spacer(Modifier.height(10.dp))
                         Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
@@ -1051,16 +1061,18 @@ fun AccountsPlanningScreen(
                                 "${sip.currentMonth.ifBlank { "Current" }}: ${sip.currentStatus}",
                                 if (curPaid) p.mint else p.amber,
                                 if (curPaid) p.greenBg else p.amberBg,
-                                borderColor = if (curPaid) p.mint.copy(alpha = 0.4f) else p.amber.copy(alpha = 0.4f)
+                                borderColor = if (curPaid) p.mint.copy(alpha = 0.4f) else p.amber.copy(alpha = 0.4f),
+                                minTouchHeight = 30.dp
                             ) { onToggleCurrentSip(sip) }
                             PillChip(
                                 "${sip.nextMonth.ifBlank { "Next" }}: ${sip.nextStatus}",
                                 if (nextPaid) p.mint else p.textSecondary,
-                                if (nextPaid) p.greenBg else p.bgPill
+                                if (nextPaid) p.greenBg else p.bgPill,
+                                minTouchHeight = 30.dp
                             ) { onToggleNextSip(sip) }
-                            PillChip("Next Cycle ⏭", p.sky, p.blueBg) { onAdvanceSip(sip) }
-                            PillChip("Edit", p.sky, p.blueBg) { onEditSip(sip) }
-                            PillChip("Delete", p.rose, p.redBg) { onDeleteSip(sip) }
+                            PillChip("Next Cycle ⏭", p.sky, p.blueBg, minTouchHeight = 30.dp) { onAdvanceSip(sip) }
+                            PillChip("Edit", p.sky, p.blueBg, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditSip(sip) }
+                            PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteSip(sip) }
                         }
                     }
                 }
@@ -1113,6 +1125,7 @@ fun AccountsPlanningScreen(
                                 )
                             }
                         }
+                        Spacer(Modifier.weight(1f))
                         Spacer(Modifier.height(10.dp))
                         Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
@@ -1123,8 +1136,8 @@ fun AccountsPlanningScreen(
                                 11.5.sp
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PillChip("Edit", p.sky, p.blueBg) { onEditGoal(goal) }
-                                PillChip("Delete", p.rose, p.redBg) { onDeleteGoal(goal) }
+                                PillChip("Edit", p.sky, p.blueBg, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditGoal(goal) }
+                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteGoal(goal) }
                             }
                         }
                     }
@@ -1210,13 +1223,14 @@ fun AccountsPlanningScreen(
                             }
                             TnumText(FinMngrFormat.formatInr(pol.premiumAmount, privacyMasked, 0), p.sky, 13.5.sp)
                         }
+                        Spacer(Modifier.weight(1f))
                         Spacer(Modifier.height(10.dp))
                         Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
                         Spacer(Modifier.height(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PillChip("Edit", p.sky, p.blueBg) { onEditPolicy(pol, false) }
+                            PillChip("Edit", p.sky, p.blueBg, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditPolicy(pol, false) }
                             if (!pol.isMatured) {
-                                PillChip("Mark Paid +1 Yr", p.mint, p.greenBg) { onEditPolicy(pol, true) }
+                                PillChip("Mark Paid +1 Yr", p.mint, p.greenBg, minTouchHeight = 30.dp) { onEditPolicy(pol, true) }
                             }
                         }
                     }

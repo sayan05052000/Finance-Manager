@@ -564,7 +564,8 @@ fun OverviewScreen(
                             onClick = onOpenAddTx,
                             shape = RoundedCornerShape(100.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
-                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 0.dp),
+                            modifier = Modifier.height(36.dp)
                         ) {
                             Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
@@ -581,7 +582,8 @@ fun OverviewScreen(
                             onClick = onOpenAddMf,
                             shape = RoundedCornerShape(100.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(36.dp)
                         ) {
                             Icon(FinMngrIcons.ShowChart, null, tint = p.sky, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
@@ -592,7 +594,8 @@ fun OverviewScreen(
                         onClick = onOpenSipTracer,
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp)
                     ) {
                         Icon(FinMngrIcons.Repeat, null, tint = p.amber, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
@@ -602,7 +605,8 @@ fun OverviewScreen(
                         onClick = onOpenCategories,
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp)
                     ) {
                         Icon(FinMngrIcons.Category, null, tint = p.violet, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
@@ -727,7 +731,7 @@ fun OverviewScreen(
                                         label = "All (${snapshot.accounts.size}) →",
                                         textColor = p.textSecondary,
                                         containerColor = p.bgCardSecondary,
-                                        minTouchHeight = 28.dp,
+                                        minTouchHeight = 30.dp,
                                         onClick = onOpenBanks
                                     )
                                 }
@@ -1109,13 +1113,32 @@ private fun ReminderRowItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            TnumText(FinMngrFormat.formatInr(item.amount, privacyMasked, 0), color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+            TnumText(
+                text = FinMngrFormat.formatInr(item.amount, privacyMasked, 0),
+                color = p.textPrimary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.width(82.dp)
+            )
             if (item.cardRef != null) {
-                PillChip("Mark Paid", textColor = p.accentCyan, containerColor = p.accentBg, minTouchHeight = 30.dp) {
+                PillChip(
+                    label = "Mark Paid",
+                    textColor = p.accentCyan,
+                    containerColor = p.accentBg,
+                    minTouchHeight = 30.dp,
+                    modifier = Modifier.width(96.dp)
+                ) {
                     onPayCard(item.cardRef)
                 }
             } else if (item.policyRef != null) {
-                PillChip("Pay +1 Yr", textColor = p.accentCyan, containerColor = p.accentBg, minTouchHeight = 30.dp) {
+                PillChip(
+                    label = "Pay +1 Yr",
+                    textColor = p.accentCyan,
+                    containerColor = p.accentBg,
+                    minTouchHeight = 30.dp,
+                    modifier = Modifier.width(96.dp)
+                ) {
                     onMarkPolicyPaid(item.policyRef)
                 }
             }

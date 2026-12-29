@@ -483,8 +483,9 @@ fun UserGuideDialog(
                                     onStartInteractiveTour(0)
                                 },
                                 shape = RoundedCornerShape(100.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                                modifier = Modifier.height(36.dp)
                             ) {
                                 Icon(FinMngrIcons.PlayArrow, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -529,7 +530,7 @@ fun UserGuideDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(card.title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                        PillChip(label = card.badge, textColor = p.accentCyan, containerColor = p.accentBg)
+                                        PillChip(label = card.badge, textColor = p.accentCyan, containerColor = p.accentBg, minTouchHeight = 24.dp)
                                     }
                                     Spacer(Modifier.height(6.dp))
                                     Text(card.summary, color = p.textSecondary, fontSize = 12.sp, lineHeight = 16.5.sp)

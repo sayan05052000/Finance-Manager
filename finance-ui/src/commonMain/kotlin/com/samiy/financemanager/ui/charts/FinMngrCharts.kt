@@ -11,7 +11,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -892,6 +895,7 @@ fun HoldingsGrowthChartCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HoldingsAllocationCard(
     breakdown: List<UiSavingsBreakdown>,
@@ -945,9 +949,10 @@ fun HoldingsAllocationCard(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             sorted.forEachIndexed { idx, bucket ->
                 val col = bucketColors[idx % bucketColors.size]
@@ -959,6 +964,7 @@ fun HoldingsAllocationCard(
                     textColor = if (active) col else p.textSecondary,
                     containerColor = if (active) col.copy(alpha = 0.14f) else p.bgPill,
                     borderColor = if (active) col else p.border,
+                    minTouchHeight = 30.dp,
                     onClick = { onSelectBucket(if (active) null else bucket.name) }
                 )
             }
@@ -1169,102 +1175,122 @@ fun CategoryDonutChartCard(
             Text("${slices.size} groups", color = p.textMuted, fontSize = 11.sp)
         }
         Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(modifier = Modifier.size(110.dp), contentAlignment = Alignment.Center) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokePx = 14.dp.toPx()
-                    val inset = strokePx / 2f
-                    val arcSize = Size(size.width - strokePx, size.height - strokePx)
-                    val topLeft = Offset(inset, inset)
-                    val gapDeg = if (slices.size > 1) 2.5f else 0f
-                    var startDeg = -90f
-                    slices.forEachIndexed { idx, (_, value) ->
-                        val rawSweep = ((value / total) * 360.0).toFloat()
-                        val drawSweep = (rawSweep - gapDeg).coerceAtLeast(1.5f)
-                        drawArc(
-                            color = colors[idx % colors.size],
-                            startAngle = startDeg,
-                            sweepAngle = drawSweep,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Butt)
-                        )
-                        startDeg += rawSweep
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 500.dp
+            val donut: @Composable () -> Unit = {
+                Box(modifier = Modifier.size(110.dp), contentAlignment = Alignment.Center) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = 14.dp.toPx()
+                        val inset = strokePx / 2f
+                        val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                        val topLeft = Offset(inset, inset)
+                        val gapDeg = if (slices.size > 1) 2.5f else 0f
+                        var startDeg = -90f
+                        slices.forEachIndexed { idx, (_, value) ->
+                            val rawSweep = ((value / total) * 360.0).toFloat()
+                            val drawSweep = (rawSweep - gapDeg).coerceAtLeast(1.5f)
+                            drawArc(
+                                color = colors[idx % colors.size],
+                                startAngle = startDeg,
+                                sweepAngle = drawSweep,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                            )
+                            startDeg += rawSweep
+                        }
                     }
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("TOTAL", color = p.textMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-                    TnumText(
-                        FinMngrFormat.formatCompactInr(total, privacyMasked),
-                        color = p.textPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("TOTAL", color = p.textMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                        TnumText(
+                            FinMngrFormat.formatCompactInr(total, privacyMasked),
+                            color = p.textPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                slices.forEachIndexed { idx, (label, value) ->
-                    val col = colors[idx % colors.size]
-                    val pct = ((value / total) * 100.0).toInt()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = label != "Other") { onSelectCategory(label) }
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(col))
-                        Text(
-                            text = label,
-                            color = p.textPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.width(120.dp)
-                        )
-                        Box(
+            val legend: @Composable (Modifier) -> Unit = { legendMod ->
+                Column(
+                    modifier = legendMod,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    slices.forEachIndexed { idx, (label, value) ->
+                        val col = colors[idx % colors.size]
+                        val pct = ((value / total) * 100.0).toInt()
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(100.dp))
-                                .background(p.bgCardSecondary)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = label != "Other") { onSelectCategory(label) }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(col))
+                            Text(
+                                text = label,
+                                color = p.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = if (stacked) Modifier.weight(1f) else Modifier.width(120.dp)
+                            )
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth((value / total).toFloat().coerceIn(0.02f, 1f))
+                                modifier = (if (stacked) Modifier.width(56.dp) else Modifier.weight(1f))
                                     .height(5.dp)
                                     .clip(RoundedCornerShape(100.dp))
-                                    .background(col)
+                                    .background(p.bgCardSecondary)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth((value / total).toFloat().coerceIn(0.02f, 1f))
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(col)
+                                )
+                            }
+                            Text(
+                                text = "$pct%",
+                                color = p.textMuted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.width(34.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End
+                            )
+                            TnumText(
+                                text = FinMngrFormat.formatCompactInr(value, privacyMasked),
+                                color = p.textPrimary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                modifier = Modifier.width(54.dp),
+                                maxLines = 1
                             )
                         }
-                        Text(
-                            text = "$pct%",
-                            color = p.textMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.width(34.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.End
-                        )
-                        TnumText(
-                            text = FinMngrFormat.formatCompactInr(value, privacyMasked),
-                            color = p.textPrimary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.width(56.dp),
-                            maxLines = 1
-                        )
                     }
+                }
+            }
+            if (stacked) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    donut()
+                    legend(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    donut()
+                    legend(Modifier.weight(1f))
                 }
             }
         }

@@ -24,8 +24,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextOverflow
+import com.samiy.financemanager.ui.components.ObsidianFieldContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -117,36 +121,56 @@ internal fun ObsidianTextField(
     onFocusChanged: ((Boolean) -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label, fontSize = 11.5.sp) },
-        placeholder = if (placeholder.isNotEmpty()) { { Text(placeholder, color = p.textMuted, fontSize = 12.sp) } } else null,
-        trailingIcon = trailingIcon,
-        singleLine = true,
+    val fontFamily = FinMngrThemeTokens.fontFamily
+    var isFocused by remember { mutableStateOf(false) }
+
+    ObsidianFieldContainer(
+        label = label,
+        focused = isFocused,
         enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        keyboardActions = KeyboardActions(
-            onDone = { onImeAction?.invoke() },
-            onGo = { onImeAction?.invoke() },
-            onSearch = { onImeAction?.invoke() }
-        ),
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = p.accentCyan.copy(alpha = 0.65f),
-            unfocusedBorderColor = Color.Transparent,
-            focusedContainerColor = p.bgCardSecondary,
-            unfocusedContainerColor = p.bgCardSecondary,
-            focusedTextColor = p.textPrimary,
-            unfocusedTextColor = p.textPrimary,
-            focusedLabelColor = p.accentCyan,
-            unfocusedLabelColor = p.textSecondary
-        ),
-    modifier = modifier
-        .fillMaxWidth()
-        .optionalFocusRequester(focusRequester)
-        .let { m -> if (onFocusChanged != null) m.onFocusChanged { onFocusChanged(it.isFocused) } else m }
-    )
+        trailing = trailingIcon,
+        modifier = modifier
+    ) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty() && placeholder.isNotEmpty()) {
+                Text(
+                    placeholder,
+                    color = p.textMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                enabled = enabled,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    color = if (enabled) p.textPrimary else p.textSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal
+                ),
+                cursorBrush = SolidColor(p.accentCyan),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+                keyboardActions = KeyboardActions(
+                    onDone = { onImeAction?.invoke() },
+                    onGo = { onImeAction?.invoke() },
+                    onSearch = { onImeAction?.invoke() }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .optionalFocusRequester(focusRequester)
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                        onFocusChanged?.invoke(it.isFocused)
+                    }
+            )
+        }
+    }
 }
 
 @Composable
@@ -165,34 +189,54 @@ internal fun ObsidianTextField(
     onFocusChanged: ((Boolean) -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label, fontSize = 11.5.sp) },
-        placeholder = if (placeholder.isNotEmpty()) { { Text(placeholder, color = p.textMuted, fontSize = 12.sp) } } else null,
-        trailingIcon = trailingIcon,
-        singleLine = true,
+    val fontFamily = FinMngrThemeTokens.fontFamily
+    var isFocused by remember { mutableStateOf(false) }
+
+    ObsidianFieldContainer(
+        label = label,
+        focused = isFocused,
         enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        keyboardActions = KeyboardActions(
-            onDone = { onImeAction?.invoke() },
-            onGo = { onImeAction?.invoke() },
-            onSearch = { onImeAction?.invoke() }
-        ),
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = p.accentCyan.copy(alpha = 0.65f),
-            unfocusedBorderColor = Color.Transparent,
-            focusedContainerColor = p.bgCardSecondary,
-            unfocusedContainerColor = p.bgCardSecondary,
-            focusedTextColor = p.textPrimary,
-            unfocusedTextColor = p.textPrimary,
-            focusedLabelColor = p.accentCyan,
-            unfocusedLabelColor = p.textSecondary
-        ),
+        trailing = trailingIcon,
         modifier = modifier
-            .fillMaxWidth()
-            .optionalFocusRequester(focusRequester)
-            .let { m -> if (onFocusChanged != null) m.onFocusChanged { onFocusChanged(it.isFocused) } else m }
-    )
+    ) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            if (value.text.isEmpty() && placeholder.isNotEmpty()) {
+                Text(
+                    placeholder,
+                    color = p.textMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                enabled = enabled,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    color = if (enabled) p.textPrimary else p.textSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal
+                ),
+                cursorBrush = SolidColor(p.accentCyan),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+                keyboardActions = KeyboardActions(
+                    onDone = { onImeAction?.invoke() },
+                    onGo = { onImeAction?.invoke() },
+                    onSearch = { onImeAction?.invoke() }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .optionalFocusRequester(focusRequester)
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                        onFocusChanged?.invoke(it.isFocused)
+                    }
+            )
+        }
+    }
 }
