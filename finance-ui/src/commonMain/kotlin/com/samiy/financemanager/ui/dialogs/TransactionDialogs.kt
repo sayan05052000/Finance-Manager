@@ -6,6 +6,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -500,9 +501,9 @@ fun TransactionFormDialog(
                                 initialDraft != null -> "Review Chat Transaction"
                                 else -> "Log Transaction"
                             },
-                            color = p.accentCyan,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
+                            color = p.textPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text("${FinanceCoreMath.formatCycleWindowLabel(cycleStartDay)} IST cycle • Saves instantly on this device", color = p.textMuted, fontSize = 11.sp)
                     }
@@ -522,10 +523,10 @@ fun TransactionFormDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .heightIn(max = if (isMobileTouchPlatform) 500.dp else 640.dp)
+                        .heightIn(max = if (isMobileTouchPlatform) 500.dp else 720.dp)
                         .animateContentSize(animationSpec = tween(durationMillis = 180))
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(100.dp),
@@ -812,9 +813,9 @@ fun TransactionFormDialog(
                         letterSpacing = 0.8.sp
                     )
                     if (topSubCategories.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             topSubCategories.forEach { cat ->
                                 val active = subCategory.equals(cat, ignoreCase = true)
@@ -928,9 +929,9 @@ fun TransactionFormDialog(
                     }
                     if (sourceMode == "account") {
                         if (topBankSources.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 topBankSources.forEach { bankName ->
                                     val active = account.equals(bankName, ignoreCase = true)
@@ -956,9 +957,9 @@ fun TransactionFormDialog(
                         })
                     } else {
                         if (topLoanSources.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 topLoanSources.forEach { loanName ->
                                     val active = loan.equals(loanName, ignoreCase = true)

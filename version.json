@@ -1,7 +1,7 @@
 {
-  "latestVersion": "17.0.0",
-  "androidVersionCode": 113,
-  "releaseNotes": "v17.0.0 Precision Grid UI & Alignment Overhaul: unbroken 58dp sidebar-to-topbar hairline, exact 34dp header pills, pixel-locked 58dp mobile bottom dock & circular + FAB, sleek 40dp BasicTextField(state) search pill (matching Filter/Non-Zero heights across all screens), exact 48dp Sub-Category picker & + Manage alignment, desktop 24dp outer grid padding, flush hero stat alignment + mobile 2x2 hairline dividers, equal-baseline Overview headers, Ledger summary strip aligned to the left list column, vertically centered single-axis Ledger rows (clean mobile spacing), equal-width Inspector action buttons, proportional Cycle donut share bars, clean Holdings empty-trajectory panel, subtle CyclePaceGaugeRing outer pace dot, and single-row horizontally scrollable User Guide topics.",
+  "latestVersion": "18.0.0",
+  "androidVersionCode": 114,
+  "releaseNotes": "v18.0.0 Linear / Mercury Statement Overhaul: converted Bank Accounts and Loans from walls of cards into crisp aligned hairline tables with right-aligned decimal columns (eliminating orphan half-width cards across real 9-bank / 13-loan data), fixed odd last-row full-width spanning on Cards/SIPs/Goals/Insurance, balanced the Overview desktop left column with Top Accounts, added subtle dashed gridlines on the Net Worth sparkline, collapsed desktop Ledger and Holdings toolbars onto single rows, locked Ledger Inspector to 370dp width with right-aligned row amounts, softened chart tooltips, shortened User Guide tabs so all 7 fit on one row with zero clipping, and compacted TransactionFormDialog so Date and quick-pick rows render 100% unclipped on desktop.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",

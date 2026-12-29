@@ -348,6 +348,49 @@ fun HoldingsScreen(
             }
 
             item("search", contentType = "search") {
+                if (isTwoCol) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FinMngrSearchField(
+                            query = search,
+                            onQueryChange = { search = it },
+                            placeholder = "Search scheme or bucket...",
+                            modifier = Modifier.width(260.dp)
+                        )
+                        Row(
+                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                "VALUE" to "Value ↓",
+                                "RETURNS" to "Returns ↓",
+                                "ROI" to "ROI % ↓",
+                                "ONE_DAY" to "Today ↓",
+                                "DEFAULT" to "Default"
+                            ).forEach { (key, label) ->
+                                val active = sortMode == key
+                                PillChip(
+                                    label = label,
+                                    textColor = if (active) p.accentCyan else p.textSecondary,
+                                    containerColor = if (active) p.accentBg else p.bgCardSecondary,
+                                    minTouchHeight = 36.dp,
+                                    onClick = { sortMode = key }
+                                )
+                            }
+                        }
+                        PillChip(
+                            label = if (activeOnly) "Non-Zero Only" else "Non-Zero",
+                            textColor = if (activeOnly) p.mint else p.textSecondary,
+                            containerColor = if (activeOnly) p.greenBg else p.bgCardSecondary,
+                            dotColor = if (activeOnly) p.mint else null,
+                            minTouchHeight = 36.dp,
+                            onClick = { activeOnly = !activeOnly }
+                        )
+                    }
+                } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -363,9 +406,8 @@ fun HoldingsScreen(
                         PillChip(
                             label = if (activeOnly) "Non-Zero Only" else "Non-Zero",
                             textColor = if (activeOnly) p.mint else p.textSecondary,
-                            containerColor = if (activeOnly) p.greenBg else p.bgPill,
+                            containerColor = if (activeOnly) p.greenBg else p.bgCardSecondary,
                             dotColor = if (activeOnly) p.mint else null,
-                            borderColor = if (activeOnly) p.mint else p.border,
                             minTouchHeight = 40.dp,
                             onClick = { activeOnly = !activeOnly }
                         )
@@ -385,12 +427,12 @@ fun HoldingsScreen(
                             PillChip(
                                 label = label,
                                 textColor = if (active) p.accentCyan else p.textSecondary,
-                                containerColor = if (active) p.accentBg else p.bgPill,
-                                borderColor = if (active) p.accentCyan else p.border,
+                                containerColor = if (active) p.accentBg else p.bgCardSecondary,
                                 onClick = { sortMode = key }
                             )
                         }
                     }
+                }
                 }
             }
 

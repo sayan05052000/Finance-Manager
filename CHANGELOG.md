@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v18.0.0] - 2026-12-29
+
+### Mercury / Linear Statement Overhaul (`versionCode 114`)
+- **Aligned Hairline Tables for Banks & Loans (`AccountsPlanningScreen.kt`):** Replaced walls of individual bank/loan card boxes (tested on real 9-bank / long-name datasets) with compact full-width `GroupedCardContainer` hairline tables featuring right-aligned tabular balance rails (`TextAlign.End`) and aligned `Transactions` / `+ Add Entry` columns. Odd trailing items in `Cards`, `SIPs`, `Goals`, and `Insurance` now span cleanly full-width with zero orphan half-width voids.
+- **Balanced Overview & Subtle Sparkline Grid (`OverviewScreen.kt`, `FinMngrCharts.kt`):** Added a sleek **`Top Accounts`** summary card directly beneath `Upcoming Due` on desktop to eliminate empty space below the left column, added subtle dashed reference lines on `CycleSpendSparkline`, and softened the `DailyTrajectoryChartCard` tooltip box.
+- **Single-Row Toolbars & Fixed-Width Inspector (`LedgerScreen.kt`, `LedgerRowAndInspector.kt`, `HoldingsScreen.kt`):** Collapsed desktop Ledger and Holdings search/filter/sort bars onto single `40.dp` horizontal toolbars, widened the Ledger list column against a fixed **`370.dp`** Digital Receipt Inspector, and added right-aligned decimal alignment (`TnumText(..., textAlign = TextAlign.End)`) across desktop ledger rows.
+- **Unclipped Forms & Clean Guide Tabs (`TransactionDialogs.kt`, `UserGuideContent.kt`):** Switched `Log Transaction` title to crisp `textPrimary`, turned quick-pick chips into sleek single-line horizontal strips, raised desktop dialog scroll cap to `720.dp` so `Date (29/12/2026)` and quick presets render 100% unclipped, and shortened `UserGuideDialog` tab labels so all 7 fit on one row with zero mid-word clipping.
+
 ## [v17.0.0] - 2026-12-29
 
 ### Precision Grid — Full Alignment & Modern Polish (`versionCode 113`)

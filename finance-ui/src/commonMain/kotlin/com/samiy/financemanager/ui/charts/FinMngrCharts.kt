@@ -625,14 +625,14 @@ fun DailyTrajectoryChartCard(
                             drawLine(p.accentCyan.copy(alpha = 0.65f), Offset(sx, padTop), Offset(sx, baseY), 1.dp.toPx())
                             drawCircle(p.accentCyan, 4.5.dp.toPx(), Offset(sx, sy))
 
-                            val bw = max(m1.size.width, m2.size.width) + 18.dp.toPx()
-                            val bh = m1.size.height + m2.size.height + 10.dp.toPx()
-                            val bx = (sx - bw / 2f).coerceIn(padLeft, size.width - padRight - bw)
-                            val by = 2.dp.toPx()
-                            drawRoundRect(p.bgCard, Offset(bx, by), Size(bw, bh), CornerRadius(8.dp.toPx()))
-                            drawRoundRect(p.accentCyan, Offset(bx, by), Size(bw, bh), CornerRadius(8.dp.toPx()), style = Stroke(1.dp.toPx()))
-                            drawText(m1, topLeft = Offset(bx + 9.dp.toPx(), by + 4.dp.toPx()))
-                            drawText(m2, topLeft = Offset(bx + 9.dp.toPx(), by + 4.dp.toPx() + m1.size.height))
+            val bw = max(m1.size.width, m2.size.width) + 18.dp.toPx()
+            val bh = m1.size.height + m2.size.height + 10.dp.toPx()
+            val bx = (sx - bw / 2f).coerceIn(padLeft, size.width - padRight - bw)
+            val by = 2.dp.toPx()
+            drawRoundRect(p.bgCardSecondary, Offset(bx, by), Size(bw, bh), CornerRadius(8.dp.toPx()))
+            drawRoundRect(p.borderLuminous, Offset(bx, by), Size(bw, bh), CornerRadius(8.dp.toPx()), style = Stroke(0.8.dp.toPx()))
+            drawText(m1, topLeft = Offset(bx + 9.dp.toPx(), by + 4.dp.toPx()))
+            drawText(m2, topLeft = Offset(bx + 9.dp.toPx(), by + 4.dp.toPx() + m1.size.height))
                         }
                     }
             )
@@ -1020,6 +1020,9 @@ fun CycleSpendSparkline(
         val padTop = 5.dp.toPx()
         val padBot = 3.dp.toPx()
         val plotH = (h - padTop - padBot).coerceAtLeast(1f)
+        val refDash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+        drawLine(p.border, Offset(0f, padTop + plotH * 0.5f), Offset(w, padTop + plotH * 0.5f), 0.75.dp.toPx(), pathEffect = refDash)
+        drawLine(p.border, Offset(0f, h - padBot), Offset(w, h - padBot), 0.75.dp.toPx())
         val coords = points.mapIndexed { idx, v ->
             val x = (idx.toFloat() / (points.size - 1).coerceAtLeast(1)) * w
             val y = padTop + (1f - (v / maxVal).coerceIn(0f, 1f)) * plotH

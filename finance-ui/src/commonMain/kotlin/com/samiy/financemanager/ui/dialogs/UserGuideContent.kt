@@ -7,13 +7,13 @@ import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.screens.PlanningSection
 
 internal enum class GuideTopic(val label: String) {
-    START("Start Here"),
-    EXPENSES("Expenses & Calculator"),
-    CHAT("Use Chat (Easiest)"),
-    BUDGET("Monthly Budget"),
-    HOLDINGS("Stocks & MF"),
-    ACCOUNTS("Banks, Cards & Bills"),
-    SAFETY("Themes, PIN & Sync")
+    START("Start"),
+    EXPENSES("Expenses"),
+    CHAT("Chat"),
+    BUDGET("Budget"),
+    HOLDINGS("Holdings"),
+    ACCOUNTS("Accounts"),
+    SAFETY("Sync & PIN")
 }
 
 internal data class GuideStepData(

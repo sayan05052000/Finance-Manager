@@ -701,8 +701,66 @@ fun OverviewScreen(
                                     }
                                 }
                             }
+                            if (snapshot.accounts.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "TOP ACCOUNTS",
+                                        color = p.textMuted,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.65.sp
+                                    )
+                                    PillChip(
+                                        label = "All (${snapshot.accounts.size}) →",
+                                        textColor = p.textSecondary,
+                                        containerColor = p.bgCardSecondary,
+                                        minTouchHeight = 28.dp,
+                                        onClick = onOpenBanks
+                                    )
+                                }
+                                val topBanks = remember(snapshot.accounts) {
+                                    snapshot.accounts.sortedByDescending { it.currentBalance }.take(3)
+                                }
+                                GroupedCardContainer {
+                                    topBanks.forEachIndexed { idx, acc ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable(onClick = onOpenBanks)
+                                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            EntityBadgeIcon(FinMngrIcons.AccountBalance, p.mint, p.greenBg, 30.dp)
+                                            Text(
+                                                acc.name,
+                                                color = p.textPrimary,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            TnumText(
+                                                FinMngrFormat.formatInr(acc.currentBalance, privacyMasked, 0),
+                                                color = p.textPrimary,
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        if (idx < topBanks.lastIndex) {
+                                            GroupedRowDivider(startInset = 54.dp, endInset = 14.dp)
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        Column(modifier = Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(modifier = Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             RecentActivityHeaderRow(
                                 onOpenLedger = { onNavigateTab(FinMngrTab.LEDGER) },
                                 onExportCsv = onExportSummaryCsv?.let { exporter ->

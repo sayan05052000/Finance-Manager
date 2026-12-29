@@ -181,7 +181,9 @@ internal fun TransactionLedgerRow(
                     text = (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
                     color = amtColor,
                     fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = if (compactActions) null else androidx.compose.ui.text.style.TextAlign.End,
+                    modifier = if (compactActions) Modifier else Modifier.width(104.dp)
                 )
                 if (!compactActions) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {

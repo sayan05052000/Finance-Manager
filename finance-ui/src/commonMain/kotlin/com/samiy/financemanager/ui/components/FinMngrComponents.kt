@@ -305,7 +305,8 @@ fun TnumText(
     fontSize: TextUnit = 15.sp,
     fontWeight: FontWeight = FontWeight.Bold,
     modifier: Modifier = Modifier,
-    maxLines: Int = 1
+    maxLines: Int = 1,
+    textAlign: androidx.compose.ui.text.style.TextAlign? = null
 ) {
     Text(
         text = text,
@@ -313,6 +314,7 @@ fun TnumText(
         fontSize = fontSize,
         fontWeight = fontWeight,
         style = FinMngrThemeTokens.tabularNumStyle,
+        textAlign = textAlign,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier

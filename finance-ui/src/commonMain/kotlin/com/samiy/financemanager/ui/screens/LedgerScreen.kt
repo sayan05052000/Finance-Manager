@@ -314,30 +314,18 @@ fun LedgerScreen(
                     end = if (isMasterDetail) 24.dp else 16.dp
                 )
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FinMngrSearchField(
-                    query = externalSearchQuery,
-                    onQueryChange = onExternalSearchChange,
-                    placeholder = "Search ledger...",
-                    modifier = Modifier.weight(1f).focusRequester(searchFocusRequester)
-                )
-                PillChip(
-                    label = "Filters${if (activeFilterCount > 0) " ($activeFilterCount)" else ""} ▾",
-                    textColor = if (filtersExpanded || activeFilterCount > 0) p.accentCyan else p.textSecondary,
-                    containerColor = if (filtersExpanded || activeFilterCount > 0) p.accentBg else p.bgPill,
-                    borderColor = if (filtersExpanded) p.accentCyan else p.border,
-                    minTouchHeight = 40.dp,
-                    onClick = { filtersExpanded = !filtersExpanded }
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
             if (isMasterDetail) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    FinMngrSearchField(
+                        query = externalSearchQuery,
+                        onQueryChange = onExternalSearchChange,
+                        placeholder = "Search ledger...",
+                        modifier = Modifier.width(240.dp).focusRequester(searchFocusRequester)
+                    )
                     Surface(
                         shape = RoundedCornerShape(100.dp),
                         color = p.bgCardSecondary
@@ -359,7 +347,7 @@ fun LedgerScreen(
                                         .clip(RoundedCornerShape(100.dp))
                                         .background(if (active) p.bgPill else Color.Transparent)
                                         .clickable { typeFilter = value }
-                                        .padding(horizontal = 13.dp, vertical = 6.dp)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = label,
@@ -373,13 +361,21 @@ fun LedgerScreen(
                         }
                     }
                     if (cycleFilter != "All Cycles") {
-                        PillChip("$cycleFilter ×", p.accentCyan, p.accentBg) { cycleFilter = "All Cycles" }
+                        PillChip("$cycleFilter ×", p.accentCyan, p.accentBg, minTouchHeight = 36.dp) { cycleFilter = "All Cycles" }
                     }
                     Spacer(Modifier.weight(1f))
+                    PillChip(
+                        label = "Filters${if (activeFilterCount > 0) " ($activeFilterCount)" else ""} ▾",
+                        textColor = if (filtersExpanded || activeFilterCount > 0) p.accentCyan else p.textSecondary,
+                        containerColor = if (filtersExpanded || activeFilterCount > 0) p.accentBg else p.bgCardSecondary,
+                        minTouchHeight = 36.dp,
+                        onClick = { filtersExpanded = !filtersExpanded }
+                    )
                     PillChip(
                         label = "CSV",
                         textColor = p.textSecondary,
                         containerColor = p.bgCardSecondary,
+                        minTouchHeight = 36.dp,
                         onClick = {
                             val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
                             val rows = filtered.map { tx ->
@@ -400,6 +396,7 @@ fun LedgerScreen(
                         label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
                         textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
                         containerColor = if (selectionMode) p.accentCyan else p.bgCardSecondary,
+                        minTouchHeight = 36.dp,
                         onClick = {
                             selectionMode = !selectionMode
                             confirmBatchDelete = false
@@ -408,6 +405,22 @@ fun LedgerScreen(
                     )
                 }
             } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FinMngrSearchField(
+                        query = externalSearchQuery,
+                        onQueryChange = onExternalSearchChange,
+                        placeholder = "Search ledger...",
+                        modifier = Modifier.weight(1f).focusRequester(searchFocusRequester)
+                    )
+                    PillChip(
+                        label = "Filters${if (activeFilterCount > 0) " ($activeFilterCount)" else ""} ▾",
+                        textColor = if (filtersExpanded || activeFilterCount > 0) p.accentCyan else p.textSecondary,
+                        containerColor = if (filtersExpanded || activeFilterCount > 0) p.accentBg else p.bgCardSecondary,
+                        minTouchHeight = 40.dp,
+                        onClick = { filtersExpanded = !filtersExpanded }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 Surface(
                     shape = RoundedCornerShape(100.dp),
                     color = p.bgCardSecondary,
@@ -707,8 +720,8 @@ fun LedgerScreen(
 
             val listScope = rememberCoroutineScope()
             val showScrollTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
-            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(modifier = Modifier.weight(1.25f).fillMaxHeight()) {
+            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     if (isMasterDetail) {
                         summaryStrip()
                         Spacer(Modifier.height(10.dp))
@@ -901,7 +914,7 @@ fun LedgerScreen(
                 }
 
                 if (isMasterDetail) {
-                    Box(modifier = Modifier.weight(0.95f).fillMaxHeight()) {
+                    Box(modifier = Modifier.width(370.dp).fillMaxHeight()) {
                         val activeTx = selectedTx ?: filtered.firstOrNull()
                         if (activeTx == null) {
                             EmptyStatePanel(
