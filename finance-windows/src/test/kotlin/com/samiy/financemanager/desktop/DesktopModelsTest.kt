@@ -172,7 +172,8 @@ class DesktopModelsTest {
     fun uiMapper_producesCompleteSnapshotForComposeUi() {
         val db = DesktopDatabase(
             accounts = listOf(DesktopAccount("HDFC", 50000.0)),
-            holdings = listOf(DesktopHolding(schemeName = "Nifty 50", savingsType = "Mutual Fund", units = 10.0, investedValue = 1000.0, currentValue = 1250.0, oneDayChange = 25.0)),
+            holdings = listOf(DesktopHolding(schemeName = "Nifty 50", schemeId = "INF123", savingsType = "Mutual Fund", units = 10.0, investedValue = 1000.0, currentValue = 1250.0, oneDayChange = 25.0)),
+            mutualFundTransactions = listOf(DesktopMfTransaction(id = 1L, schemeName = "Nifty 50", fundCategory = "Equity", fundSubCategory = "Index", date = FinanceCoreMath.todayIstString())),
             creditCards = listOf(DesktopCreditCard(cardName = "Millennia", billedAmount = 2000.0, unbilledAmount = 500.0, dueDate = FinanceCoreMath.todayIstString())),
             loans = listOf(DesktopLoan(name = "PAYMENT", outstanding = 600.0, isDebt = false)),
             transactions = listOf(DesktopTransaction(id = 2679L, date = FinanceCoreMath.todayIstString(), credit = 0.0, debit = -1000.0, net = -1000.0, remainder = 14250.5, debitWithoutSign = 1000.0, subCategory = "Account Transfer", type = "Do not Consider", account = "SBI CREDIT")),
@@ -183,6 +184,8 @@ class DesktopModelsTest {
         assertEquals(51250.0, snap.estimatedNetWorth, 0.01)
         assertEquals(50000.0, snap.totalBankBalance, 0.01)
         assertEquals(1250.0, snap.totalHoldingsCurrent, 0.01)
+        assertEquals("INF123", snap.holdings.first().schemeId)
+        assertEquals("Index", snap.mutualFundTransactions.first().fundSubCategory)
         assertEquals(5000.0, snap.totalSipMonthly, 0.01)
         assertEquals(1900.0, snap.creditCardDueAmount, 0.01)
         assertEquals(600.0, snap.creditCardPaymentBalance, 0.01)
@@ -195,7 +198,7 @@ class DesktopModelsTest {
     fun uiMapper_usesCurrentAppVersionForVisibleUi() {
         val snapshot = DesktopUiMapper.toSnapshot(DesktopDatabase(), emptyList(), version = 1L)
 
-        assertEquals("18.0.0", snapshot.appVersion)
+        assertEquals("18.0.1", snapshot.appVersion)
     }
 
     @Test

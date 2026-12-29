@@ -1,5 +1,8 @@
 package com.samiy.financemanager.core
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -80,10 +83,82 @@ data class CorePortfolioRollup(
     val savingsTypeBreakdown: List<CoreSavingsTypeRollup>
 )
 
+data class ParsedGoalMfRule(
+    val column: String,
+    val value: String,
+    val percent: Double
+)
+
+data class ParsedGoalContribution(
+    val accounts: Map<String, Double>,
+    val mutualFunds: List<ParsedGoalMfRule>
+) {
+    val isEmpty: Boolean get() = accounts.isEmpty() && mutualFunds.isEmpty()
+}
+
 /**
  * Unified rollup & goal allocation calculator shared across Android and Windows.
  */
 object FinanceCoreRollup {
+
+    /**
+     * Parses a goal allocation value into percentage points (0..100+):
+     * - `"50%"` -> `50.0`, `"1%"` -> `1.0`
+     * - `0.5` / `"0.5"` -> `50.0`, `1` / `1.0` -> `100.0`
+     * - `50` / `"50"` -> `50.0`
+     * - null/blank -> `defaultRatio * 100.0`
+     */
+    @JvmStatic
+    fun parseAllocationPercent(el: JsonElement?, defaultRatio: Double = 0.0): Double {
+        if (el == null || el is JsonNull) return defaultRatio * 100.0
+        val raw = (el as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) return defaultRatio * 100.0
+        if (raw.endsWith("%")) {
+            return raw.removeSuffix("%").replace(",", "").trim().toDoubleOrNull() ?: 0.0
+        }
+        val num = raw.replace(",", "").trim().toDoubleOrNull() ?: return 0.0
+        return if (num in 0.0..1.0) num * 100.0 else num
+    }
+
+    /**
+     * Leniently parses a goal's `contributionJson` into trimmed account and mutual-fund rules
+     * (handles trailing commas, comments, double-encoded JSON, `%` strings, and key whitespace/casing).
+     */
+    @JvmStatic
+    fun parseGoalContributions(contributionJson: String?): ParsedGoalContribution {
+        val raw = contributionJson?.trim()?.removePrefix("\uFEFF").orEmpty()
+        if (raw.isEmpty() || raw == "{}") return ParsedGoalContribution(emptyMap(), emptyList())
+        val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return ParsedGoalContribution(emptyMap(), emptyList())
+
+        val accMap = LinkedHashMap<String, Double>()
+        val accObj = obj.entries.firstOrNull {
+            val k = it.key.trim().lowercase(Locale.US)
+            k == "accounts" || k == "account" || k == "bank_accounts"
+        }?.value as? JsonObject
+        accObj?.forEach { (k, v) ->
+            val cleanKey = k.trim()
+            if (cleanKey.isNotEmpty()) {
+                accMap[cleanKey] = (accMap[cleanKey] ?: 0.0) + parseAllocationPercent(v, 0.0)
+            }
+        }
+
+        val mfList = ArrayList<ParsedGoalMfRule>()
+        val mfArr = obj.entries.firstOrNull {
+            val k = it.key.trim().lowercase(Locale.US)
+            k == "mutual_funds" || k == "mutualfunds" || k == "mutual funds" || k == "holdings"
+        }?.value as? JsonArray
+        mfArr?.forEach { el ->
+            val rule = el as? JsonObject ?: return@forEach
+            val valStr = FinanceCoreJson.str(rule, "value").trim()
+            if (valStr.isNotEmpty()) {
+                val col = FinanceCoreJson.str(rule, "column", "catgory").trim().ifEmpty { "catgory" }
+                val pctEl = rule.entries.firstOrNull { it.key.trim().equals("percentage", ignoreCase = true) }?.value
+                mfList.add(ParsedGoalMfRule(column = col, value = valStr, percent = parseAllocationPercent(pctEl, 1.0)))
+            }
+        }
+
+        return ParsedGoalContribution(accMap, mfList)
+    }
 
     @JvmStatic
     fun totalBankBalance(accounts: List<CoreAccountLike?>?): Double {
@@ -345,28 +420,18 @@ object FinanceCoreRollup {
                 "Manual Tracking"
             }
         }
-        return try {
-            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return "Linked Tracking"
-            val parts = mutableListOf<String>()
-            FinanceCoreJson.obj(obj, "accounts")?.let { accs ->
-                for ((k, v) in accs) {
-                    val pct = (v as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 0.0
-                    parts.add("$k: ${String.format(Locale.US, "%.0f%%", pct * 100.0)}")
-                }
-            }
-            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
-            if (mfArr != null) {
-                for (el in mfArr) {
-                    val r = el as? JsonObject ?: continue
-                    val v = FinanceCoreJson.str(r, "value")
-                    val p = FinanceCoreJson.num(r, "percentage", 0.0) * 100.0
-                    parts.add("$v: ${String.format(Locale.US, "%.0f%%", p)}")
-                }
-            }
-            if (parts.isEmpty()) "Manual Tracking" else parts.joinToString(", ")
-        } catch (_: Exception) {
-            "Linked Tracking"
+        val parsed = parseGoalContributions(raw)
+        if (parsed.isEmpty) {
+            return if (FinanceCoreJson.parseObjectOrNull(raw) == null) "Linked Tracking" else "Manual Tracking"
         }
+        val parts = mutableListOf<String>()
+        parsed.accounts.forEach { (k, pct) ->
+            parts.add("$k: ${String.format(Locale.US, "%.0f%%", pct)}")
+        }
+        parsed.mutualFunds.forEach { rule ->
+            parts.add("${rule.value}: ${String.format(Locale.US, "%.0f%%", rule.percent)}")
+        }
+        return if (parts.isEmpty()) "Manual Tracking" else parts.joinToString(", ")
     }
 
     @JvmStatic
@@ -376,48 +441,38 @@ object FinanceCoreRollup {
         holdings: List<CoreHoldingLike?>?
     ): Double {
         if (goal == null) return 0.0
-        val raw = goal.goalContributionJson.trim()
-        if (raw.isEmpty() || raw == "{}") return goal.goalCurrentAmount
+        val parsed = parseGoalContributions(goal.goalContributionJson)
+        if (parsed.isEmpty) return goal.goalCurrentAmount
 
-        return try {
-            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return goal.goalCurrentAmount
-            var total = 0.0
-
-            val accs = FinanceCoreJson.obj(obj, "accounts")
-            if (accs != null && !accounts.isNullOrEmpty()) {
-                val balMap = HashMap<String, Double>()
-                for (a in accounts) {
-                    if (a != null && a.accountName.isNotBlank()) {
-                        balMap[a.accountName.trim().uppercase(Locale.US)] = a.accountBalance
-                    }
-                }
-                for ((accName, pctEl) in accs) {
-                    val pct = (pctEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 1.0
-                    val bal = balMap[accName.trim().uppercase(Locale.US)]
-                    if (bal != null) total += bal * pct
+        var total = 0.0
+        if (parsed.accounts.isNotEmpty() && !accounts.isNullOrEmpty()) {
+            val balMap = HashMap<String, Double>()
+            for (a in accounts) {
+                if (a != null && a.accountName.isNotBlank()) {
+                    balMap[a.accountName.trim().uppercase(Locale.US)] = a.accountBalance
                 }
             }
-
-            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
-            if (mfArr != null && !holdings.isNullOrEmpty()) {
-                for (elem in mfArr) {
-                    val rule = elem as? JsonObject ?: continue
-                    val valStr = FinanceCoreJson.str(rule, "value").trim().lowercase(Locale.US)
-                    val pct = FinanceCoreJson.num(rule, "percentage", 1.0)
-                    for (h in holdings) {
-                        if (h == null) continue
-                        val match = h.holdingSavingsCategory.trim().equals(valStr, ignoreCase = true) ||
-                            h.holdingSavingsType.trim().equals(valStr, ignoreCase = true) ||
-                            h.holdingSchemeName.trim().equals(valStr, ignoreCase = true)
-                        if (match) total += h.holdingCurrentValue * pct
-                    }
-                }
+            for ((accName, pct) in parsed.accounts) {
+                val bal = balMap[accName.trim().uppercase(Locale.US)]
+                if (bal != null) total += bal * (pct / 100.0)
             }
-
-            round(total * 100.0) / 100.0
-        } catch (_: Exception) {
-            goal.goalCurrentAmount
         }
+
+        if (parsed.mutualFunds.isNotEmpty() && !holdings.isNullOrEmpty()) {
+            for (rule in parsed.mutualFunds) {
+                val valStr = rule.value.trim().lowercase(Locale.US)
+                val ratio = rule.percent / 100.0
+                for (h in holdings) {
+                    if (h == null) continue
+                    val match = h.holdingSavingsCategory.trim().equals(valStr, ignoreCase = true) ||
+                        h.holdingSavingsType.trim().equals(valStr, ignoreCase = true) ||
+                        h.holdingSchemeName.trim().equals(valStr, ignoreCase = true)
+                    if (match) total += h.holdingCurrentValue * ratio
+                }
+            }
+        }
+
+        return round(total * 100.0) / 100.0
     }
 
     @JvmStatic
@@ -428,20 +483,17 @@ object FinanceCoreRollup {
     ): Double {
         if (accountName == null || goals.isNullOrEmpty()) return 0.0
         val cleanName = accountName.trim().uppercase(Locale.US)
+        val cleanExclude = excludeGoalName?.trim()?.takeIf { it.isNotEmpty() }
         var totalPct = 0.0
         for (g in goals) {
             if (g == null) continue
-            val raw = g.goalContributionJson.trim()
-            if (raw.isEmpty()) continue
-            if (excludeGoalName != null && g.goalName.trim().equals(excludeGoalName.trim(), ignoreCase = true)) {
+            if (cleanExclude != null && g.goalName.trim().equals(cleanExclude, ignoreCase = true)) {
                 continue
             }
-            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
-            val accs = FinanceCoreJson.obj(obj, "accounts") ?: continue
-            for ((key, valEl) in accs) {
+            val parsed = parseGoalContributions(g.goalContributionJson)
+            for ((key, pct) in parsed.accounts) {
                 if (key.trim().uppercase(Locale.US) == cleanName) {
-                    val pct = (valEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 0.0
-                    totalPct += if (pct <= 1.0) pct * 100.0 else pct
+                    totalPct += pct
                 }
             }
         }
@@ -456,22 +508,17 @@ object FinanceCoreRollup {
     ): Double {
         if (mfType == null || goals.isNullOrEmpty()) return 0.0
         val cleanType = mfType.trim().lowercase(Locale.US)
+        val cleanExclude = excludeGoalName?.trim()?.takeIf { it.isNotEmpty() }
         var totalPct = 0.0
         for (g in goals) {
             if (g == null) continue
-            val raw = g.goalContributionJson.trim()
-            if (raw.isEmpty()) continue
-            if (excludeGoalName != null && g.goalName.trim().equals(excludeGoalName.trim(), ignoreCase = true)) {
+            if (cleanExclude != null && g.goalName.trim().equals(cleanExclude, ignoreCase = true)) {
                 continue
             }
-            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: continue
-            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds") ?: continue
-            for (el in mfArr) {
-                val rule = el as? JsonObject ?: continue
-                val v = FinanceCoreJson.str(rule, "value").trim().lowercase(Locale.US)
-                if (v == cleanType) {
-                    val pct = FinanceCoreJson.num(rule, "percentage", 1.0)
-                    totalPct += if (pct <= 1.0) pct * 100.0 else pct
+            val parsed = parseGoalContributions(g.goalContributionJson)
+            for (rule in parsed.mutualFunds) {
+                if (rule.value.trim().lowercase(Locale.US) == cleanType) {
+                    totalPct += rule.percent
                 }
             }
         }
@@ -484,40 +531,30 @@ object FinanceCoreRollup {
         existingGoals: List<CoreGoalLike?>?
     ): String? {
         if (newGoal == null) return null
-        val raw = newGoal.goalContributionJson.trim()
-        if (raw.isEmpty()) return null
-        return try {
-            val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return null
-            FinanceCoreJson.obj(obj, "accounts")?.let { accs ->
-                for ((key, valEl) in accs) {
-                    var incomingPct = (valEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 0.0
-                    if (incomingPct <= 1.0) incomingPct *= 100.0
-                    val existingPct = getAccountAllocatedPercentage(key, existingGoals, newGoal.goalName)
-                    if (existingPct + incomingPct > 100.0001) {
-                        return "Total allocation for bank account '$key' would be " +
-                            String.format(Locale.US, "%.1f", existingPct + incomingPct) + "% (already " +
-                            String.format(Locale.US, "%.1f", existingPct) + "% allocated across goals). Allocation must be <= 100%!"
-                    }
-                }
+        val parsed = parseGoalContributions(newGoal.goalContributionJson)
+        if (parsed.isEmpty) return null
+        for ((key, incomingPct) in parsed.accounts) {
+            val existingPct = getAccountAllocatedPercentage(key, existingGoals, newGoal.goalName)
+            if (existingPct + incomingPct > 100.0001) {
+                return "Total allocation for bank account '$key' would be " +
+                    String.format(Locale.US, "%.1f", existingPct + incomingPct) + "% (already " +
+                    String.format(Locale.US, "%.1f", existingPct) + "% allocated across goals). Allocation must be <= 100%!"
             }
-            val mfArr = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
-            if (mfArr != null) {
-                for (el in mfArr) {
-                    val rule = el as? JsonObject ?: continue
-                    val v = FinanceCoreJson.str(rule, "value").trim()
-                    var incomingPct = FinanceCoreJson.num(rule, "percentage", 100.0)
-                    if (incomingPct <= 1.0) incomingPct *= 100.0
-                    val existingPct = getMutualFundAllocatedPercentage(v, existingGoals, newGoal.goalName)
-                    if (existingPct + incomingPct > 100.0001) {
-                        return "Total allocation for mutual fund '$v' would be " +
-                            String.format(Locale.US, "%.1f", existingPct + incomingPct) + "% (already " +
-                            String.format(Locale.US, "%.1f", existingPct) + "% allocated across goals). Allocation must be <= 100%!"
-                    }
-                }
-            }
-            null
-        } catch (_: Exception) {
-            null
         }
+        val incomingMfTotals = LinkedHashMap<String, Double>()
+        parsed.mutualFunds.forEach { rule ->
+            val k = rule.value.trim().lowercase(Locale.US)
+            incomingMfTotals[k] = (incomingMfTotals[k] ?: 0.0) + rule.percent
+        }
+        for ((normKey, incomingPct) in incomingMfTotals) {
+            val displayKey = parsed.mutualFunds.first { it.value.trim().lowercase(Locale.US) == normKey }.value
+            val existingPct = getMutualFundAllocatedPercentage(displayKey, existingGoals, newGoal.goalName)
+            if (existingPct + incomingPct > 100.0001) {
+                return "Total allocation for mutual fund '$displayKey' would be " +
+                    String.format(Locale.US, "%.1f", existingPct + incomingPct) + "% (already " +
+                    String.format(Locale.US, "%.1f", existingPct) + "% allocated across goals). Allocation must be <= 100%!"
+            }
+        }
+        return null
     }
 }

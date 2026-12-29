@@ -145,7 +145,8 @@ fun LoanTransactionsDialog(
     val kindLabel = when {
         loan.isDebt -> "Debt"
         loan.outstanding > 0 -> "Owed to You"
-        else -> "Account"
+        loan.outstanding < 0 -> "Advance / Credit"
+        else -> "Balance"
     }
     EntityTransactionsDialog(
         title = loan.name,
@@ -175,9 +176,9 @@ internal fun EntityTransactionsDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     var query by remember { mutableStateOf("") }
-    val filteredList = remember(list, query) {
+    val allMatched = remember(list, query) {
         val q = query.trim().lowercase()
-        val matched = if (q.isEmpty()) list else list.filter { tx ->
+        if (q.isEmpty()) list else list.filter { tx ->
             tx.subCategory.lowercase().contains(q) ||
                 tx.description.lowercase().contains(q) ||
                 tx.formattedDate.lowercase().contains(q) ||
@@ -185,10 +186,10 @@ internal fun EntityTransactionsDialog(
                 tx.displaySource.lowercase().contains(q) ||
                 tx.displayDestination.lowercase().contains(q)
         }
-        matched.take(150)
     }
-    val totalOut = remember(filteredList) { filteredList.filter { it.effectiveAmount < 0 }.sumOf { -it.effectiveAmount } }
-    val totalIn = remember(filteredList) { filteredList.filter { it.effectiveAmount > 0 }.sumOf { it.effectiveAmount } }
+    val filteredList = remember(allMatched) { allMatched.take(150) }
+    val totalOut = remember(allMatched) { allMatched.filter { it.effectiveAmount < 0 }.sumOf { -it.effectiveAmount } }
+    val totalIn = remember(allMatched) { allMatched.filter { it.effectiveAmount > 0 }.sumOf { it.effectiveAmount } }
     val listKeys = remember(filteredList) {
         stableUniqueKeys(filteredList) { "ent_tx_${it.id}_${it.syncId}" }
     }
@@ -223,7 +224,11 @@ internal fun EntityTransactionsDialog(
                     )
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PillChip("${filteredList.size} shown", p.textSecondary, p.bgPill)
+                        PillChip(
+                            if (allMatched.size > filteredList.size) "${filteredList.size} of ${allMatched.size} shown" else "${allMatched.size} shown",
+                            p.textSecondary,
+                            p.bgPill
+                        )
                         PillChip("Out: ${FinMngrFormat.formatCompactInr(totalOut, privacyMasked)}", p.rose, p.redBg)
                         PillChip("In: ${FinMngrFormat.formatCompactInr(totalIn, privacyMasked)}", p.mint, p.greenBg)
                     }
@@ -265,7 +270,7 @@ internal fun EntityTransactionsDialog(
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         TnumText((if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked), if (amt >= 0) p.mint else p.rose, 12.5.sp)
-                                        if (tx.remainder != 0.0) {
+                                        if (tx.remainder != 0.0 || tx.syncState != "DIRTY") {
                                             Text("Balance: ${FinMngrFormat.formatInr(tx.remainder, privacyMasked, 0)}", color = p.textMuted, fontSize = 10.sp)
                                         }
                                     }

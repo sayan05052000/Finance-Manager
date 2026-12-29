@@ -186,11 +186,21 @@ internal fun TargetBalanceDeltaPreview(
                         onClick = {}
                     )
                 }
+                msg.isNotBlank() -> {
+                    PillChip(
+                        label = msg,
+                        textColor = p.rose,
+                        containerColor = p.redBg,
+                        borderColor = p.rose.copy(alpha = 0.45f),
+                        onClick = {}
+                    )
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TransactionDetailsDialog(
     tx: UiTransaction,
@@ -231,11 +241,10 @@ fun TransactionDetailsDialog(
                 if (destination.isNotBlank()) {
                     DetailRow("Destination", destination)
                     DetailRow("Destination Type", "Transfer / Excluded from budget")
-                }
-                if (destination.isNotBlank()) {
+                    val destAmt = -tx.effectiveAmount
                     DetailRow(
                         "Destination Amount",
-                        FinMngrFormat.formatInr(-tx.effectiveAmount, privacyMasked)
+                        (if (destAmt > 0) "+" else "") + FinMngrFormat.formatInr(destAmt, privacyMasked)
                     )
                 }
                 DetailRow("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
@@ -251,9 +260,13 @@ fun TransactionDetailsDialog(
                 if (tx.description.isNotBlank()) DetailRow("Notes", tx.description)
                 DetailRow("Sync Status", if (tx.syncState == "DIRTY") "Waiting to sync" else "Synced")
                 Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(100.dp)) {
-                        Text("Close", color = p.textSecondary)
+                        Text("Close", color = p.textSecondary, maxLines = 1)
                     }
                     if (onDuplicate != null) {
                         OutlinedButton(
@@ -261,24 +274,22 @@ fun TransactionDetailsDialog(
                             shape = RoundedCornerShape(100.dp),
                             border = BorderStroke(1.dp, p.accentCyan)
                         ) {
-                            Text("Repeat", color = p.accentCyan, fontWeight = FontWeight.Bold)
+                            Text("Repeat", color = p.accentCyan, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                     OutlinedButton(
                         onClick = { onDelete(); onDismiss() },
                         shape = RoundedCornerShape(100.dp),
-                        border = BorderStroke(1.dp, p.rose),
-                        modifier = Modifier.weight(1f)
+                        border = BorderStroke(1.dp, p.rose)
                     ) {
-                        Text("Delete", color = p.rose, fontWeight = FontWeight.Bold)
+                        Text("Delete", color = p.rose, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                     Button(
                         onClick = { onDismiss(); onEdit() },
                         shape = RoundedCornerShape(100.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.sky),
-                        modifier = Modifier.weight(1f)
+                        colors = ButtonDefaults.buttonColors(containerColor = p.sky)
                     ) {
-                        Text("Edit", color = p.onColor(p.sky), fontWeight = FontWeight.Bold)
+                        Text("Edit", color = p.onColor(p.sky), fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
@@ -289,8 +300,19 @@ fun TransactionDetailsDialog(
 @Composable
 internal fun DetailRow(label: String, value: String) {
     val p = FinMngrThemeTokens.palette
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
         Text(label, color = p.textMuted, fontSize = 12.sp)
-        Text(value, color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            value,
+            color = p.textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

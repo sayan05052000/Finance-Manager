@@ -195,6 +195,10 @@ fun HoldingsScreen(
                         modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border)
                     )
                     Spacer(Modifier.height(12.dp))
+                    val displayedCount = remember(selectedType, snapshot.holdings, filteredHoldings) {
+                        if (selectedType == null) snapshot.holdings.size else filteredHoldings.size
+                    }
+                    val statFont = if (isTwoCol) 17.sp else 14.sp
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -206,11 +210,12 @@ fun HoldingsScreen(
                                 color = p.textMuted,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp
+                                letterSpacing = 0.8.sp,
+                                maxLines = 1
                             )
                             Spacer(Modifier.height(2.dp))
-                            TnumText(FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), p.textPrimary, 17.sp)
-                            Text("${filteredHoldings.size} schemes", color = p.textMuted, fontSize = 10.sp)
+                            TnumText(FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), p.textPrimary, statFont, maxLines = 1)
+                            Text("$displayedCount schemes", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
                         }
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border)
@@ -221,15 +226,17 @@ fun HoldingsScreen(
                                 color = p.textMuted,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp
+                                letterSpacing = 0.8.sp,
+                                maxLines = 1
                             )
                             Spacer(Modifier.height(2.dp))
                             TnumText(
                                 (if (displayedRet >= 0) "+" else "") + FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
                                 if (displayedRet >= 0) p.mint else p.rose,
-                                17.sp
+                                statFont,
+                                maxLines = 1
                             )
-                            Text("All-time P&L", color = p.textMuted, fontSize = 10.sp)
+                            Text("All-time P&L", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
                         }
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border)
@@ -240,20 +247,24 @@ fun HoldingsScreen(
                                 color = p.textMuted,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp
+                                letterSpacing = 0.8.sp,
+                                maxLines = 1
                             )
                             Spacer(Modifier.height(2.dp))
                             TnumText(
                                 (if (displayed1D >= 0) "+" else "") + FinMngrFormat.formatInr(displayed1D, privacyMasked, 0),
                                 if (displayed1D >= 0) p.mint else p.rose,
-                                17.sp
+                                statFont,
+                                maxLines = 1
                             )
-                            val dayPct = if (displayedVal > 0.0) (displayed1D / displayedVal) * 100.0 else 0.0
+                            val prevVal = displayedVal - displayed1D
+                            val dayPct = if (prevVal > 0.01) (displayed1D / prevVal) * 100.0 else 0.0
                             Text(
                                 "${if (dayPct >= 0) "+" else ""}${FinMngrFormat.formatDecimal(dayPct, 2)}%",
                                 color = if (displayed1D >= 0) p.mint else p.rose,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
                     }

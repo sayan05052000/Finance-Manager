@@ -499,6 +499,16 @@ fun ChangePinDialog(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     val primaryFocus = rememberAutoFocusRequester(key = hasExistingPin)
 
+    val submitChangePin = {
+        if (!AppPinSecurity.isValidPinFormat(newPin)) {
+            errorMsg = "New PIN must be 4 to 8 digits"
+        } else if (newPin != confirmPin) {
+            errorMsg = "PINs do not match"
+        } else {
+            val err = onSubmit(currentPin.takeIf { hasExistingPin }, newPin)
+            if (err != null) errorMsg = err else onDismiss()
+        }
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(22.dp),
@@ -541,6 +551,7 @@ fun ChangePinDialog(
                     value = confirmPin,
                     onValueChange = { confirmPin = it; errorMsg = null },
                     imeAction = ImeAction.Done,
+                    onImeAction = submitChangePin,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -551,18 +562,7 @@ fun ChangePinDialog(
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = {
-                            if (!AppPinSecurity.isValidPinFormat(newPin)) {
-                                errorMsg = "New PIN must be 4 to 8 digits"
-                                return@Button
-                            }
-                            if (newPin != confirmPin) {
-                                errorMsg = "PINs do not match"
-                                return@Button
-                            }
-                            val err = onSubmit(currentPin.takeIf { hasExistingPin }, newPin)
-                            if (err != null) errorMsg = err else onDismiss()
-                        },
+                        onClick = submitChangePin,
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                     ) {
@@ -882,10 +882,16 @@ fun PeerSyncDialog(
                     Button(
                         enabled = !syncing && manualIp.isNotBlank(),
                         onClick = {
+                            val parsedPort = manualPort.trim().toIntOrNull()
+                            if (manualPort.isNotBlank() && (parsedPort == null || parsedPort !in 1..65535)) {
+                                statusIsError = true
+                                statusText = "Enter a valid port (1–65535)"
+                                return@Button
+                            }
                             scope.launch {
                                 syncing = true
                                 statusText = null
-                                val port = manualPort.toIntOrNull() ?: PeerSyncProtocol.DEFAULT_TCP_PORT
+                                val port = parsedPort ?: PeerSyncProtocol.DEFAULT_TCP_PORT
                                 val res = onSyncWithPeer(manualIp.trim(), port, codeInput.trim().takeIf { it.isNotEmpty() })
                                 syncing = false
                                 res.onSuccess { msg ->

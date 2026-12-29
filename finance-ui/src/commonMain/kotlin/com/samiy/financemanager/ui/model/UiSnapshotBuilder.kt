@@ -174,7 +174,7 @@ object UiSnapshotBuilder {
         for (tx in filtered) {
             if (tx.isExpense) {
                 totalSpend += if (tx.debit != 0.0) -tx.debit else tx.debitWithoutSign
-            } else if (tx.effectiveAmount > 0) {
+            } else if (tx.type.trim().equals("Income", ignoreCase = true) && tx.effectiveAmount > 0) {
                 totalCredits += tx.effectiveAmount
             }
         }

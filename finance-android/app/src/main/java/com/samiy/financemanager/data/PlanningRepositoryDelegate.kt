@@ -73,7 +73,8 @@ object PlanningRepositoryDelegate {
             override fun buildActionJsonAndApplyOptimistic(currentDb: FinanceDatabase): String {
                 val nowIso = SyncProtocol.nowIsoUtc()
                 currentDb.sips?.firstOrNull { it?.fundName?.trim().equals(updatedSip!!.fundName.trim(), ignoreCase = true) }?.apply {
-                    currentSip = updatedSip!!.currentSip
+                    role = updatedSip!!.role
+                    currentSip = updatedSip.currentSip
                     currentMonth = updatedSip.currentMonth
                     currentStatus = updatedSip.currentStatus
                     nextSip = updatedSip.nextSip
@@ -87,6 +88,7 @@ object PlanningRepositoryDelegate {
                 return actionPayload("updateSip") {
                     put("sip", buildJsonObject {
                         put("fundName", target.fundName)
+                        put("role", target.role)
                         put("currentSip", target.currentSip)
                         put("currentMonth", target.currentMonth)
                         put("currentStatus", target.currentStatus)

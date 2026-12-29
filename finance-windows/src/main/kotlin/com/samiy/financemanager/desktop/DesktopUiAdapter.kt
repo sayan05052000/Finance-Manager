@@ -45,7 +45,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 object DesktopUiMapper {
-    const val APP_VERSION = "18.0.0"
+    const val APP_VERSION = "18.0.1"
 
     private val fullMonthNames = listOf(
         "January", "February", "March", "April", "May", "June",
@@ -280,6 +280,7 @@ object DesktopUiMapper {
                 UiHolding(
                     schemeName = h.schemeName,
                     schemeCode = h.schemeCode,
+                    schemeId = h.schemeId,
                     category = h.category,
                     subCategory = h.subCategory,
                     savingsType = h.savingsType,
@@ -318,6 +319,7 @@ object DesktopUiMapper {
                         date = m.date,
                         formattedDate = m.formattedDate(),
                         fundCategory = m.fundCategory,
+                        fundSubCategory = m.fundSubCategory,
                         platform = m.platform,
                         subCategory = m.subCategory,
                         folioNumber = m.folioNumber,
@@ -695,15 +697,30 @@ class DesktopUiActions(
     }
 
     override fun onMarkCardPaid(card: UiCreditCard) {
+        val nextDue = FinanceCoreMath.parseFlexibleDate(card.dueDate)?.plusMonths(1)?.format(
+            DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US)
+        ).orEmpty()
+        val cardPayload = buildMap<String, Any> {
+            put("cardName", card.cardName)
+            if (nextDue.isNotBlank()) put("nextDueDate", nextDue)
+        }
+        val todayStr = FinanceCoreMath.todayIstString()
         val updated = repo.stageRawAction(
             getDb(),
-            mapOf("action" to "markCreditCardPaid", "card" to mapOf("cardName" to card.cardName))
+            mapOf("action" to "markCreditCardPaid", "card" to cardPayload)
         ) { d ->
             d.copy(creditCards = d.creditCards.map { c ->
-                if (c.cardName.equals(card.cardName, true)) c.copy(billedAmount = 0.0, status = "Paid") else c
+                if (c.cardName.equals(card.cardName, true)) {
+                    c.copy(
+                        billedAmount = 0.0,
+                        dueDate = nextDue.ifBlank { c.dueDate },
+                        lastPaid = todayStr,
+                        status = "Paid"
+                    )
+                } else c
             })
         }
-        applyDb(updated, "Marked ${card.cardName} Paid")
+        applyDb(updated, if (nextDue.isNotBlank()) "Marked ${card.cardName} Paid (next due $nextDue)" else "Marked ${card.cardName} Paid")
     }
 
     override fun onSaveGoal(draft: GoalDraft) {

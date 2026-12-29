@@ -102,7 +102,14 @@ fun CycleBudgetScreen(
             compareByDescending<UiBudget> { it.year }.thenByDescending { it.monthNumber }
         ).take(12)
     }
-    val elapsedFrac = ((30 - cyc.daysLeft.coerceIn(0, 30)) / 30f).coerceIn(0f, 1f)
+    val totalCycleDays = remember(cyc.cycleStart, cyc.cycleEnd) {
+        val s = FinanceCoreMath.parseFlexibleDate(cyc.cycleStart)
+        val e = FinanceCoreMath.parseFlexibleDate(cyc.cycleEnd)
+        if (s != null && e != null && !e.isBefore(s)) {
+            (java.time.temporal.ChronoUnit.DAYS.between(s, e) + 1).toInt().coerceIn(28, 31)
+        } else 30
+    }
+    val elapsedFrac = ((totalCycleDays - cyc.daysLeft.coerceIn(0, totalCycleDays)).toFloat() / totalCycleDays.toFloat()).coerceIn(0f, 1f)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 820.dp
@@ -267,15 +274,16 @@ fun CycleBudgetScreen(
                         Spacer(Modifier.height(14.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                val heroStatSize = if (isWide) 19.sp else 15.sp
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("MONTHLY BUDGET", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                                    Text("MONTHLY BUDGET", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, maxLines = 1)
                                     Spacer(Modifier.height(2.dp))
-                                    TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, 19.sp, FontWeight.ExtraBold)
+                                    TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, heroStatSize, FontWeight.ExtraBold, maxLines = 1)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("TOTAL SPENT", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                                    Text("TOTAL SPENT", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, maxLines = 1)
                                     Spacer(Modifier.height(2.dp))
-                                    TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0), p.rose, 19.sp, FontWeight.ExtraBold)
+                                    TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0), p.rose, heroStatSize, FontWeight.ExtraBold, maxLines = 1)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -283,14 +291,16 @@ fun CycleBudgetScreen(
                                         color = if (cyc.remainder >= 0) p.mint else p.rose,
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.7.sp
+                                        letterSpacing = 0.7.sp,
+                                        maxLines = 1
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     TnumText(
                                         FinMngrFormat.formatInr(cyc.remainder, privacyMasked, 0),
                                         if (cyc.remainder >= 0) p.mint else p.rose,
-                                        19.sp,
-                                        FontWeight.ExtraBold
+                                        heroStatSize,
+                                        FontWeight.ExtraBold,
+                                        maxLines = 1
                                     )
                                 }
                             }

@@ -126,6 +126,7 @@ fun LedgerScreen(
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedBatchKeys by remember { mutableStateOf(setOf<String>()) }
     var confirmBatchDelete by remember { mutableStateOf(false) }
+    var searchFocused by remember { mutableStateOf(false) }
     var keyboardScrollTrigger by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val searchFocusRequester = remember { FocusRequester() }
@@ -268,7 +269,7 @@ fun LedgerScreen(
         modifier = modifier
             .fillMaxSize()
             .onPreviewKeyEvent { ev ->
-                if (ev.type != KeyEventType.KeyDown || filtered.isEmpty()) return@onPreviewKeyEvent false
+                if (ev.type != KeyEventType.KeyDown || searchFocused || filtered.isEmpty()) return@onPreviewKeyEvent false
                 val curIdx = selectedTx?.let { sel ->
                     filtered.indexOfFirst { it.id == sel.id && it.syncId == sel.syncId }
                 } ?: -1
@@ -324,7 +325,8 @@ fun LedgerScreen(
                         query = externalSearchQuery,
                         onQueryChange = onExternalSearchChange,
                         placeholder = "Search ledger...",
-                        modifier = Modifier.width(240.dp).focusRequester(searchFocusRequester)
+                        modifier = Modifier.width(240.dp).focusRequester(searchFocusRequester),
+                        onFocusChanged = { searchFocused = it }
                     )
                     Surface(
                         shape = RoundedCornerShape(100.dp),
@@ -410,7 +412,8 @@ fun LedgerScreen(
                         query = externalSearchQuery,
                         onQueryChange = onExternalSearchChange,
                         placeholder = "Search ledger...",
-                        modifier = Modifier.weight(1f).focusRequester(searchFocusRequester)
+                        modifier = Modifier.weight(1f).focusRequester(searchFocusRequester),
+                        onFocusChanged = { searchFocused = it }
                     )
                     PillChip(
                         label = "Filters${if (activeFilterCount > 0) " ($activeFilterCount)" else ""} ▾",
@@ -757,7 +760,9 @@ fun LedgerScreen(
                         ) {
                             groupedByDate.forEach { (dateLabel, dateEntries) ->
                                 stickyHeader(key = "hdr_$dateLabel", contentType = "date_hdr") {
-                                    val dayNet = dateEntries.sumOf { (tx, _) -> tx.effectiveAmount }
+                                    val dayNet = dateEntries
+                                        .filterNot { (tx, _) -> tx.type.trim().equals("Do not Consider", ignoreCase = true) }
+                                        .sumOf { (tx, _) -> tx.effectiveAmount }
                                     val prettyDate = remember(dateLabel, todayIst) {
                                         UiSnapshotBuilder.humanDateHeading(dateLabel, todayIst)
                                     }

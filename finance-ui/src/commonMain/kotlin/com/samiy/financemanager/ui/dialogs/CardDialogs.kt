@@ -109,12 +109,13 @@ fun CardFormDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
-    var cardName by remember { mutableStateOf(existing?.cardName ?: "") }
-    var billed by remember { mutableStateOf(existing?.billedAmount?.let { formatEditableNumber(it) } ?: "0") }
-    var unbilled by remember { mutableStateOf(existing?.unbilledAmount?.let { formatEditableNumber(it) } ?: "0") }
-    var dueDate by remember { mutableStateOf(existing?.dueDate?.ifBlank { FinanceCoreMath.todayIstString() } ?: FinanceCoreMath.todayIstString()) }
-    var status by remember { mutableStateOf(existing?.status ?: "Unpaid") }
-    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
+    var cardName by remember(existing) { mutableStateOf(existing?.cardName ?: "") }
+    var billed by remember(existing) { mutableStateOf(existing?.billedAmount?.let { formatEditableNumber(it) } ?: "0") }
+    var unbilled by remember(existing) { mutableStateOf(existing?.unbilledAmount?.let { formatEditableNumber(it) } ?: "0") }
+    var dueDate by remember(existing) { mutableStateOf(existing?.dueDate?.ifBlank { FinanceCoreMath.todayIstString() } ?: FinanceCoreMath.todayIstString()) }
+    var status by remember(existing) { mutableStateOf(existing?.status ?: "Unpaid") }
+    var errorMsg by remember(existing) { mutableStateOf<String?>(null) }
+    val primaryFocus = rememberAutoFocusRequester(key = existing?.cardName ?: "new_card")
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -124,32 +125,42 @@ fun CardFormDialog(
             modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (isEdit) "Edit Credit Card" else "Add Credit Card", color = p.amber, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(if (isEdit) "Edit Credit Card" else "Add Credit Card", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 if (isEdit) {
-                    Text(cardName, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(cardName, color = p.textSecondary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                 } else {
-                    ObsidianTextField("Card Name", cardName, { cardName = it }, focusRequester = primaryFocus)
+                    ObsidianTextField("Card Name", cardName, { cardName = it; errorMsg = null }, focusRequester = primaryFocus)
                 }
-                ObsidianTextField("Billed Amount (₹)", billed, { billed = it }, keyboardType = KeyboardType.Text, focusRequester = if (isEdit) primaryFocus else null)
-                AmountExpressionPreview(text = billed) { billed = it }
+                ObsidianTextField("Billed Amount (₹)", billed, { billed = it; errorMsg = null }, keyboardType = KeyboardType.Text, focusRequester = if (isEdit) primaryFocus else null)
+                AmountExpressionPreview(text = billed) { billed = it; errorMsg = null }
                 if (!isEdit) {
-                    ObsidianTextField("Unbilled Amount (₹)", unbilled, { unbilled = it }, keyboardType = KeyboardType.Text)
-                    AmountExpressionPreview(text = unbilled) { unbilled = it }
+                    ObsidianTextField("Unbilled Amount (₹)", unbilled, { unbilled = it; errorMsg = null }, keyboardType = KeyboardType.Text)
+                    AmountExpressionPreview(text = unbilled) { unbilled = it; errorMsg = null }
                 }
-                ObsidianDateField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it })
+                ObsidianDateField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it; errorMsg = null })
                 if (!isEdit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Unpaid", "Paid").forEach { s ->
-                            PillChip(s, if (status == s) p.mint else p.textSecondary, if (status == s) p.greenBg else p.bgPill, borderColor = if (status == s) p.mint else p.border) { status = s }
+                            PillChip(s, if (status == s) p.mint else p.textSecondary, if (status == s) p.greenBg else p.bgCardSecondary) { status = s }
                         }
                     }
+                }
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            if (cardName.isBlank()) return@Button
+                            if (cardName.isBlank()) {
+                                errorMsg = "Enter a card name"
+                                return@Button
+                            }
+                            if (dueDate.isNotBlank() && FinanceCoreMath.parseFlexibleDate(dueDate.trim()) == null) {
+                                errorMsg = "Enter a valid due date (dd/MM/yyyy)"
+                                return@Button
+                            }
                             onSubmit(
                                 CardDraft(
                                     cardName = cardName.trim(),

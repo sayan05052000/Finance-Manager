@@ -111,11 +111,11 @@ fun PolicyFormDialog(
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
     val today = FinanceCoreMath.todayIstString()
-    var policyNum by remember { mutableStateOf(existing?.policyNumber ?: "") }
-    var subCat by remember { mutableStateOf(existing?.subCategory?.ifBlank { "LIC Policies" } ?: "LIC Policies") }
-    var birthDate by remember { mutableStateOf(existing?.birthDate?.ifBlank { "05/05/2000" } ?: "05/05/2000") }
-    var premium by remember { mutableStateOf(existing?.premiumAmount?.let { formatEditableNumber(it) } ?: "") }
-    var sumAssured by remember { mutableStateOf(existing?.sumAssured?.let { formatEditableNumber(it) } ?: "0") }
+    var policyNum by remember(existing) { mutableStateOf(existing?.policyNumber ?: "") }
+    var subCat by remember(existing) { mutableStateOf(existing?.subCategory?.ifBlank { "LIC Policies" } ?: "LIC Policies") }
+    var birthDate by remember(existing) { mutableStateOf(existing?.birthDate?.ifBlank { "05/05/2000" } ?: "05/05/2000") }
+    var premium by remember(existing) { mutableStateOf(existing?.premiumAmount?.let { formatEditableNumber(it) } ?: "") }
+    var sumAssured by remember(existing) { mutableStateOf(existing?.sumAssured?.let { formatEditableNumber(it) } ?: "0") }
 
     val origDue = existing?.formattedDueDate.orEmpty()
     val origLastPaid = existing?.formattedLastPaid.orEmpty()
@@ -127,13 +127,14 @@ fun PolicyFormDialog(
         String.format(Locale.US, "%02d/%02d/%04d", capped.dayOfMonth, capped.monthValue, capped.year)
     }
 
-    var markPaidChecked by remember { mutableStateOf(isEdit && autoMarkPaid && existing.isMatured == false) }
-    var dueDate by remember { mutableStateOf(if (markPaidChecked) shiftedDue else (origDue.ifBlank { today })) }
-    var lastPaid by remember { mutableStateOf(if (markPaidChecked) today else (origLastPaid.ifBlank { today })) }
-    var maturityDate by remember { mutableStateOf(existing?.formattedLastDate ?: "") }
-    var remaining by remember { mutableStateOf(existing?.installmentsRemaining ?: "") }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
-    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
+    var markPaidChecked by remember(existing, autoMarkPaid) { mutableStateOf(isEdit && autoMarkPaid && existing.isMatured == false) }
+    var dueDate by remember(existing, markPaidChecked) { mutableStateOf(if (markPaidChecked) shiftedDue else (origDue.ifBlank { today })) }
+    var lastPaid by remember(existing, markPaidChecked) { mutableStateOf(if (markPaidChecked) today else (origLastPaid.ifBlank { today })) }
+    var maturityDate by remember(existing) { mutableStateOf(existing?.formattedLastDate ?: "") }
+    var remaining by remember(existing) { mutableStateOf(existing?.installmentsRemaining ?: "") }
+    var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
+    var errorMsg by remember(existing) { mutableStateOf<String?>(null) }
+    val primaryFocus = rememberAutoFocusRequester(key = existing?.policyNumber ?: "new_policy")
 
     val providerOpts = remember {
         listOf("LIC Policies", "Tata AIA Policy", "Health Insurance", "Term Insurance", "Brother LIC Policies", "Sister LIC Policies")
@@ -148,23 +149,24 @@ fun PolicyFormDialog(
             modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(if (isEdit) "Update Policy #${policyNum}" else "Add Insurance Policy", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(if (isEdit) "Update Policy #${policyNum}" else "Add Insurance Policy", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!isEdit) {
-                        ObsidianTextField("Policy Number", policyNum, { policyNum = it }, focusRequester = primaryFocus)
+                        ObsidianTextField("Policy Number", policyNum, { policyNum = it; errorMsg = null }, focusRequester = primaryFocus)
                         SearchablePickerField("Provider / Bucket", subCat, providerOpts, allowCustom = true, onSelected = { subCat = it })
-                        ObsidianDateField("Birth Date (dd/MM/yyyy)", birthDate, { birthDate = it })
-                        ObsidianTextField("Premium Amount (₹)", premium, { premium = it }, keyboardType = KeyboardType.Text)
-                        AmountExpressionPreview(text = premium) { premium = it }
-                        ObsidianTextField("Sum Assured (₹)", sumAssured, { sumAssured = it }, keyboardType = KeyboardType.Text)
-                        AmountExpressionPreview(text = sumAssured) { sumAssured = it }
+                        ObsidianDateField("Birth Date (dd/MM/yyyy)", birthDate, { birthDate = it; errorMsg = null })
+                        ObsidianTextField("Premium Amount (₹)", premium, { premium = it; errorMsg = null }, keyboardType = KeyboardType.Text)
+                        AmountExpressionPreview(text = premium) { premium = it; errorMsg = null }
+                        ObsidianTextField("Sum Assured (₹)", sumAssured, { sumAssured = it; errorMsg = null }, keyboardType = KeyboardType.Text)
+                        AmountExpressionPreview(text = sumAssured) { sumAssured = it; errorMsg = null }
                     } else if (existing.isMatured == false) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = markPaidChecked,
                                 onCheckedChange = { c ->
                                     markPaidChecked = c
+                                    errorMsg = null
                                     if (c) {
                                         lastPaid = today
                                         dueDate = shiftedDue
@@ -178,13 +180,16 @@ fun PolicyFormDialog(
                             Text("Mark Paid Today & shift Due Date +1 Yr", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    ObsidianDateField("Last Paid (dd/MM/yyyy)", lastPaid, { lastPaid = it })
-                    ObsidianDateField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it }, enabled = !markPaidChecked)
+                    ObsidianDateField("Last Paid (dd/MM/yyyy)", lastPaid, { lastPaid = it; errorMsg = null })
+                    ObsidianDateField("Due Date (dd/MM/yyyy)", dueDate, { dueDate = it; errorMsg = null }, enabled = !markPaidChecked)
                     if (!isEdit) {
-                        ObsidianDateField("Maturity Date (dd/MM/yyyy)", maturityDate, { maturityDate = it })
+                        ObsidianDateField("Maturity Date (dd/MM/yyyy)", maturityDate, { maturityDate = it; errorMsg = null })
                         ObsidianTextField("Notes", notes, { notes = it })
                     } else {
                         ObsidianTextField("Installments Remaining", remaining, { remaining = it }, focusRequester = if (isEdit) primaryFocus else null)
+                    }
+                    if (!errorMsg.isNullOrBlank()) {
+                        Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -193,7 +198,18 @@ fun PolicyFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            if (policyNum.isBlank()) return@Button
+                            if (policyNum.isBlank()) {
+                                errorMsg = "Enter a policy number"
+                                return@Button
+                            }
+                            if (dueDate.isNotBlank() && FinanceCoreMath.parseFlexibleDate(dueDate.trim()) == null) {
+                                errorMsg = "Enter a valid due date (dd/MM/yyyy)"
+                                return@Button
+                            }
+                            if (lastPaid.isNotBlank() && FinanceCoreMath.parseFlexibleDate(lastPaid.trim()) == null) {
+                                errorMsg = "Enter a valid last paid date (dd/MM/yyyy)"
+                                return@Button
+                            }
                             val derivedCat = when {
                                 subCat.contains("Brother", true) -> "Brother Savings"
                                 subCat.contains("Sister", true) -> "Sister Savings"
@@ -220,7 +236,7 @@ fun PolicyFormDialog(
                         shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = p.mint)
                     ) {
-                        Text(if (markPaidChecked) "Mark Paid +1 Yr" else if (isEdit) "Update Policy" else "Add Policy", color = p.onColor(p.accentCyan), fontWeight = FontWeight.Bold)
+                        Text(if (markPaidChecked) "Mark Paid +1 Yr" else if (isEdit) "Update Policy" else "Add Policy", color = p.onColor(p.mint), fontWeight = FontWeight.Bold)
                     }
                 }
             }

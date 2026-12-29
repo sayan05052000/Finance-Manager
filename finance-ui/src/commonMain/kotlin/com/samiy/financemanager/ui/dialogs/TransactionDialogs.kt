@@ -6,7 +6,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -657,8 +656,9 @@ fun TransactionFormDialog(
                                         {
                                             IconButton(
                                                 onClick = {
+                                                    val wasOpenHere = showDesktopCalcPad && activeAmountField == "debit"
                                                     activeAmountField = "debit"
-                                                    showDesktopCalcPad = !(showDesktopCalcPad && activeAmountField == "debit")
+                                                    showDesktopCalcPad = !wasOpenHere
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
@@ -698,8 +698,9 @@ fun TransactionFormDialog(
                                         {
                                             IconButton(
                                                 onClick = {
+                                                    val wasOpenHere = showDesktopCalcPad && activeAmountField == "credit"
                                                     activeAmountField = "credit"
-                                                    showDesktopCalcPad = !(showDesktopCalcPad && activeAmountField == "credit")
+                                                    showDesktopCalcPad = !wasOpenHere
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
@@ -743,9 +744,10 @@ fun TransactionFormDialog(
                                         {
                                             IconButton(
                                                 onClick = {
+                                                    val wasOpenHere = showDesktopCalcPad && targetField == "target"
                                                     activeAmountField = "target"
                                                     targetFocused = true
-                                                    showDesktopCalcPad = !(showDesktopCalcPad && targetField == "target")
+                                                    showDesktopCalcPad = !wasOpenHere
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {

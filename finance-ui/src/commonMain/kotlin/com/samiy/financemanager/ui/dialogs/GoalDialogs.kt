@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.core.FinanceCoreRollup
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
@@ -103,35 +104,48 @@ import kotlinx.serialization.json.put
 import java.util.Locale
 
 
-private data class AllocRowState(var key: String, var pct: String)
+private data class AllocRowState(val key: String, val pct: String)
 
 private fun parseGoalAllocatedPct(goals: List<UiGoal>, excludeGoalName: String?): Pair<Map<String, Double>, Map<String, Double>> {
     val accUsed = HashMap<String, Double>()
     val mfUsed = HashMap<String, Double>()
+    val cleanExclude = excludeGoalName?.trim()?.takeIf { it.isNotEmpty() }
     goals.forEach { g ->
-        if (excludeGoalName != null && g.name.equals(excludeGoalName, true)) return@forEach
-        try {
-            val obj = Json.parseToJsonElement(g.contributionJson) as? JsonObject
-            if (obj != null) {
-                (obj["accounts"] as? JsonObject)?.forEach { (k, v) ->
-                    val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
-                    val pct = if (raw <= 1.0) raw * 100.0 else raw
-                    accUsed[k.uppercase(Locale.US)] = (accUsed[k.uppercase(Locale.US)] ?: 0.0) + pct
-                }
-                val mfArr = (obj["mutual_funds"] ?: obj["mutualFunds"]) as? JsonArray
-                mfArr?.forEach { el ->
-                    val r = el as? JsonObject
-                    val v = r?.get("value")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                    val raw = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
-                    val pct = if (raw <= 1.0) raw * 100.0 else raw
-                    if (v.isNotBlank()) {
-                        mfUsed[v.lowercase(Locale.US)] = (mfUsed[v.lowercase(Locale.US)] ?: 0.0) + pct
-                    }
-                }
-            }
-        } catch (_: Exception) {}
+        if (cleanExclude != null && g.name.trim().equals(cleanExclude, true)) return@forEach
+        val parsed = FinanceCoreRollup.parseGoalContributions(g.contributionJson)
+        parsed.accounts.forEach { (k, pct) ->
+            val norm = k.trim().uppercase(Locale.US)
+            if (norm.isNotEmpty()) accUsed[norm] = (accUsed[norm] ?: 0.0) + pct
+        }
+        parsed.mutualFunds.forEach { rule ->
+            val norm = rule.value.trim().lowercase(Locale.US)
+            if (norm.isNotEmpty()) mfUsed[norm] = (mfUsed[norm] ?: 0.0) + rule.percent
+        }
     }
     return accUsed to mfUsed
+}
+
+private fun buildAllocationPickerOption(
+    key: String,
+    otherGoalPct: Double,
+    otherRowsInThisGoalPct: Double,
+    currentRowPct: Double
+): PickerOption {
+    val free = (100.0 - otherGoalPct - otherRowsInThisGoalPct).coerceAtLeast(0.0)
+    val availForRow = free
+    val enabled = availForRow > 0.1 || currentRowPct > 0.1
+    val tag = when {
+        otherGoalPct <= 0.1 && otherRowsInThisGoalPct <= 0.1 && currentRowPct <= 0.1 -> "100% free"
+        currentRowPct > 0.1 && otherGoalPct <= 0.1 && otherRowsInThisGoalPct <= 0.1 ->
+            "${FinMngrFormat.formatDecimal(currentRowPct, 0)}% here • ${FinMngrFormat.formatDecimal((100.0 - currentRowPct).coerceAtLeast(0.0), 0)}% free"
+        currentRowPct > 0.1 ->
+            "${FinMngrFormat.formatDecimal(currentRowPct, 0)}% here • ${FinMngrFormat.formatDecimal((free - currentRowPct).coerceAtLeast(0.0), 0)}% free"
+        availForRow <= 0.1 && otherRowsInThisGoalPct > 0.1 -> "0% left (in this goal)"
+        availForRow <= 0.1 -> "0% left (Full)"
+        otherRowsInThisGoalPct > 0.1 -> "${FinMngrFormat.formatDecimal(availForRow, 0)}% free (${FinMngrFormat.formatDecimal(otherRowsInThisGoalPct, 0)}% here)"
+        else -> "${FinMngrFormat.formatDecimal(availForRow, 0)}% free"
+    }
+    return PickerOption(key, "$key • $tag", enabled = enabled)
 }
 
 @Composable
@@ -143,61 +157,76 @@ fun GoalFormDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var target by remember { mutableStateOf(existing?.targetAmount?.let { formatEditableNumber(it) } ?: "") }
-    var manualCurrent by remember { mutableStateOf(existing?.currentAmount?.let { formatEditableNumber(it) } ?: "0") }
-    val initiallyDynamic = existing != null && existing.contributionJson.isNotBlank() && existing.contributionJson.trim() != "{}"
-    var isDynamic by remember { mutableStateOf(initiallyDynamic) }
-    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
+    var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
+    var target by remember(existing) { mutableStateOf(existing?.targetAmount?.let { formatEditableNumber(it) } ?: "") }
+    var manualCurrent by remember(existing) { mutableStateOf(existing?.currentAmount?.let { formatEditableNumber(it) } ?: "0") }
+    val existingParsed = remember(existing) {
+        FinanceCoreRollup.parseGoalContributions(existing?.contributionJson)
+    }
+    val initiallyDynamic = existing != null && !existingParsed.isEmpty
+    var isDynamic by remember(existing) { mutableStateOf(initiallyDynamic) }
+    var errorMsg by remember(existing) { mutableStateOf<String?>(null) }
+    val primaryFocus = rememberAutoFocusRequester(key = existing?.name ?: "new_goal")
 
-    val accAllocRows = remember {
+    val accAllocRows = remember(existing) {
         mutableStateListOf<AllocRowState>().apply {
-            if (existing != null && initiallyDynamic) {
-                try {
-                    val obj = Json.parseToJsonElement(existing.contributionJson) as? JsonObject
-                    (obj?.get("accounts") as? JsonObject)?.forEach { (k, v) ->
-                        val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
-                        val pct = if (raw <= 1.0) raw * 100.0 else raw
-                        add(AllocRowState(k, formatEditableNumber(pct)))
-                    }
-                } catch (_: Exception) {}
+            existingParsed.accounts.forEach { (k, pct) ->
+                add(AllocRowState(k, formatEditableNumber(pct)))
             }
         }
     }
-    val mfAllocRows = remember {
+    val mfAllocRows = remember(existing) {
         mutableStateListOf<AllocRowState>().apply {
-            if (existing != null && initiallyDynamic) {
-                try {
-                    val obj = Json.parseToJsonElement(existing.contributionJson) as? JsonObject
-                    val arr = (obj?.get("mutual_funds") ?: obj?.get("mutualFunds")) as? JsonArray
-                    arr?.forEach { el ->
-                        val r = el as? JsonObject
-                        val v = r?.get("value")?.jsonPrimitive?.contentOrNull.orEmpty()
-                        val raw = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
-                        val pct = if (raw <= 1.0) raw * 100.0 else raw
-                        if (v.isNotBlank()) add(AllocRowState(v, formatEditableNumber(pct)))
-                    }
-                } catch (_: Exception) {}
+            existingParsed.mutualFunds.forEach { rule ->
+                add(AllocRowState(rule.value, formatEditableNumber(rule.percent)))
             }
         }
     }
 
-    val (accUsedMap, mfUsedMap) = remember(snapshot.goals, existing) {
+    val (accOtherUsedMap, mfOtherUsedMap) = remember(snapshot.goals, existing) {
         parseGoalAllocatedPct(snapshot.goals, existing?.name)
     }
+    val mfBuckets = remember(snapshot.holdings) {
+        buildList {
+            snapshot.holdings.forEach { h ->
+                h.savingsType.trim().takeIf { it.isNotEmpty() }?.let(::add)
+                h.savingsCategory.trim().takeIf { it.isNotEmpty() }?.let(::add)
+            }
+        }.distinctBy { it.lowercase(Locale.US) }
+    }
 
-    val accOpts = remember(snapshot.accounts, accUsedMap) {
+    val newAccOpts = remember(snapshot.accounts, accOtherUsedMap, accAllocRows.toList()) {
+        val thisGoalMap = HashMap<String, Double>()
+        accAllocRows.forEach { r ->
+            val k = r.key.trim().uppercase(Locale.US)
+            val v = FinanceCoreMath.evaluateAmountExpression(r.pct) ?: 0.0
+            if (k.isNotEmpty()) thisGoalMap[k] = (thisGoalMap[k] ?: 0.0) + v
+        }
         snapshot.accounts.map { a ->
-            val free = (100.0 - (accUsedMap[a.name.uppercase(Locale.US)] ?: 0.0)).coerceAtLeast(0.0)
-            val tag = if (free <= 0.1) "0% left (Full)" else "${FinMngrFormat.formatDecimal(free, 0)}% free"
-            PickerOption(a.name, "${a.name} • $tag", enabled = free > 0.1)
+            val norm = a.name.trim().uppercase(Locale.US)
+            buildAllocationPickerOption(
+                key = a.name,
+                otherGoalPct = accOtherUsedMap[norm] ?: 0.0,
+                otherRowsInThisGoalPct = thisGoalMap[norm] ?: 0.0,
+                currentRowPct = 0.0
+            )
         }
     }
-    val mfBucketOpts = remember(snapshot.holdings, mfUsedMap) {
-        snapshot.holdings.mapNotNull { it.savingsType.ifBlank { null } }.distinct().map { b ->
-            val free = (100.0 - (mfUsedMap[b.lowercase(Locale.US)] ?: 0.0)).coerceAtLeast(0.0)
-            val tag = if (free <= 0.1) "0% left (Full)" else "${FinMngrFormat.formatDecimal(free, 0)}% free"
-            PickerOption(b, "$b • $tag", enabled = free > 0.1)
+    val newMfOpts = remember(mfBuckets, mfOtherUsedMap, mfAllocRows.toList()) {
+        val thisGoalMap = HashMap<String, Double>()
+        mfAllocRows.forEach { r ->
+            val k = r.key.trim().lowercase(Locale.US)
+            val v = FinanceCoreMath.evaluateAmountExpression(r.pct) ?: 0.0
+            if (k.isNotEmpty()) thisGoalMap[k] = (thisGoalMap[k] ?: 0.0) + v
+        }
+        mfBuckets.map { b ->
+            val norm = b.trim().lowercase(Locale.US)
+            buildAllocationPickerOption(
+                key = b,
+                otherGoalPct = mfOtherUsedMap[norm] ?: 0.0,
+                otherRowsInThisGoalPct = thisGoalMap[norm] ?: 0.0,
+                currentRowPct = 0.0
+            )
         }
     }
 
@@ -209,50 +238,99 @@ fun GoalFormDialog(
             modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(if (isEdit) "Edit Goal" else "Add Financial Goal", color = p.violet, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(if (isEdit) "Edit Goal" else "Add Financial Goal", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))
-                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ObsidianTextField("Goal Name", name, { name = it }, focusRequester = if (!isEdit) primaryFocus else null)
-                    ObsidianTextField("Target Amount (₹)", target, { target = it }, keyboardType = KeyboardType.Text, focusRequester = if (isEdit) primaryFocus else null)
-                    AmountExpressionPreview(text = target) { target = it }
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ObsidianTextField("Goal Name", name, { name = it; errorMsg = null }, focusRequester = if (!isEdit) primaryFocus else null)
+                    ObsidianTextField("Target Amount (₹)", target, { target = it; errorMsg = null }, keyboardType = KeyboardType.Text, focusRequester = if (isEdit) primaryFocus else null)
+                    AmountExpressionPreview(text = target) { target = it; errorMsg = null }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip("Manual", if (!isDynamic) p.accentCyan else p.textSecondary, if (!isDynamic) p.greenBg else p.bgPill, borderColor = if (!isDynamic) p.accentCyan else p.border) { isDynamic = false }
-                        PillChip("Dynamic Asset Links", if (isDynamic) p.violet else p.textSecondary, if (isDynamic) p.purpleBg else p.bgPill, borderColor = if (isDynamic) p.violet else p.border) { isDynamic = true }
+                        PillChip("Manual", if (!isDynamic) p.accentCyan else p.textSecondary, if (!isDynamic) p.greenBg else p.bgCardSecondary) { isDynamic = false; errorMsg = null }
+                        PillChip("Dynamic Asset Links", if (isDynamic) p.violet else p.textSecondary, if (isDynamic) p.purpleBg else p.bgCardSecondary) { isDynamic = true; errorMsg = null }
                     }
                     if (!isDynamic) {
-                        ObsidianTextField("Current Balance (₹)", manualCurrent, { manualCurrent = it }, keyboardType = KeyboardType.Text)
-                        AmountExpressionPreview(text = manualCurrent) { manualCurrent = it }
+                        ObsidianTextField("Current Balance (₹)", manualCurrent, { manualCurrent = it; errorMsg = null }, keyboardType = KeyboardType.Text)
+                        AmountExpressionPreview(text = manualCurrent) { manualCurrent = it; errorMsg = null }
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Linked Bank Accounts", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             PillChip("+ Account %", p.mint, p.greenBg) {
-                                val firstFree = accOpts.firstOrNull { it.enabled } ?: accOpts.firstOrNull()
-                                if (firstFree != null) accAllocRows.add(AllocRowState(firstFree.key, "50"))
+                                val firstFree = newAccOpts.firstOrNull { it.enabled } ?: newAccOpts.firstOrNull()
+                                if (firstFree != null) {
+                                    val norm = firstFree.key.trim().uppercase(Locale.US)
+                                    val usedOther = (accOtherUsedMap[norm] ?: 0.0) +
+                                        accAllocRows.filter { it.key.trim().equals(firstFree.key.trim(), true) }
+                                            .sumOf { FinanceCoreMath.evaluateAmountExpression(it.pct) ?: 0.0 }
+                                    val defaultPct = (100.0 - usedOther).coerceIn(1.0, 100.0)
+                                    accAllocRows.add(AllocRowState(firstFree.key, formatEditableNumber(defaultPct)))
+                                    errorMsg = null
+                                }
                             }
                         }
                         accAllocRows.forEachIndexed { idx, row ->
+                            val rowAccOpts = remember(snapshot.accounts, accOtherUsedMap, accAllocRows.toList(), idx) {
+                                val currentPct = FinanceCoreMath.evaluateAmountExpression(row.pct) ?: 0.0
+                                snapshot.accounts.map { a ->
+                                    val norm = a.name.trim().uppercase(Locale.US)
+                                    val otherRowPct = accAllocRows.filterIndexed { i, r ->
+                                        i != idx && r.key.trim().uppercase(Locale.US) == norm
+                                    }.sumOf { FinanceCoreMath.evaluateAmountExpression(it.pct) ?: 0.0 }
+                                    buildAllocationPickerOption(
+                                        key = a.name,
+                                        otherGoalPct = accOtherUsedMap[norm] ?: 0.0,
+                                        otherRowsInThisGoalPct = otherRowPct,
+                                        currentRowPct = if (row.key.trim().equals(a.name.trim(), true)) currentPct else 0.0
+                                    )
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                SearchablePickerField("Account", row.key, accOpts, onSelected = { accAllocRows[idx] = row.copy(key = it) }, modifier = Modifier.weight(1.4f))
-                                ObsidianTextField("%", row.pct, { accAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
-                                IconButton(onClick = { accAllocRows.removeAt(idx) }) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose) }
+                                SearchablePickerField("Account", row.key, rowAccOpts, onSelected = { accAllocRows[idx] = row.copy(key = it); errorMsg = null }, modifier = Modifier.weight(1.4f))
+                                ObsidianTextField("%", row.pct, { accAllocRows[idx] = row.copy(pct = it); errorMsg = null }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
+                                IconButton(onClick = { accAllocRows.removeAt(idx); errorMsg = null }) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose) }
                             }
                         }
-                        if (snapshot.holdings.isNotEmpty()) {
+                        if (mfBuckets.isNotEmpty()) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Linked Mutual Fund Buckets", color = p.sky, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 PillChip("+ Bucket %", p.sky, p.blueBg) {
-                                    val firstFree = mfBucketOpts.firstOrNull { it.enabled } ?: mfBucketOpts.firstOrNull()
-                                    if (firstFree != null) mfAllocRows.add(AllocRowState(firstFree.key, "50"))
+                                    val firstFree = newMfOpts.firstOrNull { it.enabled } ?: newMfOpts.firstOrNull()
+                                    if (firstFree != null) {
+                                        val norm = firstFree.key.trim().lowercase(Locale.US)
+                                        val usedOther = (mfOtherUsedMap[norm] ?: 0.0) +
+                                            mfAllocRows.filter { it.key.trim().equals(firstFree.key.trim(), true) }
+                                                .sumOf { FinanceCoreMath.evaluateAmountExpression(it.pct) ?: 0.0 }
+                                        val defaultPct = (100.0 - usedOther).coerceIn(1.0, 100.0)
+                                        mfAllocRows.add(AllocRowState(firstFree.key, formatEditableNumber(defaultPct)))
+                                        errorMsg = null
+                                    }
                                 }
                             }
                             mfAllocRows.forEachIndexed { idx, row ->
+                                val rowMfOpts = remember(mfBuckets, mfOtherUsedMap, mfAllocRows.toList(), idx) {
+                                    val currentPct = FinanceCoreMath.evaluateAmountExpression(row.pct) ?: 0.0
+                                    mfBuckets.map { b ->
+                                        val norm = b.trim().lowercase(Locale.US)
+                                        val otherRowPct = mfAllocRows.filterIndexed { i, r ->
+                                            i != idx && r.key.trim().lowercase(Locale.US) == norm
+                                        }.sumOf { FinanceCoreMath.evaluateAmountExpression(it.pct) ?: 0.0 }
+                                        buildAllocationPickerOption(
+                                            key = b,
+                                            otherGoalPct = mfOtherUsedMap[norm] ?: 0.0,
+                                            otherRowsInThisGoalPct = otherRowPct,
+                                            currentRowPct = if (row.key.trim().equals(b.trim(), true)) currentPct else 0.0
+                                        )
+                                    }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    SearchablePickerField("MF Bucket", row.key, mfBucketOpts, onSelected = { mfAllocRows[idx] = row.copy(key = it) }, modifier = Modifier.weight(1.4f))
-                                    ObsidianTextField("%", row.pct, { mfAllocRows[idx] = row.copy(pct = it) }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
-                                    IconButton(onClick = { mfAllocRows.removeAt(idx) }) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose) }
+                                    SearchablePickerField("MF Bucket", row.key, rowMfOpts, onSelected = { mfAllocRows[idx] = row.copy(key = it); errorMsg = null }, modifier = Modifier.weight(1.4f))
+                                    ObsidianTextField("%", row.pct, { mfAllocRows[idx] = row.copy(pct = it); errorMsg = null }, modifier = Modifier.weight(0.7f), keyboardType = KeyboardType.Decimal)
+                                    IconButton(onClick = { mfAllocRows.removeAt(idx); errorMsg = null }) { Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose) }
                                 }
                             }
                         }
+                    }
+                    if (!errorMsg.isNullOrBlank()) {
+                        Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -261,21 +339,70 @@ fun GoalFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            if (name.isBlank()) return@Button
-                            val contribJson = if (!isDynamic) "{}" else buildJsonObject {
-                                val accObj = buildJsonObject {
-                                    accAllocRows.forEach { r ->
-                                        val pv = r.pct.toDoubleOrNull() ?: 0.0
-                                        if (r.key.isNotBlank() && pv > 0) put(r.key, pv / 100.0)
+                            val cleanName = name.trim()
+                            if (cleanName.isBlank()) {
+                                errorMsg = "Enter a goal name"
+                                return@Button
+                            }
+                            val targetAmt = FinanceCoreMath.evaluateAmountExpression(target)
+                            if (targetAmt == null || targetAmt <= 0.0) {
+                                errorMsg = "Enter a valid positive target amount"
+                                return@Button
+                            }
+                            if (isDynamic) {
+                                val accTotals = LinkedHashMap<String, Double>()
+                                for (r in accAllocRows) {
+                                    val k = r.key.trim()
+                                    val pv = FinanceCoreMath.evaluateAmountExpression(r.pct) ?: 0.0
+                                    if (k.isBlank() || pv <= 0.0) {
+                                        errorMsg = "Every linked bank row needs an account and % > 0"
+                                        return@Button
                                     }
+                                    val norm = k.uppercase(Locale.US)
+                                    val nextTotal = (accTotals[norm] ?: 0.0) + pv
+                                    val otherPct = accOtherUsedMap[norm] ?: 0.0
+                                    if (otherPct + nextTotal > 100.0001) {
+                                        errorMsg = "Total allocation for '$k' would be ${FinMngrFormat.formatDecimal(otherPct + nextTotal, 1)}% (max 100%)"
+                                        return@Button
+                                    }
+                                    accTotals[norm] = nextTotal
+                                }
+                                val mfTotals = LinkedHashMap<String, Double>()
+                                for (r in mfAllocRows) {
+                                    val k = r.key.trim()
+                                    val pv = FinanceCoreMath.evaluateAmountExpression(r.pct) ?: 0.0
+                                    if (k.isBlank() || pv <= 0.0) {
+                                        errorMsg = "Every linked mutual fund row needs a bucket and % > 0"
+                                        return@Button
+                                    }
+                                    val norm = k.lowercase(Locale.US)
+                                    val nextTotal = (mfTotals[norm] ?: 0.0) + pv
+                                    val otherPct = mfOtherUsedMap[norm] ?: 0.0
+                                    if (otherPct + nextTotal > 100.0001) {
+                                        errorMsg = "Total allocation for '$k' would be ${FinMngrFormat.formatDecimal(otherPct + nextTotal, 1)}% (max 100%)"
+                                        return@Button
+                                    }
+                                    mfTotals[norm] = nextTotal
+                                }
+                            }
+                            val contribJson = if (!isDynamic) "{}" else buildJsonObject {
+                                val mergedAccs = LinkedHashMap<String, Double>()
+                                accAllocRows.forEach { r ->
+                                    val k = r.key.trim()
+                                    val pv = FinanceCoreMath.evaluateAmountExpression(r.pct) ?: 0.0
+                                    if (k.isNotBlank() && pv > 0) mergedAccs[k] = (mergedAccs[k] ?: 0.0) + (pv / 100.0)
+                                }
+                                val accObj = buildJsonObject {
+                                    mergedAccs.forEach { (k, ratio) -> put(k, ratio) }
                                 }
                                 val mfArr = buildJsonArray {
                                     mfAllocRows.forEach { r ->
-                                        val pv = r.pct.toDoubleOrNull() ?: 0.0
-                                        if (r.key.isNotBlank() && pv > 0) {
+                                        val k = r.key.trim()
+                                        val pv = FinanceCoreMath.evaluateAmountExpression(r.pct) ?: 0.0
+                                        if (k.isNotBlank() && pv > 0) {
                                             add(buildJsonObject {
                                                 put("column", "catgory")
-                                                put("value", r.key)
+                                                put("value", k)
                                                 put("percentage", pv / 100.0)
                                             })
                                         }
@@ -287,8 +414,8 @@ fun GoalFormDialog(
                             onSubmit(
                                 GoalDraft(
                                     oldName = existing?.name,
-                                    name = name.trim(),
-                                    targetAmount = FinanceCoreMath.evaluateAmountExpression(target) ?: 0.0,
+                                    name = cleanName,
+                                    targetAmount = targetAmt,
                                     currentAmount = FinanceCoreMath.evaluateAmountExpression(manualCurrent) ?: 0.0,
                                     contributionJson = contribJson
                                 )
@@ -316,34 +443,28 @@ fun GoalContributionsDialog(
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    val accBalances = remember(snapshot.accounts) { snapshot.accounts.associate { it.name to it.currentBalance } }
-    val bucketBalances = remember(snapshot.holdings) {
-        snapshot.holdings.groupBy { it.savingsType.ifBlank { "Mutual Fund" } }
-            .mapValues { (_, list) -> list.sumOf { it.currentValue } }
-    }
-    val lines = remember(goal, accBalances, bucketBalances) {
+    val accBalances = remember(snapshot.accounts) { snapshot.accounts.associate { it.name.trim() to it.currentBalance } }
+    val lines = remember(goal, accBalances, snapshot.holdings) {
         buildList {
-            if (goal.contributionJson.isBlank() || goal.contributionJson.trim() == "{}") {
+            val parsed = FinanceCoreRollup.parseGoalContributions(goal.contributionJson)
+            if (parsed.isEmpty) {
                 add("Manual Balance" to goal.currentAmount)
             } else {
-                try {
-                    val obj = Json.parseToJsonElement(goal.contributionJson) as? JsonObject
-                    (obj?.get("accounts") as? JsonObject)?.forEach { (k, v) ->
-                        val raw = v.jsonPrimitive.doubleOrNull ?: 0.0
-                        val ratio = if (raw <= 1.0) raw else raw / 100.0
-                        val matched = accBalances.entries.firstOrNull { it.key.equals(k, true) }?.value ?: 0.0
-                        add("Bank: $k (${FinMngrFormat.formatDecimal(ratio * 100, 0)}%)" to (matched * ratio))
-                    }
-                    val mfArr = (obj?.get("mutual_funds") ?: obj?.get("mutualFunds")) as? JsonArray
-                    mfArr?.forEach { el ->
-                        val r = el as? JsonObject
-                        val v = r?.get("value")?.jsonPrimitive?.contentOrNull.orEmpty()
-                        val raw = r?.get("percentage")?.jsonPrimitive?.doubleOrNull ?: 0.0
-                        val ratio = if (raw <= 1.0) raw else raw / 100.0
-                        val matched = bucketBalances.entries.firstOrNull { it.key.equals(v, true) }?.value ?: 0.0
-                        if (v.isNotBlank()) add("MF: $v (${FinMngrFormat.formatDecimal(ratio * 100, 0)}%)" to (matched * ratio))
-                    }
-                } catch (_: Exception) {}
+                parsed.accounts.forEach { (k, pct) ->
+                    val ratio = pct / 100.0
+                    val matched = accBalances.entries.firstOrNull { it.key.equals(k.trim(), true) }?.value ?: 0.0
+                    add("Bank: $k (${FinMngrFormat.formatDecimal(pct, 0)}%)" to (matched * ratio))
+                }
+                parsed.mutualFunds.forEach { rule ->
+                    val valLower = rule.value.trim().lowercase(Locale.US)
+                    val ratio = rule.percent / 100.0
+                    val matched = snapshot.holdings.filter { h ->
+                        h.savingsCategory.trim().equals(valLower, ignoreCase = true) ||
+                            h.savingsType.trim().equals(valLower, ignoreCase = true) ||
+                            h.schemeName.trim().equals(valLower, ignoreCase = true)
+                    }.sumOf { it.currentValue }
+                    add("MF: ${rule.value} (${FinMngrFormat.formatDecimal(rule.percent, 0)}%)" to (matched * ratio))
+                }
             }
         }
     }

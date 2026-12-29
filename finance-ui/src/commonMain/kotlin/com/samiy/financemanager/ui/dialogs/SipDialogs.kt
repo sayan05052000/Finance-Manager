@@ -111,15 +111,16 @@ fun SipFormDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     val isEdit = existing != null
-    var fundName by remember { mutableStateOf(existing?.fundName ?: snapshot.holdings.firstOrNull()?.schemeName.orEmpty()) }
-    var role by remember { mutableStateOf(existing?.role?.ifBlank { "Core" } ?: "Core") }
-    var currentSip by remember { mutableStateOf(existing?.currentSip?.let { formatEditableNumber(it) } ?: "") }
-    var currentStatus by remember { mutableStateOf(existing?.currentStatus?.ifBlank { "Not Paid" } ?: "Not Paid") }
-    var nextSip by remember { mutableStateOf(existing?.nextSip?.let { formatEditableNumber(it) } ?: "") }
-    var nextStatus by remember { mutableStateOf(existing?.nextStatus?.ifBlank { "Not Paid" } ?: "Not Paid") }
-    var bankAccount by remember { mutableStateOf(existing?.bankAccount ?: snapshot.accounts.firstOrNull()?.name.orEmpty()) }
-    var platform by remember { mutableStateOf(existing?.platform?.ifBlank { "Groww" } ?: "Groww") }
-    val sipAmountFocus = rememberAutoFocusRequester(key = isEdit)
+    var fundName by remember(existing) { mutableStateOf(existing?.fundName ?: snapshot.holdings.firstOrNull()?.schemeName.orEmpty()) }
+    var role by remember(existing) { mutableStateOf(existing?.role?.ifBlank { "Core" } ?: "Core") }
+    var currentSip by remember(existing) { mutableStateOf(existing?.currentSip?.let { formatEditableNumber(it) } ?: "") }
+    var currentStatus by remember(existing) { mutableStateOf(existing?.currentStatus?.ifBlank { "Not Paid" } ?: "Not Paid") }
+    var nextSip by remember(existing) { mutableStateOf(existing?.nextSip?.let { formatEditableNumber(it) } ?: "") }
+    var nextStatus by remember(existing) { mutableStateOf(existing?.nextStatus?.ifBlank { "Not Paid" } ?: "Not Paid") }
+    var bankAccount by remember(existing) { mutableStateOf(existing?.bankAccount ?: snapshot.accounts.firstOrNull()?.name.orEmpty()) }
+    var platform by remember(existing) { mutableStateOf(existing?.platform?.ifBlank { "Groww" } ?: "Groww") }
+    var errorMsg by remember(existing) { mutableStateOf<String?>(null) }
+    val sipAmountFocus = rememberAutoFocusRequester(key = existing?.fundName ?: "new_sip")
 
     val fundOpts = remember(snapshot.holdings) { snapshot.holdings.map { PickerOption(it.schemeName, it.schemeName) }.distinctBy { it.key } }
     val accOpts = remember(snapshot.accounts) { snapshot.accounts.map { PickerOption(it.name, it.name) } }
@@ -135,25 +136,28 @@ fun SipFormDialog(
             modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).imePadding()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(if (isEdit) "Edit SIP" else "Add SIP", color = p.sky, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(if (isEdit) "Edit SIP" else "Add SIP", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (isEdit) {
-                        Text(fundName, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(fundName, color = p.textSecondary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                     } else {
-                        SearchablePickerField("Fund Name", fundName, fundOpts, allowCustom = true, onSelected = { fundName = it })
+                        SearchablePickerField("Fund Name", fundName, fundOpts, allowCustom = true, onSelected = { fundName = it; errorMsg = null })
                     }
                     SearchablePickerField("Role", role, roleOpts, allowCustom = true, onSelected = { role = it })
-                    ObsidianTextField("Current SIP (₹)", currentSip, { currentSip = it }, keyboardType = KeyboardType.Text, focusRequester = sipAmountFocus)
-                    AmountExpressionPreview(text = currentSip) { currentSip = it }
+                    ObsidianTextField("Current SIP (₹)", currentSip, { currentSip = it; errorMsg = null }, keyboardType = KeyboardType.Text, focusRequester = sipAmountFocus)
+                    AmountExpressionPreview(text = currentSip) { currentSip = it; errorMsg = null }
                     if (isEdit) {
                         SearchablePickerField("Current Status", currentStatus, statusOpts, onSelected = { currentStatus = it })
-                        ObsidianTextField("Next SIP (₹)", nextSip, { nextSip = it }, keyboardType = KeyboardType.Text)
-                        AmountExpressionPreview(text = nextSip) { nextSip = it }
+                        ObsidianTextField("Next SIP (₹)", nextSip, { nextSip = it; errorMsg = null }, keyboardType = KeyboardType.Text)
+                        AmountExpressionPreview(text = nextSip) { nextSip = it; errorMsg = null }
                         SearchablePickerField("Next Status", nextStatus, statusOpts, onSelected = { nextStatus = it })
                     }
                     SearchablePickerField("Bank Account", bankAccount, accOpts, allowCustom = true, onSelected = { bankAccount = it })
                     SearchablePickerField("Platform", platform, platOpts, allowCustom = true, onSelected = { platform = it })
+                    if (!errorMsg.isNullOrBlank()) {
+                        Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -161,8 +165,22 @@ fun SipFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            val curAmt = FinanceCoreMath.evaluateAmountExpression(currentSip) ?: 0.0
-                            val nxtAmt = if (isEdit) (FinanceCoreMath.evaluateAmountExpression(nextSip) ?: curAmt) else curAmt
+                            if (fundName.isBlank()) {
+                                errorMsg = "Select or enter a fund name"
+                                return@Button
+                            }
+                            val curAmt = FinanceCoreMath.evaluateAmountExpression(currentSip)
+                            if (curAmt == null || curAmt <= 0.0) {
+                                errorMsg = "Enter a valid positive SIP amount"
+                                return@Button
+                            }
+                            val nxtAmt = if (isEdit) {
+                                FinanceCoreMath.evaluateAmountExpression(nextSip) ?: curAmt
+                            } else curAmt
+                            if (nxtAmt < 0.0) {
+                                errorMsg = "Next SIP amount cannot be negative"
+                                return@Button
+                            }
                             onSubmit(
                                 SipDraft(
                                     fundName = fundName.trim(),

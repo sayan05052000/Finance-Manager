@@ -81,27 +81,18 @@ class GoalItem() : JavaSerializable, CoreGoalLike {
                     "Manual Tracking"
                 }
             }
-            return try {
-                val obj = FinanceCoreJson.parseObjectOrNull(raw) ?: return "Custom Linked"
-                val parts = ArrayList<String>()
-                FinanceCoreJson.obj(obj, "accounts")?.let { accs ->
-                    for ((acc, pctEl) in accs) {
-                        val pct = (pctEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 1.0
-                        parts.add(if (pct >= 0.99) acc else "$acc (${round(pct * 100).toInt()}%)")
-                    }
-                }
-                (FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds"))?.let { mfs ->
-                    for (e in mfs) {
-                        val mf = e as? JsonObject ?: continue
-                        val value = FinanceCoreJson.str(mf, "value")
-                        val pct = FinanceCoreJson.num(mf, "percentage", 1.0)
-                        parts.add(if (pct >= 0.99) value else "$value (${round(pct * 100).toInt()}%)")
-                    }
-                }
-                if (parts.isEmpty()) "Manual Tracking" else "Linked: ${parts.joinToString(", ")}"
-            } catch (_: Exception) {
-                "Custom Linked"
+            val parsed = com.samiy.financemanager.core.FinanceCoreRollup.parseGoalContributions(raw)
+            if (parsed.isEmpty) {
+                return if (FinanceCoreJson.parseObjectOrNull(raw) == null) "Custom Linked" else "Manual Tracking"
             }
+            val parts = ArrayList<String>()
+            for ((acc, pct) in parsed.accounts) {
+                parts.add(if (pct >= 99.0) acc else "$acc (${round(pct).toInt()}%)")
+            }
+            for (mf in parsed.mutualFunds) {
+                parts.add(if (mf.percent >= 99.0) mf.value else "${mf.value} (${round(mf.percent).toInt()}%)")
+            }
+            return if (parts.isEmpty()) "Manual Tracking" else "Linked: ${parts.joinToString(", ")}"
         }
 
     override val goalName: String

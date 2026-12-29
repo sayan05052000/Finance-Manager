@@ -146,6 +146,18 @@ class UiSnapshotBuilderTest {
                 net = 2000.0
             ),
             makeTx(
+                id = 4L,
+                date = "09/12/2026",
+                type = "Do not Consider",
+                subCategory = "Account Transfer",
+                account = "SBI",
+                cycleYear = 2026,
+                cycleMonth = 12,
+                cycleLabel = "December 2026",
+                credit = 5000.0,
+                net = 5000.0
+            ),
+            makeTx(
                 id = 3L,
                 date = "01/11/2026",
                 type = "Expense",
@@ -170,8 +182,9 @@ class UiSnapshotBuilderTest {
             cycYear = 2026,
             cycMonth = 12
         )
-        assertEquals(2, activeCycle.transactions.size)
+        assertEquals(3, activeCycle.transactions.size)
         assertEquals(500.0, activeCycle.totalSpend, 0.01)
+        // Do not Consider transfer must NOT inflate earned income credits
         assertEquals(2000.0, activeCycle.totalCredits, 0.01)
 
         val queryMatch = UiSnapshotBuilder.filterLedgerTransactions(

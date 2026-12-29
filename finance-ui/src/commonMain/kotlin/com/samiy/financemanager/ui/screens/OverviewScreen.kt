@@ -242,7 +242,14 @@ fun OverviewScreen(
         val primaryGlow = p.accentCyan.copy(alpha = if (p.isDark) 0.085f else 0.07f)
         val secondaryGlow = p.violet.copy(alpha = if (p.isDark) 0.04f else 0.03f)
                 val spendFrac = if (cyc.budget > 0) (cyc.totalSpend / cyc.budget).toFloat().coerceIn(0f, 1f) else 0f
-                val elapsedFrac = ((30 - cyc.daysLeft.coerceIn(0, 30)) / 30f).coerceIn(0f, 1f)
+                val totalCycleDays = remember(cyc.cycleStart, cyc.cycleEnd) {
+                    val s = com.samiy.financemanager.core.FinanceCoreMath.parseFlexibleDate(cyc.cycleStart)
+                    val e = com.samiy.financemanager.core.FinanceCoreMath.parseFlexibleDate(cyc.cycleEnd)
+                    if (s != null && e != null && !e.isBefore(s)) {
+                        (java.time.temporal.ChronoUnit.DAYS.between(s, e) + 1).toInt().coerceIn(28, 31)
+                    } else 30
+                }
+                val elapsedFrac = ((totalCycleDays - cyc.daysLeft.coerceIn(0, totalCycleDays)).toFloat() / totalCycleDays.toFloat()).coerceIn(0f, 1f)
                 val grossCc = snapshot.totalCardBilled + snapshot.totalCardUnbilled
                 val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
                     "Paid ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
@@ -501,7 +508,8 @@ fun OverviewScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    "Spent ${FinMngrFormat.formatCompactInr(cyc.totalSpend, privacyMasked)} of ${FinMngrFormat.formatCompactInr(cyc.budget, privacyMasked)}",
+                                    if (cyc.budget <= 0.0) "No budget set"
+                                    else "Spent ${FinMngrFormat.formatCompactInr(cyc.totalSpend, privacyMasked)} of ${FinMngrFormat.formatCompactInr(cyc.budget, privacyMasked)}",
                                     color = p.textSecondary,
                                     fontSize = 11.5.sp
                                 )

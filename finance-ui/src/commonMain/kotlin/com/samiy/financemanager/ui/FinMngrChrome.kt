@@ -450,7 +450,7 @@ internal fun FinMngrTopBar(
                 Surface(
                     shape = stripShape,
                     color = p.bgCardSecondary,
-                    modifier = Modifier.tourAnchor(TourTarget.CYCLE_STRIP).fillMaxWidth().clip(stripShape).platformHandPointer().clickable(onClick = onCyclePillClick)
+                    modifier = Modifier.padding(top = 8.dp).tourAnchor(TourTarget.CYCLE_STRIP).fillMaxWidth().clip(stripShape).platformHandPointer().clickable(onClick = onCyclePillClick)
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

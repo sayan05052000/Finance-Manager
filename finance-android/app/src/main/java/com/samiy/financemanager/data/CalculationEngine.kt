@@ -264,18 +264,15 @@ object CalculationEngine {
             return items
         }
 
-        try {
-            val obj = FinanceCoreJson.parseObjectOrNull(rawJson) ?: return items
-            val accs = FinanceCoreJson.obj(obj, "accounts")
-            if (accs != null && db?.accounts != null) {
+        val parsed = FinanceCoreRollup.parseGoalContributions(rawJson)
+        if (!parsed.isEmpty) {
+            if (db?.accounts != null && parsed.accounts.isNotEmpty()) {
                 val accBalances = HashMap<String, Double>(db.accounts.size)
                 for (a in db.accounts) {
                     a?.name?.let { accBalances[it.trim().uppercase(Locale.US)] = a.currentBalance }
                 }
-                for ((accName, pctEl) in accs) {
-                    val pct = (pctEl as? JsonPrimitive)?.contentOrNull?.trim()?.toDoubleOrNull() ?: 1.0
+                for ((accName, pctPoints) in parsed.accounts) {
                     val balanceVal = accBalances[accName.trim().uppercase(Locale.US)] ?: 0.0
-                    val pctPoints = if (pct <= 1.0) pct * 100.0 else pct
                     val contributed = balanceVal * (pctPoints / 100.0)
                     items.add(GoalContributionItem().apply {
                         sourceName = accName
@@ -287,15 +284,12 @@ object CalculationEngine {
                 }
             }
 
-            val mfs = FinanceCoreJson.arr(obj, "mutual_funds") ?: FinanceCoreJson.arr(obj, "mutualFunds")
-            if (mfs != null && db?.holdings != null) {
-                for (elem in mfs) {
-                    val rule = elem as? JsonObject ?: continue
-                    val rawValue = FinanceCoreJson.str(rule, "value", "Mutual Fund").trim().ifEmpty { "Mutual Fund" }
+            if (db?.holdings != null && parsed.mutualFunds.isNotEmpty()) {
+                for (rule in parsed.mutualFunds) {
+                    val rawValue = rule.value
                     val valLower = rawValue.lowercase(Locale.US)
-                    val colName = FinanceCoreJson.str(rule, "column", "Type").trim().ifEmpty { "Type" }
-                    val pct = FinanceCoreJson.num(rule, "percentage", 1.0)
-                    val pctPoints = if (pct <= 1.0) pct * 100.0 else pct
+                    val colName = rule.column.ifEmpty { "Type" }
+                    val pctPoints = rule.percent
 
                     val item = GoalContributionItem().apply {
                         sourceName = rawValue
@@ -324,11 +318,10 @@ object CalculationEngine {
                     items.add(item)
                 }
             }
+        }
 
-            if (items.isEmpty() && g.currentAmount > 0) {
-                items.add(manualContributionItem(g.currentAmount))
-            }
-        } catch (_: Exception) {
+        if (items.isEmpty() && g.currentAmount > 0) {
+            items.add(manualContributionItem(g.currentAmount))
         }
 
         return items

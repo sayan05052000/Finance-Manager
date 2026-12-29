@@ -216,9 +216,19 @@ fun AddMfTransactionDialog(
                     }
                     AmountExpressionPreview(text = navText, prefix = "NAV ₹") { applied ->
                         navText = applied
+                        val navV = FinanceCoreMath.evaluateAmountExpression(applied) ?: 0.0
+                        val amtV = FinanceCoreMath.evaluateAmountExpression(amountText) ?: 0.0
+                        if (navV > 0 && amtV > 0) {
+                            unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
+                        }
                     }
                     AmountExpressionPreview(text = amountText, prefix = "₹") { applied ->
                         amountText = applied
+                        val navV = FinanceCoreMath.evaluateAmountExpression(navText) ?: 0.0
+                        val amtV = FinanceCoreMath.evaluateAmountExpression(applied) ?: 0.0
+                        if (navV > 0 && amtV > 0) {
+                            unitsText = FinMngrFormat.formatDecimal(amtV / navV, 4)
+                        }
                     }
 
                     ObsidianTextField("Units", unitsText, { u ->
@@ -231,6 +241,11 @@ fun AddMfTransactionDialog(
                     }, keyboardType = KeyboardType.Text)
                     AmountExpressionPreview(text = unitsText, prefix = "") { applied ->
                         unitsText = applied
+                        val navV = FinanceCoreMath.evaluateAmountExpression(navText) ?: 0.0
+                        val uV = FinanceCoreMath.evaluateAmountExpression(applied) ?: 0.0
+                        if (navV > 0 && uV > 0) {
+                            amountText = FinMngrFormat.formatDecimal(uV * navV, 2)
+                        }
                     }
 
                     ObsidianTextField(
@@ -528,6 +543,18 @@ fun MfHistoryDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                if (items.isEmpty()) {
+                    GlassCard(contentPadding = 16.dp) {
+                        Text("No matching mutual fund trades", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (hasActiveFilters && !filtersLocked) "Try clearing filters or tap + Add to log a trade."
+                            else "Tap + Add above to record your first buy or redemption.",
+                            color = p.textMuted,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -554,6 +581,7 @@ fun MfHistoryDialog(
                             }
                         }
                     }
+                }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

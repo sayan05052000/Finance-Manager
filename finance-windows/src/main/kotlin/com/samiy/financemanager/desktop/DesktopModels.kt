@@ -110,6 +110,7 @@ data class DesktopLoan(
 data class DesktopHolding(
     @SerialName("schemeName") val schemeName: SafeString = "",
     @SerialName("schemeCode") val schemeCode: SafeString = "",
+    @SerialName("schemeId") val schemeId: SafeString = "",
     @SerialName("category") val category: SafeString = "",
     @SerialName("subCategory") val subCategory: SafeString = "",
     @SerialName("savingsType") val savingsType: SafeString = "",
@@ -308,6 +309,7 @@ data class DesktopMfTransaction(
     @SerialName("schemeCode") val schemeCode: SafeString = "",
     @SerialName("date") val date: SafeString = "",
     @SerialName("fundCategory") val fundCategory: SafeString = "",
+    @SerialName("fundSubCategory") val fundSubCategory: SafeString = "",
     @SerialName("platform") val platform: SafeString = "",
     @SerialName("subCategory") val subCategory: SafeString = "",
     @SerialName("folioNumber") val folioNumber: SafeString = "",

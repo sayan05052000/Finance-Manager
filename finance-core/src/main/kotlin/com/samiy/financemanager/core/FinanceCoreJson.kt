@@ -34,6 +34,8 @@ object FinanceCoreJson {
     val LENIENT_JSON: Json = Json {
         ignoreUnknownKeys = true
         isLenient = true
+        allowTrailingComma = true
+        allowComments = true
         coerceInputValues = true
         encodeDefaults = true
         explicitNulls = false
@@ -51,8 +53,15 @@ object FinanceCoreJson {
         return runCatching { LENIENT_JSON.parseToJsonElement(raw) }.getOrNull()
     }
 
-    fun parseObjectOrNull(raw: String?): JsonObject? =
-        parseElementOrNull(raw) as? JsonObject
+    fun parseObjectOrNull(raw: String?): JsonObject? {
+        val cleaned = raw?.trim()?.removePrefix("\uFEFF")?.takeIf { it.isNotEmpty() } ?: return null
+        val parsed = parseElementOrNull(cleaned) ?: return null
+        if (parsed is JsonObject) return parsed
+        if (parsed is JsonPrimitive && parsed.isString) {
+            return parseElementOrNull(parsed.contentOrNull?.trim()) as? JsonObject
+        }
+        return null
+    }
 
     fun str(obj: JsonObject?, key: String, default: String = ""): String {
         val el = obj?.get(key) ?: return default

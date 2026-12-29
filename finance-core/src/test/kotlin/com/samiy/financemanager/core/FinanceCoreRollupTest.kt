@@ -141,4 +141,39 @@ class FinanceCoreRollupTest {
         assertEquals(0.0, FinanceCoreRollup.creditCardPaymentBalance(zeroLoans, 0.0, settledTxs), 0.01)
         assertEquals(7000.0, FinanceCoreRollup.creditCardDueAmount(cards, zeroLoans, 0.0, settledTxs), 0.01)
     }
+
+    @Test
+    fun `parseGoalContributions handles lenient json, whitespace, percent strings, and defaults`() {
+        val trailingAndSpaces = """
+            {
+              "accounts": {
+                " PNB ": "50%",
+                "HDFC SAVINGS": 1,
+                "SBI": "0.25",
+              },
+              "mutual_funds": [
+                {"column": "catgory", "value": "Emergency Mutual Fund"},
+                {"column": "type", "value": "Savings", "percentage": "40%"},
+              ],
+            }
+        """.trimIndent()
+        val parsed = FinanceCoreRollup.parseGoalContributions(trailingAndSpaces)
+        assertEquals(50.0, parsed.accounts["PNB"] ?: 0.0, 0.01)
+        assertEquals(100.0, parsed.accounts["HDFC SAVINGS"] ?: 0.0, 0.01)
+        assertEquals(25.0, parsed.accounts["SBI"] ?: 0.0, 0.01)
+        assertEquals(2, parsed.mutualFunds.size)
+        // Missing percentage defaults to 100% matching androidscript.gs
+        assertEquals(100.0, parsed.mutualFunds[0].percent, 0.01)
+        assertEquals(40.0, parsed.mutualFunds[1].percent, 0.01)
+
+        val doubleEncoded = "\"{\\\"accounts\\\":{\\\"PURSE\\\":0.6}}\""
+        val parsedDouble = FinanceCoreRollup.parseGoalContributions(doubleEncoded)
+        assertEquals(60.0, parsedDouble.accounts["PURSE"] ?: 0.0, 0.01)
+
+        val goal1 = Goal("Goal A", 100000.0, 0.0, 0.0, trailingAndSpaces)
+        assertEquals(50.0, FinanceCoreRollup.getAccountAllocatedPercentage("PNB", listOf(goal1), null), 0.01)
+        assertEquals(0.0, FinanceCoreRollup.getAccountAllocatedPercentage("PNB", listOf(goal1), " Goal A "), 0.01)
+        assertEquals(100.0, FinanceCoreRollup.getMutualFundAllocatedPercentage("Emergency Mutual Fund", listOf(goal1), null), 0.01)
+        assertEquals(40.0, FinanceCoreRollup.getMutualFundAllocatedPercentage("Savings", listOf(goal1), null), 0.01)
+    }
 }

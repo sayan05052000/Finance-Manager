@@ -43,6 +43,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.CardTone
+import com.samiy.financemanager.ui.components.ConfirmActionDialog
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -80,6 +81,7 @@ fun CategoryManagerDialog(
     }
     var categoryName by remember { mutableStateOf(categories.firstOrNull()?.name ?: "Essential") }
     var subCategory by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf<Pair<String, String>?>(null) }
     val subCatFocus = rememberAutoFocusRequester()
     val submitCategory = {
         val cat = categoryName.trim()
@@ -157,7 +159,7 @@ fun CategoryManagerDialog(
                                             label = "$sub  ×",
                                             textColor = p.textPrimary,
                                             containerColor = p.bgPill,
-                                            onClick = { onDeleteCategory(group.name, sub) }
+                                            onClick = { confirmDelete = group.name to sub }
                                         )
                                     }
                                 }
@@ -172,6 +174,16 @@ fun CategoryManagerDialog(
                 }
             }
         }
+    }
+    confirmDelete?.let { (cat, sub) ->
+        ConfirmActionDialog(
+            title = "Delete Subcategory?",
+            message = "Remove \"$sub\" from \"$cat\"?",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = { onDeleteCategory(cat, sub) },
+            onDismiss = { confirmDelete = null }
+        )
     }
 }
 
@@ -258,7 +270,8 @@ fun LoanFormDialog(
     var balText by remember(existing) { mutableStateOf(formatEditableNumber(existing?.outstanding ?: 0.0)) }
     var rateText by remember(existing) { mutableStateOf(formatEditableNumber(existing?.interestRate ?: 0.0)) }
     var isDebt by remember(existing) { mutableStateOf(existing?.isDebt ?: true) }
-    val primaryFocus = rememberAutoFocusRequester(key = isEdit)
+    var errorMsg by remember(existing) { mutableStateOf<String?>(null) }
+    val primaryFocus = rememberAutoFocusRequester(key = existing?.name ?: "new_loan")
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -288,14 +301,17 @@ fun LoanFormDialog(
                     focusRequester = if (isEdit) primaryFocus else null
                 )
                 AmountExpressionPreview(text = balText) { balText = it }
-                ObsidianTextField("Interest Rate (%)", rateText, { rateText = it }, keyboardType = KeyboardType.Decimal)
+                ObsidianTextField("Interest Rate (%)", rateText, { rateText = it; errorMsg = null }, keyboardType = KeyboardType.Decimal)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = isDebt,
                         onCheckedChange = { isDebt = it },
                         colors = CheckboxDefaults.colors(checkedColor = p.rose)
                     )
-                    Text("IsDebt (counts toward Loan Debt)", color = p.textPrimary, fontSize = 12.5.sp)
+                    Text("Counts as loan debt (subtracts from net worth)", color = p.textPrimary, fontSize = 12.5.sp)
+                }
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
@@ -303,12 +319,18 @@ fun LoanFormDialog(
                     Button(
                         enabled = name.isNotBlank(),
                         onClick = {
+                            val cleanRate = rateText.trim().removeSuffix("%").trim()
+                            val parsedRate = if (cleanRate.isEmpty()) 0.0 else cleanRate.toDoubleOrNull()
+                            if (parsedRate == null || parsedRate < 0.0 || parsedRate > 100.0) {
+                                errorMsg = "Enter a valid interest rate (0–100%)"
+                                return@Button
+                            }
                             onSubmit(
                                 LoanDraft(
                                     oldName = existing?.name,
                                     name = name.trim(),
                                     openingBalance = FinanceCoreMath.evaluateAmountExpression(balText) ?: 0.0,
-                                    interestRate = rateText.toDoubleOrNull() ?: 0.0,
+                                    interestRate = parsedRate,
                                     isDebt = isDebt
                                 )
                             )
@@ -349,6 +371,7 @@ fun BudgetFormDialog(
     var yearText by remember(initY) { mutableStateOf(initY.toString()) }
     var monthNumText by remember(initM) { mutableStateOf(initM.toString()) }
     var budgetText by remember(currentBudget) { mutableStateOf(formatEditableNumber(currentBudget)) }
+    var errorMsg by remember(initY, initM) { mutableStateOf<String?>(null) }
     val budgetFocus = rememberAutoFocusRequester()
 
     val previewBounds = remember(yearText, monthNumText, selectedStartDay) {
@@ -429,14 +452,25 @@ fun BudgetFormDialog(
                         fontWeight = FontWeight.Medium
                     )
                 }
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(errorMsg!!, color = p.rose, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         enabled = (FinanceCoreMath.evaluateAmountExpression(budgetText) ?: -1.0) >= 0.0,
                         onClick = {
-                            val yr = yearText.toIntOrNull() ?: curY
-                            val mo = (monthNumText.toIntOrNull() ?: curM).coerceIn(1, 12)
+                            val yr = yearText.toIntOrNull()
+                            if (yr == null || yr !in 1900..2100) {
+                                errorMsg = "Enter a valid year (1900–2100)"
+                                return@Button
+                            }
+                            val mo = monthNumText.toIntOrNull()
+                            if (mo == null || mo !in 1..12) {
+                                errorMsg = "Enter a valid month (1–12)"
+                                return@Button
+                            }
                             val moName = Month.of(mo).getDisplayName(TextStyle.FULL, Locale.US)
                             val amt = FinanceCoreMath.evaluateAmountExpression(budgetText) ?: 0.0
                             onSubmit(
