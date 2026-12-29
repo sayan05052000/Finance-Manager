@@ -103,6 +103,7 @@ internal fun TransactionLedgerRow(
     tx: UiTransaction,
     privacyMasked: Boolean,
     highlighted: Boolean,
+    compactActions: Boolean = false,
     selectionMode: Boolean = false,
     selectedForBatch: Boolean = false,
     shape: RoundedCornerShape = RoundedCornerShape(16.dp),
@@ -171,25 +172,30 @@ internal fun TransactionLedgerRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.End) {
+            Spacer(Modifier.width(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 TnumText(
                     text = (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
                     color = amtColor,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (onDuplicate != null) {
-                        IconButton(onClick = onDuplicate, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))) {
-                            Icon(FinMngrIcons.Repeat, "Repeat", tint = p.textMuted, modifier = Modifier.size(14.dp))
+                if (!compactActions) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (onDuplicate != null) {
+                            IconButton(onClick = onDuplicate, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))) {
+                                Icon(FinMngrIcons.Repeat, "Repeat", tint = p.textMuted, modifier = Modifier.size(14.dp))
+                            }
                         }
-                    }
-                    IconButton(onClick = onEdit, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))) {
-                        Icon(FinMngrIcons.Edit, "Edit", tint = p.textMuted, modifier = Modifier.size(14.dp))
-                    }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))) {
-                        Icon(FinMngrIcons.DeleteOutline, "Delete", tint = p.textMuted, modifier = Modifier.size(14.dp))
+                        IconButton(onClick = onEdit, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))) {
+                            Icon(FinMngrIcons.Edit, "Edit", tint = p.textMuted, modifier = Modifier.size(14.dp))
+                        }
+                        IconButton(onClick = onDelete, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))) {
+                            Icon(FinMngrIcons.DeleteOutline, "Delete", tint = p.textMuted, modifier = Modifier.size(14.dp))
+                        }
                     }
                 }
             }
@@ -314,33 +320,37 @@ internal fun LedgerInspectorPane(
             Button(
                 onClick = onEdit,
                 shape = RoundedCornerShape(100.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(40.dp)
             ) {
-                Icon(FinMngrIcons.Edit, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
+                Icon(FinMngrIcons.Edit, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Edit", color = p.onColor(p.accentCyan), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                Text("Edit", color = p.onColor(p.accentCyan), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, maxLines = 1)
             }
             if (onDuplicate != null) {
                 Button(
                     onClick = onDuplicate,
                     shape = RoundedCornerShape(100.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
+                    modifier = Modifier.weight(1f).height(40.dp)
                 ) {
-                    Icon(FinMngrIcons.Repeat, null, tint = p.textPrimary, modifier = Modifier.size(16.dp))
+                    Icon(FinMngrIcons.Repeat, null, tint = p.textPrimary, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Repeat", color = p.textPrimary, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
+                    Text("Repeat", color = p.textPrimary, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, maxLines = 1)
                 }
             }
             Button(
                 onClick = onDelete,
                 shape = RoundedCornerShape(100.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = p.redBg),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(40.dp)
             ) {
-                Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose, modifier = Modifier.size(16.dp))
+                Icon(FinMngrIcons.DeleteOutline, null, tint = p.rose, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Delete", color = p.rose, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
+                Text("Delete", color = p.rose, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, maxLines = 1)
             }
         }
         }

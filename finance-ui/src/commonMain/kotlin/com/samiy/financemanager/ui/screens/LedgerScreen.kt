@@ -305,7 +305,15 @@ fun LedgerScreen(
     ) {
         val isMasterDetail = maxWidth >= 760.dp
 
-        Column(modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = if (isMasterDetail) 24.dp else 16.dp,
+                    top = if (isMasterDetail) 20.dp else 16.dp,
+                    end = if (isMasterDetail) 24.dp else 16.dp
+                )
+        ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FinMngrSearchField(
                     query = externalSearchQuery,
@@ -643,58 +651,69 @@ fun LedgerScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
             val netFiltered = totalCredits - totalSpend
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = p.bgCard,
-                border = BorderStroke(0.75.dp, p.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            val summaryStrip: @Composable () -> Unit = {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = p.bgCard,
+                    border = BorderStroke(0.75.dp, p.border),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    SummaryMiniWell(
-                        label = "ENTRIES",
-                        value = "${filtered.size}",
-                        valueColor = p.textPrimary,
-                        bgColor = Color.Transparent,
-                        modifier = Modifier.weight(0.75f)
-                    )
-                    Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
-                    SummaryMiniWell(
-                        label = "SPENT",
-                        value = FinMngrFormat.formatCompactInr(totalSpend, privacyMasked),
-                        valueColor = p.rose,
-                        bgColor = Color.Transparent,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
-                    SummaryMiniWell(
-                        label = "EARNED",
-                        value = FinMngrFormat.formatCompactInr(totalCredits, privacyMasked),
-                        valueColor = p.mint,
-                        bgColor = Color.Transparent,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
-                    SummaryMiniWell(
-                        label = "NET",
-                        value = "${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
-                        valueColor = if (netFiltered >= 0) p.accentCyan else p.textPrimary,
-                        bgColor = Color.Transparent,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SummaryMiniWell(
+                            label = "ENTRIES",
+                            value = "${filtered.size}",
+                            valueColor = p.textPrimary,
+                            bgColor = Color.Transparent,
+                            modifier = Modifier.weight(0.75f)
+                        )
+                        Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
+                        SummaryMiniWell(
+                            label = "SPENT",
+                            value = FinMngrFormat.formatCompactInr(totalSpend, privacyMasked),
+                            valueColor = p.rose,
+                            bgColor = Color.Transparent,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
+                        SummaryMiniWell(
+                            label = "EARNED",
+                            value = FinMngrFormat.formatCompactInr(totalCredits, privacyMasked),
+                            valueColor = p.mint,
+                            bgColor = Color.Transparent,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
+                        SummaryMiniWell(
+                            label = "NET",
+                            value = "${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
+                            valueColor = if (netFiltered >= 0) p.accentCyan else p.textPrimary,
+                            bgColor = Color.Transparent,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            if (!isMasterDetail) {
+                summaryStrip()
+                Spacer(Modifier.height(10.dp))
+            } else {
+                Spacer(Modifier.height(12.dp))
+            }
 
             val listScope = rememberCoroutineScope()
             val showScrollTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
-            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(modifier = Modifier.weight(1.25f).fillMaxHeight()) {
+            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(modifier = Modifier.weight(1.25f).fillMaxHeight()) {
+                    if (isMasterDetail) {
+                        summaryStrip()
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    Box(modifier = Modifier.fillMaxSize()) {
                     if (showLoadingSkeleton) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             repeat(4) { ShimmerPlaceholderCard() }
@@ -775,6 +794,7 @@ fun LedgerScreen(
                                             tx = tx,
                                             privacyMasked = privacyMasked,
                                             highlighted = isSel || isChecked,
+                                            compactActions = !isMasterDetail,
                                             selectionMode = true,
                                             selectedForBatch = isChecked,
                                             shape = rowShape,
@@ -844,6 +864,7 @@ fun LedgerScreen(
                                                 tx = tx,
                                                 privacyMasked = privacyMasked,
                                                 highlighted = isSel,
+                                                compactActions = !isMasterDetail,
                                                 shape = rowShape,
                                                 onClick = {
                                                     selectedTx = tx
@@ -876,6 +897,7 @@ fun LedgerScreen(
                             )
                         }
                     }
+                }
                 }
 
                 if (isMasterDetail) {

@@ -134,8 +134,13 @@ fun OverviewScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(
+                start = if (isTwoCol) 24.dp else 16.dp,
+                top = if (isTwoCol) 20.dp else 16.dp,
+                end = if (isTwoCol) 24.dp else 16.dp,
+                bottom = bottomPadding
+            ),
+            verticalArrangement = Arrangement.spacedBy(if (isTwoCol) 16.dp else 12.dp)
         ) {
             if (availableUpdate != null) {
                 item("app_update", contentType = "update") {
@@ -400,12 +405,27 @@ fun OverviewScreen(
                                 }
                             }
                         } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    tiles.take(2).forEach { t -> BentoWellTile(t, Modifier.weight(1f)) }
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    tiles.take(2).forEachIndexed { idx, t ->
+                                        BentoWellTile(t, Modifier.weight(1f))
+                                        if (idx == 0) Box(modifier = Modifier.width(0.75.dp).height(38.dp).background(p.border))
+                                    }
                                 }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    tiles.drop(2).forEach { t -> BentoWellTile(t, Modifier.weight(1f)) }
+                                Box(modifier = Modifier.fillMaxWidth().height(0.75.dp).background(p.border))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    tiles.drop(2).forEachIndexed { idx, t ->
+                                        BentoWellTile(t, Modifier.weight(1f))
+                                        if (idx == 0 && tiles.size > 3) Box(modifier = Modifier.width(0.75.dp).height(38.dp).background(p.border))
+                                    }
                                 }
                             }
                         }
@@ -801,12 +821,29 @@ fun OverviewScreen(
 @Composable
 private fun RemindersHeaderRow(count: Int) {
     val p = FinMngrThemeTokens.palette
-    SectionEyebrow(
-        label = "Upcoming Due (Next 14d)",
-        trailingText = "$count due",
-        trailingColor = if (count > 0) p.amber else p.mint,
-        modifier = Modifier.height(38.dp)
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth().height(34.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "UPCOMING DUE (NEXT 14D)",
+            color = p.textMuted,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.65.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            "$count due",
+            color = if (count > 0) p.amber else p.mint,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
@@ -816,7 +853,7 @@ private fun RecentActivityHeaderRow(
 ) {
     val p = FinMngrThemeTokens.palette
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, start = 2.dp),
+        modifier = Modifier.fillMaxWidth().height(34.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -824,19 +861,26 @@ private fun RecentActivityHeaderRow(
             "RECENT ACTIVITY",
             color = p.textMuted,
             fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.85.sp
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.65.sp
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onExportCsv != null) {
                 PillChip(
                     label = "Export CSV",
                     textColor = p.textSecondary,
-                    containerColor = p.bgPill,
+                    containerColor = p.bgCardSecondary,
+                    minTouchHeight = 30.dp,
                     onClick = onExportCsv
                 )
             }
-            PillChip("Open Ledger →", textColor = p.accentCyan, containerColor = p.accentBg, onClick = onOpenLedger)
+            PillChip(
+                "Open Ledger →",
+                textColor = p.accentCyan,
+                containerColor = p.accentBg,
+                minTouchHeight = 30.dp,
+                onClick = onOpenLedger
+            )
         }
     }
 }
@@ -930,7 +974,7 @@ private fun BentoWellTile(spec: BentoTileSpec, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(tileShape)
             .clickable(onClick = spec.onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -985,25 +1029,27 @@ private fun ReminderRowItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         EntityBadgeIcon(icon = icon, tint = p.amber, containerColor = p.amberBg, size = 34.dp)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(item.title, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.subtitle, color = p.amber, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.subtitle, color = p.amber, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            TnumText(FinMngrFormat.formatInr(item.amount, privacyMasked), color = p.textPrimary, fontSize = 13.5.sp)
-            Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.width(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TnumText(FinMngrFormat.formatInr(item.amount, privacyMasked, 0), color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             if (item.cardRef != null) {
-                PillChip("Mark Paid", textColor = p.mint, containerColor = p.greenBg) {
+                PillChip("Mark Paid", textColor = p.accentCyan, containerColor = p.accentBg, minTouchHeight = 30.dp) {
                     onPayCard(item.cardRef)
                 }
             } else if (item.policyRef != null) {
-                PillChip("Pay +1 Yr", textColor = p.mint, containerColor = p.greenBg) {
+                PillChip("Pay +1 Yr", textColor = p.accentCyan, containerColor = p.accentBg, minTouchHeight = 30.dp) {
                     onMarkPolicyPaid(item.policyRef)
                 }
             }

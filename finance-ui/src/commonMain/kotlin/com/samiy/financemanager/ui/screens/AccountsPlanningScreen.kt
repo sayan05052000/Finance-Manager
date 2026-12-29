@@ -272,7 +272,12 @@ fun AccountsPlanningScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
+            contentPadding = PaddingValues(
+                start = if (isWide) 24.dp else 16.dp,
+                top = if (isWide) 20.dp else 16.dp,
+                end = if (isWide) 24.dp else 16.dp,
+                bottom = bottomPadding
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("summary_kpis", contentType = "kpis") {
@@ -532,15 +537,14 @@ fun AccountsPlanningScreen(
                                 placeholder = "Filter banks, loans, cards…",
                                 modifier = Modifier.weight(1f)
                             )
-                            PillChip(
-                                label = if (nonZeroOnly) "Non-Zero Only" else "Non-Zero",
-                                textColor = if (nonZeroOnly) p.accentCyan else p.textSecondary,
-                                containerColor = if (nonZeroOnly) p.accentBg else p.bgPill,
-                                dotColor = if (nonZeroOnly) p.accentCyan else null,
-                                borderColor = if (nonZeroOnly) p.accentCyan else p.border,
-                                minTouchHeight = 40.dp,
-                                onClick = { toggleNonZero(!nonZeroOnly) }
-                            )
+                                PillChip(
+                                    label = if (nonZeroOnly) "Non-Zero Only" else "Non-Zero",
+                                    textColor = if (nonZeroOnly) p.accentCyan else p.textSecondary,
+                                    containerColor = if (nonZeroOnly) p.accentBg else p.bgCardSecondary,
+                                    dotColor = if (nonZeroOnly) p.accentCyan else null,
+                                    minTouchHeight = 40.dp,
+                                    onClick = { toggleNonZero(!nonZeroOnly) }
+                                )
                         }
                     }
                     if (nonZeroOnly && totalZeroItems > 0) {
@@ -689,8 +693,8 @@ fun AccountsPlanningScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(ln.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                                Text("$badge • Tap to view", color = if (ln.isDebt) p.rose else p.sky, fontSize = 11.sp)
+                                Text(ln.name, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text(badge, color = if (ln.isDebt) p.rose else p.sky, fontSize = 11.5.sp)
                             }
                             TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), if (ln.isDebt) p.rose else p.mint, 13.5.sp)
                         }
@@ -1197,23 +1201,23 @@ private fun SectionHeaderRow(
 ) {
     val p = FinMngrThemeTokens.palette
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = 6.dp),
+        modifier = modifier.fillMaxWidth().height(34.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title.uppercase(),
             color = p.textMuted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.85.sp,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.65.sp,
             modifier = Modifier.weight(1f)
         )
         if (trailingText != null) {
-            TnumText(trailingText, trailingColor ?: p.mint, 12.5.sp)
+            TnumText(trailingText, trailingColor ?: p.mint, 12.5.sp, fontWeight = FontWeight.SemiBold)
         }
         if (actionLabel != null && onAction != null) {
-            PillChip(actionLabel, p.accentCyan, p.greenBg, modifier = actionModifier, borderColor = p.accentCyan.copy(alpha = 0.45f), onClick = onAction)
+            PillChip(actionLabel, p.accentCyan, p.accentBg, modifier = actionModifier, minTouchHeight = 30.dp, onClick = onAction)
         }
     }
 }
@@ -1235,7 +1239,13 @@ private fun <T> androidx.compose.foundation.lazy.LazyListScope.adaptiveSectionIt
         }
         return
     }
-    val pairCount = (items.size + 1) / 2
+                        if (items.size == 1) {
+                            item("single_${keys.first()}", contentType = contentType) {
+                                itemContent(items.first(), Modifier)
+                            }
+                            return
+                        }
+                        val pairCount = (items.size + 1) / 2
     items(
         count = pairCount,
         key = { rowIdx ->

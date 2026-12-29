@@ -213,25 +213,22 @@ fun CycleBarChartCard(
             PillChip(
                 label = "Budget",
                 dotColor = p.sky,
-                textColor = if (showBudget) p.sky else p.textMuted,
-                containerColor = if (showBudget) p.blueBg else p.bgPill,
-                borderColor = if (showBudget) p.sky.copy(alpha = 0.45f) else p.border,
+                textColor = if (showBudget) p.textPrimary else p.textMuted,
+                containerColor = if (showBudget) p.blueBg else p.bgCardSecondary,
                 onClick = { showBudget = !showBudget }
             )
             PillChip(
                 label = "Expense",
                 dotColor = p.rose,
-                textColor = if (showExpense) p.rose else p.textMuted,
-                containerColor = if (showExpense) p.redBg else p.bgPill,
-                borderColor = if (showExpense) p.rose.copy(alpha = 0.45f) else p.border,
+                textColor = if (showExpense) p.textPrimary else p.textMuted,
+                containerColor = if (showExpense) p.redBg else p.bgCardSecondary,
                 onClick = { showExpense = !showExpense }
             )
             PillChip(
                 label = "Investment",
                 dotColor = p.amber,
-                textColor = if (showInvestment) p.amber else p.textMuted,
-                containerColor = if (showInvestment) p.amberBg else p.bgPill,
-                borderColor = if (showInvestment) p.amber.copy(alpha = 0.45f) else p.border,
+                textColor = if (showInvestment) p.textPrimary else p.textMuted,
+                containerColor = if (showInvestment) p.amberBg else p.bgCardSecondary,
                 onClick = { showInvestment = !showInvestment }
             )
         }
@@ -328,19 +325,12 @@ fun CycleBarChartCard(
                                 val isSelected = idx == selectedIdx
                                 if (isSelected) {
                                     drawRoundRect(
-                                        color = p.bgCardSecondary.copy(alpha = 0.65f),
+                                        color = p.bgCardSecondary.copy(alpha = 0.72f),
                                         topLeft = Offset(centerX - boxW / 2f, padTop - 4.dp.toPx()),
                                         size = Size(boxW, plotH + 8.dp.toPx()),
                                         cornerRadius = selCorner
                                     )
-                                    drawRoundRect(
-                                        color = p.sky.copy(alpha = 0.65f),
-                                        topLeft = Offset(centerX - boxW / 2f, padTop - 4.dp.toPx()),
-                                        size = Size(boxW, plotH + 8.dp.toPx()),
-                                        cornerRadius = selCorner,
-                                        style = selStroke
-                                    )
-                                    drawCircle(color = p.mint, radius = 3.dp.toPx(), center = Offset(centerX, padTop + 3.dp.toPx()))
+                                    drawCircle(color = p.accentCyan, radius = 2.5.dp.toPx(), center = Offset(centerX, padTop + 2.dp.toPx()))
                                 }
 
                                 val totalBarsW = seriesCount * barW + (seriesCount - 1).coerceAtLeast(0) * gap
@@ -772,6 +762,32 @@ fun HoldingsGrowthChartCard(
             }
         }
 
+        if (curve.size < 2) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(p.bgCardSecondary.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TnumText(
+                        FinMngrFormat.formatInr(curve.firstOrNull()?.valuation ?: 0.0, privacyMasked, 0),
+                        color = p.textPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Add more MF trades to plot growth over time",
+                        color = p.textMuted,
+                        fontSize = 11.5.sp
+                    )
+                }
+            }
+            return@GlassCard
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1089,19 +1105,20 @@ fun CyclePaceGaugeRing(
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
             }
-            // Pace tick marking where we are in the cycle timeline.
+            // Subtle outer dot marking cycle elapsed pace without crossing text/ring.
             val angleRad = Math.toRadians((-90.0 + (elapsedFrac.coerceIn(0f, 1f) * 360.0)))
             val cx = size.width / 2f
             val cy = size.height / 2f
-            val r = arcSize.width / 2f
-            val innerR = r - strokePx * 0.72f
-            val outerR = r + strokePx * 0.72f
-            drawLine(
+            val dotR = arcSize.width / 2f
+            drawCircle(
+                color = p.bgCard,
+                radius = 4.2.dp.toPx(),
+                center = Offset(cx + (kotlin.math.cos(angleRad) * dotR).toFloat(), cy + (kotlin.math.sin(angleRad) * dotR).toFloat())
+            )
+            drawCircle(
                 color = p.textPrimary.copy(alpha = 0.85f),
-                start = Offset(cx + (kotlin.math.cos(angleRad) * innerR).toFloat(), cy + (kotlin.math.sin(angleRad) * innerR).toFloat()),
-                end = Offset(cx + (kotlin.math.cos(angleRad) * outerR).toFloat(), cy + (kotlin.math.sin(angleRad) * outerR).toFloat()),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
+                radius = 2.4.dp.toPx(),
+                center = Offset(cx + (kotlin.math.cos(angleRad) * dotR).toFloat(), cy + (kotlin.math.sin(angleRad) * dotR).toFloat())
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1199,31 +1216,50 @@ fun CategoryDonutChartCard(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(enabled = label != "Other") { onSelectCategory(label) }
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(col))
                         Text(
                             text = label,
                             color = p.textPrimary,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.width(120.dp)
                         )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(p.bgCardSecondary)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth((value / total).toFloat().coerceIn(0.02f, 1f))
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(col)
+                            )
+                        }
                         Text(
                             text = "$pct%",
                             color = p.textMuted,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.width(34.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End
                         )
                         TnumText(
                             text = FinMngrFormat.formatCompactInr(value, privacyMasked),
-                            color = p.textSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            color = p.textPrimary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.width(56.dp),
+                            maxLines = 1
                         )
                     }
                 }

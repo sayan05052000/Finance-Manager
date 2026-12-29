@@ -5,6 +5,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -491,18 +493,19 @@ fun UserGuideDialog(
                         }
                     }
 
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         visibleTopics.forEach { topic ->
                             val active = topic == selectedTopic
                             PillChip(
                                 label = topic.label,
                                 textColor = if (active) p.onColor(p.accentCyan) else p.textSecondary,
-                                containerColor = if (active) p.accentCyan else p.bgPill,
-                                borderColor = if (active) p.accentCyan else p.borderLuminous,
+                                containerColor = if (active) p.accentCyan else p.bgCardSecondary,
                                 onClick = { selectedTopic = topic }
                             )
                         }
@@ -611,21 +614,23 @@ fun UserGuideDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (prevTopic != null) {
-                                        OutlinedButton(
+                                        Button(
                                             onClick = { selectedTopic = prevTopic },
                                             shape = RoundedCornerShape(100.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                            colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                                         ) {
-                                            Text("← ${prevTopic.label}", color = p.textSecondary, fontSize = 11.5.sp)
+                                            Text("← ${prevTopic.label}", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                                         }
                                     } else {
                                         Spacer(Modifier.width(1.dp))
                                     }
                                     if (nextTopic != null) {
-                                        OutlinedButton(
+                                        Button(
                                             onClick = { selectedTopic = nextTopic },
                                             shape = RoundedCornerShape(100.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                            colors = ButtonDefaults.buttonColors(containerColor = p.accentBg),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                                         ) {
                                             Text("Next: ${nextTopic.label} →", color = p.accentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                                         }

@@ -145,7 +145,12 @@ fun HoldingsScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
+            contentPadding = PaddingValues(
+                start = if (isTwoCol) 24.dp else 16.dp,
+                top = if (isTwoCol) 20.dp else 16.dp,
+                end = if (isTwoCol) 24.dp else 16.dp,
+                bottom = bottomPadding
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
@@ -271,25 +276,27 @@ fun HoldingsScreen(
                         Spacer(Modifier.width(4.dp))
                         Text("Buy / Redeem", color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(
+                    Button(
                         onClick = { onOpenMfHistory(null) },
                         shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
                     ) {
                         Icon(FinMngrIcons.History, null, tint = p.sky, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp)
+                        Spacer(Modifier.width(5.dp))
+                        Text("All MF Trades (${snapshot.mutualFundTransactions.size})", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                     if (onRefreshNav != null && snapshot.holdings.isNotEmpty()) {
-                        OutlinedButton(
+                        Button(
                             onClick = onRefreshNav,
                             enabled = !isSyncing,
                             shape = RoundedCornerShape(100.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
                         ) {
                             Icon(FinMngrIcons.Refresh, null, tint = p.mint, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(5.dp))
+                            Text(if (isSyncing) "Updating NAV…" else "Refresh NAV", color = p.mint, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -304,8 +311,7 @@ fun HoldingsScreen(
                         PillChip(
                             label = "All (${snapshot.holdings.size})",
                             textColor = if (selectedType == null) p.accentCyan else p.textSecondary,
-                            containerColor = if (selectedType == null) p.accentBg else p.bgPill,
-                            borderColor = if (selectedType == null) p.accentCyan else p.border,
+                            containerColor = if (selectedType == null) p.accentBg else p.bgCardSecondary,
                             onClick = { selectedType = null }
                         )
                         snapshot.savingsBreakdown.forEach { b ->
@@ -313,8 +319,7 @@ fun HoldingsScreen(
                             PillChip(
                                 label = "${b.name} (${b.holdingsCount})",
                                 textColor = if (active) p.mint else p.textSecondary,
-                                containerColor = if (active) p.greenBg else p.bgPill,
-                                borderColor = if (active) p.mint else p.border,
+                                containerColor = if (active) p.greenBg else p.bgCardSecondary,
                                 onClick = { selectedType = if (active) null else b.name }
                             )
                         }

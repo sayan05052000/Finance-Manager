@@ -110,7 +110,12 @@ fun CycleBudgetScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
+            contentPadding = PaddingValues(
+                start = if (isWide) 24.dp else 16.dp,
+                top = if (isWide) 20.dp else 16.dp,
+                end = if (isWide) 24.dp else 16.dp,
+                bottom = bottomPadding
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("cycle_hero", contentType = "hero") {

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v17.0.0] - 2026-12-29
+
+### Precision Grid — Full Alignment & Modern Polish (`versionCode 113`)
+- **Uniform Control & Chrome Heights (`FinMngrComponents.kt`, `FinMngrChrome.kt`):** Migrated `FinMngrSearchField` from bloated `56.dp` Material `OutlinedTextField` to a non-deprecated `BasicTextField(state)` locked to exact **`40.dp`** height (matching `Filters` and `Non-Zero` pills on every screen). Locked `SearchablePickerField` to **`48.dp`** (matching `+ Manage`), desktop sidebar brand header and top bar to an unbroken **`58.dp` hairline**, top-bar pills to **`34.dp`**, and the mobile bottom dock & circular `+` FAB to an identical **`58.dp`** height.
+- **Architectural Grid & Balanced Overview (`OverviewScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `AccountsPlanningScreen.kt`):** Standardized desktop outer gutters to **`24.dp`**, flush-aligned hero summary metrics with `Good morning · Net worth`, added crisp `2×2` hairline dividers on mobile Overview, locked `Upcoming Due` / `Recent Activity` headers to an identical `34.dp` baseline, moved `Mark Paid` / `Pay +1 Yr` inline beside amounts, removed repetitive `"Tap to view"` loan subtitles, and let single-item sections (`Insurance (1)`) span cleanly full-width.
+- **Statement-Grade Ledger & Equal Inspector Actions (`LedgerScreen.kt`, `LedgerRowAndInspector.kt`):** Scoped the `ENTRIES | SPENT | EARNED | NET` bar to the left list column on desktop so it lines up flush with rows (and aligns `Digital Receipt` with row #1), made transaction rows single-axis vertically centered with inline horizontal icons on desktop (and clean swipe-friendly spacing on mobile), and gave all 3 Inspector buttons (`Edit`, `Repeat`, `Delete`) equal `weight(1f)` widths.
+- **Chart & Dialog Polish (`FinMngrCharts.kt`, `TransactionDialogs.kt`, `UserGuideDialog.kt`):** Replaced the diagonal needle piercing `CyclePaceGaugeRing` with a sleek outer dot, added proportional horizontal share bars across the `Top Spending Breakdown` donut legend, replaced the blue bar-chart focus rectangle with a subtle matte highlight, added a clean centered panel for single-point `Portfolio Trajectory`, converted remaining `Holdings` outlined buttons/chips and `UserGuideDialog` topics into a borderless horizontal strip, and raised desktop `TransactionFormDialog` scroll cap to `640.dp` so Bank Accounts and Date show immediately.
+
 ## [v16.0.0] - 2026-12-29
 
 ### Lumen — Modern Fintech Design System Overhaul (`versionCode 112`)

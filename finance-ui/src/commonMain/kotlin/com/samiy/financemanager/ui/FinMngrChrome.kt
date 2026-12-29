@@ -132,8 +132,11 @@ internal fun FinMngrTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = if (compactHeader) 12.dp else 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .then(
+                    if (showWideHeader) Modifier.height(58.dp).padding(horizontal = 24.dp)
+                    else Modifier.padding(horizontal = if (compactHeader) 12.dp else 18.dp, vertical = 10.dp)
+                ),
+            verticalArrangement = Arrangement.Center
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -228,6 +231,7 @@ internal fun FinMngrTopBar(
                             color = p.bgCardSecondary,
                             modifier = Modifier
                                 .tourAnchor(TourTarget.CHAT_BUTTON)
+                                .height(34.dp)
                                 .clip(chatShape)
                                 .platformHandPointer()
                                 .clickable(onClick = onAssistantClick)
@@ -235,10 +239,7 @@ internal fun FinMngrTopBar(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.padding(
-                                    horizontal = if (compactHeader) 10.dp else 12.dp,
-                                    vertical = 7.dp
-                                )
+                                modifier = Modifier.padding(horizontal = if (compactHeader) 11.dp else 12.dp)
                             ) {
                                 Icon(
                                     imageVector = FinMngrIcons.AutoAwesome,
@@ -264,6 +265,7 @@ internal fun FinMngrTopBar(
                             color = p.bgCardSecondary,
                             modifier = Modifier
                                 .tourAnchor(TourTarget.GUIDE_BUTTON)
+                                .height(34.dp)
                                 .clip(guideShape)
                                 .platformHandPointer()
                                 .clickable(onClick = onOpenGuideClick)
@@ -271,10 +273,7 @@ internal fun FinMngrTopBar(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(if (compactHeader) 0.dp else 5.dp),
-                                modifier = Modifier.padding(
-                                    horizontal = if (compactHeader) 8.dp else 11.dp,
-                                    vertical = 7.dp
-                                )
+                                modifier = Modifier.padding(horizontal = if (compactHeader) 9.dp else 12.dp)
                             ) {
                                 Icon(
                                     imageVector = FinMngrIcons.MenuBook,
@@ -421,7 +420,7 @@ internal fun FinMngrTopBar(
                             color = p.accentBg,
                             modifier = Modifier
                                 .tourAnchor(TourTarget.AUTH_BUTTON)
-                                .then(if (compactHeader) Modifier.size(32.dp) else Modifier)
+                                .then(if (compactHeader) Modifier.size(34.dp) else Modifier.height(34.dp))
                                 .clip(if (compactHeader) authShape else RoundedCornerShape(100.dp))
                                 .platformHandPointer()
                                 .clickable(onClick = onAuthClick)
@@ -434,7 +433,7 @@ internal fun FinMngrTopBar(
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = if (compactHeader) Modifier else Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                    modifier = if (compactHeader) Modifier else Modifier.padding(horizontal = 12.dp)
                                 )
                             }
                         }
@@ -595,12 +594,12 @@ internal fun MobileBottomBar(
             color = p.bgCard.copy(alpha = 0.96f),
             border = BorderStroke(0.75.dp, p.borderLuminous),
             shadowElevation = 10.dp,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).height(58.dp)
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 5.dp, vertical = 5.dp),
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -679,7 +678,7 @@ internal fun MobileBottomBar(
             shadowElevation = 10.dp,
             modifier = Modifier
                 .tourAnchor(TourTarget.ADD_BUTTON)
-                .size(52.dp)
+                .size(58.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .platformHandPointer()
                 .clickable(onClick = onQuickAdd)
@@ -723,22 +722,25 @@ internal fun DesktopNavRail(
                 modifier = Modifier
                     .fillMaxHeight()
                     .width(220.dp)
-                    .background(p.bgSidebar)
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .background(p.bgSidebar),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp)
+                        .padding(horizontal = 18.dp)
                 ) {
-                    FinMngrBrandMark(size = 34.dp)
+                    FinMngrBrandMark(size = 32.dp)
                     Column {
                         Text(
                             "FinMngr",
                             color = p.textPrimary,
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp
                         )
                         Text(
                             "v$appVersion",
@@ -748,10 +750,16 @@ internal fun DesktopNavRail(
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(p.border))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                 Button(
                     onClick = onQuickAdd,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                     modifier = Modifier
                         .tourAnchor(TourTarget.ADD_BUTTON)
@@ -765,7 +773,7 @@ internal fun DesktopNavRail(
                         "Quick Add",
                         color = p.onColor(p.accentCyan),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Spacer(Modifier.height(10.dp))
@@ -773,8 +781,8 @@ internal fun DesktopNavRail(
                     "WORKSPACE",
                     color = p.textMuted,
                     fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.85.sp,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
                 visibleTabs.forEach { tab ->
@@ -917,6 +925,7 @@ internal fun DesktopNavRail(
                         fontWeight = FontWeight.Medium,
                         maxLines = 1
                     )
+                }
                 }
             }
             Box(modifier = Modifier.fillMaxHeight().width(0.8.dp).background(p.border))

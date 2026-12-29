@@ -522,7 +522,7 @@ fun TransactionFormDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .heightIn(max = 500.dp)
+                        .heightIn(max = if (isMobileTouchPlatform) 500.dp else 640.dp)
                         .animateContentSize(animationSpec = tween(durationMillis = 180))
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -845,7 +845,7 @@ fun TransactionFormDialog(
                             label = if (snapshot.allSubCategories.isEmpty()) "+ Create" else "+ Manage",
                             textColor = p.accentCyan,
                             containerColor = p.accentBg,
-                            minTouchHeight = 44.dp,
+                            minTouchHeight = 48.dp,
                             onClick = onOpenCategories
                         )
                     }
@@ -937,8 +937,7 @@ fun TransactionFormDialog(
                                     PillChip(
                                         label = bankName,
                                         textColor = if (active) p.mint else p.textSecondary,
-                                        containerColor = if (active) p.greenBg else p.bgPill,
-                                        borderColor = if (active) p.mint else p.border,
+                                        containerColor = if (active) p.greenBg else p.bgCardSecondary,
                                         onClick = {
                                             account = bankName
                                             loan = ""
@@ -966,8 +965,7 @@ fun TransactionFormDialog(
                                     PillChip(
                                         label = loanName,
                                         textColor = if (active) p.sky else p.textSecondary,
-                                        containerColor = if (active) p.blueBg else p.bgPill,
-                                        borderColor = if (active) p.sky else p.border,
+                                        containerColor = if (active) p.blueBg else p.bgCardSecondary,
                                         onClick = {
                                             loan = loanName
                                             account = ""

@@ -39,8 +39,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -497,38 +505,82 @@ fun FinMngrSearchField(
     onImeAction: (() -> Unit)? = null
 ) {
     val p = FinMngrThemeTokens.palette
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = imeAction),
-        keyboardActions = KeyboardActions(
-            onSearch = { onImeAction?.invoke() },
-            onDone = { onImeAction?.invoke() },
-            onGo = { onImeAction?.invoke() }
-        ),
-        placeholder = { Text(placeholder, color = p.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(FinMngrIcons.Search, contentDescription = "Search", tint = p.textSecondary, modifier = Modifier.size(18.dp)) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(FinMngrIcons.Close, contentDescription = "Clear", tint = p.textMuted, modifier = Modifier.size(18.dp))
-                }
-            }
-        },
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = p.accentCyan.copy(alpha = 0.55f),
-            unfocusedBorderColor = Color.Transparent,
-            focusedContainerColor = p.bgCardSecondary,
-            unfocusedContainerColor = p.bgCardSecondary,
-            focusedTextColor = p.textPrimary,
-            unfocusedTextColor = p.textPrimary
-        ),
+    val fontFamily = FinMngrThemeTokens.fontFamily
+    val shape = RoundedCornerShape(100.dp)
+    val textState = rememberTextFieldState(initialText = query)
+    val latestQuery by rememberUpdatedState(query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+    val latestOnImeAction by rememberUpdatedState(onImeAction)
+    LaunchedEffect(query) {
+        if (textState.text.toString() != query) {
+            textState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+    LaunchedEffect(textState) {
+        snapshotFlow { textState.text.toString() }.collect { current ->
+            if (current != latestQuery) latestOnQueryChange(current)
+        }
+    }
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .optionalFocusRequester(focusRequester)
-    )
+            .height(40.dp)
+            .clip(shape)
+            .background(p.bgCardSecondary)
+            .padding(start = 14.dp, end = if (query.isNotEmpty()) 6.dp else 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            FinMngrIcons.Search,
+            contentDescription = "Search",
+            tint = p.textMuted,
+            modifier = Modifier.size(16.dp)
+        )
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (textState.text.isEmpty()) {
+                Text(
+                    placeholder,
+                    color = p.textMuted,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            BasicTextField(
+                state = textState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                textStyle = TextStyle(
+                    color = p.textPrimary,
+                    fontSize = 12.5.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal
+                ),
+                cursorBrush = SolidColor(p.accentCyan),
+                keyboardOptions = KeyboardOptions(imeAction = imeAction),
+                onKeyboardAction = { latestOnImeAction?.invoke() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .optionalFocusRequester(focusRequester)
+            )
+        }
+        if (query.isNotEmpty()) {
+            IconButton(
+                onClick = { onQueryChange("") },
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    FinMngrIcons.Close,
+                    contentDescription = "Clear",
+                    tint = p.textMuted,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -609,14 +661,14 @@ fun SearchablePickerField(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .height(48.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled) { showPicker = true },
         shape = RoundedCornerShape(12.dp),
-        color = p.bgCardSecondary,
-        border = BorderStroke(1.dp, p.border)
+        color = p.bgCardSecondary
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
