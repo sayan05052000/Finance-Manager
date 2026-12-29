@@ -794,7 +794,7 @@ fun AccountsPlanningScreen(
                             .padding(14.dp)
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityBadgeIcon(FinMngrIcons.CreditCard, if (card.isPaid) p.mint else p.amber, if (card.isPaid) p.greenBg else p.amberBg, 34.dp)
+                            CreditCardChipBadge(metallicAccent)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -862,6 +862,8 @@ fun AccountsPlanningScreen(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
+                        Spacer(Modifier.height(8.dp))
                         val cardAddTxMod = if (card == filteredCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PillChip("Transactions", p.sky, p.blueBg) { onOpenCardTx(card) }
@@ -922,6 +924,8 @@ fun AccountsPlanningScreen(
                             TnumText(FinMngrFormat.formatInr(sip.currentSip, privacyMasked, 0), p.accentCyan, 14.sp)
                         }
                         Spacer(Modifier.height(10.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
+                        Spacer(Modifier.height(8.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -938,12 +942,8 @@ fun AccountsPlanningScreen(
                                 if (nextPaid) p.greenBg else p.bgPill
                             ) { onToggleNextSip(sip) }
                             PillChip("Next Cycle ⏭", p.sky, p.blueBg) { onAdvanceSip(sip) }
-                            IconButton(onClick = { onEditSip(sip) }, modifier = Modifier.size(32.dp)) {
-                                Icon(FinMngrIcons.Edit, "Edit SIP", tint = p.sky, modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(onClick = { onDeleteSip(sip) }, modifier = Modifier.size(32.dp)) {
-                                Icon(FinMngrIcons.DeleteOutline, "Delete SIP", tint = p.rose, modifier = Modifier.size(18.dp))
-                            }
+                            PillChip("Edit", p.sky, p.blueBg) { onEditSip(sip) }
+                            PillChip("Delete", p.rose, p.redBg) { onDeleteSip(sip) }
                         }
                     }
                 }
@@ -980,21 +980,24 @@ fun AccountsPlanningScreen(
                                 progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
                                 ringColor = goalColor,
                                 centerLabel = "${pct.toInt().coerceAtMost(999)}%",
-                                size = 46.dp
+                                size = 50.dp
                             )
                             Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(goal.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                                Text(goal.contributionSummary, color = p.textMuted, fontSize = 11.sp)
+                                Text(goal.contributionSummary, color = p.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val remaining = (goal.targetAmount - goal.resolvedCurrent).coerceAtLeast(0.0)
+                                Text(
+                                    if (remaining <= 0.01) "Target reached"
+                                    else "${FinMngrFormat.formatInr(remaining, privacyMasked, 0)} left to reach target",
+                                    color = if (remaining <= 0.01) p.mint else p.violet,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        AnimatedLinearProgressBar(
-                            progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
-                            color = if (pct >= 100.0) p.mint else p.violet,
-                            trackColor = p.bgPill,
-                            modifier = Modifier.fillMaxWidth().height(6.dp)
-                        )
+                        Spacer(Modifier.height(10.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
                         Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             TnumText(
@@ -1068,7 +1071,19 @@ fun AccountsPlanningScreen(
                             EntityBadgeIcon(FinMngrIcons.Shield, p.sky, p.blueBg, 34.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("${pol.subCategory.ifBlank { "Policy" }} • #${pol.policyNumber}", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${pol.subCategory.ifBlank { "Policy" }} • #${pol.policyNumber}", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val polDays = pol.daysRemaining
+                                    if (pol.isMatured) {
+                                        PillChip("Matured", p.mint, p.greenBg)
+                                    } else if (polDays != null && polDays in -30..45) {
+                                        PillChip(
+                                            if (polDays < 0) "${-polDays}d late" else "${polDays}d",
+                                            if (polDays < 0) p.rose else p.amber,
+                                            if (polDays < 0) p.redBg else p.amberBg
+                                        )
+                                    }
+                                }
                                 Text(
                                     if (pol.isMatured) "Stopped / Fully Paid"
                                     else "Due: ${pol.formattedDueDate.ifBlank { "—" }} • Last Paid: ${pol.formattedLastPaid.ifBlank { "N/A" }}",
@@ -1078,6 +1093,8 @@ fun AccountsPlanningScreen(
                             }
                             TnumText(FinMngrFormat.formatInr(pol.premiumAmount, privacyMasked, 0), p.sky, 13.5.sp)
                         }
+                        Spacer(Modifier.height(10.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border.copy(alpha = 0.65f)))
                         Spacer(Modifier.height(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PillChip("Edit", p.sky, p.blueBg) { onEditPolicy(pol, false) }
@@ -1097,6 +1114,34 @@ fun AccountsPlanningScreen(
         }
 
         PlatformLazyListScrollbar(listState)
+    }
+}
+
+@Composable
+private fun CreditCardChipBadge(accent: Color) {
+    val p = FinMngrThemeTokens.palette
+    Box(
+        modifier = Modifier
+            .width(38.dp)
+            .height(27.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        accent.copy(alpha = if (p.isDark) 0.55f else 0.72f),
+                        accent.copy(alpha = if (p.isDark) 0.22f else 0.35f)
+                    )
+                )
+            )
+            .border(0.75.dp, accent.copy(alpha = 0.72f), RoundedCornerShape(6.dp))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
+            val lineColor = (if (p.isDark) Color.Black else Color.White).copy(alpha = 0.35f)
+            val stroke = 0.9.dp.toPx()
+            drawLine(lineColor, Offset(size.width * 0.35f, 0f), Offset(size.width * 0.35f, size.height), stroke)
+            drawLine(lineColor, Offset(size.width * 0.65f, 0f), Offset(size.width * 0.65f, size.height), stroke)
+            drawLine(lineColor, Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), stroke)
+        }
     }
 }
 

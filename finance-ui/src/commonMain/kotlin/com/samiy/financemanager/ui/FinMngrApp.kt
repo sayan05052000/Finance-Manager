@@ -564,8 +564,8 @@ fun FinMngrApp(
                                     label = "tab_spatial_transition"
                                 ) { targetTab ->
                                     tabStateHolder.SaveableStateProvider(key = targetTab) {
-                                        when (targetTab) {
-                                            FinMngrTab.OVERVIEW -> OverviewScreen(
+                                        val renderOverview: @Composable () -> Unit = {
+                                            OverviewScreen(
                                                 snapshot = snapshot,
                                                 privacyMasked = privacyMasked,
                                                 isSyncing = isSyncing || driveSyncingBusy,
@@ -575,7 +575,7 @@ fun FinMngrApp(
                                                 bottomPadding = listBottomPad,
                                                 onNavigateTab = onSelectTab,
                                                 onOpenAddTx = { modal.openAddTx() },
-                                                onOpenAddMf = { modal.openAddMf() },
+                                                onOpenAddMf = { if (allowHoldings) modal.openAddMf() },
                                                 onOpenSipTracer = {
                                                     modal.accountsSectionReq = PlanningSection.SIPS
                                                     modal.accountsScrollTargetReq = null
@@ -606,9 +606,9 @@ fun FinMngrApp(
                                                 onEditBudget = { modal.showBudgetDialog = true },
                                                 onOpenAccountSettings = { onOpenGoogleSetup?.invoke() ?: run { modal.showPeerSyncDialog = true } },
                                                 onOpenGuide = {
-                                modal.guidedTourActive = false
-                                modal.showGuideDialog = true
-                            },
+                                                    modal.guidedTourActive = false
+                                                    modal.showGuideDialog = true
+                                                },
                                                 onStartTour = { modal.startTour(tourSteps, onSelectTab) },
                                                 availableUpdate = availableUpdate,
                                                 updateProgress = updateProgress,
@@ -626,6 +626,9 @@ fun FinMngrApp(
                                                 },
                                                 onExportSummaryCsv = actions::onExportCsv
                                             )
+                                        }
+                                        when (targetTab) {
+                                            FinMngrTab.OVERVIEW -> renderOverview()
 
                                             FinMngrTab.CYCLE -> CycleBudgetScreen(
                                                 snapshot = snapshot,
@@ -659,55 +662,7 @@ fun FinMngrApp(
                                                     onRefreshNav = actions::onRefreshHoldingsNav
                                                 )
                                             } else {
-                                                OverviewScreen(
-                                                    snapshot = snapshot,
-                                                    privacyMasked = privacyMasked,
-                                                    isSyncing = isSyncing || driveSyncingBusy,
-                                                    allowVitalTableManagement = allowVitalTableManagement,
-                                                    sheetSyncEnabled = sheetSyncEnabled,
-                                                    driveSyncEnabled = driveSyncEnabled,
-                                                    bottomPadding = listBottomPad,
-                                                    onNavigateTab = onSelectTab,
-                                                    onOpenAddTx = { modal.openAddTx() },
-                                                    onOpenAddMf = {},
-                                                    onOpenSipTracer = {
-                                                        modal.accountsSectionReq = PlanningSection.SIPS
-                                                        modal.accountsScrollTargetReq = null
-                                                        modal.accountsSectionTrigger += 1
-                                                        onSelectTab(FinMngrTab.ACCOUNTS)
-                                                    },
-                                                    onOpenCards = {
-                                                        modal.accountsSectionReq = PlanningSection.CARDS
-                                                        modal.accountsScrollTargetReq = null
-                                                        modal.accountsSectionTrigger += 1
-                                                        onSelectTab(FinMngrTab.ACCOUNTS)
-                                                    },
-                                                    onOpenBanks = {
-                                                        modal.accountsSectionReq = PlanningSection.BANKS
-                                                        modal.accountsScrollTargetReq = null
-                                                        modal.accountsSectionTrigger += 1
-                                                        onSelectTab(FinMngrTab.ACCOUNTS)
-                                                    },
-                                                    onOpenLoans = {
-                                                        modal.accountsSectionReq = PlanningSection.LOANS
-                                                        modal.accountsScrollTargetReq = null
-                                                        modal.accountsSectionTrigger += 1
-                                                        onSelectTab(FinMngrTab.ACCOUNTS)
-                                                    },
-                                                    onOpenCategories = { modal.showCategoryManager = true },
-                                                    onOpenAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
-                                                    onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
-                                                    onEditBudget = { modal.showBudgetDialog = true },
-                                                    onOpenAccountSettings = { onOpenGoogleSetup?.invoke() ?: run { modal.showPeerSyncDialog = true } },
-                                                    onInspectTx = { tx -> modal.inspectingTx = tx },
-                                                    onPayCard = { card -> actions.onMarkCardPaid(card) },
-                                                    onMarkPolicyPaid = { pol ->
-                                                        modal.editingPolicy = pol
-                                                        modal.policyAutoMarkPaid = true
-                                                        modal.showPolicyDialog = true
-                                                    },
-                                                    onExportSummaryCsv = actions::onExportCsv
-                                                )
+                                                renderOverview()
                                             }
 
                                             FinMngrTab.LEDGER -> LedgerScreen(

@@ -192,6 +192,34 @@ object UiSnapshotBuilder {
             pendingQueueCount = queuedItems.size,
             pendingQueueItems = queuedItems
         )
+
+    private val shortMonths = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    /**
+     * Converts a `dd/MM/yyyy` ledger date into a human-friendly heading such as
+     * `TODAY • 29 DEC`, `YESTERDAY • 28 DEC`, or `26 DEC` (adding year when not current year).
+     */
+    fun humanDateHeading(formattedDate: String, todayIst: java.time.LocalDate = java.time.LocalDate.now()): String {
+        val raw = formattedDate.trim()
+        if (raw.isEmpty()) return "UNDATED"
+        val parts = raw.split('/')
+        if (parts.size != 3) return raw.uppercase()
+        val d = parts[0].toIntOrNull() ?: return raw.uppercase()
+        val m = parts[1].toIntOrNull() ?: return raw.uppercase()
+        val y = parts[2].toIntOrNull() ?: return raw.uppercase()
+        if (m !in 1..12 || d !in 1..31) return raw.uppercase()
+        val shortDate = if (y == todayIst.year) {
+            "$d ${shortMonths[m - 1].uppercase()}"
+        } else {
+            "$d ${shortMonths[m - 1].uppercase()} $y"
+        }
+        val parsed = runCatching { java.time.LocalDate.of(y, m, d) }.getOrNull() ?: return shortDate
+        return when (parsed) {
+            todayIst -> "TODAY • $shortDate"
+            todayIst.minusDays(1) -> "YESTERDAY • $shortDate"
+            else -> shortDate
+        }
+    }
 }
 
 data class LedgerFilterResult(

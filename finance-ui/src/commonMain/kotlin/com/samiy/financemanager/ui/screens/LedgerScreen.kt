@@ -358,6 +358,26 @@ fun LedgerScreen(
                     }
                 }
                 PillChip(
+                    label = "CSV",
+                    textColor = p.mint,
+                    containerColor = p.greenBg,
+                    onClick = {
+                        val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
+                        val rows = filtered.map { tx ->
+                            listOf(
+                                tx.id.toString(),
+                                tx.formattedDate,
+                                tx.type,
+                                tx.subCategory,
+                                tx.displaySource,
+                                tx.effectiveAmount.toString(),
+                                tx.description
+                            )
+                        }
+                        onExportCsv(headers, rows)
+                    }
+                )
+                PillChip(
                     label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Bulk Select",
                     textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
                     containerColor = if (selectionMode) p.accentCyan else p.bgPill,
@@ -606,6 +626,7 @@ fun LedgerScreen(
                             }
                         )
                     } else {
+                        val todayIst = remember { java.time.LocalDate.now() }
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
@@ -615,6 +636,9 @@ fun LedgerScreen(
                             groupedByDate.forEach { (dateLabel, dateEntries) ->
                                 stickyHeader(key = "hdr_$dateLabel", contentType = "date_hdr") {
                                     val dayNet = dateEntries.sumOf { (tx, _) -> tx.effectiveAmount }
+                                    val prettyDate = remember(dateLabel, todayIst) {
+                                        UiSnapshotBuilder.humanDateHeading(dateLabel, todayIst)
+                                    }
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -624,7 +648,7 @@ fun LedgerScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "$dateLabel • ${dateEntries.size} ${if (dateEntries.size == 1) "entry" else "entries"}".uppercase(),
+                                            text = "$prettyDate • ${dateEntries.size} ${if (dateEntries.size == 1) "ENTRY" else "ENTRIES"}",
                                             color = p.textMuted,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,

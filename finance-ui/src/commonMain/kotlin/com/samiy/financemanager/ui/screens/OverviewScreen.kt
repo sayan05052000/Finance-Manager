@@ -289,8 +289,16 @@ fun OverviewScreen(
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
+                                    val greeting = remember {
+                                        val hour = java.time.LocalTime.now().hour
+                                        when {
+                                            hour < 12 -> "GOOD MORNING"
+                                            hour < 17 -> "GOOD AFTERNOON"
+                                            else -> "GOOD EVENING"
+                                        }
+                                    }
                                     Text(
-                                        "ESTIMATED NET WORTH",
+                                        "$greeting • NET WORTH",
                                         color = p.textMuted,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
@@ -329,8 +337,58 @@ fun OverviewScreen(
                                     transactions = snapshot.transactions,
                                     currentCycle = cyc,
                                     lineColor = if (cyc.remainder >= 0) p.accentCyan else p.rose,
-                                    modifier = Modifier.fillMaxWidth().height(if (isTwoCol) 44.dp else 34.dp)
+                                    modifier = Modifier.fillMaxWidth().height(if (isTwoCol) 40.dp else 32.dp)
                                 )
+                            }
+                            val totalAssets = (snapshot.totalBankBalance.coerceAtLeast(0.0)) +
+                                (if (sheetSyncEnabled) snapshot.totalHoldingsCurrent.coerceAtLeast(0.0) else 0.0)
+                            val totalLiab = snapshot.creditCardDueAmount.coerceAtLeast(0.0) + snapshot.totalLoanDebt.coerceAtLeast(0.0)
+                            val grossTotal = totalAssets + totalLiab
+                            if (grossTotal > 0.01) {
+                                val assetFrac = (totalAssets / grossTotal).toFloat().coerceIn(0.04f, 0.96f)
+                                Spacer(Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TnumText(
+                                        "Assets ${FinMngrFormat.formatCompactInr(totalAssets, privacyMasked)}",
+                                        color = p.mint,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    TnumText(
+                                        "Liabilities ${FinMngrFormat.formatCompactInr(totalLiab, privacyMasked)}",
+                                        color = if (totalLiab > 0.01) p.rose else p.textMuted,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.5.dp)
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(p.bgPill)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .weight(assetFrac)
+                                            .background(Brush.horizontalGradient(listOf(p.mint, p.sky)))
+                                    )
+                                    if (totalLiab > 0.01) {
+                                        val liabFrac = (1f - assetFrac).coerceAtLeast(0.04f)
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .weight(liabFrac)
+                                                .background(Brush.horizontalGradient(listOf(p.amber, p.rose)))
+                                        )
+                                    }
+                                }
                             }
                         }
                         Spacer(Modifier.height(14.dp))

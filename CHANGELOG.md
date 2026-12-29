@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v15.0.0] - 2026-12-29
+
+### Prism OS — Total UI/UX & System Overhaul (`versionCode 111`)
+- **System Design Tokens & App Refactor (`FinMngrTheme.kt`, `FinMngrApp.kt`, `UiSnapshotBuilder.kt`):** Added `FinMngrSpace` and `FinMngrRadius` design tokens, deduplicated the 60-line repeated `OverviewScreen` call inside `FinMngrApp` into a single `renderOverview` lambda, and added cached `UiSnapshotBuilder.humanDateHeading()` (`TODAY • 29 DEC`, `YESTERDAY • 28 DEC`).
+- **Overview Net-Worth Intelligence (`OverviewScreen.kt`):** Added live contextual greeting eyebrow (`GOOD MORNING` / `GOOD AFTERNOON` / `GOOD EVENING`) and a stacked **`Assets vs. Liabilities`** composition bar (`Cash + Holdings` vs `Cards + Loans`) right inside the Wealth Spotlight hero.
+- **Modern Vault Lock Screen (`SecurityAndPeerDialogs.kt`):** Replaced the rectangular unlock text box with **animated glowing PIN indicator dots** (4 base slots expanding dynamically to 8 digits), **spring horizontal shake animation** on wrong PIN, direct desktop keyboard typing (`0–9`, `Backspace`, `Enter`, `Escape`), and tactile `50.dp` rounded squircle keys.
+- **Smart Ledger & Digital Receipt Inspector (`LedgerScreen.kt`, `LedgerRowAndInspector.kt`):** Upgraded sticky headers to human-friendly dates (`TODAY • 29 DEC`, `YESTERDAY • 28 DEC`), promoted 1-tap **`CSV`** right beside `Bulk Select`, and redesigned the desktop Inspector Pane into a **Digital Receipt** with a colored top accent bar, `Source ↔ Destination` transfer flow banner, dashed perforated divider, and semantic `Synced`/`Pending` badge pill.
+- **Unified Accounts Wallet Language (`AccountsPlanningScreen.kt`):** Added metallic **EMV chip vector badges** on Credit Card faces, hairline dividers + consistent `Edit`/`Delete` pills on SIPs (replacing raw `IconButton`s), removed the redundant double progress bar on Goals (now a crisp `50.dp` ring + `"left to reach target"` milestone readout), and added live countdown/`Matured` pills + dividers on Insurance policies.
+- **Cohesive Transaction Entry Sheet (`TransactionDialogs.kt`):** Replaced loose `Paid From:` chips with a matching animated 2-segment **`Bank Account | Loan / Card`** capsule and added tracked `CATEGORY` & `SOURCE ACCOUNT` eyebrows.
+
 ## [v14.0.0] - 2026-12-29
 
 ### Prism Craft — Rich Bento & UX Overhaul (`versionCode 110`)

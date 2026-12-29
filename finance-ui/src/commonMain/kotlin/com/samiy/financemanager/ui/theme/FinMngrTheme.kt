@@ -311,6 +311,22 @@ fun paletteForPreset(preset: FinMngrThemePreset): FinMngrPalette =
 val LocalFinMngrCardStyles = staticCompositionLocalOf { PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD) }
 val LocalFinMngrThemePreset = staticCompositionLocalOf { FinMngrThemePreset.OBSIDIAN_EMERALD }
 
+object FinMngrSpace {
+    val screenPad = 16.dp
+    val sectionGap = 12.dp
+    val cardPad = 16.dp
+    val heroPad = 18.dp
+    val itemGap = 8.dp
+}
+
+object FinMngrRadius {
+    val well = 12.dp
+    val card = 16.dp
+    val hero = 20.dp
+    val sheet = 22.dp
+    val pill = 100.dp
+}
+
 object FinMngrThemeTokens {
     val palette: FinMngrPalette
         @Composable get() = LocalFinMngrPalette.current

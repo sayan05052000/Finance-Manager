@@ -3,6 +3,7 @@ import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,7 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -211,7 +214,14 @@ internal fun LedgerInspectorPane(
         tx.isExpense -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
         else -> Triple(p.textSecondary, p.bgPill, FinMngrIcons.SwapHoriz)
     }
-    GlassCard(tone = CardTone.NEUTRAL, contentPadding = 18.dp, modifier = Modifier.fillMaxWidth()) {
+    GlassCard(tone = CardTone.NEUTRAL, contentPadding = 0.dp, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.5.dp)
+                .background(amtColor.copy(alpha = 0.85f))
+        )
+        Column(modifier = Modifier.padding(18.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -220,7 +230,7 @@ internal fun LedgerInspectorPane(
             EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 44.dp)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "TRANSACTION DETAILS",
+                    "DIGITAL RECEIPT",
                     color = p.textMuted,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -236,17 +246,46 @@ internal fun LedgerInspectorPane(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            PillChip(
+                label = if (tx.syncState == "DIRTY") "Pending" else "Synced",
+                textColor = if (tx.syncState == "DIRTY") p.amber else p.mint,
+                containerColor = if (tx.syncState == "DIRTY") p.amberBg else p.greenBg
+            )
         }
         Spacer(Modifier.height(10.dp))
         TnumText(
             (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
             color = amtColor,
-            fontSize = 26.sp,
+            fontSize = 27.sp,
             fontWeight = FontWeight.ExtraBold
         )
+        if (tx.displayDestination.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(p.blueBg.copy(alpha = if (p.isDark) 0.55f else 0.78f))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(tx.displaySource, color = p.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(FinMngrIcons.SwapHoriz, contentDescription = null, tint = p.sky, modifier = Modifier.size(15.dp))
+                Text(tx.displayDestination, color = p.sky, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Spacer(Modifier.height(12.dp))
-        GroupedRowDivider(startInset = 0.dp, endInset = 0.dp)
-        Spacer(Modifier.height(6.dp))
+        Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
+            drawLine(
+                color = p.borderLuminous.copy(alpha = 0.85f),
+                start = Offset(0f, 0f),
+                end = Offset(size.width, 0f),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         InspectorLine("Date", "${tx.formattedDate} (${tx.cycleLabel})")
         InspectorLine("Type", if (tx.isBalancingOut) "${tx.type} (Balance adjustment)" else tx.type)
         InspectorLine("Source", tx.displaySource)
@@ -268,7 +307,6 @@ internal fun LedgerInspectorPane(
         if (tx.description.isNotBlank()) {
             InspectorLine("Notes", tx.description)
         }
-        InspectorLine("Sync Status", if (tx.syncState == "DIRTY") "Waiting to sync" else "Synced")
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
@@ -302,6 +340,7 @@ internal fun LedgerInspectorPane(
                 Spacer(Modifier.width(4.dp))
                 Text("Delete", color = p.rose, fontWeight = FontWeight.Bold)
             }
+        }
         }
     }
 }

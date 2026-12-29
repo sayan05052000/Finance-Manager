@@ -522,7 +522,7 @@ fun TransactionFormDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
-                        .heightIn(max = 440.dp)
+                        .heightIn(max = 500.dp)
                         .animateContentSize(animationSpec = tween(durationMillis = 180))
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -805,6 +805,13 @@ fun TransactionFormDialog(
                         )
                     }
 
+                    Text(
+                        "CATEGORY",
+                        color = p.textMuted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
                     if (topSubCategories.isNotEmpty()) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -865,29 +872,68 @@ fun TransactionFormDialog(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Paid From:", color = p.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                        PillChip(
-                            label = "Bank Account",
-                            textColor = if (sourceMode == "account") p.mint else p.textSecondary,
-                            containerColor = if (sourceMode == "account") p.greenBg else p.bgPill,
-                            borderColor = if (sourceMode == "account") p.mint else p.border,
-                            onClick = {
-                                sourceMode = "account"
-                                loan = ""
-                                taggedCard = ""
+                    Text(
+                        "SOURCE ACCOUNT",
+                        color = p.textMuted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = p.bgPill.copy(alpha = 0.85f),
+                        border = BorderStroke(0.75.dp, p.border),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            listOf("account" to "Bank Account", "loan" to "Loan / Card").forEach { (modeKey, modeLabel) ->
+                                val active = sourceMode == modeKey
+                                val activeTint = if (modeKey == "account") p.mint else p.sky
+                                val animBg by animateColorAsState(
+                                    targetValue = if (active) p.bgCard else Color.Transparent,
+                                    animationSpec = tween(160),
+                                    label = "src_seg_bg_$modeKey"
+                                )
+                                val animFg by animateColorAsState(
+                                    targetValue = if (active) activeTint else p.textSecondary,
+                                    animationSpec = tween(160),
+                                    label = "src_seg_fg_$modeKey"
+                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(animBg)
+                                        .then(
+                                            if (active) Modifier.border(
+                                                BorderStroke(0.75.dp, activeTint.copy(alpha = 0.42f)),
+                                                RoundedCornerShape(100.dp)
+                                            ) else Modifier
+                                        )
+                                        .clickable {
+                                            sourceMode = modeKey
+                                            if (modeKey == "account") {
+                                                loan = ""
+                                                taggedCard = ""
+                                            } else {
+                                                account = ""
+                                            }
+                                        }
+                                        .padding(vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = modeLabel,
+                                        color = animFg,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
                             }
-                        )
-                        PillChip(
-                            label = "Loan / Card",
-                            textColor = if (sourceMode == "loan") p.sky else p.textSecondary,
-                            containerColor = if (sourceMode == "loan") p.blueBg else p.bgPill,
-                            borderColor = if (sourceMode == "loan") p.sky else p.border,
-                            onClick = {
-                                sourceMode = "loan"
-                                account = ""
-                            }
-                        )
+                        }
                     }
                     if (sourceMode == "account") {
                         if (topBankSources.isNotEmpty()) {

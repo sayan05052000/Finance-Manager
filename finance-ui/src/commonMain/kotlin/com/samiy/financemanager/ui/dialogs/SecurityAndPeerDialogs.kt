@@ -1,6 +1,10 @@
 package com.samiy.financemanager.ui.dialogs
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,7 +69,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -99,10 +110,22 @@ fun PinLockGate(
     var pinInput by remember(hasPin) { mutableStateOf("") }
     var confirmInput by remember(hasPin) { mutableStateOf("") }
     var errorMsg by remember(hasPin) { mutableStateOf<String?>(null) }
+    val shakeOffset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+
+    fun triggerShake() {
+        scope.launch {
+            shakeOffset.snapTo(0f)
+            listOf(-14f, 14f, -10f, 10f, -5f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessHigh))
+            }
+        }
+    }
 
     fun submitUnlock() {
         if (!AppPinSecurity.isValidPinFormat(pinInput)) {
             errorMsg = "Enter your 4–8 digit PIN"
+            triggerShake()
             return
         }
         if (onVerifyPin(pinInput)) {
@@ -111,6 +134,7 @@ fun PinLockGate(
         } else {
             errorMsg = "Incorrect PIN. Please try again."
             pinInput = ""
+            triggerShake()
         }
     }
 
@@ -170,7 +194,34 @@ fun PinLockGate(
                 )
             ),
             shadowElevation = 14.dp,
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .onPreviewKeyEvent { ev ->
+                    if (!hasPin || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val cp = ev.utf16CodePoint
+                    when {
+                        cp in '0'.code..'9'.code && pinInput.length < 8 -> {
+                            pinInput += cp.toChar()
+                            errorMsg = null
+                            true
+                        }
+                        ev.key == Key.Backspace && pinInput.isNotEmpty() -> {
+                            pinInput = pinInput.dropLast(1)
+                            true
+                        }
+                        ev.key == Key.Escape -> {
+                            pinInput = ""
+                            errorMsg = null
+                            true
+                        }
+                        ev.key == Key.Enter || ev.key == Key.NumPadEnter -> {
+                            submitUnlock()
+                            true
+                        }
+                        else -> false
+                    }
+                }
         ) {
             Column(
                 modifier = Modifier
@@ -217,35 +268,35 @@ fun PinLockGate(
                     textAlign = TextAlign.Center
                 )
 
-                val pinFocus = rememberAutoFocusRequester(key = hasPin, showKeyboard = !hasPin)
-
-                PinSecureField(
-                    label = if (hasPin) "Security PIN" else "New PIN (4–8 digits)",
-                    value = pinInput,
-                    onValueChange = { digits ->
-                        pinInput = digits
-                        errorMsg = null
-                    },
-                    imeAction = if (hasPin) ImeAction.Done else ImeAction.Next,
-                    onImeAction = { if (hasPin) submitUnlock() },
-                    modifier = Modifier.fillMaxWidth().focusRequester(pinFocus)
-                )
-
-                if (!hasPin) {
-                    PinSecureField(
-                        label = "Confirm PIN",
-                        value = confirmInput,
-                        onValueChange = { digits ->
-                            confirmInput = digits
-                            errorMsg = null
-                        },
-                        imeAction = ImeAction.Done,
-                        onImeAction = { submitCreatePin() },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
                 if (hasPin) {
+                    val slotCount = maxOf(4, pinInput.length).coerceAtMost(8)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .graphicsLayer { translationX = shakeOffset.value }
+                            .padding(vertical = 8.dp)
+                    ) {
+                        repeat(slotCount) { idx ->
+                            val filled = idx < pinInput.length
+                            val dotSize by animateDpAsState(
+                                targetValue = if (filled) 16.dp else 13.dp,
+                                animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                                label = "pin_dot_$idx"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(dotSize)
+                                    .clip(CircleShape)
+                                    .background(if (filled) p.accentCyan else Color.Transparent)
+                                    .border(
+                                        width = if (filled) 0.dp else 1.5.dp,
+                                        color = if (!errorMsg.isNullOrBlank()) p.rose else if (filled) p.accentCyan else p.borderLuminous,
+                                        shape = CircleShape
+                                    )
+                            )
+                        }
+                    }
                     NumericPinPad(
                         onDigit = { d ->
                             if (pinInput.length < 8) {
@@ -257,6 +308,30 @@ fun PinLockGate(
                             if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1)
                         },
                         onClear = { pinInput = ""; errorMsg = null }
+                    )
+                } else {
+                    val pinFocus = rememberAutoFocusRequester(key = hasPin, showKeyboard = true)
+                    PinSecureField(
+                        label = "New PIN (4–8 digits)",
+                        value = pinInput,
+                        onValueChange = { digits ->
+                            pinInput = digits
+                            errorMsg = null
+                        },
+                        imeAction = ImeAction.Next,
+                        onImeAction = {},
+                        modifier = Modifier.fillMaxWidth().focusRequester(pinFocus)
+                    )
+                    PinSecureField(
+                        label = "Confirm PIN",
+                        value = confirmInput,
+                        onValueChange = { digits ->
+                            confirmInput = digits
+                            errorMsg = null
+                        },
+                        imeAction = ImeAction.Done,
+                        onImeAction = { submitCreatePin() },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
@@ -399,14 +474,14 @@ private fun NumericPinPad(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 row.forEach { key ->
-                    val shape = RoundedCornerShape(12.dp)
+                    val shape = RoundedCornerShape(14.dp)
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(50.dp)
                             .clip(shape)
-                            .background(p.bgCardSecondary)
-                            .border(1.dp, p.border, shape)
+                            .background(if (key == "CLR" || key == "DEL") p.bgPill.copy(alpha = 0.72f) else p.bgCardSecondary)
+                            .border(0.8.dp, p.borderLuminous.copy(alpha = 0.7f), shape)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 when (key) {
