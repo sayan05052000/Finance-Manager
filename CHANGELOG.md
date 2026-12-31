@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v19.1.0] - 2026-12-31
+
+### Contextual Sub-Category Icons (`versionCode 119`)
+- **20 Dedicated Material Vector Icons (`CategoryIcons.kt`):** Added crisp 24×24 icons (`Restaurant`, `LocalCafe`, `ShoppingCart`, `ShoppingBag`, `Home`, `Bolt`, `Wifi`, `Smartphone`, `DirectionsCar`, `LocalGasStation`, `Flight`, `Train`, `MedicalServices`, `FitnessCenter`, `Movie`, `CardGiftcard`, `ContentCut`, `AccountBalanceWallet`, `Work`, `Payments`) with zero external icon-pack bloat.
+- **Word-Boundary Category Matching (`PlayfulVisuals.kt`):** Replaced substring `.contains(...)` matching with fast regex-split word-token matching and safe prefixes so every subcategory maps accurately—fixing collisions like `"Electronics / AI"`→`Bolt` (now `Devices`), `"Parents"`→`Rent`, `"Coffee"`→`Fee`, and `"Business"`→`Bus`. Also replaced generic fallback arrows with contextual `Payments` / `AccountBalanceWallet` icons.
+
 ## [v19.0.0] - 2026-12-31
 
 ### Aurora Play — Playful, Vibrant & Effortlessly Scannable UI/UX (`versionCode 118`)

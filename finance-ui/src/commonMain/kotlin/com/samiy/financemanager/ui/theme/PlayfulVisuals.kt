@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.samiy.financemanager.ui.icons.CategoryIcons
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 import com.samiy.financemanager.ui.model.FinMngrTab
 import kotlin.math.abs
@@ -49,7 +50,9 @@ data class CategoryVisual(
     val bgEnd: Color
 )
 
-/** Maps transaction categories & types to lively, scannable color-coded badges. */
+private val NON_WORD_REGEX = Regex("[^a-z0-9]+")
+
+/** Maps transaction subcategories & types to accurate, context-aware icons and vibrant colors. */
 fun resolveCategoryVisual(
     subCategory: String,
     type: String,
@@ -59,75 +62,150 @@ fun resolveCategoryVisual(
 ): CategoryVisual {
     val sc = subCategory.trim().lowercase()
     val t = type.trim().lowercase()
+    val tokens = sc.split(NON_WORD_REGEX).filterTo(HashSet()) { it.isNotEmpty() }
+
+    fun hasWord(vararg words: String): Boolean = words.any { it in tokens }
+    fun hasPrefix(vararg prefixes: String): Boolean = prefixes.any { pre -> tokens.any { it.startsWith(pre) } }
 
     fun softPair(accent: Color, base: Color): Pair<Color, Color> =
-        if (p.isDark) lerp(base, accent, 0.20f) to lerp(base, accent, 0.06f)
+        if (p.isDark) lerp(base, accent, 0.22f) to lerp(base, accent, 0.07f)
         else lerp(base, accent, 0.14f) to lerp(Color.White, accent, 0.05f)
 
-    if (isBalancingOut || t.contains("do not consider") || t == "transfer") {
-        val (s, e) = softPair(p.sky, p.blueBg)
-        return CategoryVisual(FinMngrIcons.SwapHoriz, p.sky, s, e)
+    fun badge(icon: ImageVector, accent: Color, base: Color): CategoryVisual {
+        val (s, e) = softPair(accent, base)
+        return CategoryVisual(icon, accent, s, e)
     }
 
-    if (effectiveAmount > 0 || t == "income" || sc.containsAny("salary", "bonus", "cashback", "refund", "dividend", "income")) {
-        val (s, e) = softPair(p.mint, p.greenBg)
-        return CategoryVisual(
-            icon = if (sc.containsAny("interest", "dividend", "cashback")) FinMngrIcons.TrendingUp else FinMngrIcons.ArrowDownward,
-            tint = p.mint,
-            bgStart = s,
-            bgEnd = e
-        )
+    if (isBalancingOut || t.contains("do not consider") || t == "transfer") {
+        return badge(FinMngrIcons.SwapHoriz, p.sky, p.blueBg)
     }
+
+    val isIncome = effectiveAmount > 0 || t == "income" ||
+        hasWord("salary", "payroll", "bonus", "stipend", "cashback", "dividend", "income", "allowance", "reward", "rewards")
+    if (isIncome) {
+        val incomeIcon = when {
+            hasWord("interest", "dividend", "cashback", "reward", "rewards", "profit", "return", "returns") -> FinMngrIcons.TrendingUp
+            hasWord("refund", "reimbursement", "reversal") -> CategoryIcons.Payments
+            else -> CategoryIcons.AccountBalanceWallet
+        }
+        return badge(incomeIcon, p.mint, p.greenBg)
+    }
+
+    val warmOrange = if (p.isDark) Color(0xFFFF9248) else Color(0xFFEA580C)
+    val warmAmber = if (p.isDark) Color(0xFFFFC145) else Color(0xFFD97706)
+    val freshLime = if (p.isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
+    val berry = if (p.isDark) Color(0xFFFF7AB6) else Color(0xFFDB2777)
+    val indigo = if (p.isDark) Color(0xFF93A5FF) else Color(0xFF4F46E5)
+    val teal = if (p.isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+    val electricYellow = if (p.isDark) Color(0xFFFACC15) else Color(0xFFCA8A04)
+    val orchid = if (p.isDark) Color(0xFFC084FC) else Color(0xFF9333EA)
+    val coralRed = if (p.isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
 
     return when {
-        sc.containsAny("sip", "mutual", "fund", "stock", "equity", "invest", "gold", "ppf", "nps", "etf") -> {
-            val (s, e) = softPair(p.violet, p.purpleBg)
-            CategoryVisual(FinMngrIcons.ShowChart, p.violet, s, e)
-        }
-        sc.containsAny("card", "credit", "emi", "loan", "debt", "repay", "lic", "installment") -> {
-            val (s, e) = softPair(p.amber, p.amberBg)
-            CategoryVisual(FinMngrIcons.CreditCard, p.amber, s, e)
-        }
-        sc.containsAny("insur", "health", "medic", "doctor", "hosp", "pharm", "wellness", "gym") -> {
-            val (s, e) = softPair(p.mint, p.greenBg)
-            CategoryVisual(FinMngrIcons.Shield, p.mint, s, e)
-        }
-        sc.containsAny("food", "coffee", "tea", "cafe", "dining", "swiggy", "zomato", "lunch", "dinner", "breakfast", "snack", "grocer", "blinkit", "zepto", "bakery", "restaurant") -> {
-            val warmCoral = if (p.isDark) Color(0xFFFF9B54) else Color(0xFFEA580C)
-            val (s, e) = softPair(warmCoral, p.amberBg)
-            CategoryVisual(FinMngrIcons.Category, warmCoral, s, e)
-        }
-        sc.containsAny("travel", "cab", "uber", "ola", "metro", "train", "flight", "fuel", "petrol", "diesel", "bus", "auto", "trip", "hotel") -> {
-            val (s, e) = softPair(p.sky, p.blueBg)
-            CategoryVisual(FinMngrIcons.Explore, p.sky, s, e)
-        }
-        sc.containsAny("bill", "rent", "wifi", "broadband", "electric", "water", "gas", "mobile", "recharge", "utility", "subscription", "netflix", "spotify", "prime") -> {
-            val indigo = if (p.isDark) Color(0xFF93A5FF) else Color(0xFF4F46E5)
-            val (s, e) = softPair(indigo, p.purpleBg)
-            CategoryVisual(FinMngrIcons.Repeat, indigo, s, e)
-        }
-        sc.containsAny("shop", "amazon", "flipkart", "myntra", "cloth", "fashion", "shoe", "gift", "electronics", "gadget", "order") -> {
-            val berry = if (p.isDark) Color(0xFFFF7AB6) else Color(0xFFDB2777)
-            val (s, e) = softPair(berry, p.redBg)
-            CategoryVisual(FinMngrIcons.ReceiptLong, berry, s, e)
-        }
-        sc.containsAny("edu", "book", "course", "tuition", "fee", "school", "college") -> {
-            val (s, e) = softPair(p.accentCyan, p.accentBg)
-            CategoryVisual(FinMngrIcons.MenuBook, p.accentCyan, s, e)
-        }
-        sc.containsAny("goal", "save", "saving", "emergency", "vacation") -> {
-            val (s, e) = softPair(p.violet, p.purpleBg)
-            CategoryVisual(FinMngrIcons.Flag, p.violet, s, e)
-        }
-        else -> {
-            val (s, e) = softPair(p.rose, p.redBg)
-            CategoryVisual(FinMngrIcons.ArrowUpward, p.rose, s, e)
-        }
+        // Investments & SIPs
+        hasWord("sip", "mutual", "mf", "fund", "funds", "stock", "stocks", "equity", "gold", "etf", "fd", "rd", "ppf", "nps", "crypto", "nifty", "sensex") ||
+            hasPrefix("invest") -> badge(FinMngrIcons.ShowChart, p.violet, p.purpleBg)
+
+        // Insurance & policies
+        hasWord("lic", "policy", "policies", "mediclaim", "term") ||
+            hasPrefix("insur") -> badge(FinMngrIcons.Shield, p.mint, p.greenBg)
+
+        // Credit cards, EMIs & loans
+        hasWord("card", "cards", "credit", "emi", "loan", "loans", "debt", "repay", "repayment", "installment", "installments") ->
+            badge(FinMngrIcons.CreditCard, p.amber, p.amberBg)
+
+        // Coffee, tea, cafe & beverages
+        hasWord("coffee", "tea", "chai", "cafe", "starbucks", "cappuccino", "latte", "espresso", "juice", "drink", "drinks", "beverage", "beverages") ->
+            badge(CategoryIcons.LocalCafe, warmAmber, p.amberBg)
+
+        // Groceries & essentials
+        hasWord("veg", "veggies", "vegetable", "vegetables", "fruit", "fruits", "milk", "dairy", "ration", "supermarket", "blinkit", "zepto", "instamart", "bigbasket", "dmart", "kirana", "mart") ||
+            hasPrefix("grocer") -> badge(CategoryIcons.ShoppingCart, freshLime, p.greenBg)
+
+        // Food, dining & delivery
+        hasWord("food", "dining", "dine", "lunch", "dinner", "breakfast", "meal", "meals", "snack", "snacks", "swiggy", "zomato", "biryani", "pizza", "burger", "canteen", "tiffin", "bakery", "eat", "eats") ||
+            hasPrefix("restaur") -> badge(CategoryIcons.Restaurant, warmOrange, p.amberBg)
+
+        // Fuel & gas station
+        hasWord("fuel", "petrol", "diesel", "cng", "hpcl", "bpcl", "iocl", "refuel") ->
+            badge(CategoryIcons.LocalGasStation, warmOrange, p.amberBg)
+
+        // Flight, trips & hotels
+        hasWord("flight", "flights", "air", "airline", "indigo", "travel", "trip", "trips", "vacation", "holiday", "tour", "hotel", "airbnb", "resort", "booking") ->
+            badge(CategoryIcons.Flight, p.sky, p.blueBg)
+
+        // Train, metro & bus
+        hasWord("train", "metro", "irctc", "rail", "railway", "bus", "ticket", "tickets", "pass") ->
+            badge(CategoryIcons.Train, p.sky, p.blueBg)
+
+        // Cab, car, bike & commute
+        hasWord("cab", "cabs", "uber", "ola", "rapido", "taxi", "auto", "car", "bike", "scooty", "parking", "toll", "fastag", "commute", "transport", "vehicle", "servicing", "drive") ->
+            badge(CategoryIcons.DirectionsCar, p.sky, p.blueBg)
+
+        // WiFi & broadband
+        hasWord("wifi", "broadband", "fiber", "fibre", "jiofiber", "internet", "lan", "net") ->
+            badge(CategoryIcons.Wifi, indigo, p.purpleBg)
+
+        // Mobile recharge & telecom
+        hasWord("mobile", "recharge", "sim", "airtel", "jio", "vi", "telecom", "postpaid", "prepaid", "phone", "call", "sms") ->
+            badge(CategoryIcons.Smartphone, indigo, p.purpleBg)
+
+        // Electronics, gadgets, software & AI (check before hasPrefix("electr") so "electronics" doesn't match Electricity)
+        hasWord("laptop", "electronics", "electronic", "gadget", "gadgets", "headphone", "headphones", "earbuds", "charger", "monitor", "keyboard", "mouse", "software", "app", "apps", "cloud", "domain", "hosting", "chatgpt", "claude", "ai", "subscription", "subscriptions", "tech") ->
+            badge(FinMngrIcons.Devices, p.sky, p.blueBg)
+
+        // Electricity, gas, water & bills
+        hasWord("electricity", "power", "bill", "bills", "utility", "utilities", "water", "lpg", "gas", "cylinder", "current", "bescom", "tata", "msedcl", "eb") ||
+            hasPrefix("electr") -> badge(CategoryIcons.Bolt, electricYellow, p.amberBg)
+
+        // Home, rent & household
+        hasWord("rent", "pg", "flat", "house", "home", "society", "maintenance", "brokerage", "furniture", "appliance", "maid", "cook", "domestic", "kitchen") ->
+            badge(CategoryIcons.Home, teal, p.greenBg)
+
+        // Gym, fitness & sports
+        hasWord("gym", "fitness", "workout", "protein", "supplement", "supplements", "yoga", "sport", "sports", "badminton", "cricket", "football", "swim", "swimming") ->
+            badge(CategoryIcons.FitnessCenter, teal, p.greenBg)
+
+        // Medical, pharmacy & healthcare
+        hasWord("doctor", "clinic", "health", "healthcare", "dental", "dentist", "eye", "optical", "lab", "checkup", "wellness", "apollo", "1mg", "pharmeasy", "hospital") ||
+            hasPrefix("medic", "pharm", "hospit") -> badge(CategoryIcons.MedicalServices, coralRed, p.redBg)
+
+        // Entertainment, movies & OTT
+        hasWord("movie", "movies", "cinema", "pvr", "inox", "bookmyshow", "netflix", "prime", "hotstar", "spotify", "youtube", "ott", "game", "games", "gaming", "steam", "party", "club", "concert", "outing", "fun", "entertainment") ->
+            badge(CategoryIcons.Movie, orchid, p.purpleBg)
+
+        // Gifts, festivals, family & donations
+        hasWord("gift", "gifts", "birthday", "anniversary", "wedding", "festival", "diwali", "puja", "pooja", "charity", "donation", "donate", "present", "parents", "parent", "mom", "dad", "mother", "father", "family", "sister", "brother", "wife", "husband", "friend", "friends", "celebration") ->
+            badge(CategoryIcons.CardGiftcard, berry, p.redBg)
+
+        // Grooming, salon & laundry
+        hasWord("salon", "haircut", "barber", "grooming", "spa", "laundry", "dryclean", "ironing", "tailor", "hair", "beard", "personal", "care") ->
+            badge(CategoryIcons.ContentCut, p.violet, p.purpleBg)
+
+        // Shopping, apparel & marketplaces
+        hasWord("shop", "shopping", "amazon", "flipkart", "myntra", "meesho", "ajio", "nykaa", "clothes", "clothing", "shirt", "pants", "apparel", "fashion", "shoe", "shoes", "watch", "accessories", "cosmetic", "cosmetics", "skincare", "order", "orders", "purchase") ->
+            badge(CategoryIcons.ShoppingBag, berry, p.redBg)
+
+        // Education, courses & books
+        hasWord("edu", "education", "course", "courses", "udemy", "coursera", "book", "books", "college", "school", "tuition", "exam", "exams", "stationery", "study", "fees", "fee") ->
+            badge(FinMngrIcons.MenuBook, p.accentCyan, p.accentBg)
+
+        // Work, office & business
+        hasWord("office", "work", "business", "client", "courier", "delivery", "post", "print", "printing", "xerox", "tools") ->
+            badge(CategoryIcons.Work, p.textSecondary, p.bgPill)
+
+        // Goals & savings
+        hasWord("goal", "goals", "save", "saving", "savings", "emergency", "buffer", "corpus") ->
+            badge(FinMngrIcons.Flag, p.violet, p.purpleBg)
+
+        // Taxes, bank charges & misc payments
+        hasWord("tax", "taxes", "gst", "tds", "itr", "penalty", "fine", "charge", "charges", "stamp", "govt") ->
+            badge(CategoryIcons.Payments, p.amber, p.amberBg)
+
+        // Generic fallback: crisp outgoing payment note instead of boring arrow
+        else -> badge(CategoryIcons.Payments, p.rose, p.redBg)
     }
 }
-
-private fun String.containsAny(vararg tokens: String): Boolean =
-    tokens.any { this.contains(it) }
 
 /** Smart 2-letter uppercase monogram so banks/funds stand out at a glance without repeating icons. */
 fun entityMonogram(name: String): String {
