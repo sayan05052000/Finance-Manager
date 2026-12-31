@@ -1,7 +1,11 @@
 package com.samiy.financemanager.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,15 +17,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -41,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.ConfirmActionDialog
@@ -50,6 +59,7 @@ import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.formatEditableNumber
 import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 import com.samiy.financemanager.ui.model.AccountDraft
 import com.samiy.financemanager.ui.model.BudgetDraft
 import com.samiy.financemanager.ui.model.CategoryDraft
@@ -57,7 +67,10 @@ import com.samiy.financemanager.ui.model.LoanDraft
 import com.samiy.financemanager.ui.model.UiAccount
 import com.samiy.financemanager.ui.model.UiCategoryGroup
 import com.samiy.financemanager.ui.model.UiLoan
+import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
+import com.samiy.financemanager.ui.theme.CategoryIconStore
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
@@ -82,6 +95,7 @@ fun CategoryManagerDialog(
     var categoryName by remember { mutableStateOf(categories.firstOrNull()?.name ?: "Essential") }
     var subCategory by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pickingIconFor by remember { mutableStateOf<String?>(null) }
     val subCatFocus = rememberAutoFocusRequester()
     val submitCategory = {
         val cat = categoryName.trim()
@@ -92,88 +106,136 @@ fun CategoryManagerDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Text("Category Tables", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Structure matching Finance Report ('Category Name' → 'SubCategory')",
-                    color = p.textMuted,
-                    fontSize = 11.sp
-                )
-                Spacer(Modifier.height(10.dp))
-
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 540.dp, maxHeight = 680.dp) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(p.blueBg),
+                    contentAlignment = Alignment.Center
                 ) {
-                    SearchablePickerField(
-                        label = "Category Name",
-                        selectedKey = categoryName,
-                        options = catOptions,
-                        allowCustom = true,
-                        onSelected = { categoryName = it }
+                    Icon(FinMngrIcons.Category, null, tint = p.sky, modifier = Modifier.size(18.dp))
+                }
+                Column {
+                    Text("Categories & Icons", color = p.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Tap any subcategory icon to customize its look & color",
+                        color = p.textMuted,
+                        fontSize = 11.sp
                     )
-                    ObsidianTextField(
-                        label = "SubCategory",
-                        value = subCategory,
-                        onValueChange = { subCategory = it },
-                        placeholder = "e.g. Groceries, Mutual Fund, Transit",
-                        focusRequester = subCatFocus,
-                        imeAction = ImeAction.Done,
-                        onImeAction = submitCategory
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Button(
-                            enabled = categoryName.isNotBlank() && subCategory.isNotBlank(),
-                            onClick = submitCategory,
-                            shape = RoundedCornerShape(100.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
-                        ) {
-                            Text("+ Add SubCategory", color = p.onAccent, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
 
-                    if (categories.isEmpty()) {
-                        Text(
-                            "No categories configured yet. Add a Category & SubCategory above.",
-                            color = p.textMuted,
-                            fontSize = 12.sp
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SearchablePickerField(
+                    label = "Category Name",
+                    selectedKey = categoryName,
+                    options = catOptions,
+                    allowCustom = true,
+                    onSelected = { categoryName = it }
+                )
+                ObsidianTextField(
+                    label = "SubCategory",
+                    value = subCategory,
+                    onValueChange = { subCategory = it },
+                    placeholder = "e.g. Groceries, Mutual Fund, Transit",
+                    focusRequester = subCatFocus,
+                    imeAction = ImeAction.Done,
+                    onImeAction = submitCategory
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    val enabled = categoryName.isNotBlank() && subCategory.isNotBlank()
+                    Button(
+                        enabled = enabled,
+                        onClick = submitCategory,
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = p.accentCyan,
+                            disabledContainerColor = p.bgPill,
+                            disabledContentColor = p.textMuted
                         )
-                    } else {
-                        categories.forEach { group ->
-                            GlassCard(tone = CardTone.NEUTRAL, contentPadding = 10.dp) {
-                                Text(group.name, color = p.sky, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(6.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    group.subCategories.forEach { sub ->
-                                        PillChip(
-                                            label = "$sub  ×",
-                                            textColor = p.textPrimary,
-                                            containerColor = p.bgPill,
-                                            onClick = { confirmDelete = group.name to sub }
-                                        )
+                    ) {
+                        Text(
+                            "+ Add SubCategory",
+                            color = if (enabled) p.onColor(p.accentCyan) else p.textMuted,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                if (categories.isEmpty()) {
+                    Text(
+                        "No categories configured yet. Add a Category & SubCategory above.",
+                        color = p.textMuted,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    categories.forEach { group ->
+                        GlassCard(tone = CardTone.NEUTRAL, contentPadding = 12.dp) {
+                            Text(group.name, color = p.sky, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                group.subCategories.forEach { sub ->
+                                    val vis = resolveCategoryVisual(sub, group.name, false, if (group.name.equals("Income", true)) 1.0 else -1.0, p)
+                                    Surface(
+                                        shape = RoundedCornerShape(100.dp),
+                                        color = p.bgCardSecondary,
+                                        border = BorderStroke(0.75.dp, vis.tint.copy(alpha = 0.25f)),
+                                        modifier = Modifier.clip(RoundedCornerShape(100.dp))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(start = 5.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { pickingIconFor = sub }) {
+                                                CategoryBadgeSquircle(visual = vis, size = 24.dp, cornerRadius = 8.dp)
+                                            }
+                                            Text(
+                                                text = sub,
+                                                color = p.textPrimary,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                modifier = Modifier.clickable { pickingIconFor = sub }
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clip(CircleShape)
+                                                    .clickable { confirmDelete = group.name to sub },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("×", color = p.textMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                Spacer(Modifier.height(10.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
-                }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
             }
         }
+    }
+    pickingIconFor?.let { targetSub ->
+        CategoryIconPickerDialog(
+            subCategory = targetSub,
+            onDismiss = { pickingIconFor = null }
+        )
     }
     confirmDelete?.let { (cat, sub) ->
         ConfirmActionDialog(
@@ -184,6 +246,121 @@ fun CategoryManagerDialog(
             onConfirm = { onDeleteCategory(cat, sub) },
             onDismiss = { confirmDelete = null }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CategoryIconPickerDialog(
+    subCategory: String,
+    onDismiss: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val existing = remember(subCategory) { CategoryIconStore.getOverride(subCategory) }
+    val autoVis = remember(subCategory, p) { resolveCategoryVisual(subCategory, "Expense", false, -1.0, p) }
+    val autoIconId = remember(autoVis) {
+        CategoryIconStore.icons.firstOrNull { it.icon.name == autoVis.icon.name }?.id ?: "payments"
+    }
+    var selectedIconId by remember(subCategory) { mutableStateOf(existing?.first?.id ?: autoIconId) }
+    var selectedColorKey by remember(subCategory) { mutableStateOf(existing?.second?.key ?: "amber") }
+    val previewIcon = CategoryIconStore.icons.firstOrNull { it.id == selectedIconId } ?: CategoryIconStore.icons.first()
+    val previewSwatch = CategoryIconStore.swatches.firstOrNull { it.key == selectedColorKey } ?: CategoryIconStore.swatches.first()
+    val previewTint = previewSwatch.colorFor(p)
+
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 480.dp, maxHeight = 620.dp) {
+        Column(
+            modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(previewSwatch.baseBg(p))
+                        .border(1.dp, previewTint.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(previewIcon.icon, null, tint = previewTint, modifier = Modifier.size(24.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Icon for \"$subCategory\"", color = p.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Stored locally on this device", color = p.textMuted, fontSize = 11.sp)
+                }
+                if (existing != null) {
+                    PillChip("Auto", p.amber, p.amberBg) {
+                        CategoryIconStore.clearOverride(subCategory)
+                        onDismiss()
+                    }
+                }
+            }
+
+            Text("COLOR", color = p.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CategoryIconStore.swatches.forEach { sw ->
+                    val col = sw.colorFor(p)
+                    val active = sw.key == selectedColorKey
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(col)
+                            .border(
+                                width = if (active) 2.5.dp else 0.dp,
+                                color = if (active) p.textPrimary else Color.Transparent,
+                                shape = CircleShape
+                            )
+                            .clickable { selectedColorKey = sw.key }
+                    )
+                }
+            }
+
+            Text("ICON", color = p.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CategoryIconStore.icons.forEach { opt ->
+                    val active = opt.id == selectedIconId
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) previewSwatch.baseBg(p) else p.bgCardSecondary)
+                            .border(
+                                width = if (active) 1.5.dp else 0.75.dp,
+                                color = if (active) previewTint else p.border,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable { selectedIconId = opt.id },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            opt.icon,
+                            contentDescription = opt.label,
+                            tint = if (active) previewTint else p.textSecondary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("Cancel", color = p.textSecondary) }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        CategoryIconStore.setOverride(subCategory, selectedIconId, selectedColorKey)
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(100.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = previewTint)
+                ) {
+                    Text("Save Icon", color = p.onColor(previewTint), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
 

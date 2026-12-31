@@ -74,6 +74,14 @@ import javax.swing.SwingUtilities
 fun main() {
     application {
         val repo = remember { DesktopRepository() }
+        remember {
+            val prefs = java.util.prefs.Preferences.userNodeForPackage(DesktopRepository::class.java)
+            com.samiy.financemanager.ui.theme.CategoryIconStore.loadEncoded(prefs.get("category_icon_overrides", null))
+            com.samiy.financemanager.ui.theme.CategoryIconStore.onPersist = { encoded ->
+                prefs.put("category_icon_overrides", encoded)
+            }
+            true
+        }
         val savedBounds = remember { DesktopSecurity.readWindowBounds() }
         val windowState = rememberWindowState(
             placement = if (savedBounds?.maximized == true) WindowPlacement.Maximized else WindowPlacement.Floating,

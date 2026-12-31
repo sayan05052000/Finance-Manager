@@ -622,6 +622,7 @@ fun FinMngrApp(
                                                 onDismissUpdate = { ver -> onDismissUpdate?.invoke(ver) },
                                                 onOpenUpdateFallbackUrl = { url -> onOpenUpdateFallbackUrl?.invoke(url) },
                                                 onInspectTx = { tx -> modal.inspectingTx = tx },
+                                                onQuickLogTemplate = { tx -> modal.openDuplicateTx(tx) },
                                                 onPayCard = { card -> actions.onMarkCardPaid(card) },
                                                 onMarkPolicyPaid = { pol ->
                                                     modal.editingPolicy = pol

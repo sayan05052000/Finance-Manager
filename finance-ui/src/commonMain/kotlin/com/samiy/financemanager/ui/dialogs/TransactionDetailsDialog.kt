@@ -34,8 +34,6 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
 import com.samiy.financemanager.ui.components.AmountKeyboardAccessoryBar
 import com.samiy.financemanager.ui.components.AppCalculatorKeyboard
@@ -92,7 +91,10 @@ import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
+import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.coroutines.awaitCancellation
 import java.time.Month
 import java.time.format.DateTimeFormatter
@@ -212,97 +214,131 @@ fun TransactionDetailsDialog(
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).navigationBarsPadding()
+    val visual = resolveCategoryVisual(tx.subCategory, tx.type, tx.isBalancingOut, amt, p)
+    val amtColor = when {
+        tx.isBalancingOut -> p.sky
+        amt > 0 -> p.mint
+        else -> p.rose
+    }
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 480.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Transaction Details", color = p.accentCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                TnumText(
-                    (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
-                    color = if (amt >= 0) p.mint else p.rose,
-                    fontSize = 21.sp
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CategoryBadgeSquircle(visual = visual, size = 44.dp, cornerRadius = 13.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Transaction Details", color = p.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                PillChip(
+                    label = if (tx.syncState == "DIRTY") "Pending" else "Synced",
+                    textColor = if (tx.syncState == "DIRTY") p.amber else p.mint,
+                    containerColor = if (tx.syncState == "DIRTY") p.amberBg else p.greenBg
                 )
-                DetailRow("Date", "${tx.formattedDate} • ${tx.cycleLabel}")
-                DetailRow("Type", if (tx.isBalancingOut) "${tx.type} (Balance adjustment)" else tx.type)
-                DetailRow("Source", tx.displaySource)
-                val destination = when {
-                    tx.destinationLoans.isNotBlank() -> tx.destinationLoans
-                    tx.destinationAccount.isNotBlank() -> tx.destinationAccount
-                    else -> ""
-                }
+            }
+            TnumText(
+                (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
+                color = amtColor,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            val destination = when {
+                tx.destinationLoans.isNotBlank() -> tx.destinationLoans
+                tx.destinationAccount.isNotBlank() -> tx.destinationAccount
+                else -> ""
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(p.bgCardSecondary)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EntityMonogramBadge(name = tx.displaySource, size = 26.dp, cornerRadius = 8.dp)
+                Text(tx.displaySource, color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 if (destination.isNotBlank()) {
-                    DetailRow("Destination", destination)
-                    DetailRow("Destination Type", "Transfer / Excluded from budget")
-                    val destAmt = -tx.effectiveAmount
-                    DetailRow(
-                        "Destination Amount",
-                        (if (destAmt > 0) "+" else "") + FinMngrFormat.formatInr(destAmt, privacyMasked)
-                    )
+                    Text("→", color = p.sky, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    EntityMonogramBadge(name = destination, size = 26.dp, cornerRadius = 8.dp)
+                    Text(destination, color = p.sky, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
-                DetailRow("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
-                if (tx.taggedCreditCard.isNotBlank()) {
-                    DetailRow("Card Impact", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
-                }
-                if (tx.destinationTaggedCreditCard.isNotBlank()) {
-                    DetailRow(
-                        "Destination Card Impact",
-                        "${tx.destinationTaggedCreditCard} (${if (tx.destinationIsEffectingUnbilled) "Unbilled" else "Billed"})"
-                    )
-                }
-                if (tx.description.isNotBlank()) DetailRow("Notes", tx.description)
-                DetailRow("Sync Status", if (tx.syncState == "DIRTY") "Waiting to sync" else "Synced")
-                Spacer(Modifier.height(6.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            }
+            DetailRow("Date", "${tx.formattedDate} • ${tx.cycleLabel}")
+            DetailRow("Type", if (tx.isBalancingOut) "${tx.type} (Balance adjustment)" else tx.type)
+            DetailRow("Source", tx.displaySource)
+            if (destination.isNotBlank()) {
+                DetailRow("Destination", destination)
+                DetailRow("Destination Type", "Transfer / Excluded from budget")
+                val destAmt = -tx.effectiveAmount
+                DetailRow(
+                    "Destination Amount",
+                    (if (destAmt > 0) "+" else "") + FinMngrFormat.formatInr(destAmt, privacyMasked)
+                )
+            }
+            DetailRow("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
+            if (tx.taggedCreditCard.isNotBlank()) {
+                DetailRow("Card Impact", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
+            }
+            if (tx.destinationTaggedCreditCard.isNotBlank()) {
+                DetailRow(
+                    "Destination Card Impact",
+                    "${tx.destinationTaggedCreditCard} (${if (tx.destinationIsEffectingUnbilled) "Unbilled" else "Billed"})"
+                )
+            }
+            if (tx.description.isNotBlank()) DetailRow("Notes", tx.description)
+            DetailRow("Sync Status", if (tx.syncState == "DIRTY") "Waiting to sync" else "Synced")
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val btnPad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(100.dp),
+                    contentPadding = btnPad,
+                    modifier = Modifier.height(38.dp)
                 ) {
-                    val btnPad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                    Text("Close", color = p.textSecondary, fontSize = 12.5.sp, maxLines = 1)
+                }
+                if (onDuplicate != null) {
                     OutlinedButton(
-                        onClick = onDismiss,
+                        onClick = { onDismiss(); onDuplicate() },
                         shape = RoundedCornerShape(100.dp),
+                        border = BorderStroke(1.dp, p.accentCyan),
                         contentPadding = btnPad,
                         modifier = Modifier.height(38.dp)
                     ) {
-                        Text("Close", color = p.textSecondary, fontSize = 12.5.sp, maxLines = 1)
+                        Text("Repeat", color = p.accentCyan, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
-                    if (onDuplicate != null) {
-                        OutlinedButton(
-                            onClick = { onDismiss(); onDuplicate() },
-                            shape = RoundedCornerShape(100.dp),
-                            border = BorderStroke(1.dp, p.accentCyan),
-                            contentPadding = btnPad,
-                            modifier = Modifier.height(38.dp)
-                        ) {
-                            Text("Repeat", color = p.accentCyan, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { onDelete(); onDismiss() },
-                        shape = RoundedCornerShape(100.dp),
-                        border = BorderStroke(1.dp, p.rose),
-                        contentPadding = btnPad,
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        Text("Delete", color = p.rose, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
-                    Button(
-                        onClick = { onDismiss(); onEdit() },
-                        shape = RoundedCornerShape(100.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.sky),
-                        contentPadding = btnPad,
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        Text("Edit", color = p.onColor(p.sky), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
+                }
+                OutlinedButton(
+                    onClick = { onDelete(); onDismiss() },
+                    shape = RoundedCornerShape(100.dp),
+                    border = BorderStroke(1.dp, p.rose),
+                    contentPadding = btnPad,
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Text("Delete", color = p.rose, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                Button(
+                    onClick = { onDismiss(); onEdit() },
+                    shape = RoundedCornerShape(100.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.sky),
+                    contentPadding = btnPad,
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Text("Edit", color = p.onColor(p.sky), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v20.0.0] - 2026-12-31
+
+### Cohesive Icons Everywhere, Smart Insights, Motion, Bottom Sheets & Custom Icon Picker (`versionCode 120`)
+- **Contextual Icons & Bank Monograms Everywhere (`FinMngrComponents.kt`, `TransactionDialogs.kt`, `TransactionDetailsDialog.kt`, `EntityAndUtilityDialogs.kt`, `FinMngrCharts.kt`, `VitalTablesDialogs.kt`):** Extended `SearchablePickerField` with leading icons/monograms and rolled `CategoryBadgeSquircle` / `EntityMonogramBadge` across `TransactionFormDialog` quick chips & dropdowns, `TransactionDetailsDialog` (`From → To` strip), `EntityTransactionsDialog` (shared by Accounts, Loans, and Credit Cards), `CategoryDonutChartCard` legend, and `CategoryManagerDialog`.
+- **Custom Sub-Category Icon & Color Picker (`CategoryIconRegistry.kt`, `VitalTablesDialogs.kt`, `MainActivity.kt`, `Main.kt`):** Tap any subcategory chip inside **Categories & Icons** to pick from **28 icons × 8 swatches** (pre-selected with the current auto icon) or reset to `Auto`. Persisted locally via Android `SharedPreferences` and Windows `Preferences` with instant reactive Compose updates across the whole app and zero Google Sheet schema changes.
+- **Smart Local UX Helpers (`OverviewScreen.kt`, `CycleBudgetScreen.kt`, `FinMngrComponents.kt`):** Added the dynamic local **Money Story** insight strip (top spend vs last cycle / upcoming bills / budget praise), **Quick Log Habits** 1-tap chips pre-filling frequent transactions via `modal.openDuplicateTx(...)`, and a crisp vertical **Today pace marker** tick directly inside horizontal budget progress bars.
+- **Motion & Tactile Polish (`FinMngrComponents.kt`, `OverviewScreen.kt`, `HoldingsScreen.kt`, `LedgerScreen.kt`, `AccountsPlanningScreen.kt`):** Added `AnimatedInrText` count-up roll animations on hero totals, `Modifier.animateItem()` across `Ledger`, `Holdings`, and `Accounts`, and a gentle pulsing halo around `100% Funded!` Goal rings.
+- **Adaptive Mobile Bottom Sheets & Live Theme Thumbnails (`FinMngrComponents.kt`, `EntityAndUtilityDialogs.kt`, `SecurityAndPeerDialogs.kt`):** Added `AdaptiveDialogSheet` (centered modal on desktop/tablet, rounded bottom sheet with drag handle on `<600.dp` phones), upgraded `ThemePickerDialog` with rich live mini-card thumbnails, fixed disabled `+ Add SubCategory` text contrast, fixed singular/plural (`1 card` / `1 entry` / `1 bank`), removed unused `OutlinedTextField` imports, and swapped `p.onAccent` → `p.onColor(p.accentCyan)` on `PeerSyncDialog` spinner/button.
+
 ## [v19.1.0] - 2026-12-31
 
 ### Contextual Sub-Category Icons (`versionCode 119`)

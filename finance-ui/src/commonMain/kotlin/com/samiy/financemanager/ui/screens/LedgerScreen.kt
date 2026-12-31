@@ -845,6 +845,7 @@ fun LedgerScreen(
                                         val swipeHaptic = LocalHapticFeedback.current
                                         SwipeToDismissBox(
                                             state = dismissState,
+                                            modifier = Modifier.animateItem(),
                                             enableDismissFromStartToEnd = onDuplicateTx != null,
                                             enableDismissFromEndToStart = true,
                                             onDismiss = { direction ->

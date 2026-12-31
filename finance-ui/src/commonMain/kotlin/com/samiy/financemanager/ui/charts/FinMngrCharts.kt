@@ -72,6 +72,7 @@ import com.samiy.financemanager.ui.model.UiSavingsBreakdown
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import com.samiy.financemanager.ui.theme.playfulSeriesColors
+import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -1226,6 +1227,7 @@ fun CategoryDonutChartCard(
                     slices.forEachIndexed { idx, (label, value) ->
                         val col = colors[idx % colors.size]
                         val pct = ((value / total) * 100.0).toInt()
+                        val catVis = resolveCategoryVisual(label, "Expense", false, -value, p)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1235,7 +1237,20 @@ fun CategoryDonutChartCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(col))
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(col.copy(alpha = if (p.isDark) 0.18f else 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = catVis.icon,
+                                    contentDescription = null,
+                                    tint = col,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                             Text(
                                 text = label,
                                 color = p.textPrimary,

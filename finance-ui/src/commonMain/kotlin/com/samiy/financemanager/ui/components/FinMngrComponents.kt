@@ -22,12 +22,14 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -146,6 +148,7 @@ fun AnimatedLinearProgressBar(
     progress: Float,
     color: Color,
     trackColor: Color,
+    paceMarkerFrac: Float? = null,
     modifier: Modifier = Modifier
 ) {
     val animated by animateFloatAsState(
@@ -156,7 +159,8 @@ fun AnimatedLinearProgressBar(
     val fillBrush = remember(color) {
         Brush.horizontalGradient(listOf(color.copy(alpha = 0.72f), color))
     }
-    Box(
+    val p = FinMngrThemeTokens.palette
+    BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(100.dp))
             .background(trackColor)
@@ -169,6 +173,123 @@ fun AnimatedLinearProgressBar(
                     .clip(RoundedCornerShape(100.dp))
                     .background(fillBrush)
             )
+        }
+        if (paceMarkerFrac != null) {
+            val clamped = paceMarkerFrac.coerceIn(0.02f, 0.98f)
+            val tickColor = if (p.isDark) Color.White.copy(alpha = 0.92f) else Color(0xFF0F172A).copy(alpha = 0.80f)
+            val xOffset = maxWidth * clamped - 1.5.dp
+            Box(
+                modifier = Modifier
+                    .padding(start = xOffset.coerceAtLeast(0.dp))
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(tickColor)
+            )
+        }
+    }
+}
+
+/** Smoothly rolls rupee amounts when values change (skipped when privacy masked). */
+@Composable
+fun AnimatedInrText(
+    amount: Double,
+    privacyMasked: Boolean,
+    color: Color = FinMngrThemeTokens.palette.textPrimary,
+    fontSize: TextUnit = 24.sp,
+    fontWeight: FontWeight = FontWeight.SemiBold,
+    decimals: Int = 2,
+    prefix: String = "",
+    style: TextStyle = MaterialTheme.typography.displaySmall,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1
+) {
+    val animAmount by animateFloatAsState(
+        targetValue = amount.toFloat(),
+        animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+        label = "inr_roll"
+    )
+    val displayDouble = if (abs(animAmount - amount.toFloat()) < 0.5f) amount else animAmount.toDouble()
+    Text(
+        text = prefix + FinMngrFormat.formatInr(displayDouble, privacyMasked, decimals),
+        color = color,
+        style = style.merge(FinMngrThemeTokens.tabularNumStyle).copy(
+            fontSize = fontSize,
+            fontWeight = fontWeight
+        ),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
+
+/** Centered rounded dialog on desktop/tablet, thumb-friendly bottom sheet with drag handle on phones. */
+@Composable
+fun AdaptiveDialogSheet(
+    onDismissRequest: () -> Unit,
+    maxWidth: Dp = 500.dp,
+    maxHeight: Dp = 700.dp,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(isBottomSheet: Boolean) -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissRequest
+                )
+        ) {
+            val isBottomSheet = this@BoxWithConstraints.maxWidth < 600.dp
+            val sheetShape = if (isBottomSheet) {
+                RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+            } else {
+                RoundedCornerShape(24.dp)
+            }
+            Surface(
+                shape = sheetShape,
+                color = p.bgCard,
+                border = BorderStroke(0.9.dp, p.borderLuminous),
+                shadowElevation = 16.dp,
+                modifier = modifier
+                    .align(if (isBottomSheet) Alignment.BottomCenter else Alignment.Center)
+                    .then(
+                        if (isBottomSheet) Modifier.fillMaxWidth()
+                        else Modifier.widthIn(max = maxWidth).fillMaxWidth(0.92f)
+                    )
+                    .heightIn(max = if (isBottomSheet) this@BoxWithConstraints.maxHeight * 0.90f else maxHeight)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (isBottomSheet) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(40.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(p.borderLuminous)
+                            )
+                        }
+                    }
+                    content(isBottomSheet)
+                }
+            }
         }
     }
 }
@@ -729,7 +850,9 @@ fun SearchablePickerField(
     allowCustom: Boolean = false,
     onSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    selectedLeadingIcon: (@Composable (() -> Unit))? = null,
+    optionLeadingIcon: (@Composable ((PickerOption) -> Unit))? = null
 ) {
     val p = FinMngrThemeTokens.palette
     var showPicker by remember { mutableStateOf(false) }
@@ -753,14 +876,22 @@ fun SearchablePickerField(
             }
         } else null
     ) {
-        Text(
-            displayLabel,
-            color = if (selectedKey.isBlank()) p.textMuted else p.textPrimary,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (selectedLeadingIcon != null && selectedKey.isNotBlank()) {
+                selectedLeadingIcon()
+            }
+            Text(
+                displayLabel,
+                color = if (selectedKey.isBlank()) p.textMuted else p.textPrimary,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 
     if (enabled && showPicker) {
@@ -838,28 +969,36 @@ fun SearchablePickerField(
                         }
                         itemsIndexed(filtered, key = { idx, _ -> filteredKeys[idx] }) { _, opt ->
                             val isSelected = opt.key.equals(selectedKey, ignoreCase = true)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) p.greenBg else Color.Transparent)
-                                    .clickable(enabled = opt.enabled) {
-                                        onSelected(opt.key)
-                                        showPicker = false
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSelected) p.greenBg else Color.Transparent)
+                                        .clickable(enabled = opt.enabled) {
+                                            onSelected(opt.key)
+                                            showPicker = false
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (optionLeadingIcon != null) {
+                                        optionLeadingIcon(opt)
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 10.dp)
-                            ) {
-                                Text(
-                                    opt.label.ifBlank { "(None)" },
-                                    color = when {
-                                        !opt.enabled -> p.textMuted
-                                        isSelected -> p.mint
-                                        else -> p.textPrimary
-                                    },
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            }
+                                    Text(
+                                        opt.label.ifBlank { "(None)" },
+                                        color = when {
+                                            !opt.enabled -> p.textMuted
+                                            isSelected -> p.mint
+                                            else -> p.textPrimary
+                                        },
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                         }
                     }
                     Spacer(Modifier.height(8.dp))

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.samiy.financemanager.ui.charts.CyclePaceGaugeRing
 import com.samiy.financemanager.ui.charts.CycleSpendSparkline
+import com.samiy.financemanager.ui.components.AnimatedInrText
 import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EmptyStatePanel
@@ -110,6 +111,7 @@ fun OverviewScreen(
     onDismissUpdate: (String) -> Unit = {},
     onOpenUpdateFallbackUrl: (String) -> Unit = {},
     onInspectTx: (UiTransaction) -> Unit = { onNavigateTab(FinMngrTab.LEDGER) },
+    onQuickLogTemplate: ((UiTransaction) -> Unit)? = null,
     onPayCard: (UiCreditCard) -> Unit,
     onMarkPolicyPaid: (UiInsurance) -> Unit,
     onExportSummaryCsv: ((defaultFileName: String, headers: List<String>, rows: List<List<String>>) -> Unit)? = null,
@@ -119,6 +121,50 @@ fun OverviewScreen(
     val cyc = snapshot.currentCycle
     val listState = rememberLazyListState()
     val recent = remember(snapshot.transactions) { snapshot.transactions.take(7) }
+    val quickHabits = remember(snapshot.transactions) {
+        snapshot.transactions
+            .filter { !it.isBalancingOut && !it.type.equals("Do not Consider", true) && it.subCategory.isNotBlank() && it.effectiveAmount != 0.0 }
+            .groupBy { "${it.subCategory.trim().lowercase()}|${it.displaySource.trim().lowercase()}" }
+            .values
+            .filter { it.size >= 2 || snapshot.transactions.size <= 12 }
+            .sortedByDescending { it.size * 1000L + it.first().epochDay }
+            .take(4)
+            .map { group -> group.first() }
+    }
+    val moneyStory = remember(snapshot.expenseTracker, snapshot.reminders, cyc.remainder, cyc.budget, privacyMasked) {
+        val topCat = snapshot.expenseTracker.filter { it.currentMonthCost > 0.01 }.maxByOrNull { it.currentMonthCost }
+        val dueSoon = snapshot.reminders
+        when {
+            dueSoon.isNotEmpty() -> {
+                val sum = dueSoon.sumOf { it.amount }
+                Triple(
+                    "${dueSoon.size} ${if (dueSoon.size == 1) "bill" else "bills"} coming up (${FinMngrFormat.formatCompactInr(sum, privacyMasked)}) — review before due date.",
+                    FinMngrIcons.EventAvailable,
+                    FinMngrTab.ACCOUNTS
+                )
+            }
+            topCat != null && topCat.previousMonthCost > 0.01 -> {
+                val diff = topCat.currentMonthCost - topCat.previousMonthCost
+                val msg = if (diff <= -1.0) {
+                    "Top spend is ${topCat.subCategory} (${FinMngrFormat.formatCompactInr(topCat.currentMonthCost, privacyMasked)}) — ${FinMngrFormat.formatCompactInr(-diff, privacyMasked)} less than last cycle!"
+                } else {
+                    "Top spend is ${topCat.subCategory} (${FinMngrFormat.formatCompactInr(topCat.currentMonthCost, privacyMasked)}) — ${FinMngrFormat.formatCompactInr(diff, privacyMasked)} more than last cycle."
+                }
+                Triple(msg, FinMngrIcons.Lightbulb, FinMngrTab.CYCLE)
+            }
+            topCat != null -> Triple(
+                "Top spend this cycle is ${topCat.subCategory} (${FinMngrFormat.formatCompactInr(topCat.currentMonthCost, privacyMasked)}).",
+                FinMngrIcons.Lightbulb,
+                FinMngrTab.CYCLE
+            )
+            cyc.budget > 0.0 && cyc.remainder >= 0.0 -> Triple(
+                "All bills clear for 14 days and you're within budget — nicely managed!",
+                FinMngrIcons.CheckCircle,
+                FinMngrTab.CYCLE
+            )
+            else -> null
+        }
+    }
     val cycleIncome = remember(snapshot.transactions, cyc.cycleYear, cyc.cycleMonthNumber) {
         snapshot.transactions
             .filter {
@@ -266,7 +312,7 @@ fun OverviewScreen(
                 val ccSub = if (grossCc > 0.0 || snapshot.creditCardPaymentBalance > 0.0) {
                     "Paid ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}"
                 } else {
-                    "${snapshot.creditCards.size} cards"
+                    "${snapshot.creditCards.size} ${if (snapshot.creditCards.size == 1) "card" else "cards"}"
                 }
 
                 val wealthCard: @Composable (Modifier) -> Unit = { cardMod ->
@@ -324,16 +370,13 @@ fun OverviewScreen(
                                             fontWeight = FontWeight.Medium
                                         )
                                         Spacer(Modifier.height(6.dp))
-                                        Text(
-                                            text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked),
+                                        AnimatedInrText(
+                                            amount = snapshot.estimatedNetWorth,
+                                            privacyMasked = privacyMasked,
                                             color = p.textPrimary,
-                                            style = MaterialTheme.typography.displaySmall.merge(FinMngrThemeTokens.tabularNumStyle).copy(
-                                                fontSize = 38.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                letterSpacing = (-1.2).sp
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            fontSize = 38.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-1.2).sp)
                                         )
                                     }
                                     if (cycleIncome > 0.01) {
@@ -371,16 +414,13 @@ fun OverviewScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked),
+                                AnimatedInrText(
+                                    amount = snapshot.estimatedNetWorth,
+                                    privacyMasked = privacyMasked,
                                     color = p.textPrimary,
-                                    style = MaterialTheme.typography.displaySmall.merge(FinMngrThemeTokens.tabularNumStyle).copy(
-                                        fontSize = 31.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = (-1.0).sp
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontSize = 31.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-1.0).sp)
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
@@ -456,13 +496,13 @@ fun OverviewScreen(
                         Box(modifier = Modifier.fillMaxWidth().height(0.75.dp).background(p.border))
                         Spacer(Modifier.height(14.dp))
                         val tiles = buildList {
-                            add(BentoTileSpec("Cash", FinMngrFormat.formatCompactInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} banks", FinMngrIcons.AccountBalance, p.mint, p.greenBg, onOpenBanks))
+                            add(BentoTileSpec("Cash", FinMngrFormat.formatCompactInr(snapshot.totalBankBalance, privacyMasked), "${snapshot.accounts.size} ${if (snapshot.accounts.size == 1) "bank" else "banks"}", FinMngrIcons.AccountBalance, p.mint, p.greenBg, onOpenBanks))
                             if (sheetSyncEnabled) {
                                 val todaySign = if (snapshot.totalHoldingsOneDayChange >= 0) "+" else ""
                                 add(BentoTileSpec("Holdings", FinMngrFormat.formatCompactInr(snapshot.totalHoldingsCurrent, privacyMasked), "$todaySign${FinMngrFormat.formatCompactInr(snapshot.totalHoldingsOneDayChange, privacyMasked)} today", FinMngrIcons.ShowChart, p.violet, p.purpleBg) { onNavigateTab(FinMngrTab.HOLDINGS) })
                             }
                             add(BentoTileSpec("Card Due", FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked), ccSub, FinMngrIcons.CreditCard, p.amber, p.amberBg, onOpenCards))
-                            add(BentoTileSpec("Loans", FinMngrFormat.formatCompactInr(snapshot.totalLoanDebt, privacyMasked), "${snapshot.loans.size} entries", FinMngrIcons.SwapHoriz, p.rose, p.redBg, onOpenLoans))
+                            add(BentoTileSpec("Loans", FinMngrFormat.formatCompactInr(snapshot.totalLoanDebt, privacyMasked), "${snapshot.loans.size} ${if (snapshot.loans.size == 1) "entry" else "entries"}", FinMngrIcons.SwapHoriz, p.rose, p.redBg, onOpenLoans))
                         }
                         if (isTwoCol) {
                             Row(
@@ -583,11 +623,13 @@ fun OverviewScreen(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium
                                 )
-                                TnumText(
-                                    FinMngrFormat.formatInr(kotlin.math.abs(cyc.remainder), privacyMasked, 0),
+                                AnimatedInrText(
+                                    amount = kotlin.math.abs(cyc.remainder),
+                                    privacyMasked = privacyMasked,
                                     color = p.textPrimary,
                                     fontSize = if (isTwoCol) 26.sp else 22.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    decimals = 0
                                 )
                                 Text(
                                     if (cyc.budget <= 0.0) "No budget set"
@@ -595,6 +637,16 @@ fun OverviewScreen(
                                     color = p.textSecondary,
                                     fontSize = 11.5.sp
                                 )
+                                if (cyc.budget > 0.0) {
+                                    Spacer(Modifier.height(2.dp))
+                                    AnimatedLinearProgressBar(
+                                        progress = spendFrac,
+                                        color = cycleMood.color,
+                                        trackColor = p.bgPill,
+                                        paceMarkerFrac = elapsedFrac,
+                                        modifier = Modifier.fillMaxWidth().height(5.dp)
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(16.dp))
@@ -708,6 +760,97 @@ fun OverviewScreen(
                         Icon(FinMngrIcons.Category, null, tint = p.violet, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Categories · $subCount", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+
+            if (moneyStory != null) {
+                item("money_story", contentType = "insight") {
+                    val (storyText, storyIcon, storyTab) = moneyStory
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        if (p.isDark) p.blueBg.copy(alpha = 0.72f) else p.blueBg,
+                                        if (p.isDark) p.purpleBg.copy(alpha = 0.52f) else p.purpleBg
+                                    )
+                                )
+                            )
+                            .border(0.75.dp, p.sky.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                            .clickable { onNavigateTab(storyTab) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(p.sky.copy(alpha = if (p.isDark) 0.20f else 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(storyIcon, contentDescription = null, tint = p.sky, modifier = Modifier.size(15.dp))
+                        }
+                        Text(
+                            text = storyText,
+                            color = p.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text("View →", color = p.sky, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (onQuickLogTemplate != null && quickHabits.isNotEmpty()) {
+                item("quick_habits", contentType = "habits") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "QUICK LOG HABITS",
+                            color = p.textMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.65.sp
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            quickHabits.forEach { habit ->
+                                val vis = resolveCategoryVisual(habit.subCategory, habit.type, habit.isBalancingOut, habit.effectiveAmount, p)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(p.bgCard)
+                                        .border(0.75.dp, vis.tint.copy(alpha = 0.28f), RoundedCornerShape(100.dp))
+                                        .clickable { onQuickLogTemplate(habit) }
+                                        .padding(start = 5.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    CategoryBadgeSquircle(visual = vis, size = 24.dp, cornerRadius = 8.dp)
+                                    Text(
+                                        habit.subCategory,
+                                        color = p.textPrimary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                    TnumText(
+                                        FinMngrFormat.formatCompactInr(kotlin.math.abs(habit.effectiveAmount), privacyMasked),
+                                        color = vis.tint,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

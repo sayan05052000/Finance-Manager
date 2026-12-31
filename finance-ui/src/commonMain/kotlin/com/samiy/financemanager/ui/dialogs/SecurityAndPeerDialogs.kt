@@ -42,10 +42,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -908,13 +906,13 @@ fun PeerSyncDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
                     ) {
                         if (syncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = p.onAccent)
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = p.onColor(p.accentCyan))
                             Spacer(Modifier.width(8.dp))
                         } else {
-                            Icon(FinMngrIcons.Sync, null, tint = p.onAccent, modifier = Modifier.size(16.dp))
+                            Icon(FinMngrIcons.Sync, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                         }
-                        Text(if (syncing) "Syncing…" else "Sync With Peer", color = p.onAccent, fontWeight = FontWeight.Bold)
+                        Text(if (syncing) "Syncing…" else "Sync With Peer", color = p.onColor(p.accentCyan), fontWeight = FontWeight.Bold)
                     }
                 }
             }

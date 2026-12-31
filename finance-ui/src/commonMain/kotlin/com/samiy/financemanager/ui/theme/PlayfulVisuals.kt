@@ -76,6 +76,11 @@ fun resolveCategoryVisual(
         return CategoryVisual(icon, accent, s, e)
     }
 
+    // Check user's manual per-subcategory icon override first (reactive across all screens & dialogs).
+    CategoryIconStore.getOverride(subCategory)?.let { (opt, swatch) ->
+        return badge(opt.icon, swatch.colorFor(p), swatch.baseBg(p))
+    }
+
     if (isBalancingOut || t.contains("do not consider") || t == "transfer") {
         return badge(FinMngrIcons.SwapHoriz, p.sky, p.blueBg)
     }

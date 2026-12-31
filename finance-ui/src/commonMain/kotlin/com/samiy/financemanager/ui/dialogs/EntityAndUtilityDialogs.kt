@@ -62,6 +62,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.ObsidianDateField
@@ -87,9 +88,12 @@ import com.samiy.financemanager.ui.model.UiInsurance
 import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiSip
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
+import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemePreset
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import com.samiy.financemanager.ui.theme.paletteForPreset
+import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -193,28 +197,23 @@ internal fun EntityTransactionsDialog(
     val listKeys = remember(filteredList) {
         stableUniqueKeys(filteredList) { "ent_tx_${it.id}_${it.syncId}" }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(title, color = accentColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        TnumText(balanceLabel, p.textPrimary, 13.sp)
-                    }
-                    PillChip("+ Add Entry", p.accentCyan, p.greenBg) {
-                        onDismiss()
-                        onLogTx()
-                    }
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 560.dp) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EntityMonogramBadge(name = title, size = 38.dp, cornerRadius = 11.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, color = accentColor, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TnumText(balanceLabel, p.textPrimary, 12.5.sp)
                 }
+                PillChip("+ Add Entry", p.accentCyan, p.greenBg) {
+                    onDismiss()
+                    onLogTx()
+                }
+            }
                 if (list.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     FinMngrSearchField(
@@ -253,12 +252,18 @@ internal fun EntityTransactionsDialog(
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         itemsIndexed(filteredList, key = { idx, _ -> listKeys[idx] }) { _, tx ->
                             val amt = tx.effectiveAmount
+                            val visual = resolveCategoryVisual(tx.subCategory, tx.type, tx.isBalancingOut, amt, p)
                             GlassCard(contentPadding = 10.dp, onClick = {
                                 onDismiss()
                                 onInspectTx(tx)
                             }) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CategoryBadgeSquircle(visual = visual, size = 34.dp, cornerRadius = 10.dp)
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(tx.subCategory.ifBlank { tx.type }, color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             listOf(tx.formattedDate, tx.description.ifBlank { tx.type }).filter { it.isNotBlank() }.joinToString(" • "),
@@ -296,7 +301,6 @@ internal fun EntityTransactionsDialog(
                     TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
                 }
             }
-        }
     }
 }
 
@@ -529,159 +533,158 @@ fun ThemePickerDialog(
     onDismiss: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier
-                .widthIn(max = 500.dp)
-                .fillMaxWidth(0.92f)
-                .heightIn(max = 640.dp)
-                .navigationBarsPadding()
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 520.dp, maxHeight = 680.dp) {
+        Column(
+            modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Themes & Appearance", color = p.accentCyan, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(p.accentBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(FinMngrIcons.Palette, null, tint = p.accentCyan, modifier = Modifier.size(18.dp))
+                    }
+                    Column {
+                        Text("Themes & Mood", color = p.textPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Active: ${currentPreset.label}", color = p.textSecondary, fontSize = 11.5.sp)
                     }
-                    PillChip(
-                        label = if (currentPreset.isDark) "Switch Light" else "Switch Dark",
-                        textColor = p.sky,
-                        containerColor = p.blueBg,
-                        onClick = onToggleDarkLight
-                    )
                 }
+                PillChip(
+                    label = if (currentPreset.isDark) "Switch Light" else "Switch Dark",
+                    textColor = p.sky,
+                    containerColor = p.blueBg,
+                    onClick = onToggleDarkLight
+                )
+            }
 
-                FinMngrThemePreset.entries.forEach { preset ->
-                    val pal = paletteForPreset(preset)
-                    val selected = preset == currentPreset
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) p.accentBg else p.bgCardSecondary.copy(alpha = 0.7f),
-                        border = BorderStroke(
-                            if (selected) 1.5.dp else 1.dp,
-                            if (selected) p.accentCyan else p.border
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                onSelectPreset(preset)
-                                onDismiss()
-                            }
+            FinMngrThemePreset.entries.forEach { preset ->
+                val pal = paletteForPreset(preset)
+                val selected = preset == currentPreset
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (selected) p.accentBg else p.bgCardSecondary.copy(alpha = 0.72f),
+                    border = BorderStroke(
+                        if (selected) 1.5.dp else 0.9.dp,
+                        if (selected) p.accentCyan else p.border
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable {
+                            onSelectPreset(preset)
+                            onDismiss()
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Column(
+                            modifier = Modifier
+                                .width(84.dp)
+                                .height(58.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(pal.bgCanvas)
+                                .border(0.9.dp, pal.borderLuminous, RoundedCornerShape(12.dp))
+                                .padding(6.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            // Live mini UI thumbnail previewing actual theme surface, card, accent & chart bar.
-                            Column(
+                            Row(
                                 modifier = Modifier
-                                    .width(68.dp)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(pal.bgCanvas)
-                                    .border(0.8.dp, pal.borderLuminous, RoundedCornerShape(10.dp))
-                                    .padding(5.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
+                                    .fillMaxWidth()
+                                    .height(22.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                            listOf(pal.accentBg, pal.purpleBg)
+                                        )
+                                    )
+                                    .border(0.5.dp, pal.accentCyan.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(20.dp)
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(100.dp))
-                                            .background(pal.textPrimary.copy(alpha = 0.7f))
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(pal.accentCyan)
-                                    )
-                                }
-                                Column(
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .background(pal.bgCard)
-                                        .border(0.5.dp, pal.border, RoundedCornerShape(5.dp))
-                                        .padding(4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1.4f)
-                                                .height(4.dp)
-                                                .clip(RoundedCornerShape(100.dp))
-                                                .background(pal.accentCyan)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(0.9f)
-                                                .height(4.dp)
-                                                .clip(RoundedCornerShape(100.dp))
-                                                .background(pal.violet)
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .width(28.dp)
-                                            .height(3.dp)
-                                            .clip(RoundedCornerShape(100.dp))
-                                            .background(pal.textMuted.copy(alpha = 0.55f))
-                                    )
-                                }
+                                        .width(24.dp)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(pal.textPrimary.copy(alpha = 0.85f))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(pal.accentCyan)
+                                )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        preset.label,
-                                        color = p.textPrimary,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    PillChip(
-                                        label = if (preset.isDark) "Dark" else "Light",
-                                        textColor = pal.accentCyan,
-                                        containerColor = pal.accentBg
-                                    )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(pal.amber.copy(alpha = 0.88f)))
+                                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(pal.sky.copy(alpha = 0.88f)))
+                                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(pal.rose.copy(alpha = 0.88f)))
                                 }
-                                Text(preset.subtitle, color = p.textMuted, fontSize = 11.sp)
-                            }
-                            if (selected) {
-                                Icon(
-                                    imageVector = FinMngrIcons.CheckCircle,
-                                    contentDescription = "Active theme",
-                                    tint = p.accentCyan,
-                                    modifier = Modifier.size(20.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .width(20.dp)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(pal.accentCyan)
                                 )
                             }
                         }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    preset.label,
+                                    color = p.textPrimary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                PillChip(
+                                    label = if (preset.isDark) "Dark" else "Light",
+                                    textColor = pal.accentCyan,
+                                    containerColor = pal.accentBg
+                                )
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(preset.subtitle, color = p.textMuted, fontSize = 11.sp)
+                        }
+                        if (selected) {
+                            Icon(
+                                imageVector = FinMngrIcons.CheckCircle,
+                                contentDescription = "Active theme",
+                                tint = p.accentCyan,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
+            }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
-                }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
             }
         }
     }

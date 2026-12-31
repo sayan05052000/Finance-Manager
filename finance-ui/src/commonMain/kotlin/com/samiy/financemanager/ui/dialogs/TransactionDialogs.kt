@@ -39,8 +39,6 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,7 +96,10 @@ import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
+import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.coroutines.awaitCancellation
 import java.time.Month
 import java.time.format.DateTimeFormatter
@@ -821,12 +822,30 @@ fun TransactionFormDialog(
                         ) {
                             topSubCategories.forEach { cat ->
                                 val active = subCategory.equals(cat, ignoreCase = true)
-                                PillChip(
-                                    label = cat,
-                                    textColor = if (active) p.accentCyan else p.textSecondary,
-                                    containerColor = if (active) p.accentBg else p.bgCardSecondary,
-                                    onClick = { subCategory = cat }
-                                )
+                                val vis = resolveCategoryVisual(cat, txType, txType.equals("Do not Consider", true), if (txType.equals("Income", true)) 1.0 else -1.0, p)
+                                Surface(
+                                    shape = RoundedCornerShape(100.dp),
+                                    color = if (active) p.accentBg else p.bgCardSecondary,
+                                    border = if (active) BorderStroke(1.dp, p.accentCyan.copy(alpha = 0.55f)) else null,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .clickable { subCategory = cat }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 5.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        CategoryBadgeSquircle(visual = vis, size = 22.dp, cornerRadius = 7.dp)
+                                        Text(
+                                            text = cat,
+                                            color = if (active) p.accentCyan else p.textSecondary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -842,6 +861,14 @@ fun TransactionFormDialog(
                             options = subCatOpts,
                             allowCustom = true,
                             onSelected = { subCategory = it },
+                            selectedLeadingIcon = {
+                                val vis = resolveCategoryVisual(subCategory, txType, txType.equals("Do not Consider", true), if (txType.equals("Income", true)) 1.0 else -1.0, p)
+                                CategoryBadgeSquircle(visual = vis, size = 20.dp, cornerRadius = 6.dp)
+                            },
+                            optionLeadingIcon = { opt ->
+                                val vis = resolveCategoryVisual(opt.key, txType, txType.equals("Do not Consider", true), if (txType.equals("Income", true)) 1.0 else -1.0, p)
+                                CategoryBadgeSquircle(visual = vis, size = 24.dp, cornerRadius = 8.dp)
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         Surface(
@@ -952,26 +979,50 @@ fun TransactionFormDialog(
                             ) {
                                 topBankSources.forEach { bankName ->
                                     val active = account.equals(bankName, ignoreCase = true)
-                                    PillChip(
-                                        label = bankName,
-                                        textColor = if (active) p.mint else p.textSecondary,
-                                        containerColor = if (active) p.greenBg else p.bgCardSecondary,
-                                        onClick = {
-                                            account = bankName
-                                            loan = ""
-                                            taggedCard = ""
+                                    Surface(
+                                        shape = RoundedCornerShape(100.dp),
+                                        color = if (active) p.greenBg else p.bgCardSecondary,
+                                        border = if (active) BorderStroke(1.dp, p.mint.copy(alpha = 0.55f)) else null,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(100.dp))
+                                            .clickable {
+                                                account = bankName
+                                                loan = ""
+                                                taggedCard = ""
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(start = 5.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            EntityMonogramBadge(name = bankName, size = 22.dp, cornerRadius = 7.dp)
+                                            Text(
+                                                text = bankName,
+                                                color = if (active) p.mint else p.textSecondary,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
-                        SearchablePickerField("Source Bank Account", account, accOpts, onSelected = {
-                            account = it
-                            if (it.isNotBlank()) {
-                                loan = ""
-                                taggedCard = ""
+                        SearchablePickerField(
+                            "Source Bank Account",
+                            account,
+                            accOpts,
+                            selectedLeadingIcon = { EntityMonogramBadge(name = account, size = 20.dp, cornerRadius = 6.dp) },
+                            optionLeadingIcon = { opt -> EntityMonogramBadge(name = opt.key, size = 24.dp, cornerRadius = 7.dp) },
+                            onSelected = {
+                                account = it
+                                if (it.isNotBlank()) {
+                                    loan = ""
+                                    taggedCard = ""
+                                }
                             }
-                        })
+                        )
                     } else {
                         if (topLoanSources.isNotEmpty()) {
                             Row(

@@ -2,7 +2,11 @@ package com.samiy.financemanager.ui.screens
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -1301,12 +1305,28 @@ private fun CompactProgressRing(
         animationSpec = tween(420),
         label = "compact_ring"
     )
+    val isComplete = progress >= 0.999f
+    val pulseAlpha = if (isComplete) {
+        val inf = rememberInfiniteTransition(label = "goal_pulse")
+        inf.animateFloat(
+            initialValue = 0.14f,
+            targetValue = 0.42f,
+            animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+            label = "goal_pulse_alpha"
+        ).value
+    } else 0f
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val strokePx = 4.5.dp.toPx()
             val inset = strokePx / 2f + 1.dp.toPx()
             val arcSize = Size(this.size.width - inset * 2f, this.size.height - inset * 2f)
             val topLeft = Offset(inset, inset)
+            if (pulseAlpha > 0f) {
+                drawCircle(
+                    color = ringColor.copy(alpha = pulseAlpha),
+                    radius = (this.size.minDimension / 2f)
+                )
+            }
             drawArc(
                 color = p.bgPill,
                 startAngle = -90f,
@@ -1378,13 +1398,13 @@ private fun <T> androidx.compose.foundation.lazy.LazyListScope.adaptiveSectionIt
             key = { idx, _ -> keys[idx] },
             contentType = { _, _ -> contentType }
         ) { _, item ->
-            itemContent(item, Modifier)
+            itemContent(item, Modifier.animateItem())
         }
         return
     }
                         if (items.size == 1) {
                             item("single_${keys.first()}", contentType = contentType) {
-                                itemContent(items.first(), Modifier)
+                                itemContent(items.first(), Modifier.animateItem())
                             }
                             return
                         }
@@ -1402,14 +1422,14 @@ private fun <T> androidx.compose.foundation.lazy.LazyListScope.adaptiveSectionIt
         val secondIdx = firstIdx + 1
         if (secondIdx < items.size) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                modifier = Modifier.animateItem().fillMaxWidth().height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemContent(items[firstIdx], Modifier.weight(1f).fillMaxHeight())
                 itemContent(items[secondIdx], Modifier.weight(1f).fillMaxHeight())
             }
         } else {
-            itemContent(items[firstIdx], Modifier.fillMaxWidth())
+            itemContent(items[firstIdx], Modifier.animateItem().fillMaxWidth())
         }
     }
 }

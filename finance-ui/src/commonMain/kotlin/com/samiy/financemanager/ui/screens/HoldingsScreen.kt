@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.samiy.financemanager.ui.charts.HoldingsAllocationCard
 import com.samiy.financemanager.ui.charts.HoldingsGrowthChartCard
+import com.samiy.financemanager.ui.components.AnimatedInrText
 import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EmptyStatePanel
@@ -192,7 +193,13 @@ fun HoldingsScreen(
                                 letterSpacing = 0.85.sp
                             )
                             Spacer(Modifier.height(3.dp))
-                            TnumText(FinMngrFormat.formatInr(displayedVal, privacyMasked), p.textPrimary, 30.sp, FontWeight.ExtraBold)
+                            AnimatedInrText(
+                                amount = displayedVal,
+                                privacyMasked = privacyMasked,
+                                color = p.textPrimary,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
                         PillChip(
                             label = "${if (displayedRet >= 0) "+" else ""}${FinMngrFormat.formatDecimal(displayedRoi, 2)}% ROI",
@@ -490,7 +497,7 @@ fun HoldingsScreen(
             } else if (isTwoCol) {
                 itemsIndexed(pairs, key = { idx, _ -> pairKeys[idx] }, contentType = { _, _ -> "holding_pair" }) { _, pair ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        modifier = Modifier.animateItem().fillMaxWidth().height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         HoldingItemCard(pair[0], displayedVal, privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[0]) }
@@ -503,7 +510,7 @@ fun HoldingsScreen(
                 }
             } else {
                 itemsIndexed(filteredHoldings, key = { idx, _ -> holdingKeys[idx] }, contentType = { _, _ -> "holding" }) { _, h ->
-                    HoldingItemCard(h, displayedVal, privacyMasked) {
+                    HoldingItemCard(h, displayedVal, privacyMasked, Modifier.animateItem()) {
                         onOpenMfHistory(h)
                     }
                 }

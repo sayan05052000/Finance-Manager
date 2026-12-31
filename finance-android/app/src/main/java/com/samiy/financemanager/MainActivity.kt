@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
 import com.samiy.financemanager.ui.theme.LocalFinMngrFontFamily
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
@@ -190,6 +191,11 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
 
         authManager = GoogleAuthManager.getInstance(this)
         instance = this
+        val uiPrefs = getSharedPreferences("finmngr_ui_prefs", MODE_PRIVATE)
+        com.samiy.financemanager.ui.theme.CategoryIconStore.loadEncoded(uiPrefs.getString("category_icon_overrides", null))
+        com.samiy.financemanager.ui.theme.CategoryIconStore.onPersist = { encoded ->
+            uiPrefs.edit { putString("category_icon_overrides", encoded) }
+        }
 
         if (savedInstanceState != null) {
             viewModel.restoreSavedUiState(

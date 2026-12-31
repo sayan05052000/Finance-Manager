@@ -318,8 +318,28 @@ fun CycleBudgetScreen(
                                 progress = spendFrac,
                                 color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
                                 trackColor = p.bgPill,
-                                modifier = Modifier.fillMaxWidth().height(6.dp)
+                                paceMarkerFrac = if (cyc.budget > 0.0) elapsedFrac else null,
+                                modifier = Modifier.fillMaxWidth().height(7.dp)
                             )
+                            if (cyc.budget > 0.0) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        "${(spendFrac * 100f).toInt()}% spent",
+                                        color = p.textMuted,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        "Day ${(totalCycleDays - cyc.daysLeft).coerceIn(1, totalCycleDays)}/$totalCycleDays marker",
+                                        color = p.textMuted,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
                         }
                     }
                 }
