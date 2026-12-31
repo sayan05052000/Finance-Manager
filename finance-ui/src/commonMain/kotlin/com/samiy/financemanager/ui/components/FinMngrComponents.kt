@@ -5,10 +5,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
@@ -246,8 +248,8 @@ fun GlassCard(
         val hovered by interactionSource.collectIsHoveredAsState()
         val pressed by interactionSource.collectIsPressedAsState()
         val pressScale by animateFloatAsState(
-            targetValue = if (pressed) 0.992f else 1f,
-            animationSpec = tween(durationMillis = 110),
+            targetValue = if (pressed) 0.985f else 1f,
+            animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
             label = "card_press_scale"
         )
         val borderTint = if (hovered || pressed) {
@@ -346,8 +348,8 @@ fun PillChip(
         val hovered by interactionSource.collectIsHoveredAsState()
         val pressed by interactionSource.collectIsPressedAsState()
         val pressScale by animateFloatAsState(
-            targetValue = if (pressed) 0.968f else 1f,
-            animationSpec = tween(durationMillis = 100),
+            targetValue = if (pressed) 0.955f else 1f,
+            animationSpec = spring(dampingRatio = 0.58f, stiffness = 580f),
             label = "pill_press_scale"
         )
         val effectiveBorder = borderColor ?: if (hovered || pressed) {

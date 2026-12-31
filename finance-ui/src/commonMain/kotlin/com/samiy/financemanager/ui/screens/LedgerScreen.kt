@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -773,7 +774,15 @@ fun LedgerScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(p.bgCanvas.copy(alpha = 0.96f))
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        p.bgCanvas.copy(alpha = 0.86f),
+                                                        p.bgCanvas.copy(alpha = 0.68f),
+                                                        Color.Transparent
+                                                    )
+                                                )
+                                            )
                                             .padding(
                                                 top = 12.dp,
                                                 bottom = 5.dp,

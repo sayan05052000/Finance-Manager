@@ -81,7 +81,10 @@ import com.samiy.financemanager.ui.model.UiGoal
 import com.samiy.financemanager.ui.model.UiInsurance
 import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiSip
+import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.creditCardGradient
+import com.samiy.financemanager.ui.theme.playfulSeriesColors
 import kotlin.math.abs
 
 enum class PlanningSection(val title: String) {
@@ -284,7 +287,7 @@ fun AccountsPlanningScreen(
                         FinMngrFormat.formatInr(snapshot.totalBankBalance, privacyMasked, 0),
                         "${snapshot.accounts.size} accounts",
                         p.mint,
-                        CardTone.NEUTRAL,
+                        CardTone.EMERALD,
                         m,
                         onClick = { section = PlanningSection.BANKS }
                     )
@@ -295,7 +298,7 @@ fun AccountsPlanningScreen(
                         FinMngrFormat.formatInr(snapshot.totalLoanDebt, privacyMasked, 0),
                         "${snapshot.loans.size} entries",
                         if (snapshot.totalLoanDebt > 0.01) p.rose else p.mint,
-                        CardTone.NEUTRAL,
+                        if (snapshot.totalLoanDebt > 0.01) CardTone.ROSE else CardTone.EMERALD,
                         m,
                         onClick = { section = PlanningSection.LOANS }
                     )
@@ -306,7 +309,7 @@ fun AccountsPlanningScreen(
                         FinMngrFormat.formatInr(snapshot.creditCardDueAmount, privacyMasked, 0),
                         "Gross ${FinMngrFormat.formatCompactInr(grossCc, privacyMasked)} • Paid ${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)}",
                         p.amber,
-                        CardTone.NEUTRAL,
+                        CardTone.AMBER,
                         m,
                         onClick = { section = PlanningSection.CARDS }
                     )
@@ -317,7 +320,7 @@ fun AccountsPlanningScreen(
                         FinMngrFormat.formatInr(snapshot.totalSipMonthly, privacyMasked, 0),
                         "${snapshot.sips.size} active SIPs",
                         p.sky,
-                        CardTone.NEUTRAL,
+                        CardTone.SKY,
                         m,
                         onClick = { section = PlanningSection.SIPS }
                     )
@@ -622,7 +625,7 @@ fun AccountsPlanningScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        EntityBadgeIcon(FinMngrIcons.AccountBalance, p.mint, p.greenBg, 32.dp)
+                                        EntityMonogramBadge(name = acc.name, size = 34.dp, cornerRadius = 10.dp)
                                         Text(
                                             acc.name,
                                             color = p.textPrimary,
@@ -662,7 +665,7 @@ fun AccountsPlanningScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            EntityBadgeIcon(FinMngrIcons.AccountBalance, p.mint, p.greenBg, 32.dp)
+                                            EntityMonogramBadge(name = acc.name, size = 34.dp, cornerRadius = 10.dp)
                                             Text(
                                                 acc.name,
                                                 color = p.textPrimary,
@@ -746,9 +749,9 @@ fun AccountsPlanningScreen(
                                 val badge = when {
                                     ln.name.equals("CREDIT CARD", true) -> "Auto-tracks card spending · Due ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
                                     ln.name.equals("PAYMENT", true) -> "Auto-tracks card payments (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
-                                    ln.isDebt -> "Debt"
+                                    ln.isDebt -> "You owe"
                                     ln.outstanding > 0 -> "Owed to you"
-                                    else -> "Settled"
+                                    else -> "All settled"
                                 }
                                 val isFirstLoan = idx == 0
                                 val loanAddTxMod = when {
@@ -895,11 +898,11 @@ fun AccountsPlanningScreen(
                         card.isPaid -> p.mint
                         else -> p.amber
                     }
-                    val cardGlow = metallicAccent.copy(alpha = if (p.isDark) 0.09f else 0.07f)
+                    val cardGlow = metallicAccent.copy(alpha = if (p.isDark) 0.18f else 0.12f)
                     val cardBorder = if (card.isDueSoon || card.isOverdue) {
-                        p.amber.copy(alpha = 0.28f)
+                        p.amber.copy(alpha = 0.36f)
                     } else {
-                        p.border
+                        metallicAccent.copy(alpha = if (p.isDark) 0.22f else 0.18f)
                     }
                     Column(
                         modifier = cardMod
@@ -909,17 +912,17 @@ fun AccountsPlanningScreen(
                             .drawWithCache {
                                 val sheen = Brush.radialGradient(
                                     colors = listOf(cardGlow, Color.Transparent),
-                                    center = Offset(size.width * 0.92f, size.height * 0.14f),
-                                    radius = (size.width * 0.68f).coerceAtLeast(1f)
+                                    center = Offset(size.width * 0.90f, size.height * 0.10f),
+                                    radius = (size.width * 0.78f).coerceAtLeast(1f)
                                 )
                                 onDrawBehind { drawRect(sheen) }
                             }
-                            .border(BorderStroke(0.75.dp, cardBorder), cardShape)
+                            .border(BorderStroke(0.9.dp, cardBorder), cardShape)
                             .clickable { onOpenCardTx(card) }
                             .padding(16.dp)
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            CreditCardChipBadge(metallicAccent)
+                            CreditCardChipBadge(card.cardName, metallicAccent)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1041,7 +1044,7 @@ fun AccountsPlanningScreen(
                     val nextPaid = sip.nextStatus.equals("Paid", true)
                     GlassCard(modifier = cardMod, tone = CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityBadgeIcon(FinMngrIcons.Repeat, p.sky, p.blueBg, 34.dp)
+                            EntityMonogramBadge(name = sip.fundName, size = 36.dp, cornerRadius = 11.dp)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(sip.fundName, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1102,24 +1105,33 @@ fun AccountsPlanningScreen(
                 }
                 adaptiveSectionItems(filteredGoals, goalKeys, "goal", isWide) { goal, cardMod ->
                     val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
-                    val goalColor = if (pct >= 100.0) p.mint else p.violet
+                    val series = playfulSeriesColors(p)
+                    val goalColor = if (pct >= 100.0) p.mint else series[abs(goal.name.trim().lowercase().hashCode()) % series.size]
                     GlassCard(modifier = cardMod, tone = CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             CompactProgressRing(
                                 progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
                                 ringColor = goalColor,
                                 centerLabel = "${pct.toInt().coerceAtMost(999)}%",
-                                size = 50.dp
+                                size = 54.dp
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(goal.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(goal.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                    if (pct >= 100.0) {
+                                        PillChip("Funded!", p.mint, p.greenBg)
+                                    }
+                                }
                                 Text(goal.contributionSummary, color = p.textSecondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val remaining = (goal.targetAmount - goal.resolvedCurrent).coerceAtLeast(0.0)
                                 Text(
-                                    if (remaining <= 0.01) "Target reached"
+                                    if (remaining <= 0.01) "Target reached — nicely saved"
                                     else "${FinMngrFormat.formatInr(remaining, privacyMasked, 0)} left to reach target",
-                                    color = if (remaining <= 0.01) p.mint else p.violet,
+                                    color = if (remaining <= 0.01) p.mint else goalColor,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1249,17 +1261,15 @@ fun AccountsPlanningScreen(
 }
 
 @Composable
-private fun CreditCardChipBadge(accent: Color) {
-    val p = FinMngrThemeTokens.palette
-    val cardTop = if (p.isDark) Color(0xFF262B38) else Color(0xFF1E293B)
-    val cardBot = if (p.isDark) Color(0xFF141820) else Color(0xFF0F172A)
+private fun CreditCardChipBadge(cardName: String, accent: Color) {
+    val (cardTop, cardBot) = creditCardGradient(cardName)
     Box(
         modifier = Modifier
-            .width(44.dp)
-            .height(29.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .width(46.dp)
+            .height(31.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(Brush.linearGradient(listOf(cardTop, cardBot)))
-            .border(0.6.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+            .border(0.75.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             // Subtle metallic gold chip rectangle

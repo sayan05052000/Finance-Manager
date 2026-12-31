@@ -71,6 +71,7 @@ import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.model.UiSavingsBreakdown
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.playfulSeriesColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -908,7 +909,7 @@ fun HoldingsAllocationCard(
     val totalVal = remember(breakdown) { breakdown.sumOf { it.currentValuation }.coerceAtLeast(0.0) }
     if (breakdown.isEmpty() || totalVal <= 0.0) return
 
-    val bucketColors = remember(p) { listOf(p.mint, p.sky, p.violet, p.amber, p.rose, p.accentCyan) }
+    val bucketColors = remember(p) { playfulSeriesColors(p) }
     val sorted = remember(breakdown) { breakdown.sortedByDescending { it.currentValuation } }
 
     GlassCard(modifier = modifier, contentPadding = 14.dp) {
@@ -1052,7 +1053,7 @@ fun CycleSpendSparkline(
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
-                colors = listOf(lineColor.copy(alpha = if (p.isDark) 0.24f else 0.18f), Color.Transparent),
+                colors = listOf(lineColor.copy(alpha = if (p.isDark) 0.34f else 0.24f), Color.Transparent),
                 startY = 0f,
                 endY = h
             )
@@ -1060,11 +1061,11 @@ fun CycleSpendSparkline(
         drawPath(
             path = strokePath,
             color = lineColor,
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
         val tip = coords.last()
-        drawCircle(color = lineColor.copy(alpha = 0.28f), radius = 5.5.dp.toPx(), center = tip)
-        drawCircle(color = lineColor, radius = 2.6.dp.toPx(), center = tip)
+        drawCircle(color = lineColor.copy(alpha = 0.34f), radius = 6.5.dp.toPx(), center = tip)
+        drawCircle(color = lineColor, radius = 3.dp.toPx(), center = tip)
     }
 }
 
@@ -1082,6 +1083,11 @@ fun CyclePaceGaugeRing(
         spendFrac > elapsedFrac + 0.12f -> p.amber
         else -> p.accentCyan
     }
+    val ringEndColor = when {
+        isOverBudget -> Color(0xFFFF9B54)
+        spendFrac > elapsedFrac + 0.12f -> p.rose
+        else -> p.sky
+    }
     val animSpend by animateFloatAsState(
         targetValue = spendFrac.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 520),
@@ -1090,7 +1096,7 @@ fun CyclePaceGaugeRing(
     val pctLabel = "${(spendFrac * 100f).toInt().coerceAtLeast(0)}%"
     Box(modifier = modifier.size(74.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokePx = 6.5.dp.toPx()
+            val strokePx = 7.5.dp.toPx()
             val inset = strokePx / 2f + 2.dp.toPx()
             val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
             val topLeft = Offset(inset, inset)
@@ -1105,7 +1111,7 @@ fun CyclePaceGaugeRing(
             )
             if (animSpend > 0.005f) {
                 drawArc(
-                    color = ringColor,
+                    brush = Brush.sweepGradient(listOf(ringColor, ringEndColor, ringColor)),
                     startAngle = -90f,
                     sweepAngle = animSpend * 360f,
                     useCenter = false,
@@ -1160,7 +1166,7 @@ fun CategoryDonutChartCard(
     val total = remember(slices) { slices.sumOf { it.second }.coerceAtLeast(0.0) }
     if (slices.isEmpty() || total <= 0.0) return
 
-    val colors = remember(p) { listOf(p.accentCyan, p.sky, p.violet, p.amber, p.rose, p.textMuted) }
+    val colors = remember(p) { playfulSeriesColors(p) }
 
     GlassCard(modifier = modifier, contentPadding = 16.dp) {
         Row(

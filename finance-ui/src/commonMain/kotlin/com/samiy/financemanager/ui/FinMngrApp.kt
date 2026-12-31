@@ -121,6 +121,7 @@ import com.samiy.financemanager.ui.screens.OverviewScreen
 import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.theme.FinMngrTheme
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.tabAccent
 
 @Composable
 fun FinMngrApp(
@@ -529,9 +530,12 @@ fun FinMngrApp(
                                 }
                             }
                         ) { innerPadding ->
-                            val glowPrimary = p.accentCyan.copy(alpha = if (p.isDark) 0.025f else 0.04f)
-                            val glowSecondary = p.mint.copy(alpha = if (p.isDark) 0.008f else 0.015f)
-                            val glowCorner = p.violet.copy(alpha = if (p.isDark) 0.015f else 0.025f)
+                            val activeHue = tabAccent(activeTab, p)
+                            val animGlowHue by animateColorAsState(activeHue, tween(340), label = "aurora_hue")
+                            val glowPrimary = animGlowHue.copy(alpha = if (p.isDark) 0.13f else 0.10f)
+                            val glowSecondary = p.mint.copy(alpha = if (p.isDark) 0.045f else 0.04f)
+                            val glowCorner = (if (activeTab == FinMngrTab.HOLDINGS) p.sky else p.violet)
+                                .copy(alpha = if (p.isDark) 0.08f else 0.06f)
                             PullToRefreshBox(
                                 isRefreshing = isSyncing || driveSyncingBusy,
                                 onRefresh = triggerManualSync,

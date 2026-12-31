@@ -68,6 +68,7 @@ import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiHolding
+import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -154,8 +155,9 @@ fun HoldingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(18.dp)
-                val heroGlow = (if (displayedRet >= 0) p.mint else p.rose).copy(alpha = if (p.isDark) 0.13f else 0.11f)
+                val heroShape = RoundedCornerShape(22.dp)
+                val heroGlow = (if (displayedRet >= 0) p.mint else p.rose).copy(alpha = if (p.isDark) 0.22f else 0.14f)
+                val violetWash = p.violet.copy(alpha = if (p.isDark) 0.20f else 0.13f)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -163,14 +165,22 @@ fun HoldingsScreen(
                         .background(p.bgCard)
                         .drawWithCache {
                             val radial = Brush.radialGradient(
-                                colors = listOf(heroGlow.copy(alpha = if (p.isDark) 0.08f else 0.06f), Color.Transparent),
-                                center = Offset(size.width * 0.88f, size.height * 0.16f),
-                                radius = (size.width * 0.72f).coerceAtLeast(1f)
+                                colors = listOf(heroGlow, Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.12f),
+                                radius = (size.width * 0.78f).coerceAtLeast(1f)
                             )
-                            onDrawBehind { drawRect(radial) }
+                            val leftViolet = Brush.radialGradient(
+                                colors = listOf(violetWash, Color.Transparent),
+                                center = Offset(size.width * 0.08f, size.height * 0.90f),
+                                radius = (size.width * 0.65f).coerceAtLeast(1f)
+                            )
+                            onDrawBehind {
+                                drawRect(radial)
+                                drawRect(leftViolet)
+                            }
                         }
-                        .border(BorderStroke(0.75.dp, p.border), heroShape)
-                        .padding(20.dp)
+                        .border(BorderStroke(1.dp, p.violet.copy(alpha = if (p.isDark) 0.30f else 0.22f)), heroShape)
+                        .padding(22.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -525,12 +535,7 @@ private fun HoldingItemCard(
     val sharePct = if (totalPortfolioVal > 0) (h.currentValue / totalPortfolioVal) * 100.0 else 0.0
     GlassCard(modifier = modifier, contentPadding = 14.dp, onClick = onClick) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            EntityBadgeIcon(
-                icon = FinMngrIcons.TrendingUp,
-                tint = retColor,
-                containerColor = if (h.returns >= 0) p.greenBg else p.redBg,
-                size = 34.dp
-            )
+            EntityMonogramBadge(name = h.schemeName, size = 36.dp, cornerRadius = 11.dp)
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(h.schemeName, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -584,9 +589,9 @@ private fun HoldingItemCard(
             Spacer(Modifier.height(7.dp))
             AnimatedLinearProgressBar(
                 progress = (sharePct / 100.0).toFloat().coerceIn(0f, 1f),
-                color = if (h.returns >= 0) p.accentCyan else p.rose,
-                trackColor = p.bgPill.copy(alpha = 0.7f),
-                modifier = Modifier.fillMaxWidth().height(3.dp)
+                color = if (h.returns >= 0) p.violet else p.rose,
+                trackColor = p.bgPill.copy(alpha = 0.72f),
+                modifier = Modifier.fillMaxWidth().height(4.5.dp)
             )
         }
     }

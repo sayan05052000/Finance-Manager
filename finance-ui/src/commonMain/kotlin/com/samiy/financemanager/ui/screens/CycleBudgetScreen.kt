@@ -63,7 +63,10 @@ import com.samiy.financemanager.ui.components.tourAnchor
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiBudget
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.resolveCategoryVisual
+import com.samiy.financemanager.ui.theme.resolveCycleMood
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -126,24 +129,18 @@ fun CycleBudgetScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("cycle_hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(20.dp)
-                val heroGlow = (if (cyc.remainder < 0) p.rose else p.accentCyan).copy(alpha = if (p.isDark) 0.14f else 0.12f)
-                val heroBorder = if (cyc.remainder < 0) p.rose.copy(alpha = 0.42f) else p.borderLuminous
-                val paceLabel = when {
-                    cyc.remainder < 0 -> "Over budget"
-                    spendFrac > elapsedFrac + 0.12f -> "Spending ahead of pace"
-                    else -> "On track for this cycle"
-                }
-                val paceColor = when {
-                    cyc.remainder < 0 -> p.rose
-                    spendFrac > elapsedFrac + 0.12f -> p.amber
-                    else -> p.mint
-                }
-                val paceBg = when {
-                    cyc.remainder < 0 -> p.redBg
-                    spendFrac > elapsedFrac + 0.12f -> p.amberBg
-                    else -> p.greenBg
-                }
+                val heroShape = RoundedCornerShape(22.dp)
+                val cycleMood = resolveCycleMood(
+                    hasBudget = cyc.budget > 0.0,
+                    isOverBudget = cyc.remainder < 0,
+                    spendFrac = spendFrac,
+                    elapsedFrac = elapsedFrac,
+                    p = p
+                )
+                val heroGlow = cycleMood.color.copy(alpha = if (p.isDark) 0.24f else 0.16f)
+                val paceLabel = cycleMood.pillLabel
+                val paceColor = cycleMood.color
+                val paceBg = cycleMood.bg
                 val leftCard: @Composable (Modifier) -> Unit = { cardMod ->
                     Column(
                         modifier = cardMod
@@ -152,13 +149,21 @@ fun CycleBudgetScreen(
                             .background(p.bgCard)
                             .drawWithCache {
                                 val radial = Brush.radialGradient(
-                                    colors = listOf(heroGlow.copy(alpha = if (p.isDark) 0.08f else 0.06f), Color.Transparent),
-                                    center = Offset(size.width * 0.90f, size.height * 0.16f),
-                                    radius = (size.width * 0.72f).coerceAtLeast(1f)
+                                    colors = listOf(heroGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.88f, size.height * 0.12f),
+                                    radius = (size.width * 0.80f).coerceAtLeast(1f)
                                 )
-                                onDrawBehind { drawRect(radial) }
+                                val warmWash = Brush.radialGradient(
+                                    colors = listOf(p.amber.copy(alpha = if (p.isDark) 0.10f else 0.07f), Color.Transparent),
+                                    center = Offset(size.width * 0.08f, size.height * 0.90f),
+                                    radius = (size.width * 0.62f).coerceAtLeast(1f)
+                                )
+                                onDrawBehind {
+                                    drawRect(radial)
+                                    drawRect(warmWash)
+                                }
                             }
-                            .border(BorderStroke(0.75.dp, if (cyc.remainder < 0) p.rose.copy(alpha = 0.35f) else p.border), heroShape)
+                            .border(BorderStroke(1.dp, cycleMood.color.copy(alpha = if (p.isDark) 0.30f else 0.24f)), heroShape)
                             .padding(20.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -324,7 +329,15 @@ fun CycleBudgetScreen(
                             .fillMaxWidth()
                             .clip(heroShape)
                             .background(p.bgCard)
-                            .border(BorderStroke(0.75.dp, p.border), heroShape)
+                            .drawWithCache {
+                                val ringHalo = Brush.radialGradient(
+                                    colors = listOf(cycleMood.color.copy(alpha = if (p.isDark) 0.20f else 0.14f), Color.Transparent),
+                                    center = Offset(size.width * 0.5f, size.height * 0.42f),
+                                    radius = (size.width * 0.62f).coerceAtLeast(1f)
+                                )
+                                onDrawBehind { drawRect(ringHalo) }
+                            }
+                            .border(BorderStroke(1.dp, cycleMood.color.copy(alpha = if (p.isDark) 0.26f else 0.20f)), heroShape)
                             .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -481,8 +494,11 @@ fun CycleBudgetScreen(
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    val catVis = resolveCategoryVisual(item.subCategory, "Expense", false, -item.currentMonthCost, p)
+                                    CategoryBadgeSquircle(visual = catVis, size = 34.dp, cornerRadius = 10.dp)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(item.subCategory, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
@@ -497,9 +513,9 @@ fun CycleBudgetScreen(
                                         val diff = item.currentMonthCost - item.previousMonthCost
                                         val badgeColor = if (item.isGood) p.mint else p.rose
                                         val badgeBg = if (item.isGood) p.greenBg else p.redBg
-                                        val sign = if (diff >= 0) "+" else "-"
+                                        val arrow = if (diff > 0.01) "↑ " else if (diff < -0.01) "↓ " else ""
                                         PillChip(
-                                            label = "$sign${FinMngrFormat.formatCompactInr(abs(diff), privacyMasked)}",
+                                            label = if (abs(diff) < 1.0) "Same" else "$arrow${FinMngrFormat.formatCompactInr(abs(diff), privacyMasked)}",
                                             textColor = badgeColor,
                                             containerColor = badgeBg
                                         )
@@ -509,13 +525,13 @@ fun CycleBudgetScreen(
                                     AnimatedLinearProgressBar(
                                         progress = relFrac,
                                         color = if (item.isGood) p.accentCyan else p.rose,
-                                        trackColor = p.bgPill.copy(alpha = 0.65f),
-                                        modifier = Modifier.fillMaxWidth().height(3.5.dp)
+                                        trackColor = p.bgPill.copy(alpha = 0.72f),
+                                        modifier = Modifier.fillMaxWidth().height(5.dp)
                                     )
                                 }
                             }
                             if (idx < sortedTracker.lastIndex) {
-                                GroupedRowDivider(startInset = 14.dp, endInset = 14.dp)
+                                GroupedRowDivider(startInset = 58.dp, endInset = 14.dp)
                             }
                         }
                     }

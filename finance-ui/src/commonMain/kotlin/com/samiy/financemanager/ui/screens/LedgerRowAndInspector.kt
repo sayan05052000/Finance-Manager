@@ -92,7 +92,9 @@ import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.model.UiTransaction
+import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -117,11 +119,12 @@ internal fun TransactionLedgerRow(
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
-    val (amtColor, badgeBg, icon) = when {
-        tx.isBalancingOut -> Triple(p.sky, p.blueBg, FinMngrIcons.SwapHoriz)
-        amt > 0 -> Triple(p.mint, p.greenBg, FinMngrIcons.ArrowDownward)
-        tx.isExpense -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
-        else -> Triple(p.textSecondary, p.bgPill, FinMngrIcons.SwapHoriz)
+    val visual = resolveCategoryVisual(tx.subCategory, tx.type, tx.isBalancingOut, amt, p)
+    val amtColor = when {
+        tx.isBalancingOut -> p.sky
+        amt > 0 -> p.mint
+        tx.isExpense -> p.rose
+        else -> p.textSecondary
     }
     val rowBg = if (highlighted) p.bgCardSecondary else p.bgCard
     Column(
@@ -150,7 +153,7 @@ internal fun TransactionLedgerRow(
                 )
                 Spacer(Modifier.width(4.dp))
             }
-            EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 34.dp)
+            CategoryBadgeSquircle(visual = visual, size = 36.dp, cornerRadius = 11.dp)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -235,18 +238,23 @@ internal fun LedgerInspectorPane(
 ) {
     val p = FinMngrThemeTokens.palette
     val amt = tx.effectiveAmount
-    val (amtColor, badgeBg, icon) = when {
-        tx.isBalancingOut -> Triple(p.sky, p.blueBg, FinMngrIcons.SwapHoriz)
-        amt > 0 -> Triple(p.mint, p.greenBg, FinMngrIcons.ArrowDownward)
-        tx.isExpense -> Triple(p.rose, p.redBg, FinMngrIcons.ArrowUpward)
-        else -> Triple(p.textSecondary, p.bgPill, FinMngrIcons.SwapHoriz)
+    val visual = resolveCategoryVisual(tx.subCategory, tx.type, tx.isBalancingOut, amt, p)
+    val amtColor = when {
+        tx.isBalancingOut -> p.sky
+        amt > 0 -> p.mint
+        tx.isExpense -> p.rose
+        else -> p.textSecondary
     }
     GlassCard(tone = CardTone.NEUTRAL, contentPadding = 0.dp, modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(3.5.dp)
-                .background(amtColor.copy(alpha = 0.85f))
+                .height(5.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(visual.tint, amtColor.copy(alpha = 0.72f))
+                    )
+                )
         )
         Column(modifier = Modifier.padding(18.dp)) {
         Row(
@@ -254,7 +262,7 @@ internal fun LedgerInspectorPane(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            EntityBadgeIcon(icon = icon, tint = amtColor, containerColor = badgeBg, size = 44.dp)
+            CategoryBadgeSquircle(visual = visual, size = 44.dp, cornerRadius = 13.dp)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "DIGITAL RECEIPT",

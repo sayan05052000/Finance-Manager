@@ -82,6 +82,8 @@ import com.samiy.financemanager.ui.model.FinMngrTab
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiUpdateInfo
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.tabAccent
+import com.samiy.financemanager.ui.theme.tabAccentBg
 
 @Composable
 internal fun FinMngrTopBar(
@@ -149,18 +151,38 @@ internal fun FinMngrTopBar(
                     modifier = Modifier.weight(1f)
                 ) {
                     if (showWideHeader) {
-                        Text(
-                            text = when (activeTab) {
-                                FinMngrTab.ACCOUNTS -> "Accounts & Planning"
-                                else -> activeTab.label
-                            },
-                            color = p.textPrimary,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.35).sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        val activeCol = tabAccent(activeTab, p)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(tabAccentBg(activeTab, p)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = tabIcon(activeTab),
+                                    contentDescription = null,
+                                    tint = activeCol,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            Text(
+                                text = when (activeTab) {
+                                    FinMngrTab.ACCOUNTS -> "Accounts & Planning"
+                                    else -> activeTab.label
+                                },
+                                color = p.textPrimary,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.4).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         if (showInlineCyclePill) {
                             val pillTint = if (cyc.remainder < 0) p.rose else p.textSecondary
                             val shortMonth = cyc.cycleMonth.substringBefore(' ').take(3).ifBlank { "Cycle" }
@@ -229,18 +251,27 @@ internal fun FinMngrTopBar(
                     PlatformTooltip("Private Offline Chat Assistant (100% Local)") {
                         Surface(
                             shape = chatShape,
-                            color = p.bgCardSecondary,
+                            color = Color.Transparent,
+                            border = BorderStroke(0.85.dp, p.accentCyan.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .tourAnchor(TourTarget.CHAT_BUTTON)
                                 .height(34.dp)
                                 .clip(chatShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            p.accentBg,
+                                            if (p.isDark) p.purpleBg else p.blueBg
+                                        )
+                                    )
+                                )
                                 .platformHandPointer()
                                 .clickable(onClick = onAssistantClick)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.padding(horizontal = if (compactHeader) 11.dp else 12.dp)
+                                modifier = Modifier.padding(horizontal = if (compactHeader) 11.dp else 13.dp)
                             ) {
                                 Icon(
                                     imageVector = FinMngrIcons.AutoAwesome,
@@ -249,10 +280,10 @@ internal fun FinMngrTopBar(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "Chat",
+                                    text = "Ask",
                                     color = p.textPrimary,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
                                 )
                             }
@@ -606,6 +637,8 @@ internal fun MobileBottomBar(
             ) {
                 visibleTabs.forEach { tab ->
                     val selected = tab == activeTab
+                    val tColor = tabAccent(tab, p)
+                    val tBg = tabAccentBg(tab, p)
                     val anchorMod = when (tab) {
                         FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
                         FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
@@ -614,12 +647,12 @@ internal fun MobileBottomBar(
                         FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
                     }
                     val animBg by animateColorAsState(
-                        targetValue = Color.Transparent,
-                        animationSpec = tween(durationMillis = 180),
+                        targetValue = if (selected) tBg else Color.Transparent,
+                        animationSpec = tween(durationMillis = 200),
                         label = "dock_bg_${tab.name}"
                     )
                     val animFg by animateColorAsState(
-                        targetValue = if (selected) p.accentCyan else p.textMuted,
+                        targetValue = if (selected) tColor else p.textMuted,
                         animationSpec = tween(durationMillis = 180),
                         label = "dock_fg_${tab.name}"
                     )
@@ -629,12 +662,17 @@ internal fun MobileBottomBar(
                         modifier = anchorMod
                             .weight(1f)
                             .clip(RoundedCornerShape(100.dp))
-                            .background(animBg)
                             .platformHandPointer()
                             .clickable { onSelectTab(tab) }
-                            .padding(vertical = 7.dp, horizontal = 2.dp)
+                            .padding(vertical = 5.dp, horizontal = 2.dp)
                     ) {
-                        Box {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(animBg)
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
                                 imageVector = tabIcon(tab),
                                 contentDescription = tab.label,
@@ -658,40 +696,30 @@ internal fun MobileBottomBar(
                             text = tab.label,
                             color = animFg,
                             fontSize = 9.5.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(width = if (selected) 14.dp else 4.dp, height = 2.dp)
-                                .clip(RoundedCornerShape(100.dp))
-                                .background(if (selected) p.accentCyan else Color.Transparent)
                         )
                     }
                 }
             }
         }
-        Surface(
-            shape = androidx.compose.foundation.shape.CircleShape,
-            color = p.accentCyan,
-            shadowElevation = 10.dp,
+        Box(
             modifier = Modifier
                 .tourAnchor(TourTarget.ADD_BUTTON)
                 .size(58.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Brush.linearGradient(listOf(p.accentCyan, p.sky)))
                 .platformHandPointer()
-                .clickable(onClick = onQuickAdd)
+                .clickable(onClick = onQuickAdd),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = FinMngrIcons.Add,
-                    contentDescription = "Quick Add",
-                    tint = p.onColor(p.accentCyan),
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            Icon(
+                imageVector = FinMngrIcons.Add,
+                contentDescription = "Quick Add",
+                tint = p.onColor(p.accentCyan),
+                modifier = Modifier.size(25.dp)
+            )
         }
     }
 }
@@ -758,24 +786,29 @@ internal fun DesktopNavRail(
                         .padding(horizontal = 12.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                Button(
-                    onClick = onQuickAdd,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
+                Box(
                     modifier = Modifier
                         .tourAnchor(TourTarget.ADD_BUTTON)
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.horizontalGradient(listOf(p.accentCyan, p.mint)))
                         .platformHandPointer()
+                        .clickable(onClick = onQuickAdd),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Quick Add",
-                        color = p.onColor(p.accentCyan),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(FinMngrIcons.Add, null, tint = p.onColor(p.accentCyan), modifier = Modifier.size(18.dp))
+                        Text(
+                            "Quick Add",
+                            color = p.onColor(p.accentCyan),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -788,6 +821,8 @@ internal fun DesktopNavRail(
                 )
                 visibleTabs.forEach { tab ->
                     val selected = tab == activeTab
+                    val tColor = tabAccent(tab, p)
+                    val tBg = tabAccentBg(tab, p)
                     val anchorMod = when (tab) {
                         FinMngrTab.OVERVIEW -> Modifier.tourAnchor(TourTarget.OVERVIEW_TAB)
                         FinMngrTab.CYCLE -> Modifier.tourAnchor(TourTarget.CYCLE_TAB)
@@ -796,8 +831,8 @@ internal fun DesktopNavRail(
                         FinMngrTab.ACCOUNTS -> Modifier.tourAnchor(TourTarget.ACCOUNTS_TAB)
                     }
                     val animBg by animateColorAsState(
-                        targetValue = if (selected) p.bgCardSecondary else Color.Transparent,
-                        animationSpec = tween(170),
+                        targetValue = if (selected) tBg else Color.Transparent,
+                        animationSpec = tween(180),
                         label = "side_bg_${tab.name}"
                     )
                     val animFg by animateColorAsState(
@@ -810,30 +845,31 @@ internal fun DesktopNavRail(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = anchorMod
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(animBg)
                             .platformHandPointer()
                             .clickable { onSelectTab(tab) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(2.5.dp)
-                                .height(15.dp)
-                                .clip(RoundedCornerShape(100.dp))
-                                .background(if (selected) p.accentCyan else Color.Transparent)
-                        )
-                        Icon(
-                            tabIcon(tab),
-                            contentDescription = tab.label,
-                            tint = if (selected) p.accentCyan else p.textMuted,
-                            modifier = Modifier.size(18.dp)
-                        )
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (selected) tColor.copy(alpha = 0.18f) else p.bgCardSecondary.copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                tabIcon(tab),
+                                contentDescription = tab.label,
+                                tint = if (selected) tColor else p.textMuted,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                         Text(
                             text = if (tab == FinMngrTab.ACCOUNTS) "Accounts" else tab.label,
                             color = animFg,
                             fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             modifier = Modifier.weight(1f)
                         )
@@ -845,14 +881,14 @@ internal fun DesktopNavRail(
                         if (badgeCount > 0) {
                             Surface(
                                 shape = RoundedCornerShape(100.dp),
-                                color = p.bgPill
+                                color = if (tab == FinMngrTab.OVERVIEW) p.amberBg else p.blueBg
                             ) {
                                 TnumText(
                                     text = "$badgeCount",
-                                    color = p.textSecondary,
+                                    color = if (tab == FinMngrTab.OVERVIEW) p.amber else p.sky,
                                     fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
                         }

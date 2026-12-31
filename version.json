@@ -1,7 +1,7 @@
 {
-  "latestVersion": "18.1.1",
-  "androidVersionCode": 117,
-  "releaseNotes": "v18.1.1 Zero-Warning & Modern Input Cleanup: migrated all remaining deprecated BasicTextField(value, ...) inputs (ObsidianTextField, ObsidianDateField, ChatAssistantDialog) to state-based BasicTextField(state: TextFieldState) with race-free bidirectional cursor/text sync for AppCalculatorKeyboard; updated mint Switch and Google Drive Sync button contrast in PeerSyncDialog to p.onColor(p.mint); eliminated all 235 Kotlin compiler warnings across finance-core, finance-ui, finance-windows, and finance-android (redundant nullability checks, unused runCatching results, and unused CurrentCycle import); removed dead stub checkJsonResponseForErrorSafe().",
+  "latestVersion": "19.0.0",
+  "androidVersionCode": 118,
+  "releaseNotes": "v19.0.0 Aurora Play — Playful, Vibrant & Effortlessly Scannable UI/UX Overhaul: refreshed all 5 themes (Aurora Emerald, Midnight Sapphire, Berry Amethyst, Daylight Pop, Sunlit Paper) with jewel-toned depth and diagonal tonal card gradients; added per-tab Aurora ambient glows & distinct tab accent hues across sidebar and mobile bottom dock (with gradient Quick Add / + FAB and Ask pill); added colorful category icon squircles across Ledger, Overview Recent Activity, Digital Receipt Inspector, and Cycle Spending breakdown; added deterministic gradient monogram badges for Banks, Mutual Funds & SIPs, unique metallic gradients for Credit Card faces, multi-color Goal progress rings with 'Funded!' celebration badge, tinted Accounts KPI cards, friendly 'Cruising nicely / Right on pace / Ease up a bit / Over pace' mood cues, gradient CyclePaceGaugeRing & glowing live sparkline tip, playful 'You owe / Owed to you' wording, tactile spring press animations, and fixed Net Worth truncation on 390px mobile.",
   "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",

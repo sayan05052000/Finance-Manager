@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v19.0.0] - 2026-12-31
+
+### Aurora Play — Playful, Vibrant & Effortlessly Scannable UI/UX (`versionCode 118`)
+- **Refreshed 5-Theme Jewel Palettes (`FinMngrTheme.kt`):** Elevated all 5 presets (*Aurora Emerald*, *Midnight Sapphire*, *Berry Amethyst*, *Daylight Pop*, *Sunlit Paper*) from flat grey/charcoal to richer midnight-teal, indigo, plum, airy sky-mint, and warm cream surfaces with stronger diagonal tonal card gradients (`tintWeight = 0.42f` dark / `0.30f` light) and luminous subtle borders.
+- **Playful Visual Identity & Color-Coded Understanding (`PlayfulVisuals.kt`):** Added per-tab semantic accents (`Overview` emerald, `Cycle` amber, `Holdings` violet, `Ledger` sky, `Accounts` mint), smart `resolveCategoryVisual(...)` gradient icon squircles across Ledger rows, Overview Recent Activity, Digital Receipt Inspector, and Cycle breakdown, deterministic `EntityMonogramBadge` swatches for Banks (`HD`, `PN`, `SB`, `SL`, `PU`, etc.) / Mutual Funds / SIPs, unique deterministic `creditCardGradient` mini wallet card faces, multi-color Goal progress rings with `"Funded!"` pill badges, and encouraging `resolveCycleMood(...)` badges (`"Cruising nicely"`, `"Right on pace"`, `"Ease up a bit"`, `"Over pace"`, `"Set a budget"`).
+- **Lively Navigation Chrome & Ambient Aurora Canvas (`FinMngrChrome.kt`, `FinMngrApp.kt`, `FinMngrComponents.kt`):** Added tab-reactive Aurora radial washes behind every screen, gradient `Quick Add` / mobile `+` FAB, tinted `Ask` pill, colored icon bubbles on the mobile bottom dock, tinted desktop sidebar icons & header badges, and bouncy spring press animations on `GlassCard` and `PillChip`.
+- **Charts, Heroes & Mobile Polish (`OverviewScreen.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `AccountsPlanningScreen.kt`, `LedgerScreen.kt`, `LedgerRowAndInspector.kt`, `FinMngrCharts.kt`):** Upgraded Overview Wealth hero with dual emerald/violet/sky radial glows, thicker `8.dp` Assets vs Liabilities pill bar, and icon-badged Bento tiles; gave `Cycle Pace` a matching mood halo and `Brush.sweepGradient` ring arc; tinted Accounts KPI cards (`EMERALD`/`ROSE`/`AMBER`/`SKY`); replaced cold loan jargon with `"You owe"` / `"Owed to you"`; brightened `CycleSpendSparkline` with a glowing live tip; smoothly blended Ledger sticky date headers into the Aurora canvas; and fixed Net Worth figure truncation on `390px` mobile Overview.
+
 ## [v18.1.1] - 2026-12-29
 
 ### Zero-Warning Build, State-Based Text Fields & Cleanup (`versionCode 117`)
