@@ -1,35 +1,48 @@
-# Finance Manager ART Baseline Profile (Hot Startup, Serialization, & Compose Multiplatform Render Paths)
-HSPLcom/samiy/financemanager/FinMngrApplication;->**(**)**
-HSPLcom/samiy/financemanager/MainActivity;->**(**)**
-HSPLcom/samiy/financemanager/ui/FinMngrMainViewModel;->**(**)**
-HSPLcom/samiy/financemanager/auth/GoogleAuthManager;->**(**)**
-HSPLcom/samiy/financemanager/auth/BiometricLockHelper;->**(**)**
-HSPLcom/samiy/financemanager/data/FinanceRepository;->**(**)**
-HSPLcom/samiy/financemanager/data/FinanceRepositorySyncApplier;->**(**)**
-HSPLcom/samiy/financemanager/data/CalculationEngine;->**(**)**
-HSPLcom/samiy/financemanager/data/local/EncryptedCacheHelper;->**(**)**
-HSPLcom/samiy/financemanager/data/local/OfflineSyncBridge;->**(**)**
-HSPLcom/samiy/financemanager/data/local/FinMngrRoomDatabase;->**(**)**
-HSPLcom/samiy/financemanager/data/model/**;->**(**)**
-HSPLcom/samiy/financemanager/core/FinanceCoreJson;->**(**)**
-HSPLcom/samiy/financemanager/core/FinanceCoreMath;->**(**)**
-HSPLcom/samiy/financemanager/core/FinanceCoreRollup;->**(**)**
-HSPLcom/samiy/financemanager/core/Money;->**(**)**
-HSPLcom/samiy/financemanager/core/SyncProtocol;->**(**)**
-HSPLcom/samiy/financemanager/core/DriveSyncEngine;->**(**)**
-HSPLcom/samiy/financemanager/core/OfflineChatEngine;->**(**)**
-HSPLcom/samiy/financemanager/ui/compose/AndroidUiMapper;->**(**)**
-HSPLcom/samiy/financemanager/ui/compose/AndroidUiActions;->**(**)**
-HSPLcom/samiy/financemanager/ui/FinMngrAppKt;->**(**)**
-HSPLcom/samiy/financemanager/ui/FinMngrChromeKt;->**(**)**
-HSPLcom/samiy/financemanager/ui/icons/FinMngrIcons;->**(**)**
-HSPLcom/samiy/financemanager/ui/theme/FinMngrThemeKt;->**(**)**
-HSPLcom/samiy/financemanager/ui/components/**;->**(**)**
-HSPLcom/samiy/financemanager/ui/charts/**;->**(**)**
-HSPLcom/samiy/financemanager/ui/screens/**;->**(**)**
-HSPLcom/samiy/financemanager/ui/dialogs/**;->**(**)**
-HSPLcom/samiy/financemanager/ui/model/**;->**(**)**
-HSPLcom/samiy/financemanager/util/ThemeManager;->**(**)**
-HSPLcom/samiy/financemanager/widget/BudgetWidgetProvider;->**(**)**
-Lkotlinx/serialization/json/Json;
-Lokhttp3/OkHttpClient;
+# Finance Manager app-specific ART Baseline Profile
+# Pre-compiles cold startup, theme/chrome, core math, data loading, Overview, Ledger,
+# Holdings, Cycle, and Accounts hot paths for faster startup on mid-range Android devices.
+
+# Application & Activity cold start
+Lcom/samiy/financemanager/FinMngrApplication;
+HSPLcom/samiy/financemanager/FinMngrApplication;->onCreate()V
+Lcom/samiy/financemanager/MainActivity;
+HSPLcom/samiy/financemanager/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lcom/samiy/financemanager/MainActivityKt;
+Lcom/samiy/financemanager/ui/FinMngrMainViewModel;
+Lcom/samiy/financemanager/auth/GoogleAuthManager;
+Lcom/samiy/financemanager/util/ThemeManager;
+Lcom/samiy/financemanager/util/HapticHelper;
+
+# Core repository, Room persistence & snapshot mapping
+Lcom/samiy/financemanager/data/FinanceRepository;
+Lcom/samiy/financemanager/data/CalculationEngine;
+Lcom/samiy/financemanager/data/model/FinanceDatabase;
+Lcom/samiy/financemanager/data/local/FinMngrRoomDatabase;
+Lcom/samiy/financemanager/data/local/EncryptedCacheHelper;
+Lcom/samiy/financemanager/data/local/OfflineSyncBridge;
+Lcom/samiy/financemanager/ui/compose/AndroidUiMapper;
+Lcom/samiy/financemanager/core/FinanceCoreMath;
+Lcom/samiy/financemanager/core/FinanceCoreRollup;
+Lcom/samiy/financemanager/ui/model/UiSnapshotBuilder;
+Lcom/samiy/financemanager/ui/model/FinMngrFormat;
+
+# Compose shell, theme, navigation & primary screens
+Lcom/samiy/financemanager/ui/FinMngrAppKt;
+Lcom/samiy/financemanager/ui/FinMngrChromeKt;
+Lcom/samiy/financemanager/ui/FinMngrModalState;
+Lcom/samiy/financemanager/ui/FinMngrDialogsHostKt;
+Lcom/samiy/financemanager/ui/theme/FinMngrThemeKt;
+Lcom/samiy/financemanager/ui/theme/FinMngrThemePreset;
+Lcom/samiy/financemanager/ui/theme/FinMngrPalette;
+Lcom/samiy/financemanager/ui/theme/FinMngrUiPrefsStore;
+Lcom/samiy/financemanager/ui/theme/CategoryIconStore;
+Lcom/samiy/financemanager/ui/theme/PlayfulVisualsKt;
+Lcom/samiy/financemanager/ui/components/FinMngrComponentsKt;
+Lcom/samiy/financemanager/ui/components/AppCalculatorKeyboardKt;
+Lcom/samiy/financemanager/ui/charts/FinMngrChartsKt;
+Lcom/samiy/financemanager/ui/screens/OverviewScreenKt;
+Lcom/samiy/financemanager/ui/screens/LedgerScreenKt;
+Lcom/samiy/financemanager/ui/screens/LedgerRowAndInspectorKt;
+Lcom/samiy/financemanager/ui/screens/HoldingsScreenKt;
+Lcom/samiy/financemanager/ui/screens/CycleBudgetScreenKt;
+Lcom/samiy/financemanager/ui/screens/AccountsPlanningScreenKt;

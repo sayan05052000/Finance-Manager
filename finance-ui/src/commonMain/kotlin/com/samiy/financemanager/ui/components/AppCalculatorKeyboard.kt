@@ -1,10 +1,13 @@
 package com.samiy.financemanager.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,20 +15,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.samiy.financemanager.core.FinanceCoreMath
@@ -204,12 +211,31 @@ fun AppCalculatorKeyboard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "$targetLabel Calculator",
-                    color = p.accentCyan,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "$targetLabel Calc",
+                        color = p.textPrimary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (evaluated != null) {
+                        PillChip(
+                            label = "Live: ${formatEditableNumber(evaluated)}",
+                            textColor = p.accentCyan,
+                            containerColor = p.accentBg,
+                            borderColor = p.accentCyan.copy(alpha = 0.40f),
+                            minTouchHeight = 26.dp,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onValueChange(applyAmountMathTokenWithCursor(value, "="))
+                            }
+                        )
+                    }
+                }
                 PillChip(
                     label = nextLabel,
                     textColor = p.textSecondary,
@@ -233,38 +259,43 @@ fun AppCalculatorKeyboard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     row.forEach { (label, token) ->
-                        val isOp = token in listOf("+", "-", "*", "/", "/2", "(", ")", "%")
+                        val isGroup = token == "(" || token == ")"
+                        val isOp = token in listOf("+", "-", "*", "/", "/2", "%")
                         val isDestructive = token == "C" || token == "⌫"
                         val keyBg = when {
                             isDestructive -> p.redBg
-                            isOp -> p.bgPill
+                            isGroup -> p.purpleBg
+                            isOp -> p.blueBg
                             else -> p.bgCardSecondary
                         }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(keyHeight)
-                                .clip(keyShape)
-                                .background(keyBg)
-                                .clickable {
-                                    haptic.performHapticFeedback(
-                                        if (token == "C") HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
-                                    )
-                                    onValueChange(applyAmountMathTokenWithCursor(value, token))
-                                }
-                        ) {
-                            Text(
-                                text = label,
-                                color = when {
-                                    isDestructive -> p.rose
-                                    isOp -> p.accentCyan
-                                    else -> p.textPrimary
-                                },
-                                fontSize = if (label == "÷2" || label == "00") (keyFont.value - 2f).sp else keyFont,
-                                fontWeight = FontWeight.Bold
-                            )
+                        val keyFg = when {
+                            isDestructive -> p.rose
+                            isGroup -> p.violet
+                            isOp -> p.sky
+                            else -> p.textPrimary
                         }
+                        val keyBorder = when {
+                            isDestructive -> p.rose.copy(alpha = 0.25f)
+                            isGroup -> p.violet.copy(alpha = 0.28f)
+                            isOp -> p.sky.copy(alpha = 0.28f)
+                            else -> p.border.copy(alpha = 0.8f)
+                        }
+                        CalcKeyButton(
+                            label = label,
+                            bgColor = keyBg,
+                            fgColor = keyFg,
+                            borderColor = keyBorder,
+                            height = keyHeight,
+                            fontSize = if (label == "÷2" || label == "00") (keyFont.value - 2f).sp else keyFont,
+                            shape = keyShape,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptic.performHapticFeedback(
+                                    if (token == "C") HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                                )
+                                onValueChange(applyAmountMathTokenWithCursor(value, token))
+                            }
+                        )
                     }
                 }
             }
@@ -272,61 +303,97 @@ fun AppCalculatorKeyboard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1.5f)
-                        .height(keyHeight)
-                        .clip(keyShape)
-                        .background(p.bgCard)
-                        .border(BorderStroke(0.7.dp, p.border), keyShape)
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onValueChange(applyAmountMathTokenWithCursor(value, "0"))
+                CalcKeyButton(
+                    label = "0",
+                    bgColor = p.bgCard,
+                    fgColor = p.textPrimary,
+                    borderColor = p.border,
+                    height = keyHeight,
+                    fontSize = keyFont,
+                    shape = keyShape,
+                    modifier = Modifier.weight(1.5f),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onValueChange(applyAmountMathTokenWithCursor(value, "0"))
+                    }
+                )
+                CalcKeyButton(
+                    label = ".",
+                    bgColor = p.bgCard,
+                    fgColor = p.textPrimary,
+                    borderColor = p.border,
+                    height = keyHeight,
+                    fontSize = keyFont,
+                    shape = keyShape,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onValueChange(applyAmountMathTokenWithCursor(value, "."))
+                    }
+                )
+                CalcKeyButton(
+                    label = if (evaluated != null) "= ₹${formatEditableNumber(evaluated)}" else "Done →",
+                    bgColor = if (evaluated != null) p.accentCyan else p.accentBg,
+                    fgColor = if (evaluated != null) p.onColor(p.accentCyan) else p.accentCyan,
+                    borderColor = p.accentCyan.copy(alpha = if (evaluated != null) 0f else 0.35f),
+                    height = keyHeight,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    shape = keyShape,
+                    modifier = Modifier.weight(2.5f),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (evaluated != null) {
+                            onValueChange(applyAmountMathTokenWithCursor(value, "="))
+                        } else {
+                            onNextField()
                         }
-                ) {
-                    Text("0", color = p.textPrimary, fontSize = keyFont, fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(keyHeight)
-                        .clip(keyShape)
-                        .background(p.bgCard)
-                        .border(BorderStroke(0.7.dp, p.border), keyShape)
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onValueChange(applyAmountMathTokenWithCursor(value, "."))
-                        }
-                ) {
-                    Text(".", color = p.textPrimary, fontSize = keyFont, fontWeight = FontWeight.Bold)
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(2.5f)
-                        .height(keyHeight)
-                        .clip(keyShape)
-                        .background(if (evaluated != null) p.accentCyan else p.accentBg)
-                        .border(BorderStroke(0.8.dp, p.accentCyan.copy(alpha = if (evaluated != null) 0f else 0.35f)), keyShape)
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (evaluated != null) {
-                                onValueChange(applyAmountMathTokenWithCursor(value, "="))
-                            } else {
-                                onNextField()
-                            }
-                        }
-                ) {
-                    Text(
-                        text = if (evaluated != null) "= ₹${formatEditableNumber(evaluated)}" else "Done →",
-                        color = if (evaluated != null) p.onColor(p.accentCyan) else p.accentCyan,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
+                    }
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun CalcKeyButton(
+    label: String,
+    bgColor: Color,
+    fgColor: Color,
+    borderColor: Color,
+    height: Dp,
+    fontSize: TextUnit,
+    shape: RoundedCornerShape,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight = FontWeight.Bold,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = 620f),
+        label = "calc_key_scale"
+    )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(height)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(bgColor)
+            .border(BorderStroke(0.75.dp, borderColor), shape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            color = fgColor,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            maxLines = 1
+        )
     }
 }

@@ -43,8 +43,11 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -208,12 +211,13 @@ fun HoldingsScreen(
                     val displayedCount = remember(selectedType, snapshot.holdings, filteredHoldings) {
                         if (selectedType == null) snapshot.holdings.size else filteredHoldings.size
                     }
-                    val statFont = if (isTwoCol) 18.sp else 14.5.sp
+                    val statFont = if (isTwoCol) 18.sp else 13.5.sp
+                    val statHPad = if (isTwoCol) 12.dp else 9.dp
                     val prevVal = displayedVal - displayed1D
                     val dayPct = if (prevVal > 0.01) (displayed1D / prevVal) * 100.0 else 0.0
                     Row(
                         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isTwoCol) 10.dp else 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
@@ -223,12 +227,12 @@ fun HoldingsScreen(
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color.White.copy(alpha = 0.14f))
                                 .border(0.7.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .padding(horizontal = statHPad, vertical = 10.dp)
                         ) {
-                            Text("Invested", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            Text("Invested", color = Color.White.copy(alpha = 0.78f), fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(2.dp))
                             TnumText(FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), Color.White, statFont, FontWeight.Bold, maxLines = 1)
-                            Text("$displayedCount schemes", color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp, maxLines = 1)
+                            Text("$displayedCount schemes", color = Color.White.copy(alpha = 0.68f), fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Column(
                             modifier = Modifier
@@ -237,9 +241,9 @@ fun HoldingsScreen(
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color.White.copy(alpha = 0.14f))
                                 .border(0.7.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .padding(horizontal = statHPad, vertical = 10.dp)
                         ) {
-                            Text("Total Returns", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            Text("Returns", color = Color.White.copy(alpha = 0.78f), fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(2.dp))
                             TnumText(
                                 (if (displayedRet >= 0) "+" else "") + FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
@@ -248,18 +252,18 @@ fun HoldingsScreen(
                                 FontWeight.Bold,
                                 maxLines = 1
                             )
-                            Text("All-time profit/loss", color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp, maxLines = 1)
+                            Text("All-time P&L", color = Color.White.copy(alpha = 0.68f), fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Column(
                             modifier = Modifier
-                                .weight(0.92f)
+                                .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color.White.copy(alpha = 0.14f))
                                 .border(0.7.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .padding(horizontal = statHPad, vertical = 10.dp)
                         ) {
-                            Text("Today", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            Text("Today", color = Color.White.copy(alpha = 0.78f), fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(2.dp))
                             TnumText(
                                 (if (displayed1D >= 0) "+" else "") + FinMngrFormat.formatInr(displayed1D, privacyMasked, 0),
@@ -271,9 +275,10 @@ fun HoldingsScreen(
                             Text(
                                 "${if (dayPct >= 0) "+" else ""}${FinMngrFormat.formatDecimal(dayPct, 2)}%",
                                 color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -382,17 +387,17 @@ fun HoldingsScreen(
                 if (isTwoCol) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         FinMngrSearchField(
                             query = search,
                             onQueryChange = { search = it },
                             placeholder = "Search scheme or bucket...",
-                            modifier = Modifier.width(260.dp)
+                            modifier = Modifier.weight(1f)
                         )
                         Row(
-                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf(
@@ -493,9 +498,9 @@ fun HoldingsScreen(
                         modifier = Modifier.animateItem().fillMaxWidth().height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        HoldingItemCard(pair[0], displayedVal, privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[0]) }
+                        HoldingItemCard(pair[0], displayedVal, privacyMasked, Modifier.weight(1f).fillMaxHeight(), compact = false) { onOpenMfHistory(pair[0]) }
                         if (pair.size > 1) {
-                            HoldingItemCard(pair[1], displayedVal, privacyMasked, Modifier.weight(1f).fillMaxHeight()) { onOpenMfHistory(pair[1]) }
+                            HoldingItemCard(pair[1], displayedVal, privacyMasked, Modifier.weight(1f).fillMaxHeight(), compact = false) { onOpenMfHistory(pair[1]) }
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
@@ -503,7 +508,7 @@ fun HoldingsScreen(
                 }
             } else {
                 itemsIndexed(filteredHoldings, key = { idx, _ -> holdingKeys[idx] }, contentType = { _, _ -> "holding" }) { _, h ->
-                    HoldingItemCard(h, displayedVal, privacyMasked, Modifier.animateItem()) {
+                    HoldingItemCard(h, displayedVal, privacyMasked, Modifier.animateItem(), compact = true) {
                         onOpenMfHistory(h)
                     }
                 }
@@ -526,73 +531,122 @@ private fun HoldingItemCard(
     totalPortfolioVal: Double,
     privacyMasked: Boolean,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
     val retColor = if (h.returns >= 0) p.mint else p.rose
+    val retBg = if (h.returns >= 0) p.greenBg else p.redBg
     val oneDColor = if (h.oneDayChange >= 0) p.mint else p.rose
     val roiPct = if (h.investedValue > 0) (h.returns / h.investedValue) * 100.0 else h.absReturn
     val sharePct = if (totalPortfolioVal > 0) (h.currentValue / totalPortfolioVal) * 100.0 else 0.0
-    GlassCard(modifier = modifier, contentPadding = 14.dp, onClick = onClick) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            EntityMonogramBadge(name = h.schemeName, size = 36.dp, cornerRadius = 11.dp)
+    val bucketAccent = remember(h.savingsType, p) {
+        val bColors = listOf(p.accentCyan, p.sky, p.violet, p.amber, p.rose, p.mint)
+        bColors[kotlin.math.abs(h.savingsType.trim().lowercase().hashCode()) % bColors.size]
+    }
+    val metaLine = remember(h.savingsType, h.subCategory, h.category) {
+        listOf(h.savingsType, h.subCategory, h.category).filter { it.isNotBlank() }.distinct().joinToString(" • ")
+    }
+    GlassCard(
+        modifier = modifier.drawBehind {
+            val barW = 3.5.dp.toPx()
+            val insetY = 14.dp.toPx()
+            val barH = (size.height - insetY * 2f).coerceAtLeast(16.dp.toPx())
+            drawRoundRect(
+                color = bucketAccent.copy(alpha = if (p.isDark) 0.90f else 0.85f),
+                topLeft = Offset(0.5.dp.toPx(), (size.height - barH) / 2f),
+                size = Size(barW, barH),
+                cornerRadius = CornerRadius(barW, barW)
+            )
+        },
+        contentPadding = 14.dp,
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            EntityMonogramBadge(name = h.schemeName, size = 38.dp, cornerRadius = 11.dp)
             Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(h.schemeName, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(2.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    listOf(h.savingsType, h.subCategory, h.category).filter { it.isNotBlank() }.distinct().joinToString(" • "),
+                    h.schemeName,
+                    color = p.textPrimary,
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    metaLine,
                     color = p.textMuted,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                TnumText(FinMngrFormat.formatInr(h.currentValue, privacyMasked), p.textPrimary, 14.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "${if (h.returns >= 0) "+" else ""}${FinMngrFormat.formatInr(h.returns, privacyMasked, 0)}",
-                        color = retColor,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+            Spacer(Modifier.width(10.dp))
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TnumText(
+                    FinMngrFormat.formatInr(h.currentValue, privacyMasked),
+                    p.textPrimary,
+                    14.sp,
+                    FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TnumText(
+                        "${if (h.returns >= 0) "+" else ""}${if (compact) FinMngrFormat.formatCompactInr(h.returns, privacyMasked) else FinMngrFormat.formatInr(h.returns, privacyMasked, 0)}",
+                        retColor,
+                        11.sp,
+                        FontWeight.Bold,
+                        maxLines = 1
                     )
                     PillChip(
                         label = "${if (roiPct >= 0) "+" else ""}${FinMngrFormat.formatDecimal(roiPct, 1)}%",
                         textColor = retColor,
-                        containerColor = if (h.returns >= 0) p.greenBg else p.redBg
+                        containerColor = retBg,
+                        minTouchHeight = 22.dp
                     )
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                "${FinMngrFormat.formatDecimal(h.units, 3)} units @ ${FinMngrFormat.formatInr(h.nav, privacyMasked, 2)}" +
-                    (if (sharePct > 0.1) " • ${FinMngrFormat.formatDecimal(sharePct, 1)}% wt" else ""),
+                "${FinMngrFormat.formatDecimal(h.units, 3)} u @ ${FinMngrFormat.formatInr(h.nav, privacyMasked, 2)}" +
+                    (if (sharePct > 0.1) " • ${FinMngrFormat.formatDecimal(sharePct, 1)}%" else ""),
                 color = p.textSecondary,
                 fontSize = 11.sp,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                "Today: ${if (h.oneDayChange >= 0) "+" else ""}${FinMngrFormat.formatInr(h.oneDayChange, privacyMasked, 0)}" +
+            Spacer(Modifier.width(8.dp))
+            TnumText(
+                "Today ${if (h.oneDayChange >= 0) "+" else ""}${if (compact) FinMngrFormat.formatCompactInr(h.oneDayChange, privacyMasked) else FinMngrFormat.formatInr(h.oneDayChange, privacyMasked, 0)}" +
                     (if (h.oneDayChangePercent != 0.0) " (${if (h.oneDayChangePercent >= 0) "+" else ""}${FinMngrFormat.formatDecimal(h.oneDayChangePercent, 2)}%)" else ""),
-                color = oneDColor,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.SemiBold
+                oneDColor,
+                10.5.sp,
+                FontWeight.SemiBold,
+                maxLines = 1
             )
         }
-        if (sharePct > 0.1) {
-            Spacer(Modifier.height(7.dp))
-            AnimatedLinearProgressBar(
-                progress = (sharePct / 100.0).toFloat().coerceIn(0f, 1f),
-                color = if (h.returns >= 0) p.violet else p.rose,
-                trackColor = p.bgPill.copy(alpha = 0.72f),
-                modifier = Modifier.fillMaxWidth().height(4.5.dp)
-            )
-        }
+        Spacer(Modifier.height(7.dp))
+        AnimatedLinearProgressBar(
+            progress = (sharePct / 100.0).toFloat().coerceIn(0.03f, 1f),
+            color = if (h.returns >= 0) bucketAccent else p.rose,
+            trackColor = p.bgPill.copy(alpha = 0.72f),
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp).height(4.5.dp)
+        )
     }
 }

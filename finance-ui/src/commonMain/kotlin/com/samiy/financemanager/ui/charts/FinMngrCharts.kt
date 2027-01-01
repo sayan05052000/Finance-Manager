@@ -771,7 +771,7 @@ fun HoldingsGrowthChartCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
+                    .height(196.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(p.bgCardSecondary.copy(alpha = 0.45f)),
                 contentAlignment = Alignment.Center
@@ -959,17 +959,14 @@ fun HoldingsAllocationCard(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            sorted.forEachIndexed { idx, bucket ->
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val fillRow = maxWidth >= 600.dp && sorted.size in 1..4
+            val bucketCard: @Composable (Int, UiSavingsBreakdown, Modifier) -> Unit = { idx, bucket, cardMod ->
                 val col = bucketColors[idx % bucketColors.size]
                 val pct = (bucket.currentValuation / totalVal) * 100.0
                 val active = selectedSavingsType.equals(bucket.name, true)
                 Column(
-                    modifier = Modifier
-                        .width(148.dp)
+                    modifier = cardMod
                         .clip(RoundedCornerShape(14.dp))
                         .background(col.copy(alpha = if (active) (if (p.isDark) 0.24f else 0.18f) else (if (p.isDark) 0.11f else 0.08f)))
                         .clickable { onSelectBucket(if (active) null else bucket.name) }
@@ -978,14 +975,25 @@ fun HoldingsAllocationCard(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(col))
-                            Text(bucket.name, color = p.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(
+                                bucket.name,
+                                color = p.textPrimary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Text("${FinMngrFormat.formatDecimal(pct, 0)}%", color = col, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${FinMngrFormat.formatDecimal(pct, 0)}%", color = col, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     }
                     TnumText(FinMngrFormat.formatCompactInr(bucket.currentValuation, privacyMasked), p.textPrimary, 14.sp, FontWeight.Bold)
                     Text(
@@ -995,6 +1003,25 @@ fun HoldingsAllocationCard(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
+                }
+            }
+            if (fillRow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    sorted.forEachIndexed { idx, bucket ->
+                        bucketCard(idx, bucket, Modifier.weight(1f))
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    sorted.forEachIndexed { idx, bucket ->
+                        bucketCard(idx, bucket, Modifier.width(178.dp))
+                    }
                 }
             }
         }

@@ -80,6 +80,16 @@ fun main() {
             com.samiy.financemanager.ui.theme.CategoryIconStore.onPersist = { encoded ->
                 prefs.put("category_icon_overrides", encoded)
             }
+            com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.load(
+                fontVibeId = prefs.get("font_vibe", null),
+                swipeHintDismissed = prefs.getBoolean("ledger_swipe_hint_dismissed", false)
+            )
+            com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistFontVibe = { id ->
+                prefs.put("font_vibe", id)
+            }
+            com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistLedgerSwipeHintDismissed = { dismissed ->
+                prefs.putBoolean("ledger_swipe_hint_dismissed", dismissed)
+            }
             true
         }
         val savedBounds = remember { DesktopSecurity.readWindowBounds() }

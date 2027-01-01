@@ -119,6 +119,7 @@ import com.samiy.financemanager.ui.screens.HoldingsScreen
 import com.samiy.financemanager.ui.screens.LedgerScreen
 import com.samiy.financemanager.ui.screens.OverviewScreen
 import com.samiy.financemanager.ui.screens.PlanningSection
+import com.samiy.financemanager.ui.theme.ConfettiBurstOverlay
 import com.samiy.financemanager.ui.theme.FinMngrTheme
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import com.samiy.financemanager.ui.theme.tabAccent
@@ -263,6 +264,18 @@ fun FinMngrApp(
         val tabStateHolder = rememberSaveableStateHolder()
         val appScope = rememberCoroutineScope()
         var driveSyncingBusy by remember { mutableStateOf(false) }
+        var confettiTrigger by remember { mutableIntStateOf(0) }
+        var seenFundedGoals by remember { mutableStateOf<Set<String>?>(null) }
+        LaunchedEffect(snapshot.goals) {
+            val fundedNow = snapshot.goals
+                .filter { it.targetAmount > 0.0 && it.achievedPercent >= 100.0 }
+                .mapTo(HashSet()) { it.name.trim().lowercase() }
+            val previous = seenFundedGoals
+            if (previous != null && (fundedNow - previous).isNotEmpty()) {
+                confettiTrigger += 1
+            }
+            seenFundedGoals = fundedNow
+        }
         val allowVitalTableManagement = !sheetSyncEnabled
         val allowHoldings = sheetSyncEnabled
         val sampleAccountName = snapshot.accounts.firstOrNull()?.name.orEmpty()
@@ -623,7 +636,10 @@ fun FinMngrApp(
                                                 onOpenUpdateFallbackUrl = { url -> onOpenUpdateFallbackUrl?.invoke(url) },
                                                 onInspectTx = { tx -> modal.inspectingTx = tx },
                                                 onQuickLogTemplate = { tx -> modal.openDuplicateTx(tx) },
-                                                onPayCard = { card -> actions.onMarkCardPaid(card) },
+                                                onPayCard = { card ->
+                                                    confettiTrigger += 1
+                                                    actions.onMarkCardPaid(card)
+                                                },
                                                 onMarkPolicyPaid = { pol ->
                                                     modal.editingPolicy = pol
                                                     modal.policyAutoMarkPaid = true
@@ -722,7 +738,10 @@ fun FinMngrApp(
                                                 onAddCard = { modal.editingCard = null; modal.showCardDialog = true },
                                                 onEditCard = { c -> modal.editingCard = c; modal.showCardDialog = true },
                                                 onMarkCardBilled = actions::onMarkCardBilled,
-                                                onMarkCardPaid = actions::onMarkCardPaid,
+                                                onMarkCardPaid = { card ->
+                                                    confettiTrigger += 1
+                                                    actions.onMarkCardPaid(card)
+                                                },
                                                 onPayCardBill = { card ->
                                                     val primaryBank = snapshot.accounts.maxByOrNull { it.currentBalance }?.name.orEmpty()
                                                     val ccLoan = snapshot.loans.firstOrNull { it.name.equals("CREDIT CARD", true) }?.name ?: "CREDIT CARD"
@@ -944,6 +963,11 @@ fun FinMngrApp(
                         onInstallUpdate = onInstallUpdate,
                         onOpenUpdateFallbackUrl = onOpenUpdateFallbackUrl,
                         onCheckForUpdate = onCheckForUpdate
+                    )
+
+                    ConfettiBurstOverlay(
+                        trigger = confettiTrigger,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
             }

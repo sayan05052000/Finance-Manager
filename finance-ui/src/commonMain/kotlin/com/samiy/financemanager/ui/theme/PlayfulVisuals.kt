@@ -1,5 +1,8 @@
 package com.samiy.financemanager.ui.theme
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,15 +14,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +37,10 @@ import androidx.compose.ui.unit.sp
 import com.samiy.financemanager.ui.icons.CategoryIcons
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 import com.samiy.financemanager.ui.model.FinMngrTab
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Per-tab semantic accent hue so every destination feels distinct yet harmonious. */
 fun tabAccent(tab: FinMngrTab, p: FinMngrPalette): Color = when (tab) {
@@ -297,12 +308,14 @@ fun heroNetWorthGradient(preset: FinMngrThemePreset): List<Color> = when (preset
     FinMngrThemePreset.CARBON_AMETHYST -> listOf(Color(0xFF7E22CE), Color(0xFFBE185D), Color(0xFF312E81))
     FinMngrThemePreset.MIST_LIGHT -> listOf(Color(0xFF059669), Color(0xFF0284C7), Color(0xFF4F46E5))
     FinMngrThemePreset.WARM_LINEN -> listOf(Color(0xFF0F766E), Color(0xFF0284C7), Color(0xFF7C3AED))
+    FinMngrThemePreset.CORAL_POP -> listOf(Color(0xFFE11D48), Color(0xFFF97316), Color(0xFF7E22CE))
 }
 
 /** Rich, full-color gradient for the Holdings portfolio hero card. */
 fun heroPortfolioGradient(preset: FinMngrThemePreset): List<Color> = when (preset) {
     FinMngrThemePreset.CARBON_AMETHYST -> listOf(Color(0xFF6D28D9), Color(0xFFDB2777), Color(0xFF0F766E))
     FinMngrThemePreset.WARM_LINEN -> listOf(Color(0xFF5B21B6), Color(0xFF0284C7), Color(0xFF059669))
+    FinMngrThemePreset.CORAL_POP -> listOf(Color(0xFFBE185D), Color(0xFF7E22CE), Color(0xFF0D9488))
     else -> listOf(Color(0xFF4338CA), Color(0xFF7C3AED), Color(0xFF0D9488))
 }
 
@@ -479,3 +492,59 @@ fun playfulSeriesColors(p: FinMngrPalette): List<Color> =
     } else {
         listOf(p.emerald, p.sky, p.violet, Color(0xFFF59E0B), p.rose, Color(0xFFDB2777))
     }
+
+/** Zero-bloat vector confetti burst celebrating paid bills & 100% funded goals (non-blocking). */
+@Composable
+fun ConfettiBurstOverlay(
+    trigger: Int,
+    modifier: Modifier = Modifier
+) {
+    val progress = remember { Animatable(1f) }
+    val p = FinMngrThemeTokens.palette
+    val colors = remember(p) {
+        listOf(p.accentCyan, p.mint, p.violet, p.amber, p.rose, p.sky, Color(0xFFFFD166))
+    }
+    LaunchedEffect(trigger) {
+        if (trigger > 0) {
+            progress.snapTo(0f)
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1250, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+    val t = progress.value
+    if (trigger <= 0 || t >= 0.999f) return
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 2f || h <= 2f) return@Canvas
+        val originX = w * 0.50f
+        val originY = h * 0.24f
+        val alpha = (1f - (t * t)).coerceIn(0f, 1f)
+        val count = 28
+        for (i in 0 until count) {
+            val angle = (-PI * 0.95 + (i.toDouble() / (count - 1)) * PI * 0.90) + ((i % 3 - 1) * 0.08)
+            val speed = (0.28f + ((i * 37) % 100) / 145f) * minOf(w, h) * 0.65f
+            val gravity = h * 0.42f
+            val px = originX + (cos(angle) * speed * t).toFloat()
+            val py = originY + (sin(angle) * speed * t).toFloat() + gravity * t * t
+            val spin = (i * 41f) + (if (i % 2 == 0) 1f else -1f) * t * 380f
+            val col = colors[i % colors.size].copy(alpha = alpha)
+            if (i % 3 == 0) {
+                drawCircle(color = col, radius = 4.2.dp.toPx(), center = Offset(px, py))
+            } else {
+                val rw = if (i % 2 == 0) 9.dp.toPx() else 6.dp.toPx()
+                val rh = if (i % 2 == 0) 4.dp.toPx() else 7.dp.toPx()
+                rotate(degrees = spin, pivot = Offset(px, py)) {
+                    drawRoundRect(
+                        color = col,
+                        topLeft = Offset(px - rw / 2f, py - rh / 2f),
+                        size = Size(rw, rh),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+                }
+            }
+        }
+    }
+}

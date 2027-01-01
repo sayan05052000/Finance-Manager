@@ -2,6 +2,7 @@ package com.samiy.financemanager.ui.components
 import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -13,6 +14,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,6 +83,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -230,13 +235,24 @@ fun AdaptiveDialogSheet(
     onDismissRequest: () -> Unit,
     maxWidth: Dp = 500.dp,
     maxHeight: Dp = 700.dp,
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.(isBottomSheet: Boolean) -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
+    val entrance = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        entrance.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+    }
+    val t = entrance.value
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = dismissOnBackPress,
+            dismissOnClickOutside = dismissOnClickOutside
+        )
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -244,6 +260,7 @@ fun AdaptiveDialogSheet(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    enabled = dismissOnClickOutside,
                     onClick = onDismissRequest
                 )
         ) {
@@ -260,6 +277,16 @@ fun AdaptiveDialogSheet(
                 shadowElevation = 16.dp,
                 modifier = modifier
                     .align(if (isBottomSheet) Alignment.BottomCenter else Alignment.Center)
+                    .graphicsLayer {
+                        alpha = t
+                        if (isBottomSheet) {
+                            translationY = (1f - t) * 84f
+                        } else {
+                            val s = 0.94f + 0.06f * t
+                            scaleX = s
+                            scaleY = s
+                        }
+                    }
                     .then(
                         if (isBottomSheet) Modifier.fillMaxWidth()
                         else Modifier.widthIn(max = maxWidth).fillMaxWidth(0.92f)
@@ -734,17 +761,57 @@ fun EmptyStatePanel(
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
-    GlassCard(modifier = modifier, contentPadding = 22.dp) {
+    GlassCard(modifier = modifier, contentPadding = 24.dp) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            EntityBadgeIcon(icon = icon, tint = p.accentCyan, containerColor = p.greenBg, size = 44.dp)
+            Box(
+                modifier = Modifier.size(92.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val outerR = minOf(size.width, size.height) * 0.44f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(p.accentCyan.copy(alpha = if (p.isDark) 0.22f else 0.16f), Color.Transparent),
+                            center = Offset(cx, cy),
+                            radius = outerR * 1.15f
+                        ),
+                        radius = outerR * 1.15f,
+                        center = Offset(cx, cy)
+                    )
+                    drawCircle(
+                        color = p.borderLuminous.copy(alpha = if (p.isDark) 0.55f else 0.42f),
+                        radius = outerR * 0.86f,
+                        center = Offset(cx, cy),
+                        style = Stroke(
+                            width = 1.2.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+                        )
+                    )
+                    drawCircle(p.violet.copy(alpha = 0.78f), radius = 3.8.dp.toPx(), center = Offset(cx + outerR * 0.76f, cy - outerR * 0.56f))
+                    drawCircle(p.amber.copy(alpha = 0.82f), radius = 3.0.dp.toPx(), center = Offset(cx - outerR * 0.80f, cy - outerR * 0.30f))
+                    drawCircle(p.mint.copy(alpha = 0.72f), radius = 2.6.dp.toPx(), center = Offset(cx + outerR * 0.64f, cy + outerR * 0.66f))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Brush.linearGradient(listOf(p.accentBg, p.purpleBg)))
+                        .border(1.dp, p.accentCyan.copy(alpha = 0.36f), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(24.dp))
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Text(
                 title,
                 color = p.textPrimary,
-                fontSize = 14.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
@@ -763,13 +830,13 @@ fun EmptyStatePanel(
                             Text(secondaryLabel, color = p.textPrimary, fontSize = 12.sp)
                         }
                     }
-            Button(
-                onClick = onPrimaryClick,
-                shape = RoundedCornerShape(100.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
-            ) {
-                Text(primaryLabel, color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
+                    Button(
+                        onClick = onPrimaryClick,
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
+                    ) {
+                        Text(primaryLabel, color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

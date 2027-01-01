@@ -46,11 +46,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.PillChip
@@ -58,6 +62,7 @@ import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.TourTarget
 import com.samiy.financemanager.ui.components.platformHandPointer
 import com.samiy.financemanager.ui.model.FinMngrTab
+import com.samiy.financemanager.ui.theme.DecorativeCardOrbs
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -372,7 +377,7 @@ fun UserGuideDialog(
                     badge = "PRIVACY & SYNC",
                     summary = "Your Account pill (top right) and the ⋮ menu hold all look, safety, backup, and update controls.",
                     bullets = buildList {
-                        add("• 5 Animated Themes (auto-contrast): Switch smoothly between AMOLED Obsidian, Midnight Sapphire, Carbon Amethyst, Frosted Mist & Warm Paper in ⋮ → Themes.")
+                        add("• 6 Animated Themes & Text Style: Switch smoothly between Aurora Emerald, Midnight Sapphire, Berry Amethyst, Daylight Pop, Sunlit Paper & Coral Pop — plus Clean/Soft text style in ⋮ → Themes.")
                         add("• Hide Balances: Turns all ₹ amounts into dots so people near your screen can't read them.")
                         add("• Secure PIN & Haptics: Locks the app using hardened masked PIN entry (with optional fingerprint on Android) and subtle tactile feedback.")
                         if (sheetSyncEnabled) {
@@ -395,66 +400,64 @@ fun UserGuideDialog(
         cardsListState.scrollToItem(0)
     }
 
-    Dialog(
+    AdaptiveDialogSheet(
         onDismissRequest = { if (!isMandatoryWelcome) onDismiss() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = !isMandatoryWelcome,
-            dismissOnClickOutside = !isMandatoryWelcome
-        )
+        maxWidth = 700.dp,
+        maxHeight = 780.dp,
+        dismissOnBackPress = !isMandatoryWelcome,
+        dismissOnClickOutside = !isMandatoryWelcome
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val maxDialogH = (maxHeight * 0.92f).coerceAtMost(760.dp)
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = p.bgCard,
-                border = BorderStroke(1.dp, p.borderLuminous),
+        Column(modifier = Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(durationMillis = 180))) {
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 680.dp)
-                    .fillMaxWidth(0.95f)
-                    .heightIn(max = maxDialogH)
-                    .animateContentSize(animationSpec = tween(durationMillis = 180))
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF059669), Color(0xFF0284C7), Color(0xFF7C3AED)),
+                            start = Offset.Zero,
+                            end = Offset(1020f, 220f)
+                        )
+                    )
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(p.purpleBg),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(FinMngrIcons.MenuBook, null, tint = p.violet, modifier = Modifier.size(18.dp))
-                            }
-                            Column {
-                                Text(
-                                    if (isMandatoryWelcome) "Welcome! How Your Account Works" else "How to Use Finance Manager",
-                                    color = p.textPrimary,
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    if (isMandatoryWelcome) "Shown once for your account • Reopen anytime from the top Guide button"
-                                    else "Plain-language guide • Tap 'Point to this' to highlight on screen",
-                                    color = p.textMuted,
-                                    fontSize = 11.5.sp
-                                )
-                            }
+                DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.90f)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(FinMngrIcons.MenuBook, null, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
-                        if (!isMandatoryWelcome) {
-                            IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp).platformHandPointer()) {
-                                Icon(FinMngrIcons.Close, "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
-                            }
+                        Column {
+                            Text(
+                                if (isMandatoryWelcome) "Welcome! How Your Account Works" else "How to Use Finance Manager",
+                                color = Color.White,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                if (isMandatoryWelcome) "Shown once for your account • Reopen anytime from Guide"
+                                else "Plain-language guide • Tap 'Point to this' to highlight on screen",
+                                color = Color.White.copy(alpha = 0.84f),
+                                fontSize = 11.2.sp
+                            )
                         }
                     }
+                    if (!isMandatoryWelcome) {
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp).platformHandPointer()) {
+                            Icon(FinMngrIcons.Close, "Close", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
                     // Compact Point-on-screen Guided Tour Banner
                     GlassCard(tone = CardTone.EMERALD, contentPadding = 10.dp) {
@@ -673,4 +676,3 @@ fun UserGuideDialog(
             }
         }
     }
-}

@@ -519,9 +519,23 @@ fun CycleBudgetScreen(
                     val maxCatSpend = remember(sortedTracker) {
                         sortedTracker.maxOfOrNull { it.currentMonthCost }?.coerceAtLeast(1.0) ?: 1.0
                     }
+                    val bestWinSub = remember(sortedTracker) {
+                        sortedTracker
+                            .filter { it.previousMonthCost > 0.01 && (it.previousMonthCost - it.currentMonthCost) > 1.0 }
+                            .maxByOrNull { it.previousMonthCost - it.currentMonthCost }
+                            ?.subCategory
+                    }
+                    val biggestJumpSub = remember(sortedTracker) {
+                        sortedTracker
+                            .filter { it.currentMonthCost > 0.01 && (it.currentMonthCost - it.previousMonthCost) > 1.0 }
+                            .maxByOrNull { it.currentMonthCost - it.previousMonthCost }
+                            ?.subCategory
+                    }
                     GroupedCardContainer {
                         sortedTracker.forEachIndexed { idx, item ->
                             val relFrac = (item.currentMonthCost / maxCatSpend).toFloat().coerceIn(0f, 1f)
+                            val isBestWin = bestWinSub != null && item.subCategory == bestWinSub
+                            val isBiggestJump = biggestJumpSub != null && item.subCategory == biggestJumpSub
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -536,8 +550,26 @@ fun CycleBudgetScreen(
                                 ) {
                                     val catVis = resolveCategoryVisual(item.subCategory, "Expense", false, -item.currentMonthCost, p)
                                     CategoryBadgeSquircle(visual = catVis, size = 34.dp, cornerRadius = 10.dp)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.subCategory, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                item.subCategory,
+                                                color = p.textPrimary,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (isBestWin) {
+                                                PillChip("Best Win", p.mint, p.greenBg, minTouchHeight = 20.dp)
+                                            } else if (isBiggestJump) {
+                                                PillChip("Biggest Jump", p.rose, p.redBg, minTouchHeight = 20.dp)
+                                            }
+                                        }
                                         Text(
                                             "${item.expenseType.ifBlank { "Category" }} • Last cycle: ${FinMngrFormat.formatInr(item.previousMonthCost, privacyMasked, 0)}",
                                             color = p.textMuted,

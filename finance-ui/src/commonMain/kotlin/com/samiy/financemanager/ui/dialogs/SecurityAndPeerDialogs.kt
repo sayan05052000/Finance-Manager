@@ -4,11 +4,14 @@ import com.samiy.financemanager.ui.icons.FinMngrIcons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,10 +91,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.AppPinSecurity
 import com.samiy.financemanager.core.PeerDiscoveryInfo
 import com.samiy.financemanager.core.PeerSyncProtocol
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.rememberAutoFocusRequester
+import com.samiy.financemanager.ui.theme.DecorativeCardOrbs
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlinx.coroutines.launch
 
@@ -218,12 +223,30 @@ fun PinLockGate(
         ) {
                 Box(
                     modifier = Modifier
-                        .size(60.dp)
+                        .size(76.dp)
                         .clip(CircleShape)
-                        .background(p.accentBg),
+                        .background(
+                            Brush.radialGradient(
+                                listOf(p.accentCyan.copy(alpha = if (p.isDark) 0.28f else 0.20f), Color.Transparent)
+                            )
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(FinMngrIcons.Lock, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(26.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(p.accentCyan, p.sky, p.violet)))
+                            .border(1.2.dp, Color.White.copy(alpha = 0.42f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            FinMngrIcons.Lock,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -451,14 +474,43 @@ private fun NumericPinPad(
                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)
             ) {
                 row.forEach { key ->
-                    val isUtility = key == "CLR" || key == "DEL"
+                    val isClear = key == "CLR"
+                    val isBack = key == "DEL"
+                    val isUtility = isClear || isBack
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (pressed) 0.90f else 1f,
+                        animationSpec = spring(dampingRatio = 0.52f, stiffness = 640f),
+                        label = "pin_key_$key"
+                    )
+                    val bgColor = when {
+                        isClear -> p.redBg.copy(alpha = if (p.isDark) 0.78f else 0.95f)
+                        isBack -> p.blueBg.copy(alpha = if (p.isDark) 0.78f else 0.95f)
+                        else -> p.bgCardSecondary
+                    }
+                    val borderColor = when {
+                        isClear -> p.rose.copy(alpha = 0.30f)
+                        isBack -> p.sky.copy(alpha = 0.30f)
+                        else -> p.borderLuminous.copy(alpha = if (p.isDark) 0.55f else 0.45f)
+                    }
                     Box(
                         modifier = Modifier
-                            .size(66.dp)
+                            .size(68.dp)
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
                             .clip(CircleShape)
-                            .background(if (isUtility) Color.Transparent else p.bgCardSecondary)
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            .background(bgColor)
+                            .border(0.85.dp, borderColor, CircleShape)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null
+                            ) {
+                                haptic.performHapticFeedback(
+                                    if (isClear) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                                )
                                 when (key) {
                                     "CLR" -> onClear()
                                     "DEL" -> onBackspace()
@@ -467,14 +519,14 @@ private fun NumericPinPad(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (key == "DEL") {
-                            Icon(FinMngrIcons.Backspace, contentDescription = "Backspace", tint = p.textSecondary, modifier = Modifier.size(20.dp))
+                        if (isBack) {
+                            Icon(FinMngrIcons.Backspace, contentDescription = "Backspace", tint = p.sky, modifier = Modifier.size(21.dp))
                         } else {
                             Text(
                                 key,
-                                color = if (isUtility) p.textMuted else p.textPrimary,
-                                fontSize = if (isUtility) 12.sp else 22.sp,
-                                fontWeight = if (isUtility) FontWeight.Medium else FontWeight.Medium
+                                color = if (isClear) p.rose else p.textPrimary,
+                                fontSize = if (isUtility) 12.sp else 23.sp,
+                                fontWeight = if (isUtility) FontWeight.Bold else FontWeight.SemiBold
                             )
                         }
                     }
@@ -507,25 +559,51 @@ fun ChangePinDialog(
             if (err != null) errorMsg = err else onDismiss()
         }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 460.dp, maxHeight = 560.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFF0D9488)),
+                            start = Offset.Zero,
+                            end = Offset(820f, 220f)
+                        )
+                    )
+            ) {
+                DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.85f)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(Color.White.copy(alpha = 0.20f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(11.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(FinMngrIcons.VpnKey, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            if (hasExistingPin) "Change Shared Security PIN" else "Set Shared Security PIN",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            "Syncs securely across your paired devices over Wi-Fi",
+                            color = Color.White.copy(alpha = 0.82f),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    if (hasExistingPin) "Change Shared Security PIN" else "Set Shared Security PIN",
-                    color = p.accentCyan,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Changes apply locally and sync automatically the next time you connect over Wi-Fi.",
-                    color = p.textMuted,
-                    fontSize = 11.sp
-                )
                 if (hasExistingPin) {
                     PinSecureField(
                         label = "Current PIN",
@@ -625,36 +703,67 @@ fun PeerSyncDialog(
 
     LaunchedEffect(Unit) { scanLan() }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 540.dp, maxHeight = 720.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF0284C7), Color(0xFF4F46E5), Color(0xFF0D9488)),
+                            start = Offset.Zero,
+                            end = Offset(920f, 220f)
+                        )
+                    )
+            ) {
+                DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.88f)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Wi-Fi Sync & Security", color = p.accentCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Syncs Android ↔ Windows over Wi-Fi without updating Google Sheets",
-                            color = p.textMuted,
-                            fontSize = 11.sp
-                        )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.20f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(FinMngrIcons.Devices, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Wi-Fi Sync & Security", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                "Direct Android ↔ Windows sync & optional Drive backup",
+                                color = Color.White.copy(alpha = 0.82f),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     if (isAuthenticatedSession) {
-                        PillChip("Lock", p.amber, p.amberBg, onClick = {
-                            onDismiss()
-                            onLockNow()
-                        })
+                        Spacer(Modifier.width(8.dp))
+                        PillChip(
+                            label = "Lock",
+                            textColor = Color.White,
+                            containerColor = Color.White.copy(alpha = 0.22f),
+                            borderColor = Color.White.copy(alpha = 0.36f),
+                            onClick = {
+                                onDismiss()
+                                onLockNow()
+                            }
+                        )
                     }
                 }
-
-                Spacer(Modifier.height(12.dp))
+            }
+            Column(modifier = Modifier.padding(18.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)

@@ -1,8 +1,8 @@
 {
-  "latestVersion": "23.0.0",
-  "androidVersionCode": 123,
-  "releaseNotes": "v23.0.0 Complete Aurora Cohesion: added 1-tap Theme Palette button directly in the top bar beside Ask & Guide; added color-morphing gradient headers on Log/Edit Transaction dialogs (Coral Expense / Emerald Income / Sky Transfer); upgraded Loans into vivid Rose/Emerald direction cards matching Banks & Cards; upgraded SIPs into Paid/Pending gradient cards with a 2-step monthly status timeline (✓ Dec: Paid → ○ Jan: Pending); upgraded Annual Insurance Shield to a sparkling full-color banner with Cover badges on policy cards; matched Cycle Pace card gradient & added Past Cycle Budget progress bars/pills; upgraded Holdings Bucket Allocation into interactive mini-cards showing value, share %, and today's +/- move.",
-  "androidUrl": "https://raw.githubusercontent.com/sayan05052000/Finance-Manager/master/FinanceManager.apk",
+  "latestVersion": "24.0.0",
+  "androidVersionCode": 124,
+  "releaseNotes": "v24.0.0 Delightful Polish, Holdings Alignment & Performance: unified Chat Assistant, Wi-Fi Sync, Change PIN & User Guide with Aurora gradient headers and smooth animated bottom-sheet/dialog entrances; fixed Holdings alignment & layout jump (balanced search/sort bar, full-width Bucket Allocation cards, aligned HoldingItemCard rows with bucket accent bars, equal hero stats, stable 196.dp trajectory placeholder); added Ledger rounded sticky date pills & dismissible mobile swipe hint, Cycle Best Win / Biggest Jump badges, tactile spring-bounce Calculator & PIN keypads with live preview pill, zero-bloat vector Empty State art & Confetti burst on paid cards / 100% funded goals; added 6th light theme Coral Pop & switchable Modern Clean / Soft Friendly text style; added custom Android Baseline Profile for faster cold startup; untracked FinanceManager.apk from git and switched auto-updates to GitHub Release assets (with Drive fallback).",
+  "androidUrl": "https://github.com/sayan05052000/Finance-Manager/releases/latest/download/FinanceManager.apk",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
   "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",
   "windowsFallbackUrl": "https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr"

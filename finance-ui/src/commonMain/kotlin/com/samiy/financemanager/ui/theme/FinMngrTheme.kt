@@ -12,6 +12,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -67,7 +70,8 @@ enum class FinMngrThemePreset(
     MIDNIGHT_SAPPHIRE("midnight_sapphire", "Midnight Sapphire", "Velvet indigo-navy with electric sky & aurora teal", isDark = true),
     CARBON_AMETHYST("carbon_amethyst", "Berry Amethyst", "Deep plum velvet with lavender, berry & teal", isDark = true),
     MIST_LIGHT("mist_light", "Daylight Pop", "Airy sky-mint light with crisp jewel accents", isDark = false),
-    WARM_LINEN("warm_linen", "Sunlit Paper", "Cozy warm cream with botanical teal & honey", isDark = false);
+    WARM_LINEN("warm_linen", "Sunlit Paper", "Cozy warm cream with botanical teal & honey", isDark = false),
+    CORAL_POP("coral_pop", "Coral Pop", "Bright pastel peach-coral light with plum & teal", isDark = false);
 
     companion object {
         fun fromId(id: String?): FinMngrThemePreset? =
@@ -231,6 +235,36 @@ val MistLightPalette = FinMngrPalette(
     headerEnd = Color(0xFFF3F6FF)
 )
 
+val CoralPopPalette = FinMngrPalette(
+    isDark = false,
+    bgCanvas = Color(0xFFFFF2EF),
+    bgSidebar = Color(0xFFFFFAF9),
+    bgCard = Color(0xFFFFFFFF),
+    bgCardSecondary = Color(0xFFFFE5DF),
+    bgPill = Color(0xFFFCD6CF),
+    border = Color(0x16521B28),
+    borderLuminous = Color(0x2B521B28),
+    textPrimary = Color(0xFF26121A),
+    textSecondary = Color(0xFF633B49),
+    textMuted = Color(0xFF8C6270),
+    accentCyan = Color(0xFFD63864),
+    accentBg = Color(0xFFFFDCE5),
+    onAccent = Color.White,
+    emerald = Color(0xFF059669),
+    mint = Color(0xFF0F766E),
+    greenBg = Color(0xFFD6F5EC),
+    rose = Color(0xFFBE123C),
+    redBg = Color(0xFFFFDDE6),
+    amber = Color(0xFFC2410C),
+    amberBg = Color(0xFFFFE8D6),
+    sky = Color(0xFF0369A1),
+    blueBg = Color(0xFFDAF0FF),
+    violet = Color(0xFF7E22CE),
+    purpleBg = Color(0xFFF1E1FF),
+    headerStart = Color(0xFFFFFAF8),
+    headerEnd = Color(0xFFFFEAE4)
+)
+
 val LocalFinMngrPalette = staticCompositionLocalOf { ObsidianDarkPalette }
 
 @Immutable
@@ -296,7 +330,8 @@ private val PresetPalettes: Map<FinMngrThemePreset, FinMngrPalette> = mapOf(
     FinMngrThemePreset.MIDNIGHT_SAPPHIRE to MidnightSapphirePalette,
     FinMngrThemePreset.CARBON_AMETHYST to CarbonAmethystPalette,
     FinMngrThemePreset.MIST_LIGHT to MistLightPalette,
-    FinMngrThemePreset.WARM_LINEN to WarmLinenPalette
+    FinMngrThemePreset.WARM_LINEN to WarmLinenPalette,
+    FinMngrThemePreset.CORAL_POP to CoralPopPalette
 )
 
 private val PresetCardStyles: Map<FinMngrThemePreset, FinMngrCardStyles> =
@@ -308,6 +343,49 @@ fun paletteForPreset(preset: FinMngrThemePreset): FinMngrPalette =
 val LocalFinMngrCardStyles = staticCompositionLocalOf { PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD) }
 val LocalFinMngrThemePreset = staticCompositionLocalOf { FinMngrThemePreset.OBSIDIAN_EMERALD }
 val LocalFinMngrFontFamily = staticCompositionLocalOf<FontFamily> { defaultBrandFontFamily() }
+
+enum class FinMngrFontVibe(val id: String, val label: String, val subtitle: String) {
+    CLEAN("clean", "Modern Clean", "Crisp tight fintech headings"),
+    ROUNDED("rounded", "Soft Friendly", "Airy spacing & warmer weights");
+
+    companion object {
+        fun fromId(id: String?): FinMngrFontVibe =
+            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) } ?: CLEAN
+    }
+}
+
+val LocalFinMngrFontVibe = staticCompositionLocalOf { FinMngrFontVibe.CLEAN }
+
+/** Reactive local-only UI preference store for typography vibe & one-time onboarding hints. */
+object FinMngrUiPrefsStore {
+    var fontVibe by mutableStateOf(FinMngrFontVibe.CLEAN)
+        private set
+    var ledgerSwipeHintDismissed by mutableStateOf(false)
+        private set
+
+    @Volatile
+    var onPersistFontVibe: ((String) -> Unit)? = null
+
+    @Volatile
+    var onPersistLedgerSwipeHintDismissed: ((Boolean) -> Unit)? = null
+
+    fun load(fontVibeId: String?, swipeHintDismissed: Boolean) {
+        fontVibe = FinMngrFontVibe.fromId(fontVibeId)
+        ledgerSwipeHintDismissed = swipeHintDismissed
+    }
+
+    fun updateFontVibe(next: FinMngrFontVibe) {
+        fontVibe = next
+        onPersistFontVibe?.invoke(next.id)
+    }
+
+    fun dismissLedgerSwipeHint() {
+        if (!ledgerSwipeHintDismissed) {
+            ledgerSwipeHintDismissed = true
+            onPersistLedgerSwipeHintDismissed?.invoke(true)
+        }
+    }
+}
 
 object FinMngrSpace {
     val screenPad = 18.dp
@@ -351,19 +429,25 @@ private val FinMngrShapes = Shapes(
     large = RoundedCornerShape(22.dp)
 )
 
-private fun buildTypography(font: FontFamily) = Typography(
-    displaySmall = TextStyle(fontFamily = font, fontSize = 35.sp, fontWeight = FontWeight.SemiBold, lineHeight = 40.sp, letterSpacing = (-1.15).sp),
-    headlineMedium = TextStyle(fontFamily = font, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp, letterSpacing = (-0.6).sp),
-    titleLarge = TextStyle(fontFamily = font, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp, letterSpacing = (-0.35).sp),
-    titleMedium = TextStyle(fontFamily = font, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp, letterSpacing = (-0.15).sp),
-    titleSmall = TextStyle(fontFamily = font, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp),
-    bodyLarge = TextStyle(fontFamily = font, fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 20.sp),
-    bodyMedium = TextStyle(fontFamily = font, fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
-    bodySmall = TextStyle(fontFamily = font, fontSize = 11.5.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontFamily = font, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp),
-    labelMedium = TextStyle(fontFamily = font, fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, letterSpacing = 0.1.sp),
-    labelSmall = TextStyle(fontFamily = font, fontSize = 10.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, letterSpacing = 0.15.sp)
-)
+private fun buildTypography(font: FontFamily, vibe: FinMngrFontVibe): Typography {
+    val isRounded = vibe == FinMngrFontVibe.ROUNDED
+    val hWeight = if (isRounded) FontWeight.Bold else FontWeight.SemiBold
+    val bWeight = if (isRounded) FontWeight.Medium else FontWeight.Normal
+    val lBoost = if (isRounded) 0.18.sp else 0.sp
+    return Typography(
+        displaySmall = TextStyle(fontFamily = font, fontSize = 35.sp, fontWeight = hWeight, lineHeight = 40.sp, letterSpacing = if (isRounded) (-0.35).sp else (-1.15).sp),
+        headlineMedium = TextStyle(fontFamily = font, fontSize = 24.sp, fontWeight = hWeight, lineHeight = 30.sp, letterSpacing = if (isRounded) (-0.15).sp else (-0.6).sp),
+        titleLarge = TextStyle(fontFamily = font, fontSize = 20.sp, fontWeight = hWeight, lineHeight = 26.sp, letterSpacing = if (isRounded) 0.sp else (-0.35).sp),
+        titleMedium = TextStyle(fontFamily = font, fontSize = 15.sp, fontWeight = hWeight, lineHeight = 21.sp, letterSpacing = if (isRounded) 0.1.sp else (-0.15).sp),
+        titleSmall = TextStyle(fontFamily = font, fontSize = 13.5.sp, fontWeight = if (isRounded) FontWeight.SemiBold else FontWeight.Medium, lineHeight = 18.sp, letterSpacing = lBoost),
+        bodyLarge = TextStyle(fontFamily = font, fontSize = 14.sp, fontWeight = bWeight, lineHeight = 20.sp, letterSpacing = lBoost),
+        bodyMedium = TextStyle(fontFamily = font, fontSize = 13.sp, fontWeight = bWeight, lineHeight = 18.sp, letterSpacing = lBoost),
+        bodySmall = TextStyle(fontFamily = font, fontSize = 11.5.sp, fontWeight = bWeight, lineHeight = 16.sp, letterSpacing = lBoost),
+        labelLarge = TextStyle(fontFamily = font, fontSize = 12.sp, fontWeight = if (isRounded) FontWeight.Bold else FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = lBoost),
+        labelMedium = TextStyle(fontFamily = font, fontSize = 11.sp, fontWeight = if (isRounded) FontWeight.SemiBold else FontWeight.Medium, lineHeight = 14.sp, letterSpacing = if (isRounded) 0.25.sp else 0.1.sp),
+        labelSmall = TextStyle(fontFamily = font, fontSize = 10.sp, fontWeight = if (isRounded) FontWeight.SemiBold else FontWeight.Medium, lineHeight = 14.sp, letterSpacing = if (isRounded) 0.3.sp else 0.15.sp)
+    )
+}
 
 @Composable
 fun FinMngrTheme(
@@ -427,11 +511,13 @@ fun FinMngrTheme(
     }
     val cardStyles = PresetCardStyles[resolvedPreset] ?: PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD)
     val fontFamily = LocalFinMngrFontFamily.current
-    val typography = androidx.compose.runtime.remember(fontFamily) { buildTypography(fontFamily) }
+    val fontVibe = FinMngrUiPrefsStore.fontVibe
+    val typography = androidx.compose.runtime.remember(fontFamily, fontVibe) { buildTypography(fontFamily, fontVibe) }
     CompositionLocalProvider(
         LocalFinMngrPalette provides p,
         LocalFinMngrCardStyles provides cardStyles,
-        LocalFinMngrThemePreset provides resolvedPreset
+        LocalFinMngrThemePreset provides resolvedPreset,
+        LocalFinMngrFontVibe provides fontVibe
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v24.0.0] - 2027-01-02
+
+### Delightful Polish, Holdings Alignment, Baseline Profile & Repo Hygiene (`versionCode 124`)
+- **Unified Aurora Secondary Dialogs (`ChatAssistantDialog.kt`, `SecurityAndPeerDialogs.kt`, `UserGuideDialog.kt`, `FinMngrComponents.kt`):** Upgraded `ChatAssistantDialog` (with sky→indigo gradient user bubbles & sparkle assistant avatar), `PeerSyncDialog`, `ChangePinDialog`, and `UserGuideDialog` onto `AdaptiveDialogSheet` with full-color Aurora gradient headers and smooth animated entrances (slide-up on phones, gentle scale+fade on desktop). Added an Aurora glowing lock badge & halo on `PinLockGate`.
+- **Holdings Alignment Fixes & Upgraded List Rows (`HoldingsScreen.kt`, `FinMngrCharts.kt`, `LedgerScreen.kt`, `CycleBudgetScreen.kt`):** Equalized the 3 Holdings hero stats (`Invested`, `Returns`, `Today`), fixed desktop search/sort bar spacing, upgraded `HoldingsAllocationCard` to fill wide screens evenly without truncating bucket names, eliminated the `Portfolio Trajectory` `140.dp → 196.dp` layout jump that briefly overlaid search on desktop, added bucket-colored left accent strips & bottom-aligned P&L bars on `HoldingItemCard`, upgraded Ledger sticky date headers to rounded pills with tinted net badges, fixed `ENTRIES` clipping on narrow mobile screens, and added **Best Win** / **Biggest Jump** callout badges on Cycle category rows.
+- **Tactile Keypads (`AppCalculatorKeyboard.kt`, `SecurityAndPeerDialogs.kt`):** Color-tinted operator families (`+ − × ÷ % ÷2` sky, `( )` violet, `C ⌫` rose) with spring press-bounce scale and a soft `Live:` evaluated preview pill inside the calculator header.
+- **Empty-State Art, Confetti Burst & Onboarding Hint (`PlayfulVisuals.kt`, `FinMngrComponents.kt`, `FinMngrApp.kt`, `LedgerScreen.kt`):** Added zero-bloat Compose `Canvas` spot illustrations in `EmptyStatePanel`, a non-blocking vector `ConfettiBurstOverlay` on marking a Credit Card **Paid** or hitting **100% Funded!** on a goal, and a one-time dismissible mobile swipe hint on Ledger (persisted locally).
+- **6th Light Theme & Typography Vibe (`FinMngrTheme.kt`, `EntityAndUtilityDialogs.kt`, `MainActivity.kt`, `Main.kt`):** Added **Coral Pop** (`coral_pop`, bright pastel peach-coral light theme with contrast-safe plum, teal & berry tokens) and a live `Modern Clean` vs `Soft Friendly` **Text Style** toggle persisted across Android & Windows without bundling extra `.ttf` fonts.
+- **Android Baseline Profile & Lightweight Git Repo (`baseline-prof.txt`, `.github/workflows/release.yml`, `version.json`):** Added an app-specific `baseline-prof.txt` covering startup, Compose shell/screens, core math, repository, and Room hot paths (merged by AGP into `assets/dexopt/baseline.prof`). Stopped tracking `FinanceManager.apk` in git (`git rm --cached`), updated `release.yml` to also publish `FinanceManager.apk` on tagged releases, and pointed `version.json`'s `androidUrl` to `releases/latest/download/FinanceManager.apk` (keeping Google Drive as `androidFallbackUrl`).
+
 ## [v23.0.0] - 2027-01-02
 
 ### Complete Aurora Cohesion (`versionCode 123`)

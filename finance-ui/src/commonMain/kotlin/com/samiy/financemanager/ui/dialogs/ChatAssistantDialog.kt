@@ -84,6 +84,7 @@ import com.samiy.financemanager.core.OfflineChatPolicySummary
 import com.samiy.financemanager.core.OfflineChatSipSummary
 import com.samiy.financemanager.core.OfflineChatTxSummary
 import com.samiy.financemanager.core.OfflineSourceOption
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.TnumText
 import com.samiy.financemanager.ui.components.optionalFocusRequester
@@ -104,6 +105,7 @@ import com.samiy.financemanager.ui.model.SipDraft
 import com.samiy.financemanager.ui.model.TxDraft
 import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
+import com.samiy.financemanager.ui.theme.DecorativeCardOrbs
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import kotlin.math.abs
 
@@ -508,58 +510,49 @@ fun ChatAssistantDialog(
         }
     }
 
-    Dialog(
+    AdaptiveDialogSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        maxWidth = 600.dp,
+        maxHeight = 760.dp
     ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(
-                width = 0.85.dp,
-                brush = Brush.verticalGradient(
-                    listOf(p.borderLuminous, p.border)
-                )
-            ),
-            shadowElevation = 18.dp,
-            modifier = Modifier
-                .widthIn(max = 580.dp)
-                .fillMaxWidth(0.94f)
-                .navigationBarsPadding()
-                .imePadding()
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF0D9488), Color(0xFF4F46E5), Color(0xFF7E22CE)),
+                            start = Offset.Zero,
+                            end = Offset(980f, 220f)
+                        )
+                    )
+            ) {
+                DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.90f)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(p.accentBg, p.bgCardSecondary)
-                                    )
-                                )
-                                .border(
-                                    BorderStroke(
-                                        1.dp,
-                                        Brush.linearGradient(listOf(p.accentCyan.copy(alpha = 0.7f), p.mint.copy(alpha = 0.25f)))
-                                    ),
-                                    RoundedCornerShape(12.dp)
-                                ),
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(Color.White.copy(alpha = 0.20f))
+                                .border(0.9.dp, Color.White.copy(alpha = 0.36f), RoundedCornerShape(13.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(FinMngrIcons.AutoAwesome, contentDescription = null, tint = p.accentCyan, modifier = Modifier.size(19.dp))
+                            Icon(FinMngrIcons.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                         Column {
-                            Text("Private Chat Assistant", color = p.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Private Chat Assistant", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(FinMngrIcons.Lock, contentDescription = null, tint = p.mint, modifier = Modifier.size(11.dp))
-                                Text("100% Offline • Zero data leaves device", color = p.mint, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(FinMngrIcons.Lock, contentDescription = null, tint = Color(0xFFB5FFE8), modifier = Modifier.size(11.dp))
+                                Text("100% Offline • Zero data leaves device", color = Color(0xFFD9FFF3), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -569,19 +562,19 @@ fun ChatAssistantDialog(
                                 onClick = { session.clear() },
                                 modifier = Modifier.size(34.dp).platformHandPointer()
                             ) {
-                                Icon(FinMngrIcons.DeleteSweep, contentDescription = "Clear chat", tint = p.textMuted, modifier = Modifier.size(18.dp))
+                                Icon(FinMngrIcons.DeleteSweep, contentDescription = "Clear chat", tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(18.dp))
                             }
                         }
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier.size(34.dp).platformHandPointer()
                         ) {
-                            Icon(FinMngrIcons.Close, contentDescription = "Close", tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                            Icon(FinMngrIcons.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
-
-                Spacer(Modifier.height(10.dp))
+            }
+            Column(modifier = Modifier.padding(16.dp)) {
 
                 if (session.messages.isEmpty()) {
                     val sampleAcc = snapshot.accounts.firstOrNull()?.name ?: "HDFC"
@@ -655,29 +648,52 @@ fun ChatAssistantDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = if (msg.isUser) Alignment.End else Alignment.Start
                             ) {
-                                Surface(
-                                    shape = if (msg.isUser) {
-                                        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
-                                    } else {
-                                        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)
-                                    },
-                                    color = if (msg.isUser) p.accentBg else p.bgCardSecondary,
-                                    border = BorderStroke(
-                                        0.75.dp,
-                                        if (msg.isUser) p.accentCyan.copy(alpha = 0.38f) else p.border
-                                    ),
-                                    modifier = Modifier.widthIn(max = 460.dp)
+                                val bubbleShape = if (msg.isUser) {
+                                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 5.dp)
+                                } else {
+                                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 20.dp)
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    if (!msg.isUser) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(Brush.linearGradient(listOf(p.violet, p.sky))),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(FinMngrIcons.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .widthIn(max = 460.dp)
+                                            .clip(bubbleShape)
+                                            .then(
+                                                if (msg.isUser) {
+                                                    Modifier.background(
+                                                        Brush.linearGradient(listOf(Color(0xFF0284C7), Color(0xFF4F46E5)))
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                        .background(p.bgCardSecondary)
+                                                        .border(0.8.dp, p.borderLuminous.copy(alpha = 0.65f), bubbleShape)
+                                                }
+                                            )
                                     ) {
-                                        Text(
-                                            text = msg.text,
-                                            color = if (msg.isUser) p.accentCyan else p.textPrimary,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (msg.isUser) FontWeight.SemiBold else FontWeight.Normal
-                                        )
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = msg.text,
+                                                color = if (msg.isUser) Color.White else p.textPrimary,
+                                                fontSize = 13.sp,
+                                                fontWeight = if (msg.isUser) FontWeight.SemiBold else FontWeight.Normal
+                                            )
 
                                         val draft = msg.draft
                                         if (draft != null && !msg.isDismissed) {
@@ -734,6 +750,7 @@ fun ChatAssistantDialog(
                                                     session.messages[idx] = msg.copy(isDismissed = true)
                                                 }
                                             )
+                                        }
                                         }
                                     }
                                 }

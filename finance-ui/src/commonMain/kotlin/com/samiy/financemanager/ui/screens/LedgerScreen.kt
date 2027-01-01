@@ -88,6 +88,7 @@ import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -685,34 +686,71 @@ fun LedgerScreen(
                         value = "${filtered.size}",
                         valueColor = p.violet,
                         bgColor = p.purpleBg.copy(alpha = if (p.isDark) 0.72f else 0.90f),
-                        modifier = Modifier.weight(0.78f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 6.dp)
+                        modifier = Modifier.weight(0.95f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 4.dp)
                     )
                     SummaryMiniWell(
                         label = "SPENT",
                         value = FinMngrFormat.formatCompactInr(totalSpend, privacyMasked),
                         valueColor = p.rose,
                         bgColor = p.redBg.copy(alpha = if (p.isDark) 0.72f else 0.90f),
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 6.dp)
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 4.dp)
                     )
                     SummaryMiniWell(
                         label = "EARNED",
                         value = FinMngrFormat.formatCompactInr(totalCredits, privacyMasked),
                         valueColor = p.mint,
                         bgColor = p.greenBg.copy(alpha = if (p.isDark) 0.72f else 0.90f),
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 6.dp)
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 4.dp)
                     )
                     SummaryMiniWell(
                         label = "NET",
                         value = "${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
                         valueColor = if (netFiltered >= 0) p.sky else p.rose,
                         bgColor = (if (netFiltered >= 0) p.blueBg else p.redBg).copy(alpha = if (p.isDark) 0.72f else 0.90f),
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 6.dp)
+                        modifier = Modifier.weight(1.05f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 4.dp)
                     )
                 }
             }
 
             if (!isMasterDetail) {
                 summaryStrip()
+                if (!FinMngrUiPrefsStore.ledgerSwipeHintDismissed && filtered.isNotEmpty() && !selectionMode) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = p.purpleBg.copy(alpha = if (p.isDark) 0.72f else 0.90f),
+                        border = BorderStroke(0.75.dp, p.violet.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(FinMngrIcons.SwapHoriz, null, tint = p.violet, modifier = Modifier.size(14.dp))
+                                Text(
+                                    "Tip: swipe a row right to Repeat, left to Delete",
+                                    color = p.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(
+                                onClick = { FinMngrUiPrefsStore.dismissLedgerSwipeHint() },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(FinMngrIcons.Close, "Dismiss tip", tint = p.textSecondary, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
             } else {
                 Spacer(Modifier.height(12.dp))
@@ -763,38 +801,47 @@ fun LedgerScreen(
                                     val prettyDate = remember(dateLabel, todayIst) {
                                         UiSnapshotBuilder.humanDateHeading(dateLabel, todayIst)
                                     }
+                                    val netColor = if (dayNet > 0.01) p.mint else if (dayNet < -0.01) p.rose else p.textMuted
+                                    val netBg = if (dayNet > 0.01) p.greenBg else if (dayNet < -0.01) p.redBg else p.bgPill
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(
                                                 Brush.verticalGradient(
                                                     listOf(
-                                                        p.bgCanvas.copy(alpha = 0.86f),
-                                                        p.bgCanvas.copy(alpha = 0.68f),
+                                                        p.bgCanvas.copy(alpha = 0.94f),
+                                                        p.bgCanvas.copy(alpha = 0.72f),
                                                         Color.Transparent
                                                     )
                                                 )
                                             )
                                             .padding(
-                                                top = 12.dp,
-                                                bottom = 5.dp,
+                                                top = 10.dp,
+                                                bottom = 6.dp,
                                                 start = 2.dp,
-                                                end = if (isMasterDetail) 110.dp else 14.dp
+                                                end = if (isMasterDetail) 12.dp else 4.dp
                                             ),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "$prettyDate • ${dateEntries.size} ${if (dateEntries.size == 1) "ENTRY" else "ENTRIES"}",
-                                            color = p.textMuted,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.8.sp
-                                        )
-                                        TnumText(
-                                            text = (if (dayNet > 0) "+" else "") + FinMngrFormat.formatInr(dayNet, privacyMasked, 0),
-                                            color = if (dayNet > 0) p.mint else if (dayNet < 0) p.rose else p.textMuted,
-                                            fontSize = 11.sp
+                                        Surface(
+                                            shape = RoundedCornerShape(100.dp),
+                                            color = p.bgCardSecondary,
+                                            border = BorderStroke(0.7.dp, p.border)
+                                        ) {
+                                            Text(
+                                                text = "$prettyDate · ${dateEntries.size} ${if (dateEntries.size == 1) "entry" else "entries"}",
+                                                color = p.textPrimary,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                        PillChip(
+                                            label = (if (dayNet > 0.01) "+" else "") + FinMngrFormat.formatCompactInr(dayNet, privacyMasked),
+                                            textColor = netColor,
+                                            containerColor = netBg,
+                                            minTouchHeight = 22.dp
                                         )
                                     }
                                 }

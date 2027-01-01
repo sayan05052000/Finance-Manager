@@ -196,6 +196,16 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         com.samiy.financemanager.ui.theme.CategoryIconStore.onPersist = { encoded ->
             uiPrefs.edit { putString("category_icon_overrides", encoded) }
         }
+        com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.load(
+            fontVibeId = uiPrefs.getString("font_vibe", null),
+            swipeHintDismissed = uiPrefs.getBoolean("ledger_swipe_hint_dismissed", false)
+        )
+        com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistFontVibe = { id ->
+            uiPrefs.edit { putString("font_vibe", id) }
+        }
+        com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistLedgerSwipeHintDismissed = { dismissed ->
+            uiPrefs.edit { putBoolean("ledger_swipe_hint_dismissed", dismissed) }
+        }
 
         if (savedInstanceState != null) {
             viewModel.restoreSavedUiState(

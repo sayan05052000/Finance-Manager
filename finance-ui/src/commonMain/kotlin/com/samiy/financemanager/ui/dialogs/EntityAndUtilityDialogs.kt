@@ -90,8 +90,10 @@ import com.samiy.financemanager.ui.model.UiSip
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
 import com.samiy.financemanager.ui.theme.EntityMonogramBadge
+import com.samiy.financemanager.ui.theme.FinMngrFontVibe
 import com.samiy.financemanager.ui.theme.FinMngrThemePreset
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore
 import com.samiy.financemanager.ui.theme.paletteForPreset
 import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.serialization.json.Json
@@ -415,7 +417,7 @@ fun CommandPaletteDialog(
             add(Cmd("Change Shared Security PIN", "Update 4–8 digit PIN") { onOpenChangePin() })
             add(Cmd("Lock App Now", "Require PIN / Fingerprint to unlock") { onLockNow() })
             add(Cmd("Toggle Privacy Mode", "Mask or reveal rupee balances") { onTogglePrivacy() })
-            add(Cmd("Choose App Theme", "Current: ${currentPreset.label} (5 Dark & Light presets)") { onOpenThemes() })
+            add(Cmd("Choose App Theme", "Current: ${currentPreset.label} (6 Dark & Light presets)") { onOpenThemes() })
             add(Cmd("Toggle Dark / Light Theme", "Quick flip between Dark & Light presets") { onToggleTheme() })
             snapshot.creditCards.forEach { c -> add(Cmd("Card: ${c.cardName}", "View credit cards") { onNavigateTab(FinMngrTab.ACCOUNTS) }) }
             if (sheetSyncEnabled) {
@@ -568,6 +570,38 @@ fun ThemePickerDialog(
                     containerColor = p.blueBg,
                     onClick = onToggleDarkLight
                 )
+            }
+
+            // Font Vibe toggle (zero extra font asset bloat — tunes tracking & weights)
+            val activeVibe = FinMngrUiPrefsStore.fontVibe
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = p.bgCardSecondary.copy(alpha = 0.72f),
+                border = BorderStroke(0.85.dp, p.border),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Text Style", color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text(activeVibe.subtitle, color = p.textMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FinMngrFontVibe.entries.forEach { vibe ->
+                            val selected = vibe == activeVibe
+                            PillChip(
+                                label = vibe.label,
+                                textColor = if (selected) p.onColor(p.accentCyan) else p.textSecondary,
+                                containerColor = if (selected) p.accentCyan else p.bgPill,
+                                minTouchHeight = 30.dp,
+                                onClick = { FinMngrUiPrefsStore.updateFontVibe(vibe) }
+                            )
+                        }
+                    }
+                }
             }
 
             FinMngrThemePreset.entries.forEach { preset ->
