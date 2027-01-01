@@ -15,7 +15,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v6
       - name: Android Unit Tests, Shared UI Tests & Lint
         working-directory: finance-android
         run: ./gradlew testDebugUnitTest :finance-ui:testAndroidHostTest lintDebug -Pproject.buildDir=/tmp/finmngr-ci --no-daemon
@@ -28,7 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v6
       - name: Windows Unit Tests, Room KMP Tests & Visual Regression Suite
         run: .\finance-android\gradlew.bat -p finance-windows check --no-daemon
       - uses: actions/upload-artifact@v4
