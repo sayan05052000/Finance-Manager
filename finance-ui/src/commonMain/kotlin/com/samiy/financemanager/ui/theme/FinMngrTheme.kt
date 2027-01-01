@@ -85,11 +85,11 @@ val MidnightSapphirePalette = FinMngrPalette(
     isDark = true,
     bgCanvas = Color(0xFF080E1C),
     bgSidebar = Color(0xFF0D1528),
-    bgCard = Color(0xFF131D34),
-    bgCardSecondary = Color(0xFF1B2846),
-    bgPill = Color(0xFF233357),
-    border = Color(0x1CFFFFFF),
-    borderLuminous = Color(0x30FFFFFF),
+    bgCard = Color(0xFF15213B),
+    bgCardSecondary = Color(0xFF1E2E4F),
+    bgPill = Color(0xFF273960),
+    border = Color(0x1EFFFFFF),
+    borderLuminous = Color(0x36FFFFFF),
     textPrimary = Color(0xFFF5F8FF),
     textSecondary = Color(0xFFA8B9D8),
     textMuted = Color(0xFF778CAF),
@@ -115,11 +115,11 @@ val CarbonAmethystPalette = FinMngrPalette(
     isDark = true,
     bgCanvas = Color(0xFF0E0A18),
     bgSidebar = Color(0xFF140F22),
-    bgCard = Color(0xFF1B152C),
-    bgCardSecondary = Color(0xFF251E3B),
-    bgPill = Color(0xFF30274A),
-    border = Color(0x1CFFFFFF),
-    borderLuminous = Color(0x30FFFFFF),
+    bgCard = Color(0xFF1E1731),
+    bgCardSecondary = Color(0xFF292041),
+    bgPill = Color(0xFF352A52),
+    border = Color(0x1EFFFFFF),
+    borderLuminous = Color(0x36FFFFFF),
     textPrimary = Color(0xFFF9F6FF),
     textSecondary = Color(0xFFBCB0D4),
     textMuted = Color(0xFF8A7FA3),
@@ -175,11 +175,11 @@ val ObsidianDarkPalette = FinMngrPalette(
     isDark = true,
     bgCanvas = Color(0xFF090E13),
     bgSidebar = Color(0xFF0E151C),
-    bgCard = Color(0xFF131C24),
-    bgCardSecondary = Color(0xFF1A2630),
-    bgPill = Color(0xFF22313D),
-    border = Color(0x1BFFFFFF),
-    borderLuminous = Color(0x2EFFFFFF),
+    bgCard = Color(0xFF152029),
+    bgCardSecondary = Color(0xFF1D2B36),
+    bgPill = Color(0xFF263846),
+    border = Color(0x1EFFFFFF),
+    borderLuminous = Color(0x34FFFFFF),
     textPrimary = Color(0xFFF5F8FA),
     textSecondary = Color(0xFFA4B3C2),
     textMuted = Color(0xFF768799),
@@ -250,22 +250,38 @@ data class FinMngrCardStyles(
 )
 
 private fun buildCardStyles(p: FinMngrPalette): FinMngrCardStyles {
-    // Rich, opaque tonal surfaces with subtle diagonal tint for warmth and depth without clutter.
-    val tintWeight = if (p.isDark) 0.42f else 0.30f
-    val borderAlpha = if (p.isDark) 0.32f else 0.24f
+    // Rich, tactile tonal surfaces with soft top-edge luminous sheen for depth and warmth.
+    val tintWeight = if (p.isDark) 0.44f else 0.32f
+    val borderAlpha = if (p.isDark) 0.36f else 0.24f
     fun playfulTinted(bg: Color, accent: Color) = FinMngrCardStyle(
         brush = Brush.linearGradient(listOf(lerp(p.bgCard, bg, tintWeight), p.bgCard)),
-        border = BorderStroke(0.85.dp, accent.copy(alpha = borderAlpha))
+        border = BorderStroke(
+            0.9.dp,
+            Brush.verticalGradient(
+                listOf(
+                    accent.copy(alpha = (borderAlpha + 0.14f).coerceAtMost(0.60f)),
+                    accent.copy(alpha = borderAlpha * 0.55f)
+                )
+            )
+        )
     )
     return FinMngrCardStyles(
         neutral = FinMngrCardStyle(
             brush = Brush.linearGradient(
                 listOf(
-                    if (p.isDark) lerp(p.bgCard, p.bgCardSecondary, 0.32f) else p.bgCard,
+                    if (p.isDark) lerp(p.bgCard, p.bgCardSecondary, 0.36f) else p.bgCard,
                     p.bgCard
                 )
             ),
-            border = BorderStroke(0.75.dp, p.border)
+            border = BorderStroke(
+                0.85.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        if (p.isDark) Color.White.copy(alpha = 0.14f) else p.borderLuminous,
+                        p.border.copy(alpha = if (p.isDark) 0.45f else 0.85f)
+                    )
+                )
+            )
         ),
         emerald = playfulTinted(p.greenBg, p.emerald),
         violet = playfulTinted(p.purpleBg, p.violet),
@@ -302,10 +318,10 @@ object FinMngrSpace {
 }
 
 object FinMngrRadius {
-    val well = 12.dp
-    val card = 16.dp
-    val hero = 20.dp
-    val sheet = 24.dp
+    val well = 14.dp
+    val card = 20.dp
+    val hero = 26.dp
+    val sheet = 28.dp
     val pill = 100.dp
 }
 

@@ -412,7 +412,7 @@ fun LedgerScreen(
                     )
                 }
             } else {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     FinMngrSearchField(
                         query = externalSearchQuery,
                         onQueryChange = onExternalSearchChange,
@@ -421,14 +421,25 @@ fun LedgerScreen(
                         onFocusChanged = { searchFocused = it }
                     )
                     PillChip(
-                        label = "Filters${if (activeFilterCount > 0) " ($activeFilterCount)" else ""} ▾",
+                        label = if (activeFilterCount > 0) "Filter ($activeFilterCount)" else "Filter",
                         textColor = if (filtersExpanded || activeFilterCount > 0) p.accentCyan else p.textSecondary,
                         containerColor = if (filtersExpanded || activeFilterCount > 0) p.accentBg else p.bgCardSecondary,
                         minTouchHeight = 40.dp,
                         onClick = { filtersExpanded = !filtersExpanded }
                     )
+                    PillChip(
+                        label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
+                        textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
+                        containerColor = if (selectionMode) p.accentCyan else p.bgCardSecondary,
+                        minTouchHeight = 40.dp,
+                        onClick = {
+                            selectionMode = !selectionMode
+                            confirmBatchDelete = false
+                            if (!selectionMode) selectedBatchKeys = emptySet()
+                        }
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(7.dp))
                 Surface(
                     shape = RoundedCornerShape(100.dp),
                     color = p.bgCardSecondary,
@@ -466,46 +477,36 @@ fun LedgerScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (cycleFilter != "All Cycles") {
+                if (cycleFilter != "All Cycles") {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         PillChip("$cycleFilter ×", p.accentCyan, p.accentBg) { cycleFilter = "All Cycles" }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    PillChip(
-                        label = "CSV",
-                        textColor = p.textSecondary,
-                        containerColor = p.bgCardSecondary,
-                        onClick = {
-                            val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
-                            val rows = filtered.map { tx ->
-                                listOf(
-                                    tx.id.toString(),
-                                    tx.formattedDate,
-                                    tx.type,
-                                    tx.subCategory,
-                                    tx.displaySource,
-                                    tx.effectiveAmount.toString(),
-                                    tx.description
-                                )
+                        Spacer(Modifier.weight(1f))
+                        PillChip(
+                            label = "CSV",
+                            textColor = p.textSecondary,
+                            containerColor = p.bgCardSecondary,
+                            onClick = {
+                                val headers = listOf("ID", "Date", "Type", "SubCategory", "Source", "Amount", "Description")
+                                val rows = filtered.map { tx ->
+                                    listOf(
+                                        tx.id.toString(),
+                                        tx.formattedDate,
+                                        tx.type,
+                                        tx.subCategory,
+                                        tx.displaySource,
+                                        tx.effectiveAmount.toString(),
+                                        tx.description
+                                    )
+                                }
+                                onExportCsv(headers, rows)
                             }
-                            onExportCsv(headers, rows)
-                        }
-                    )
-                    PillChip(
-                        label = if (selectionMode) "Done (${selectedBatchKeys.size})" else "Select",
-                        textColor = if (selectionMode) p.onColor(p.accentCyan) else p.textSecondary,
-                        containerColor = if (selectionMode) p.accentCyan else p.bgCardSecondary,
-                        onClick = {
-                            selectionMode = !selectionMode
-                            confirmBatchDelete = false
-                            if (!selectionMode) selectedBatchKeys = emptySet()
-                        }
-                    )
+                        )
+                    }
                 }
             }
 

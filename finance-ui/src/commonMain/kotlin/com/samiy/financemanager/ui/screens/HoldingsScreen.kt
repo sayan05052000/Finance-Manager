@@ -156,7 +156,7 @@ fun HoldingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(22.dp)
+                val heroShape = RoundedCornerShape(26.dp)
                 val heroGlow = (if (displayedRet >= 0) p.mint else p.rose).copy(alpha = if (p.isDark) 0.22f else 0.14f)
                 val violetWash = p.violet.copy(alpha = if (p.isDark) 0.20f else 0.13f)
                 Column(

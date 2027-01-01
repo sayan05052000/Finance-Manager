@@ -9,6 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,6 +60,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -93,6 +97,7 @@ import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
+import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.coroutines.Dispatchers
@@ -127,11 +132,15 @@ internal fun TransactionLedgerRow(
         else -> p.textSecondary
     }
     val rowBg = if (highlighted) p.bgCardSecondary else p.bgCard
+    val rowHoverSource = remember { MutableInteractionSource() }
+    val rowHovered by rowHoverSource.collectIsHoveredAsState()
+    val actionsAlpha = if (highlighted || rowHovered) 1f else 0.36f
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(rowBg)
+            .hoverable(rowHoverSource)
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -206,7 +215,11 @@ internal fun TransactionLedgerRow(
                     modifier = if (compactActions) Modifier else Modifier.width(104.dp)
                 )
                 if (!compactActions) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.alpha(actionsAlpha)
+                    ) {
                         if (onDuplicate != null) {
                             IconButton(onClick = onDuplicate, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))) {
                                 Icon(FinMngrIcons.Repeat, "Repeat", tint = p.textMuted, modifier = Modifier.size(14.dp))
@@ -265,11 +278,10 @@ internal fun LedgerInspectorPane(
             CategoryBadgeSquircle(visual = visual, size = 44.dp, cornerRadius = 13.dp)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "DIGITAL RECEIPT",
+                    "Transaction Receipt",
                     color = p.textMuted,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.85.sp
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -294,19 +306,21 @@ internal fun LedgerInspectorPane(
             fontSize = 27.sp,
             fontWeight = FontWeight.ExtraBold
         )
-        if (tx.displayDestination.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(p.blueBg.copy(alpha = if (p.isDark) 0.55f else 0.78f))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(tx.displaySource, color = p.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (tx.displayDestination.isNotBlank()) p.blueBg.copy(alpha = if (p.isDark) 0.55f else 0.82f) else p.bgCardSecondary)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            EntityMonogramBadge(name = tx.displaySource, size = 24.dp, cornerRadius = 7.dp)
+            Text(tx.displaySource, color = p.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (tx.displayDestination.isNotBlank()) {
                 Icon(FinMngrIcons.SwapHoriz, contentDescription = null, tint = p.sky, modifier = Modifier.size(15.dp))
+                EntityMonogramBadge(name = tx.displayDestination, size = 24.dp, cornerRadius = 7.dp)
                 Text(tx.displayDestination, color = p.sky, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -323,13 +337,11 @@ internal fun LedgerInspectorPane(
         Spacer(Modifier.height(8.dp))
         InspectorLine("Date", "${tx.formattedDate} (${tx.cycleLabel})")
         InspectorLine("Type", if (tx.isBalancingOut) "${tx.type} (Balance adjustment)" else tx.type)
-        InspectorLine("Source", tx.displaySource)
         if (tx.displayDestination.isNotBlank()) {
-            InspectorLine("Destination", tx.displayDestination)
             InspectorLine("Destination Type", "Transfer / Excluded from budget")
             InspectorLine("Destination Amount", FinMngrFormat.formatInr(-amt, privacyMasked))
         }
-        InspectorLine("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
+        InspectorLine("Balance after entry", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
         if (tx.taggedCreditCard.isNotBlank()) {
             InspectorLine("Card Impact", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
         }

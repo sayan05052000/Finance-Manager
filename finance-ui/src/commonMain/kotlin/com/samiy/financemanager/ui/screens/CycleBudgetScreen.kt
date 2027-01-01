@@ -129,7 +129,7 @@ fun CycleBudgetScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("cycle_hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(22.dp)
+                val heroShape = RoundedCornerShape(26.dp)
                 val cycleMood = resolveCycleMood(
                     hasBudget = cyc.budget > 0.0,
                     isOverBudget = cyc.remainder < 0,
@@ -363,20 +363,27 @@ fun CycleBudgetScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            "CYCLE PACE",
-                            color = p.textMuted,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.85.sp
+                            "Cycle Pace",
+                            color = p.textSecondary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(10.dp))
                         CyclePaceGaugeRing(
                             spendFrac = spendFrac,
                             elapsedFrac = elapsedFrac,
                             isOverBudget = cyc.remainder < 0,
-                            modifier = Modifier.size(92.dp)
+                            modifier = Modifier.size(98.dp)
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(8.dp))
+                        val paceDay = (totalCycleDays - cyc.daysLeft).coerceIn(1, totalCycleDays)
+                        Text(
+                            "Day $paceDay/$totalCycleDays · ${(elapsedFrac * 100f).toInt()}% elapsed",
+                            color = p.textMuted,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(10.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (cyc.canSpendPerDay >= 0) p.accentBg else p.redBg,

@@ -216,15 +216,26 @@ internal fun FinMngrTopBar(
                             }
                         }
                     } else {
-                        FinMngrBrandMark(size = 30.dp)
+                        FinMngrBrandMark(size = 32.dp)
                         Column {
-                            Text("FinMngr", color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            TnumText(
-                                text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0),
-                                color = p.textSecondary,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Text("FinMngr", color = p.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (activeTab == FinMngrTab.OVERVIEW) {
+                                val shortMonth = cyc.cycleMonth.substringBefore(' ').take(3).ifBlank { "Cycle" }
+                                Text(
+                                    text = "$shortMonth · ${cyc.daysLeft}d left",
+                                    color = p.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            } else {
+                                TnumText(
+                                    text = FinMngrFormat.formatInr(snapshot.estimatedNetWorth, privacyMasked, 0),
+                                    color = p.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
@@ -622,11 +633,11 @@ internal fun MobileBottomBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            shape = RoundedCornerShape(100.dp),
-            color = p.bgCard.copy(alpha = 0.96f),
-            border = BorderStroke(0.75.dp, p.borderLuminous),
-            shadowElevation = 10.dp,
-            modifier = Modifier.weight(1f).height(58.dp)
+            shape = RoundedCornerShape(28.dp),
+            color = p.bgCard.copy(alpha = 0.97f),
+            border = BorderStroke(0.85.dp, p.borderLuminous),
+            shadowElevation = 12.dp,
+            modifier = Modifier.weight(1f).height(60.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -845,12 +856,19 @@ internal fun DesktopNavRail(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = anchorMod
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(animBg)
                             .platformHandPointer()
                             .clickable { onSelectTab(tab) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .padding(start = 6.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(if (selected) tColor else Color.Transparent)
+                        )
                         Box(
                             modifier = Modifier
                                 .size(28.dp)

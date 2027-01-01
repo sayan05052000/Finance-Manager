@@ -274,9 +274,7 @@ fun TransactionDetailsDialog(
             }
             DetailRow("Date", "${tx.formattedDate} • ${tx.cycleLabel}")
             DetailRow("Type", if (tx.isBalancingOut) "${tx.type} (Balance adjustment)" else tx.type)
-            DetailRow("Source", tx.displaySource)
             if (destination.isNotBlank()) {
-                DetailRow("Destination", destination)
                 DetailRow("Destination Type", "Transfer / Excluded from budget")
                 val destAmt = -tx.effectiveAmount
                 DetailRow(
@@ -284,7 +282,7 @@ fun TransactionDetailsDialog(
                     (if (destAmt > 0) "+" else "") + FinMngrFormat.formatInr(destAmt, privacyMasked)
                 )
             }
-            DetailRow("Running Balance", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
+            DetailRow("Balance after entry", FinMngrFormat.formatInr(tx.remainder, privacyMasked))
             if (tx.taggedCreditCard.isNotBlank()) {
                 DetailRow("Card Impact", "${tx.taggedCreditCard} (${if (tx.isEffectingUnbilled) "Unbilled" else "Billed"})")
             }
@@ -295,7 +293,6 @@ fun TransactionDetailsDialog(
                 )
             }
             if (tx.description.isNotBlank()) DetailRow("Notes", tx.description)
-            DetailRow("Sync Status", if (tx.syncState == "DIRTY") "Waiting to sync" else "Synced")
             Spacer(Modifier.height(6.dp))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -303,42 +300,41 @@ fun TransactionDetailsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val btnPad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-                OutlinedButton(
+                TextButton(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(100.dp),
                     contentPadding = btnPad,
                     modifier = Modifier.height(38.dp)
                 ) {
-                    Text("Close", color = p.textSecondary, fontSize = 12.5.sp, maxLines = 1)
+                    Text("Close", color = p.textSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+                Button(
+                    onClick = { onDelete(); onDismiss() },
+                    shape = RoundedCornerShape(100.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.redBg),
+                    contentPadding = btnPad,
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Text("Delete", color = p.rose, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 if (onDuplicate != null) {
-                    OutlinedButton(
+                    Button(
                         onClick = { onDismiss(); onDuplicate() },
                         shape = RoundedCornerShape(100.dp),
-                        border = BorderStroke(1.dp, p.accentCyan),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.bgCardSecondary),
                         contentPadding = btnPad,
                         modifier = Modifier.height(38.dp)
                     ) {
-                        Text("Repeat", color = p.accentCyan, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Repeat", color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
-                }
-                OutlinedButton(
-                    onClick = { onDelete(); onDismiss() },
-                    shape = RoundedCornerShape(100.dp),
-                    border = BorderStroke(1.dp, p.rose),
-                    contentPadding = btnPad,
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Text("Delete", color = p.rose, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 Button(
                     onClick = { onDismiss(); onEdit() },
                     shape = RoundedCornerShape(100.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.sky),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan),
                     contentPadding = btnPad,
                     modifier = Modifier.height(38.dp)
                 ) {
-                    Text("Edit", color = p.onColor(p.sky), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Edit", color = p.onColor(p.accentCyan), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }

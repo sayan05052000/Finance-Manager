@@ -830,6 +830,9 @@ fun HoldingsGrowthChartCard(
                         val valPath = Path()
                         val invPath = Path()
                         val fill = Path()
+                        var prevX = 0f
+                        var prevYVal = 0f
+                        var prevYInv = 0f
                         curve.forEachIndexed { idx, pt ->
                             val x = padLeft + idx * stepX
                             val yVal = (baseY - (pt.valuation / maxVal) * plotH).toFloat()
@@ -840,10 +843,14 @@ fun HoldingsGrowthChartCard(
                                 fill.moveTo(x, baseY)
                                 fill.lineTo(x, yVal)
                             } else {
-                                valPath.lineTo(x, yVal)
-                                invPath.lineTo(x, yInv)
-                                fill.lineTo(x, yVal)
+                                val midX = (prevX + x) * 0.5f
+                                valPath.cubicTo(midX, prevYVal, midX, yVal, x, yVal)
+                                invPath.cubicTo(midX, prevYInv, midX, yInv, x, yInv)
+                                fill.cubicTo(midX, prevYVal, midX, yVal, x, yVal)
                             }
+                            prevX = x
+                            prevYVal = yVal
+                            prevYInv = yInv
                         }
                         val lastX = padLeft + (curve.size - 1) * stepX
                         fill.lineTo(lastX, baseY)
@@ -881,6 +888,7 @@ fun HoldingsGrowthChartCard(
                             val sx = padLeft + selectedIdx * stepX
                             val sy = (baseY - (sel.valuation / maxVal) * plotH).toFloat()
                             drawLine(p.mint.copy(alpha = 0.6f), Offset(sx, padTop), Offset(sx, baseY), 1.dp.toPx())
+                            drawCircle(p.mint.copy(alpha = 0.28f), 8.dp.toPx(), Offset(sx, sy))
                             drawCircle(p.mint, 4.5.dp.toPx(), Offset(sx, sy))
 
                             val bw = max(m1.size.width, m2.size.width) + 18.dp.toPx()
@@ -1209,7 +1217,7 @@ fun CategoryDonutChartCard(
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("TOTAL", color = p.textMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                        Text("TRACKED", color = p.textMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                         TnumText(
                             FinMngrFormat.formatCompactInr(total, privacyMasked),
                             color = p.textPrimary,

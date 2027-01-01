@@ -80,6 +80,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -342,13 +343,13 @@ fun ShimmerPlaceholderCard(
     }
 }
 
-private val DefaultGlassCardShape = RoundedCornerShape(16.dp)
+private val DefaultGlassCardShape = RoundedCornerShape(20.dp)
 
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     tone: CardTone = CardTone.NEUTRAL,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 20.dp,
     contentPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -363,7 +364,15 @@ fun GlassCard(
         CardTone.ROSE -> styles.rose
         CardTone.AMBER -> styles.amber
     }
-    val shape = if (cornerRadius == 16.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val shape = if (cornerRadius == 20.dp) DefaultGlassCardShape else remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val elevationMod = if (!palette.isDark) {
+        Modifier.shadow(
+            elevation = 3.dp,
+            shape = shape,
+            ambientColor = Color(0xFF0F172A).copy(alpha = 0.08f),
+            spotColor = Color(0xFF0F172A).copy(alpha = 0.08f)
+        )
+    } else Modifier
     val interactionModifier = if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
@@ -374,7 +383,7 @@ fun GlassCard(
             label = "card_press_scale"
         )
         val borderTint = if (hovered || pressed) {
-            BorderStroke(1.1.dp, palette.accentCyan.copy(alpha = if (pressed) 0.72f else 0.48f))
+            BorderStroke(1.15.dp, palette.accentCyan.copy(alpha = if (pressed) 0.72f else 0.48f))
         } else {
             style.border
         }
@@ -383,6 +392,7 @@ fun GlassCard(
                 scaleX = pressScale
                 scaleY = pressScale
             }
+            .then(elevationMod)
             .clip(shape)
             .background(style.brush)
             .border(borderTint, shape)
@@ -390,6 +400,7 @@ fun GlassCard(
             .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
     } else {
         Modifier
+            .then(elevationMod)
             .clip(shape)
             .background(style.brush)
             .border(style.border, shape)
@@ -757,7 +768,7 @@ fun EmptyStatePanel(
                 shape = RoundedCornerShape(100.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
             ) {
-                Text(primaryLabel, color = p.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(primaryLabel, color = p.onColor(p.accentCyan), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
                 }
             }
@@ -1185,12 +1196,13 @@ fun ObsidianDateField(
     }
 }
 
-/** Calm uppercase tracked eyebrow heading used to separate dashboard sections cleanly. */
+/** Friendly Title Case section heading used to separate dashboard sections cleanly. */
 @Composable
 fun SectionEyebrow(
     label: String,
     trailingText: String? = null,
     trailingColor: Color = FinMngrThemeTokens.palette.textMuted,
+    dotColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
@@ -1199,23 +1211,36 @@ fun SectionEyebrow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = label.uppercase(),
-            color = p.textMuted,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.65.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             modifier = Modifier.weight(1f)
-        )
+        ) {
+            if (dotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+            }
+            Text(
+                text = label,
+                color = p.textPrimary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (!trailingText.isNullOrBlank()) {
             Spacer(Modifier.width(8.dp))
             Text(
                 text = trailingText,
                 color = trailingColor,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
         }
@@ -1232,7 +1257,7 @@ fun GroupedCardContainer(
     GlassCard(
         modifier = modifier,
         tone = tone,
-        cornerRadius = 16.dp,
+        cornerRadius = 20.dp,
         contentPadding = 0.dp,
         content = content
     )

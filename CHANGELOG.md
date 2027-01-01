@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v21.0.0] - 2027-01-02
+
+### Soft Pop Fintech UI/UX Overhaul (`versionCode 121`)
+- **Plush Tactile Surfaces & Friendly Hierarchy (`FinMngrTheme.kt`, `FinMngrComponents.kt`):** Raised card contrast on all dark presets, added luminous vertical-gradient rim borders and subtle light-mode drop shadows, softened corner radii (`20.dp` cards, `26.dp` heroes, `28.dp` sheets), switched `SectionEyebrow` from tiny ALL CAPS to crisp Title Case with optional accent dots, and fixed `EmptyStatePanel` CTA button contrast (`p.onColor(p.accentCyan)`).
+- **Overview & Chrome Clarity (`OverviewScreen.kt`, `FinMngrChrome.kt`):** Removed duplicate net worth from the mobile Overview top bar (now shows cycle countdown), removed the redundant desktop `+ Add Entry` pill beside sidebar `+ Quick Add`, added left accent bar in the sidebar rail, turned Overview Bento wells into soft-tinted clickable mini-cards, added `Assets % / Owed %` labels, added plain-English `Day X of Y · Z% elapsed` readout under Cycle Pulse, upgraded Quick Actions to colorful icon pills, replaced raw `View →` with a `Check ›` pill, compacted `All Clear for 14 Days` into a balanced emerald banner, and limited Quick Log habits to repeating expenses only.
+- **Tactile Wallet Cards & Plain English (`AccountsPlanningScreen.kt`):** Removed the full-width `Categories` bar (moved cleanly into the filter toolbar preserving `TourTarget.ACCOUNTS_CATEGORIES`), upgraded Bank Accounts & Loans to 2-column wallet cards with cash-share progress bars and rose/emerald loan badges, added labeled `Billed` vs `Unbilled` legend above Credit Card split bars, simplified card jargon (`Bill Generated` → `Mark Billed`, `Mark Paid +1m` → `Mark Paid`), and fixed wide-screen odd-card orphan stretching with balanced half-width spacers.
+- **Streamlined Ledger, Unified Receipt & Smooth Charts (`LedgerScreen.kt`, `LedgerRowAndInspector.kt`, `TransactionDetailsDialog.kt`, `CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `FinMngrCharts.kt`):** Compacted the mobile Ledger header (CSV accessible in `Filter`), added hover-reveal quiet quick-action icons on desktop Ledger rows, unified `Transaction Receipt` and `TransactionDetailsDialog` (monogram source/transfer strip, removed duplicate `Source`/`Sync Status` rows, renamed `Running Balance` → `Balance after entry`, matching emerald `Edit` button hierarchy), added elapsed-day context beneath the Cycle Pace ring, labeled the donut center honestly as `TRACKED`, and smoothed `HoldingsGrowthChartCard` into a cubic Bezier spline with a glowing tip dot.
+
 ## [v20.0.0] - 2026-12-31
 
 ### Cohesive Icons Everywhere, Smart Insights, Motion, Bottom Sheets & Custom Icon Picker (`versionCode 120`)

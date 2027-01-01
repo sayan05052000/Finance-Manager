@@ -68,8 +68,6 @@ import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.EntityBadgeIcon
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
-import com.samiy.financemanager.ui.components.GroupedCardContainer
-import com.samiy.financemanager.ui.components.GroupedRowDivider
 import com.samiy.financemanager.ui.components.MetricKpiCard
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
@@ -264,9 +262,9 @@ fun AccountsPlanningScreen(
                 }
                 val scrollIdx = when (target) {
                     "categories" -> 1
-                    "banks", "cards", "sips", "goals" -> 3
-                    "loans" -> if (requestedSection == PlanningSection.ALL) 5 else 3
-                    "insurance" -> 4
+                    "banks", "cards", "sips", "goals" -> 2
+                    "loans" -> if (requestedSection == PlanningSection.ALL) 4 else 2
+                    "insurance" -> 3
                     else -> 0
                 }
                 listState.scrollToItem(scrollIdx.coerceAtLeast(0))
@@ -359,41 +357,9 @@ fun AccountsPlanningScreen(
                 }
             }
 
-            item("cat_tables_card", contentType = "setup") {
-                val subTotal = snapshot.categories.sumOf { it.subCategories.size }
-                GlassCard(
-                    tone = CardTone.NEUTRAL,
-                    contentPadding = 10.dp,
-                    onClick = onOpenCategories
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        EntityBadgeIcon(FinMngrIcons.Category, p.sky, p.blueBg, 30.dp)
-                        Text(
-                            text = "Categories • $subTotal subcategories",
-                            color = p.textPrimary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        PillChip(
-                            label = "Manage →",
-                            textColor = p.accentCyan,
-                            containerColor = p.accentBg,
-                            minTouchHeight = 30.dp,
-                            modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CATEGORIES)
-                        ) { onOpenCategories() }
-                    }
-                }
-            }
-
             item("section_chips", contentType = "chips") {
                 val hasFilter = nonZeroOnly || debouncedQuery.isNotBlank()
+                val subTotal = snapshot.categories.sumOf { it.subCategories.size }
                 fun countLabel(filteredCount: Int, totalCount: Int): String =
                     if (hasFilter && filteredCount != totalCount) " ($filteredCount/$totalCount)" else " ($totalCount)"
 
@@ -477,6 +443,14 @@ fun AccountsPlanningScreen(
                                     minTouchHeight = 40.dp,
                                     onClick = { toggleNonZero(!nonZeroOnly) }
                                 )
+                                PillChip(
+                                    label = "Categories · $subTotal",
+                                    textColor = p.sky,
+                                    containerColor = p.blueBg,
+                                    minTouchHeight = 40.dp,
+                                    modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CATEGORIES),
+                                    onClick = onOpenCategories
+                                )
                             }
                         }
                     } else {
@@ -555,6 +529,14 @@ fun AccountsPlanningScreen(
                                     minTouchHeight = 40.dp,
                                     onClick = { toggleNonZero(!nonZeroOnly) }
                                 )
+                                PillChip(
+                                    label = "Tags ($subTotal)",
+                                    textColor = p.sky,
+                                    containerColor = p.blueBg,
+                                    minTouchHeight = 40.dp,
+                                    modifier = Modifier.tourAnchor(TourTarget.ACCOUNTS_CATEGORIES),
+                                    onClick = onOpenCategories
+                                )
                         }
                     }
                     if (nonZeroOnly && totalZeroItems > 0) {
@@ -611,98 +593,92 @@ fun AccountsPlanningScreen(
                     }
                 }
                 if (filteredAccounts.isNotEmpty()) {
-                    item("banks_table", contentType = "account_table") {
-                        GroupedCardContainer {
-                            filteredAccounts.forEachIndexed { idx, acc ->
-                                val isFirstBank = idx == 0
-                                val bankAddTxMod = when {
-                                    isFirstBank && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS)
-                                    isFirstBank && allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANK_TX)
-                                    else -> Modifier
+                    val totalPositiveCash = snapshot.accounts.sumOf { it.currentBalance.coerceAtLeast(0.0) }.coerceAtLeast(0.01)
+                    adaptiveSectionItems(filteredAccounts, accountKeys, "account", isWide) { acc, cardMod ->
+                        val isFirstBank = acc == filteredAccounts.firstOrNull()
+                        val bankAddTxMod = when {
+                            isFirstBank && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANKS)
+                            isFirstBank && allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_BANK_TX)
+                            else -> Modifier
+                        }
+                        val shareFrac = (acc.currentBalance.coerceAtLeast(0.0) / totalPositiveCash).toFloat().coerceIn(0f, 1f)
+                        val sharePct = (shareFrac * 100f).toInt()
+                        GlassCard(
+                            modifier = cardMod,
+                            tone = CardTone.NEUTRAL,
+                            contentPadding = 15.dp,
+                            onClick = { onOpenAccountTx(acc) }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            ) {
+                                EntityMonogramBadge(name = acc.name, size = 40.dp, cornerRadius = 12.dp)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        acc.name,
+                                        color = p.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        when {
+                                            abs(acc.currentBalance) < 0.01 -> "Zero balance"
+                                            acc.currentBalance < 0.0 -> "Overdrawn"
+                                            else -> "$sharePct% of your cash"
+                                        },
+                                        color = if (acc.currentBalance < 0.0) p.rose else p.textMuted,
+                                        fontSize = 11.sp
+                                    )
                                 }
-                                if (isWide) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onOpenAccountTx(acc) }
-                                            .padding(horizontal = 16.dp, vertical = 11.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        EntityMonogramBadge(name = acc.name, size = 34.dp, cornerRadius = 10.dp)
-                                        Text(
-                                            acc.name,
-                                            color = p.textPrimary,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            modifier = Modifier.weight(1f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        TnumText(
-                                            FinMngrFormat.formatInr(acc.currentBalance, privacyMasked),
-                                            color = if (abs(acc.currentBalance) < 0.01) p.textMuted else p.textPrimary,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                            modifier = Modifier.width(124.dp)
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(104.dp)) { onOpenAccountTx(acc) }
-                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod.width(100.dp), minTouchHeight = 30.dp) { onAddTxForAccount(acc) }
-                                            if (allowVitalTableManagement) {
-                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditAccount(acc) }
-                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteAccount(acc) }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onOpenAccountTx(acc) }
-                                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            EntityMonogramBadge(name = acc.name, size = 34.dp, cornerRadius = 10.dp)
-                                            Text(
-                                                acc.name,
-                                                color = p.textPrimary,
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            TnumText(
-                                                FinMngrFormat.formatInr(acc.currentBalance, privacyMasked),
-                                                color = if (abs(acc.currentBalance) < 0.01) p.textMuted else p.textPrimary,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                        FlowRow(
-                                            modifier = Modifier.padding(start = 42.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenAccountTx(acc) }
-                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod, minTouchHeight = 30.dp) { onAddTxForAccount(acc) }
-                                            if (allowVitalTableManagement) {
-                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditAccount(acc) }
-                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteAccount(acc) }
-                                            }
-                                        }
+                                TnumText(
+                                    FinMngrFormat.formatInr(acc.currentBalance, privacyMasked),
+                                    color = when {
+                                        abs(acc.currentBalance) < 0.01 -> p.textMuted
+                                        acc.currentBalance < 0.0 -> p.rose
+                                        else -> p.textPrimary
+                                    },
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (acc.currentBalance > 0.01) {
+                                Spacer(Modifier.height(10.dp))
+                                AnimatedLinearProgressBar(
+                                    progress = shareFrac,
+                                    color = p.mint,
+                                    trackColor = p.bgPill.copy(alpha = 0.72f),
+                                    modifier = Modifier.fillMaxWidth().height(5.dp)
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    PillChip("+ Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod, minTouchHeight = 30.dp) { onAddTxForAccount(acc) }
+                                    if (allowVitalTableManagement) {
+                                        PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditAccount(acc) }
+                                        PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteAccount(acc) }
                                     }
                                 }
-                                if (idx < filteredAccounts.lastIndex) {
-                                    GroupedRowDivider(startInset = if (isWide) 60.dp else 56.dp, endInset = 14.dp)
-                                }
+                                Text(
+                                    "History ›",
+                                    color = p.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
                             }
                         }
                     }
@@ -747,105 +723,96 @@ fun AccountsPlanningScreen(
                     }
                 }
                 if (filteredLoans.isNotEmpty()) {
-                    item("loans_table", contentType = "loan_table") {
-                        GroupedCardContainer {
-                            filteredLoans.forEachIndexed { idx, ln ->
-                                val badge = when {
-                                    ln.name.equals("CREDIT CARD", true) -> "Auto-tracks card spending · Due ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
-                                    ln.name.equals("PAYMENT", true) -> "Auto-tracks card payments (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
-                                    ln.isDebt -> "You owe"
-                                    ln.outstanding > 0 -> "Owed to you"
-                                    else -> "All settled"
+                    adaptiveSectionItems(filteredLoans, loanKeys, "loan", isWide) { ln, cardMod ->
+                        val badge = when {
+                            ln.name.equals("CREDIT CARD", true) -> "Auto-tracks cards · Due ${FinMngrFormat.formatCompactInr(snapshot.creditCardDueAmount, privacyMasked)}"
+                            ln.name.equals("PAYMENT", true) -> "Auto-tracks card payments (${FinMngrFormat.formatCompactInr(snapshot.creditCardPaymentBalance, privacyMasked)})"
+                            ln.isDebt -> "You owe"
+                            ln.outstanding > 0 -> "Owed to you"
+                            else -> "All settled"
+                        }
+                        val isFirstLoan = ln == filteredLoans.firstOrNull()
+                        val loanAddTxMod = when {
+                            isFirstLoan && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS)
+                            isFirstLoan && allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_LOAN_TX)
+                            else -> Modifier
+                        }
+                        val valColor = when {
+                            abs(ln.outstanding) < 0.01 -> p.textMuted
+                            ln.isDebt -> p.rose
+                            else -> p.mint
+                        }
+                        val badgeOverride = when {
+                            abs(ln.outstanding) < 0.01 -> Color(0xFF475569) to Color(0xFF1E293B)
+                            ln.isDebt -> Color(0xFFE11D48) to Color(0xFF881337)
+                            else -> Color(0xFF10B981) to Color(0xFF065F46)
+                        }
+                        GlassCard(
+                            modifier = cardMod,
+                            tone = if (ln.isDebt && abs(ln.outstanding) > 0.01) CardTone.ROSE else CardTone.NEUTRAL,
+                            contentPadding = 15.dp,
+                            onClick = { onOpenLoanTx(ln) }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            ) {
+                                EntityMonogramBadge(
+                                    name = ln.name,
+                                    size = 38.dp,
+                                    cornerRadius = 12.dp,
+                                    overrideColors = badgeOverride
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        ln.name,
+                                        color = p.textPrimary,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        badge,
+                                        color = if (ln.isDebt) p.rose else p.textMuted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                val isFirstLoan = idx == 0
-                                val loanAddTxMod = when {
-                                    isFirstLoan && !allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_LOANS)
-                                    isFirstLoan && allowVitalTableManagement -> Modifier.tourAnchor(TourTarget.ACCOUNTS_LOAN_TX)
-                                    else -> Modifier
-                                }
-                                val valColor = when {
-                                    abs(ln.outstanding) < 0.01 -> p.textMuted
-                                    ln.isDebt -> p.rose
-                                    else -> p.mint
-                                }
-                                if (isWide) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onOpenLoanTx(ln) }
-                                            .padding(horizontal = 16.dp, vertical = 11.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        EntityBadgeIcon(
-                                            icon = FinMngrIcons.SwapHoriz,
-                                            tint = if (ln.isDebt) p.rose else p.sky,
-                                            containerColor = if (ln.isDebt) p.redBg else p.blueBg,
-                                            size = 32.dp
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(ln.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(badge, color = if (ln.isDebt) p.rose else p.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                        TnumText(
-                                            FinMngrFormat.formatInr(ln.outstanding, privacyMasked),
-                                            color = valColor,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                            modifier = Modifier.width(124.dp)
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(104.dp)) { onOpenLoanTx(ln) }
-                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = loanAddTxMod.width(100.dp), minTouchHeight = 30.dp) { onAddTxForLoan(ln) }
-                                            if (allowVitalTableManagement) {
-                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditLoan(ln) }
-                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteLoan(ln) }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onOpenLoanTx(ln) }
-                                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            EntityBadgeIcon(
-                                                icon = FinMngrIcons.SwapHoriz,
-                                                tint = if (ln.isDebt) p.rose else p.sky,
-                                                containerColor = if (ln.isDebt) p.redBg else p.blueBg,
-                                                size = 32.dp
-                                            )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(ln.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(badge, color = if (ln.isDebt) p.rose else p.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            TnumText(FinMngrFormat.formatInr(ln.outstanding, privacyMasked), color = valColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                        }
-                                        FlowRow(
-                                            modifier = Modifier.padding(start = 42.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenLoanTx(ln) }
-                                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, modifier = loanAddTxMod, minTouchHeight = 30.dp) { onAddTxForLoan(ln) }
-                                            if (allowVitalTableManagement) {
-                                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditLoan(ln) }
-                                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteLoan(ln) }
-                                            }
-                                        }
+                                TnumText(
+                                    FinMngrFormat.formatInr(ln.outstanding, privacyMasked),
+                                    color = valColor,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    PillChip("+ Entry", p.accentCyan, p.accentBg, modifier = loanAddTxMod, minTouchHeight = 30.dp) { onAddTxForLoan(ln) }
+                                    if (allowVitalTableManagement) {
+                                        PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditLoan(ln) }
+                                        PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteLoan(ln) }
                                     }
                                 }
-                                if (idx < filteredLoans.lastIndex) {
-                                    GroupedRowDivider(startInset = if (isWide) 60.dp else 56.dp, endInset = 14.dp)
-                                }
+                                Text(
+                                    "History ›",
+                                    color = p.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
                             }
                         }
                     }
@@ -896,18 +863,19 @@ fun AccountsPlanningScreen(
                         card.isPaid -> "Paid" to p.mint
                         else -> card.status to p.amber
                     }
-                    val cardShape = RoundedCornerShape(16.dp)
+                    val cardShape = RoundedCornerShape(22.dp)
                     val metallicAccent = when {
                         card.isDueSoon || card.isOverdue -> p.rose
                         card.isPaid -> p.mint
                         else -> p.amber
                     }
-                    val cardGlow = metallicAccent.copy(alpha = if (p.isDark) 0.18f else 0.12f)
-                    val cardBorder = if (card.isDueSoon || card.isOverdue) {
-                        p.amber.copy(alpha = 0.36f)
-                    } else {
-                        metallicAccent.copy(alpha = if (p.isDark) 0.22f else 0.18f)
-                    }
+                    val cardGlow = metallicAccent.copy(alpha = if (p.isDark) 0.22f else 0.14f)
+                    val cardBorder = Brush.verticalGradient(
+                        listOf(
+                            metallicAccent.copy(alpha = if (p.isDark) 0.45f else 0.34f),
+                            p.border.copy(alpha = if (p.isDark) 0.45f else 0.7f)
+                        )
+                    )
                     Column(
                         modifier = cardMod
                             .fillMaxWidth()
@@ -917,11 +885,11 @@ fun AccountsPlanningScreen(
                                 val sheen = Brush.radialGradient(
                                     colors = listOf(cardGlow, Color.Transparent),
                                     center = Offset(size.width * 0.90f, size.height * 0.10f),
-                                    radius = (size.width * 0.78f).coerceAtLeast(1f)
+                                    radius = (size.width * 0.80f).coerceAtLeast(1f)
                                 )
                                 onDrawBehind { drawRect(sheen) }
                             }
-                            .border(BorderStroke(0.9.dp, cardBorder), cardShape)
+                            .border(BorderStroke(0.95.dp, cardBorder), cardShape)
                             .clickable { onOpenCardTx(card) }
                             .padding(16.dp)
                     ) {
@@ -930,55 +898,62 @@ fun AccountsPlanningScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(card.cardName, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(card.cardName, color = p.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                     PillChip(
                                         label = statusTag.first,
                                         textColor = statusTag.second,
-                                        containerColor = statusTag.second.copy(alpha = 0.14f)
+                                        containerColor = statusTag.second.copy(alpha = 0.15f)
                                     )
-                                    val daysRem = card.daysRemaining
-                                    if (!card.isPaid && daysRem != null && daysRem in -30..30) {
-                                        val countdownText = if (daysRem < 0) "${-daysRem}d late" else "${daysRem}d"
-                                        PillChip(
-                                            label = countdownText,
-                                            textColor = if (daysRem < 0) p.rose else p.amber,
-                                            containerColor = if (daysRem < 0) p.redBg else p.amberBg
-                                        )
-                                    }
                                 }
+                                Spacer(Modifier.height(2.dp))
+                                val daysRem = card.daysRemaining
+                                val dueSuffix = if (!card.isPaid && daysRem != null && daysRem in -30..30) {
+                                    if (daysRem < 0) " · ${-daysRem}d overdue" else " · in ${daysRem}d"
+                                } else ""
                                 Text(
-                                    "Due: ${card.dueDate.ifBlank { "—" }} • Unbilled: ${FinMngrFormat.formatInr(card.unbilledAmount, privacyMasked, 0)}",
-                                    color = p.textSecondary,
+                                    "Due ${card.dueDate.ifBlank { "—" }}$dueSuffix",
+                                    color = if (daysRem != null && daysRem < 0 && !card.isPaid) p.rose else p.textSecondary,
                                     fontSize = 11.sp
-                                )
-                                Text(
-                                    "Billed: ${FinMngrFormat.formatInr(card.billedAmount, privacyMasked, 0)}",
-                                    color = if (card.billedAmount > 0) p.rose else p.mint,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
                             Column(horizontalAlignment = Alignment.End) {
-                                TnumText(FinMngrFormat.formatInr(cardTotal, privacyMasked), if (cardTotal <= 0.01) p.mint else p.rose, 14.sp)
-                                Text("Billed + Unbilled", color = p.textMuted, fontSize = 10.sp)
+                                TnumText(FinMngrFormat.formatInr(cardTotal, privacyMasked), if (cardTotal <= 0.01) p.mint else p.textPrimary, 15.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Total balance", color = p.textMuted, fontSize = 10.sp)
                             }
                         }
                         if (cardTotal > 0.01) {
                             val billedFrac = (card.billedAmount / cardTotal).toFloat().coerceIn(0f, 1f)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Box(modifier = Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.rose))
+                                    TnumText("Billed ${FinMngrFormat.formatCompactInr(card.billedAmount, privacyMasked)}", p.textSecondary, 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Box(modifier = Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.amber))
+                                    TnumText("Unbilled ${FinMngrFormat.formatCompactInr(card.unbilledAmount, privacyMasked)}", p.textSecondary, 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(5.dp)
+                                    .height(6.dp)
                                     .clip(RoundedCornerShape(100.dp))
-                                    .background(p.bgPill)
+                                    .background(p.bgPill),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 if (billedFrac > 0.01f) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .weight(billedFrac)
+                                            .clip(RoundedCornerShape(100.dp))
                                             .background(p.rose)
                                     )
                                 }
@@ -988,20 +963,18 @@ fun AccountsPlanningScreen(
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .weight(unbFrac)
+                                            .clip(RoundedCornerShape(100.dp))
                                             .background(p.amber)
                                     )
                                 }
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         val cardAddTxMod = if (card == filteredCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PillChip("Transactions", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenCardTx(card) }
-                            PillChip("+ Add Entry", p.accentCyan, p.accentBg, minTouchHeight = 30.dp, modifier = cardAddTxMod) { onAddTxForCard(card) }
-                            PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditCard(card) }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (card.billedAmount > 0.01 && onPayCardBill != null) {
                                 PillChip(
                                     label = "Pay Bill",
@@ -1010,12 +983,15 @@ fun AccountsPlanningScreen(
                                     minTouchHeight = 30.dp
                                 ) { onPayCardBill(card) }
                             }
+                            PillChip("+ Entry", p.accentCyan, p.accentBg, minTouchHeight = 30.dp, modifier = cardAddTxMod) { onAddTxForCard(card) }
                             if (card.unbilledAmount > 0) {
-                                PillChip("Bill Generated", p.amber, p.amberBg, minTouchHeight = 30.dp) { onMarkCardBilled(card) }
+                                PillChip("Mark Billed", p.amber, p.amberBg, minTouchHeight = 30.dp) { onMarkCardBilled(card) }
                             }
                             if (card.billedAmount > 0 || !card.isPaid) {
-                                PillChip("Mark Paid +1m", p.mint, p.greenBg, minTouchHeight = 30.dp) { onMarkCardPaid(card) }
+                                PillChip("Mark Paid", p.mint, p.greenBg, minTouchHeight = 30.dp) { onMarkCardPaid(card) }
                             }
+                            PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditCard(card) }
+                            PillChip("History", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenCardTx(card) }
                         }
                     }
                 }
@@ -1369,11 +1345,11 @@ private fun SectionHeaderRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = title.uppercase(),
-            color = p.textMuted,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.65.sp,
+            text = title,
+            color = p.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
             modifier = Modifier.weight(1f)
         )
         if (trailingText != null) {
@@ -1429,7 +1405,13 @@ private fun <T> androidx.compose.foundation.lazy.LazyListScope.adaptiveSectionIt
                 itemContent(items[secondIdx], Modifier.weight(1f).fillMaxHeight())
             }
         } else {
-            itemContent(items[firstIdx], Modifier.animateItem().fillMaxWidth())
+            Row(
+                modifier = Modifier.animateItem().fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemContent(items[firstIdx], Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
