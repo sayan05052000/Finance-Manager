@@ -75,7 +75,8 @@ fun resolveCategoryVisual(
     type: String,
     isBalancingOut: Boolean,
     effectiveAmount: Double,
-    p: FinMngrPalette
+    p: FinMngrPalette,
+    iconStore: CategoryIconController = CategoryIconStore.defaultController
 ): CategoryVisual {
     val sc = subCategory.trim().lowercase()
     val t = type.trim().lowercase()
@@ -94,7 +95,7 @@ fun resolveCategoryVisual(
     }
 
     // Check user's manual per-subcategory icon override first (reactive across all screens & dialogs).
-    CategoryIconStore.getOverride(subCategory)?.let { (opt, swatch) ->
+    iconStore.getOverride(subCategory)?.let { (opt, swatch) ->
         return badge(opt.icon, swatch.colorFor(p), swatch.baseBg(p))
     }
 
@@ -504,8 +505,9 @@ fun ConfettiBurstOverlay(
     val colors = remember(p) {
         listOf(p.accentCyan, p.mint, p.violet, p.amber, p.rose, p.sky, Color(0xFFFFD166))
     }
-    LaunchedEffect(trigger) {
-        if (trigger > 0 && !FinMngrUiPrefsStore.reducedMotion) {
+    val reducedMotion = LocalFinMngrReducedMotion.current
+    LaunchedEffect(trigger, reducedMotion) {
+        if (trigger > 0 && !reducedMotion) {
             progress.snapTo(0f)
             progress.animateTo(
                 targetValue = 1f,
@@ -514,7 +516,7 @@ fun ConfettiBurstOverlay(
         }
     }
     val t = progress.value
-    if (FinMngrUiPrefsStore.reducedMotion || trigger <= 0 || t >= 0.999f) return
+    if (reducedMotion || trigger <= 0 || t >= 0.999f) return
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height

@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
-import java.net.URL
 
 @Serializable
 data class AppUpdateManifest(
@@ -262,7 +261,7 @@ object AppUpdateChecker {
     private fun openFollowingRedirects(startUrl: String, acceptHeader: String? = null): HttpURLConnection {
         var current = normalizeDirectDownloadUrl(startUrl)
         repeat(6) {
-            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+            val conn = (java.net.URI.create(current).toURL().openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8_000
                 readTimeout = 20_000
                 instanceFollowRedirects = false
@@ -279,7 +278,7 @@ object AppUpdateChecker {
                 val loc = conn.getHeaderField("Location")
                 conn.disconnect()
                 if (loc.isNullOrBlank()) throw IllegalStateException("Empty redirect URL")
-                current = normalizeDirectDownloadUrl(URL(URL(current), loc).toString())
+                current = normalizeDirectDownloadUrl(java.net.URI.create(current).resolve(loc).toString())
             } else {
                 return conn
             }

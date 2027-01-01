@@ -358,6 +358,7 @@ class FinMngrMainViewModel @Inject constructor(
         val presetId = ThemeManager.getSelectedThemePreset(appContext)
         val preset = com.samiy.financemanager.ui.theme.FinMngrThemePreset.resolve(presetId, dark)
         _uiState.update { it.copy(darkTheme = dark, themePresetId = preset.id) }
+        BudgetWidgetProvider.requestWidgetUpdate(appContext)
         showToast("${preset.label} theme active", FinMngrToast.Type.INFO)
         return dark
     }
@@ -367,6 +368,7 @@ class FinMngrMainViewModel @Inject constructor(
             ?: return toggleTheme()
         ThemeManager.setSelectedThemePreset(appContext, preset.id, preset.isDark)
         _uiState.update { it.copy(darkTheme = preset.isDark, themePresetId = preset.id) }
+        BudgetWidgetProvider.requestWidgetUpdate(appContext)
         showToast("${preset.label} theme active", FinMngrToast.Type.INFO)
         return preset.isDark
     }

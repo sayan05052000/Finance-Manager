@@ -88,7 +88,7 @@ import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
-import com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore
+import com.samiy.financemanager.ui.theme.LocalFinMngrUiPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -760,9 +760,10 @@ fun LedgerScreen(
                 }
             }
 
+            val uiPrefs = LocalFinMngrUiPrefs.current
             if (!isMasterDetail) {
                 summaryStrip()
-                if (!FinMngrUiPrefsStore.ledgerSwipeHintDismissed && filtered.isNotEmpty() && !selectionMode) {
+                if (!uiPrefs.ledgerSwipeHintDismissed && filtered.isNotEmpty() && !selectionMode) {
                     Spacer(Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(100.dp),
@@ -791,7 +792,7 @@ fun LedgerScreen(
                                 )
                             }
                             IconButton(
-                                onClick = { FinMngrUiPrefsStore.dismissLedgerSwipeHint() },
+                                onClick = { uiPrefs.dismissLedgerSwipeHint() },
                                 modifier = Modifier.size(26.dp)
                             ) {
                                 Icon(FinMngrIcons.Close, "Dismiss tip", tint = p.textSecondary, modifier = Modifier.size(14.dp))
@@ -921,6 +922,7 @@ fun LedgerScreen(
                                             selectionMode = true,
                                             selectedForBatch = isChecked,
                                             shape = rowShape,
+                                            searchQuery = debouncedQuery,
                                             onToggleSelect = toggleBatchSelect,
                                             onClick = toggleBatchSelect,
                                             onEdit = { onOpenEditTx(tx) },
@@ -990,6 +992,7 @@ fun LedgerScreen(
                                                 highlighted = isSel,
                                                 compactActions = !isMasterDetail,
                                                 shape = rowShape,
+                                                searchQuery = debouncedQuery,
                                                 onClick = {
                                                     selectedTx = tx
                                                     if (!isMasterDetail) onInspectTx(tx)

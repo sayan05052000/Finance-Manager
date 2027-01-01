@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v3
       - name: Configure Optional Release Signing & Build Config
         shell: bash
@@ -64,33 +64,40 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v3
       - name: Verify GAS Syntax
         run: node -e "const fs=require('fs'), vm=require('vm'); new vm.Script(fs.readFileSync('google-apps-script/androidscript.gs','utf8')); console.log('GAS syntax valid');"
-      - name: Test & Package Windows Distribution
-        run: .\finance-android\gradlew.bat -p finance-windows check installDist --no-daemon
-      - name: Strip Non-Windows Skiko Binaries
+      - name: Test, Shrink & Package Windows Distribution
+        run: .\finance-android\gradlew.bat -p finance-windows check installDist shrinkAppJars --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-test-screenshots
+          path: finance-windows/build/visual-tests/*.png
+      - name: Strip Non-Windows Skiko & SQLite Binaries
         shell: pwsh
         run: |
-          Get-ChildItem -LiteralPath "finance-windows/build/install/FinanceManagerWindows/lib" -Filter "skiko-awt-runtime-all-*.jar" -File | ForEach-Object {
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $jarPath = $_.FullName
-            $tmpPath = "$jarPath.tmp"
-            $srcZip = [IO.Compression.ZipFile]::OpenRead($jarPath)
-            $dstZip = [IO.Compression.ZipFile]::Open($tmpPath, [IO.Compression.ZipArchiveMode]::Create)
-            try {
-              foreach ($entry in $srcZip.Entries) {
-                $n = $entry.FullName
-                if (($n -like "META-INF/*") -or ($n -eq "icudtl.dat") -or ($n -like "skiko-windows-x64.*")) {
-                  $dstEntry = $dstZip.CreateEntry($n, [IO.Compression.CompressionLevel]::Optimal)
-                  $inS = $entry.Open(); $outS = $dstEntry.Open()
-                  try { $inS.CopyTo($outS) } finally { $inS.Dispose(); $outS.Dispose() }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          function Strip-Jar($pattern, $keep) {
+            Get-ChildItem -LiteralPath "finance-windows/build/install/FinanceManagerWindows/lib" -Filter $pattern -File | ForEach-Object {
+              $jarPath = $_.FullName; $tmpPath = "$jarPath.tmp"
+              $srcZip = [IO.Compression.ZipFile]::OpenRead($jarPath)
+              $dstZip = [IO.Compression.ZipFile]::Open($tmpPath, [IO.Compression.ZipArchiveMode]::Create)
+              try {
+                foreach ($entry in $srcZip.Entries) {
+                  if (& $keep $entry.FullName) {
+                    $dstEntry = $dstZip.CreateEntry($entry.FullName, [IO.Compression.CompressionLevel]::Optimal)
+                    $inS = $entry.Open(); $outS = $dstEntry.Open()
+                    try { $inS.CopyTo($outS) } finally { $inS.Dispose(); $outS.Dispose() }
+                  }
                 }
-              }
-            } finally { $srcZip.Dispose(); $dstZip.Dispose() }
-            Move-Item -Force $tmpPath $jarPath
+              } finally { $srcZip.Dispose(); $dstZip.Dispose() }
+              Move-Item -Force $tmpPath $jarPath
+            }
           }
+          Strip-Jar "skiko-awt-runtime-all-*.jar" { param($n) ($n -like "META-INF/*") -or ($n -eq "icudtl.dat") -or ($n -like "skiko-windows-x64.*") }
+          Strip-Jar "sqlite-bundled-jvm-*.jar" { param($n) if ($n -like "natives/*") { ($n -like "natives/windows_x64*") -or ($n -like "natives/windows-x64*") } else { $true } }
       - name: Build Windows Installer (.exe) via jpackage
         shell: pwsh
         run: |
@@ -104,8 +111,8 @@ jobs:
             --main-jar FinanceManagerWindows.jar `
             --main-class com.samiy.financemanager.desktop.MainKt `
             --icon "finance-windows/src/main/resources/finmngr.ico" `
-            --add-modules "java.base,java.desktop,java.instrument,java.logging,jdk.crypto.ec,jdk.httpserver,jdk.unsupported" `
-            --jlink-options "--strip-debug --no-header-files --no-man-pages --strip-native-commands --compress=2" `
+            --add-modules "java.base,java.desktop,java.instrument,java.logging,java.prefs,java.sql,jdk.crypto.ec,jdk.httpserver,jdk.unsupported" `
+            --jlink-options "--strip-debug --no-header-files --no-man-pages --strip-native-commands --compress=zip-6" `
             --dest "dist-windows"
       - name: Archive Windows Bundle
         shell: pwsh

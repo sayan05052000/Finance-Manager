@@ -192,27 +192,33 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         authManager = GoogleAuthManager.getInstance(this)
         instance = this
         val uiPrefs = getSharedPreferences("finmngr_ui_prefs", MODE_PRIVATE)
-        com.samiy.financemanager.ui.theme.CategoryIconStore.loadEncoded(uiPrefs.getString("category_icon_overrides", null))
+        val initialScope = authManager.currentEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            ?.let { SyncProtocol.sha256Hex(it).take(12) } ?: "default"
+        fun scopedKey(base: String) = if (initialScope == "default") base else "${base}_$initialScope"
+        val iconRaw = uiPrefs.getString(scopedKey("category_icon_overrides"), null)
+            ?: uiPrefs.getString("category_icon_overrides", null)
+        com.samiy.financemanager.ui.theme.CategoryIconStore.loadEncoded(iconRaw, scopeKey = initialScope)
         com.samiy.financemanager.ui.theme.CategoryIconStore.onPersist = { encoded ->
-            uiPrefs.edit { putString("category_icon_overrides", encoded) }
+            uiPrefs.edit { putString(scopedKey("category_icon_overrides"), encoded) }
         }
         com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.load(
-            fontVibeId = uiPrefs.getString("font_vibe", null),
-            swipeHintDismissed = uiPrefs.getBoolean("ledger_swipe_hint_dismissed", false),
-            reducedMotionEnabled = uiPrefs.getBoolean("reduced_motion", false),
-            highContrastEnabled = uiPrefs.getBoolean("high_contrast", false)
+            fontVibeId = uiPrefs.getString(scopedKey("font_vibe"), null) ?: uiPrefs.getString("font_vibe", null),
+            swipeHintDismissed = uiPrefs.getBoolean(scopedKey("ledger_swipe_hint_dismissed"), uiPrefs.getBoolean("ledger_swipe_hint_dismissed", false)),
+            reducedMotionEnabled = uiPrefs.getBoolean(scopedKey("reduced_motion"), uiPrefs.getBoolean("reduced_motion", false)),
+            highContrastEnabled = uiPrefs.getBoolean(scopedKey("high_contrast"), uiPrefs.getBoolean("high_contrast", false)),
+            scopeKey = initialScope
         )
         com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistFontVibe = { id ->
-            uiPrefs.edit { putString("font_vibe", id) }
+            uiPrefs.edit { putString(scopedKey("font_vibe"), id) }
         }
         com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistLedgerSwipeHintDismissed = { dismissed ->
-            uiPrefs.edit { putBoolean("ledger_swipe_hint_dismissed", dismissed) }
+            uiPrefs.edit { putBoolean(scopedKey("ledger_swipe_hint_dismissed"), dismissed) }
         }
         com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistReducedMotion = { enabled ->
-            uiPrefs.edit { putBoolean("reduced_motion", enabled) }
+            uiPrefs.edit { putBoolean(scopedKey("reduced_motion"), enabled) }
         }
         com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistHighContrast = { enabled ->
-            uiPrefs.edit { putBoolean("high_contrast", enabled) }
+            uiPrefs.edit { putBoolean(scopedKey("high_contrast"), enabled) }
         }
 
         if (savedInstanceState != null) {

@@ -73,7 +73,7 @@ class DesktopRepository(
     fun loadCache(): DesktopDatabase {
         return try {
             val activeEmail = DesktopSecurity.readGoogleSession()?.email
-            val json = DesktopSecurity.readEncryptedCache(activeEmail)
+            val json = DesktopRoomStorage.loadSnapshotJson(activeEmail)
             if (!json.isNullOrBlank()) {
                 val parsed = FinanceCoreJson.decodeOrNull<DesktopDatabase>(json) ?: DesktopDatabase()
                 sanitizeContaminatedPreV68IfNeeded(parsed, activeEmail)
@@ -98,12 +98,13 @@ class DesktopRepository(
         val cleaned = db.copy(goals = emptyList(), insurance = emptyList())
         val prevReset = DesktopSecurity.readWorkspaceResetAtMs(clean)
         DesktopSecurity.writeWorkspaceResetAtMs(clean, maxOf(System.currentTimeMillis(), prevReset + 1L))
-        DesktopSecurity.writeEncryptedCache(FinanceCoreJson.encode(cleaned), clean)
+        DesktopRoomStorage.saveSnapshot(clean, cleaned)
         return cleaned
     }
 
     fun saveCache(db: DesktopDatabase) {
-        DesktopSecurity.writeEncryptedCache(FinanceCoreJson.encode(db))
+        val activeEmail = DesktopSecurity.readGoogleSession()?.email
+        DesktopRoomStorage.saveSnapshot(activeEmail, db)
     }
 
     internal fun serializeQueue(items: List<DesktopPendingMutation>): String = FinanceCoreJson.encode(items)
@@ -116,7 +117,8 @@ class DesktopRepository(
     private val pendingQueueLock = Any()
 
     internal fun loadPendingState(): PendingSyncState = synchronized(pendingQueueLock) {
-        val raw = DesktopSecurity.readPendingMutations()
+        val activeEmail = DesktopSecurity.readGoogleSession()?.email
+        val raw = DesktopRoomStorage.loadPendingJson(activeEmail)
         if (raw.isNullOrBlank()) return@synchronized PendingSyncState()
         return@synchronized try {
             val el = FinanceCoreJson.parseElementOrNull(raw)
@@ -139,7 +141,8 @@ class DesktopRepository(
     }
 
     internal fun savePendingState(state: PendingSyncState) = synchronized(pendingQueueLock) {
-        DesktopSecurity.writePendingMutations(FinanceCoreJson.encode(state))
+        val activeEmail = DesktopSecurity.readGoogleSession()?.email
+        DesktopRoomStorage.savePendingJson(activeEmail, FinanceCoreJson.encode(state))
     }
 
     fun pendingMutationCount(): Int = loadPendingState().totalPendingCount()

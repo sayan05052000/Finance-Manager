@@ -8,7 +8,6 @@ import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -118,7 +117,7 @@ object HttpUrlConnectionDriveTransport : DriveHttpTransport {
         bodyBytes: ByteArray?
     ): DriveHttpResponse {
         val effectiveMethod = if (method.equals("PATCH", ignoreCase = true)) "POST" else method
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        val conn = (java.net.URI.create(url).toURL().openConnection() as HttpURLConnection).apply {
             requestMethod = effectiveMethod
             if (method.equals("PATCH", ignoreCase = true)) {
                 setRequestProperty("X-HTTP-Method-Override", "PATCH")

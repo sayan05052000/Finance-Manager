@@ -83,6 +83,8 @@ fun CycleBudgetScreen(
     onOpenCategories: () -> Unit = {},
     onInspectSubCategory: (String) -> Unit = {},
     onInspectCycle: (String) -> Unit = {},
+    onOpenCashflowCalendar: (() -> Unit)? = null,
+    onOpenWhatIf: (() -> Unit)? = null,
     onExportCycleCsv: ((defaultFileName: String, headers: List<String>, rows: List<List<String>>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -227,6 +229,26 @@ fun CycleBudgetScreen(
                                         minTouchHeight = 30.dp,
                                         modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS),
                                         onClick = onEditBudget
+                                    )
+                                }
+                                if (onOpenCashflowCalendar != null) {
+                                    PillChip(
+                                        label = "Calendar",
+                                        textColor = Color.White,
+                                        containerColor = Color.White.copy(alpha = 0.20f),
+                                        borderColor = Color.White.copy(alpha = 0.28f),
+                                        minTouchHeight = 30.dp,
+                                        onClick = onOpenCashflowCalendar
+                                    )
+                                }
+                                if (onOpenWhatIf != null) {
+                                    PillChip(
+                                        label = "What-If",
+                                        textColor = Color.White,
+                                        containerColor = Color.White.copy(alpha = 0.20f),
+                                        borderColor = Color.White.copy(alpha = 0.28f),
+                                        minTouchHeight = 30.dp,
+                                        onClick = onOpenWhatIf
                                     )
                                 }
                                 if (onExportCycleCsv != null) {

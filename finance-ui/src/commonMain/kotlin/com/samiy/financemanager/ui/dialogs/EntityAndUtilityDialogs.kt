@@ -96,7 +96,8 @@ import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrFontVibe
 import com.samiy.financemanager.ui.theme.FinMngrThemePreset
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
-import com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore
+import com.samiy.financemanager.ui.theme.LocalFinMngrUiPrefs
+import com.samiy.financemanager.ui.components.highlightSearchMatch
 import com.samiy.financemanager.ui.theme.paletteForPreset
 import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.serialization.json.Json
@@ -382,6 +383,8 @@ fun CommandPaletteDialog(
     onOpenChangePin: () -> Unit = {},
     onLockNow: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
+    onOpenCashflowCalendar: () -> Unit = {},
+    onOpenWhatIf: () -> Unit = {},
     onOpenThemes: () -> Unit = {},
     onTogglePrivacy: () -> Unit,
     onToggleTheme: () -> Unit,
@@ -398,6 +401,8 @@ fun CommandPaletteDialog(
                 .filter { sheetSyncEnabled || it != FinMngrTab.HOLDINGS }
                 .forEach { t -> add(Cmd("Go to ${t.label}", "Switch tab") { onNavigateTab(t) }) }
             add(Cmd("Log Transaction", "Add Expense, Income, or Transfer") { onOpenAddTx() })
+            add(Cmd("Cashflow & Bill Calendar", "Upcoming cards, SIPs, insurance & daily spend") { onOpenCashflowCalendar() })
+            add(Cmd("What-If Simulator", "Preview budget cuts & goal boost dates") { onOpenWhatIf() })
             add(Cmd("Private Offline Chat Assistant", "Log by chat or ask local spend Q&A (100% offline)") { onOpenAssistant() })
             if (sheetSyncEnabled) {
                 add(Cmd("Add MF Trade", "Buy, SIP, or Redeem Units") { onOpenAddMf() })
@@ -487,8 +492,23 @@ fun CommandPaletteDialog(
                             }
                         ) {
                             Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(cmd.title, color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text(cmd.subtitle, color = p.textMuted, fontSize = 11.sp)
+                                val hlBg = p.accentCyan.copy(alpha = 0.24f)
+                                Text(
+                                    highlightSearchMatch(cmd.title, q, hlBg, p.accentCyan),
+                                    color = p.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    highlightSearchMatch(cmd.subtitle, q, hlBg, p.accentCyan),
+                                    color = p.textMuted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -577,7 +597,8 @@ fun ThemePickerDialog(
             }
 
             // Font Vibe toggle (zero extra font asset bloat — tunes tracking & weights)
-            val activeVibe = FinMngrUiPrefsStore.fontVibe
+            val uiPrefs = LocalFinMngrUiPrefs.current
+            val activeVibe = uiPrefs.fontVibe
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = p.bgCardSecondary.copy(alpha = 0.72f),
@@ -601,7 +622,7 @@ fun ThemePickerDialog(
                                 textColor = if (selected) p.onColor(p.accentCyan) else p.textSecondary,
                                 containerColor = if (selected) p.accentCyan else p.bgPill,
                                 minTouchHeight = 30.dp,
-                                onClick = { FinMngrUiPrefsStore.updateFontVibe(vibe) }
+                                onClick = { uiPrefs.updateFontVibe(vibe) }
                             )
                         }
                     }
@@ -626,8 +647,8 @@ fun ThemePickerDialog(
                             Text("Skip confetti, rolls, and chart animations", color = p.textMuted, fontSize = 10.5.sp)
                         }
                         Switch(
-                            checked = FinMngrUiPrefsStore.reducedMotion,
-                            onCheckedChange = { FinMngrUiPrefsStore.updateReducedMotion(it) },
+                            checked = uiPrefs.reducedMotion,
+                            onCheckedChange = { uiPrefs.updateReducedMotion(it) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = p.onColor(p.accentCyan),
                                 checkedTrackColor = p.accentCyan
@@ -644,8 +665,8 @@ fun ThemePickerDialog(
                             Text("Crisper card rims and darker muted labels", color = p.textMuted, fontSize = 10.5.sp)
                         }
                         Switch(
-                            checked = FinMngrUiPrefsStore.highContrast,
-                            onCheckedChange = { FinMngrUiPrefsStore.updateHighContrast(it) },
+                            checked = uiPrefs.highContrast,
+                            onCheckedChange = { uiPrefs.updateHighContrast(it) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = p.onColor(p.accentCyan),
                                 checkedTrackColor = p.accentCyan

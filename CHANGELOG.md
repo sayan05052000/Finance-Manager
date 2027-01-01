@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v26.0.0] - 2027-01-02
+
+### Cashflow Calendar, What-If Simulator, Room KMP on Windows, JDK 21 & ProGuard (`versionCode 126`)
+- **High-Value UX Pack (`CashflowCalendarEngine.kt`, `WhatIfSimulatorEngine.kt`, `CashflowCalendarSheet.kt`, `WhatIfSimulatorDialog.kt`, `SearchHighlight.kt`, `BudgetWidgetProvider.kt`, `ReminderNotificationManager.kt`, `TransactionDialogs.kt`):**
+  - Added interactive **Cashflow & Bill Calendar** (Cycle vs Calendar month toggle, card dues, SIP auto-debits, insurance renewals, actual spend/income & rolling projected cash balance) reachable from Overview, Cycle & Command Palette.
+  - Added read-only **What-If Simulator** (Cycle Spend cut slider with 25% top-category ideas + Goal Boost slider showing months saved & target completion date) reachable from Cycle & Accounts → Goals.
+  - Upgraded the Android home-screen budget widget to **live theme-aware Aurora backdrops** across all 6 presets (instant refresh on theme switch) plus a direct **`+ Expense`** shortcut wired to `ACTION_ADD_TX`, and added daily **SIP debit reminders** (1st–6th of the month).
+  - Added **search match highlighting** in Ledger rows & Command Palette, and mobile **swipe-down-to-dismiss + floating drag handle** on `TransactionFormDialog` (preserving the edge-to-edge `AppCalculatorKeyboard`).
+- **Architecture & Modularization Pack (`FinMngrTheme.kt`, `CategoryIconRegistry.kt`, `PlayfulVisuals.kt`, `MainActivity.kt`, `Main.kt`):**
+  - Introduced scoped `FinMngrUiPrefsController` (`LocalFinMngrUiPrefs`) and `CategoryIconController` (`LocalCategoryIconStore`) with nested `FinMngrTheme` inheritance and per-account email-scoped persistence (with seamless fallback to legacy keys).
+  - Split 7 oversized UI files into cohesive sibling modules: `OverviewComponents.kt`, `FinMngrPickersAndSheets.kt`, `HoldingsCharts.kt`, `FinMngrDesktopChrome.kt`, `PeerSyncDialog.kt`, `ChatAssistantComponents.kt`, and `AccountsPlanningHelpers.kt`.
+- **Storage, Toolchain & CI Pack (`DesktopRoomDatabase.kt`, `DesktopRoomStorage.kt`, `finance-windows/build.gradle.kts`, `proguard-rules.pro`, `UiVisualRegressionTest.kt`, `ci.yml`, `release.yml`):**
+  - Migrated Windows local storage onto **Room KMP (`2.8.5`) + `sqlite-bundled:2.7.1`** with per-account DB isolation, indexed `transactions_index`, DPAPI/AES-256-GCM encrypted payload columns, and automatic one-time migration from legacy `.enc` caches.
+  - Upgraded **all modules & CI to Temurin JDK 21 LTS** (`--compress=zip-6`, replaced JDK 21-deprecated `URL(...)` constructors with `URI.create(...).toURL()`).
+  - Added **ProGuard `7.10.0` `shrinkAppJars`** desktop JAR shrinking (`3.44 MB -> 3.17 MB`), non-Windows `sqlite-bundled-jvm` native stripping (`3.61 MB -> 0.94 MB`), and permanent headless **`UiVisualRegressionTest`** (`ImageComposeScene`) with `.github/workflows/ci.yml` screenshot artifacts.
+
 ## [v25.0.0] - 2027-01-02
 
 ### Complete Dialog Cohesion, Forecasting, Accessibility & Widget Refresh (`versionCode 125`)

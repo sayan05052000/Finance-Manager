@@ -91,6 +91,7 @@ import com.samiy.financemanager.ui.components.PlatformLazyListScrollbar
 import com.samiy.financemanager.ui.components.SearchablePickerField
 import com.samiy.financemanager.ui.components.ShimmerPlaceholderCard
 import com.samiy.financemanager.ui.components.TnumText
+import com.samiy.financemanager.ui.components.highlightSearchMatch
 import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
@@ -116,6 +117,7 @@ internal fun TransactionLedgerRow(
     selectionMode: Boolean = false,
     selectedForBatch: Boolean = false,
     shape: RoundedCornerShape = RoundedCornerShape(16.dp),
+    searchQuery: String = "",
     onToggleSelect: () -> Unit = {},
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -166,9 +168,14 @@ internal fun TransactionLedgerRow(
             CategoryBadgeSquircle(visual = visual, size = 36.dp, cornerRadius = 11.dp)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
+                val hlBg = p.accentCyan.copy(alpha = 0.24f)
+                val titleStr = tx.subCategory.ifBlank { tx.type }
+                val subStr = tx.displaySource +
+                    tx.displayDestination.takeIf { it.isNotBlank() }?.let { " → $it" }.orEmpty() +
+                    if (tx.description.isNotBlank()) " · ${tx.description}" else ""
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        tx.subCategory.ifBlank { tx.type },
+                        highlightSearchMatch(titleStr, searchQuery, hlBg, p.accentCyan),
                         color = p.textPrimary,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -193,9 +200,7 @@ internal fun TransactionLedgerRow(
                     }
                 }
                 Text(
-                    tx.displaySource +
-                        tx.displayDestination.takeIf { it.isNotBlank() }?.let { " → $it" }.orEmpty() +
-                        if (tx.description.isNotBlank()) " · ${tx.description}" else "",
+                    highlightSearchMatch(subStr, searchQuery, hlBg, p.accentCyan),
                     color = p.textMuted,
                     fontSize = 11.5.sp,
                     maxLines = 1,

@@ -3,11 +3,17 @@ import com.samiy.financemanager.ui.icons.FinMngrIcons
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -57,8 +64,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.input.key.Key
@@ -99,8 +108,10 @@ import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
 import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.LocalFinMngrReducedMotion
 import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -431,6 +442,40 @@ fun TransactionFormDialog(
         else -> "Debit"
     }
 
+    val reducedMotion = LocalFinMngrReducedMotion.current
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 96.dp.toPx() }
+    val sheetEntrance = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val sheetDragPx = remember { Animatable(0f) }
+    var sheetDragging by remember { mutableStateOf(false) }
+    val sheetScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        if (!reducedMotion) {
+            sheetEntrance.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+        }
+    }
+    val sheetT = sheetEntrance.value
+    val sheetDragState = rememberDraggableState { delta ->
+        if (!isMobileTouchPlatform) return@rememberDraggableState
+        val next = (sheetDragPx.value + delta).coerceAtLeast(0f)
+        sheetScope.launch { sheetDragPx.snapTo(next) }
+    }
+    val sheetDragMod = if (isMobileTouchPlatform) {
+        Modifier.draggable(
+            orientation = Orientation.Vertical,
+            state = sheetDragState,
+            onDragStarted = { sheetDragging = true },
+            onDragStopped = { velocity ->
+                sheetDragging = false
+                if (sheetDragPx.value >= dismissThresholdPx || velocity > 900f) {
+                    onDismiss()
+                } else {
+                    sheetScope.launch { sheetDragPx.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = 480f)) }
+                }
+            }
+        )
+    } else Modifier
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -460,7 +505,7 @@ fun TransactionFormDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(if (isMobileTouchPlatform) 26.dp else 22.dp),
                         color = p.bgCard,
                         border = BorderStroke(
                             width = 0.85.dp,
@@ -472,6 +517,16 @@ fun TransactionFormDialog(
                         modifier = Modifier
                             .widthIn(max = 540.dp)
                             .fillMaxWidth(if (showMobileCalcDock) 1f else if (isMobileTouchPlatform) 0.96f else 0.92f)
+                            .graphicsLayer {
+                                alpha = if (sheetDragging) (1f - (sheetDragPx.value / (dismissThresholdPx * 4f))).coerceIn(0.65f, 1f) else sheetT
+                                if (isMobileTouchPlatform) {
+                                    translationY = (1f - sheetT) * 72f + sheetDragPx.value
+                                } else {
+                                    val s = 0.94f + 0.06f * sheetT
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                            }
                             .clickable(
                                 indication = null,
                                 interactionSource = remember { MutableInteractionSource() },
@@ -497,10 +552,29 @@ fun TransactionFormDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(Brush.horizontalGradient(hdrGrad))
-                                .padding(horizontal = if (isMobileTouchPlatform) 14.dp else 18.dp, vertical = 11.dp)
+                                .then(sheetDragMod)
                         ) {
+                            if (isMobileTouchPlatform) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 6.dp)
+                                        .width(38.dp)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .background(Color(0x99FFFFFF))
+                                        .border(0.4.dp, Color(0x330F172A), RoundedCornerShape(100.dp))
+                                )
+                            }
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = if (isMobileTouchPlatform) 14.dp else 18.dp,
+                                        end = if (isMobileTouchPlatform) 14.dp else 18.dp,
+                                        top = if (isMobileTouchPlatform) 18.dp else 11.dp,
+                                        bottom = 11.dp
+                                    ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

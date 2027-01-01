@@ -358,15 +358,25 @@ val LocalFinMngrFontVibe = staticCompositionLocalOf { FinMngrFontVibe.CLEAN }
 val LocalFinMngrReducedMotion = staticCompositionLocalOf { false }
 val LocalFinMngrHighContrast = staticCompositionLocalOf { false }
 
-/** Reactive local-only UI preference store for typography vibe, accessibility, & onboarding hints. */
-object FinMngrUiPrefsStore {
-    var fontVibe by mutableStateOf(FinMngrFontVibe.CLEAN)
+/** Scoped, testable UI preference controller backed by Compose state (supports per-account scopes). */
+@androidx.compose.runtime.Stable
+class FinMngrUiPrefsController(
+    initialFontVibe: FinMngrFontVibe = FinMngrFontVibe.CLEAN,
+    initialSwipeHintDismissed: Boolean = false,
+    initialReducedMotion: Boolean = false,
+    initialHighContrast: Boolean = false
+) {
+    var fontVibe by mutableStateOf(initialFontVibe)
         private set
-    var ledgerSwipeHintDismissed by mutableStateOf(false)
+    var ledgerSwipeHintDismissed by mutableStateOf(initialSwipeHintDismissed)
         private set
-    var reducedMotion by mutableStateOf(false)
+    var reducedMotion by mutableStateOf(initialReducedMotion)
         private set
-    var highContrast by mutableStateOf(false)
+    var highContrast by mutableStateOf(initialHighContrast)
+        private set
+
+    @Volatile
+    var activeScopeKey: String = "default"
         private set
 
     @Volatile
@@ -385,8 +395,10 @@ object FinMngrUiPrefsStore {
         fontVibeId: String?,
         swipeHintDismissed: Boolean,
         reducedMotionEnabled: Boolean = false,
-        highContrastEnabled: Boolean = false
+        highContrastEnabled: Boolean = false,
+        scopeKey: String = "default"
     ) {
+        activeScopeKey = scopeKey.trim().lowercase().ifEmpty { "default" }
         fontVibe = FinMngrFontVibe.fromId(fontVibeId)
         ledgerSwipeHintDismissed = swipeHintDismissed
         reducedMotion = reducedMotionEnabled
@@ -415,6 +427,47 @@ object FinMngrUiPrefsStore {
         onPersistHighContrast?.invoke(enabled)
     }
 }
+
+/** Global default backing controller; composables read [LocalFinMngrUiPrefs] for clean DI/test isolation. */
+object FinMngrUiPrefsStore {
+    val defaultController = FinMngrUiPrefsController()
+
+    val fontVibe: FinMngrFontVibe get() = defaultController.fontVibe
+    val ledgerSwipeHintDismissed: Boolean get() = defaultController.ledgerSwipeHintDismissed
+    val reducedMotion: Boolean get() = defaultController.reducedMotion
+    val highContrast: Boolean get() = defaultController.highContrast
+
+    var onPersistFontVibe: ((String) -> Unit)?
+        get() = defaultController.onPersistFontVibe
+        set(value) { defaultController.onPersistFontVibe = value }
+
+    var onPersistLedgerSwipeHintDismissed: ((Boolean) -> Unit)?
+        get() = defaultController.onPersistLedgerSwipeHintDismissed
+        set(value) { defaultController.onPersistLedgerSwipeHintDismissed = value }
+
+    var onPersistReducedMotion: ((Boolean) -> Unit)?
+        get() = defaultController.onPersistReducedMotion
+        set(value) { defaultController.onPersistReducedMotion = value }
+
+    var onPersistHighContrast: ((Boolean) -> Unit)?
+        get() = defaultController.onPersistHighContrast
+        set(value) { defaultController.onPersistHighContrast = value }
+
+    fun load(
+        fontVibeId: String?,
+        swipeHintDismissed: Boolean,
+        reducedMotionEnabled: Boolean = false,
+        highContrastEnabled: Boolean = false,
+        scopeKey: String = "default"
+    ) = defaultController.load(fontVibeId, swipeHintDismissed, reducedMotionEnabled, highContrastEnabled, scopeKey)
+
+    fun updateFontVibe(next: FinMngrFontVibe) = defaultController.updateFontVibe(next)
+    fun dismissLedgerSwipeHint() = defaultController.dismissLedgerSwipeHint()
+    fun updateReducedMotion(enabled: Boolean) = defaultController.updateReducedMotion(enabled)
+    fun updateHighContrast(enabled: Boolean) = defaultController.updateHighContrast(enabled)
+}
+
+val LocalFinMngrUiPrefs = staticCompositionLocalOf { FinMngrUiPrefsStore.defaultController }
 
 object FinMngrSpace {
     val screenPad = 18.dp
@@ -482,12 +535,14 @@ private fun buildTypography(font: FontFamily, vibe: FinMngrFontVibe): Typography
 fun FinMngrTheme(
     darkTheme: Boolean = true,
     themePresetId: String? = null,
+    uiPrefs: FinMngrUiPrefsController = LocalFinMngrUiPrefs.current,
+    categoryIcons: CategoryIconController = LocalCategoryIconStore.current,
     content: @Composable () -> Unit
 ) {
     val resolvedPreset = FinMngrThemePreset.resolve(themePresetId, darkTheme)
     val baseTarget = paletteForPreset(resolvedPreset)
-    val reducedMotion = FinMngrUiPrefsStore.reducedMotion
-    val highContrast = FinMngrUiPrefsStore.highContrast
+    val reducedMotion = uiPrefs.reducedMotion
+    val highContrast = uiPrefs.highContrast
     val target = if (highContrast) {
         baseTarget.copy(
             border = if (baseTarget.isDark) Color(0x55FFFFFF) else Color(0x450F172A),
@@ -564,7 +619,7 @@ fun FinMngrTheme(
         }
     }
     val fontFamily = LocalFinMngrFontFamily.current
-    val fontVibe = FinMngrUiPrefsStore.fontVibe
+    val fontVibe = uiPrefs.fontVibe
     val typography = androidx.compose.runtime.remember(fontFamily, fontVibe) { buildTypography(fontFamily, fontVibe) }
     CompositionLocalProvider(
         LocalFinMngrPalette provides p,
@@ -572,7 +627,9 @@ fun FinMngrTheme(
         LocalFinMngrThemePreset provides resolvedPreset,
         LocalFinMngrFontVibe provides fontVibe,
         LocalFinMngrReducedMotion provides reducedMotion,
-        LocalFinMngrHighContrast provides highContrast
+        LocalFinMngrHighContrast provides highContrast,
+        LocalFinMngrUiPrefs provides uiPrefs,
+        LocalCategoryIconStore provides categoryIcons
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

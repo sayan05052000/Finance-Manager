@@ -76,27 +76,33 @@ fun main() {
         val repo = remember { DesktopRepository() }
         remember {
             val prefs = java.util.prefs.Preferences.userNodeForPackage(DesktopRepository::class.java)
-            com.samiy.financemanager.ui.theme.CategoryIconStore.loadEncoded(prefs.get("category_icon_overrides", null))
+            val initialScope = DesktopSecurity.readGoogleSession()?.email?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                ?.let { SyncProtocol.sha256Hex(it).take(12) } ?: "default"
+            fun scopedKey(base: String) = if (initialScope == "default") base else "${base}_$initialScope"
+            val iconRaw = prefs.get(scopedKey("category_icon_overrides"), null)
+                ?: prefs.get("category_icon_overrides", null)
+            com.samiy.financemanager.ui.theme.CategoryIconStore.loadEncoded(iconRaw, scopeKey = initialScope)
             com.samiy.financemanager.ui.theme.CategoryIconStore.onPersist = { encoded ->
-                prefs.put("category_icon_overrides", encoded)
+                prefs.put(scopedKey("category_icon_overrides"), encoded)
             }
             com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.load(
-                fontVibeId = prefs.get("font_vibe", null),
-                swipeHintDismissed = prefs.getBoolean("ledger_swipe_hint_dismissed", false),
-                reducedMotionEnabled = prefs.getBoolean("reduced_motion", false),
-                highContrastEnabled = prefs.getBoolean("high_contrast", false)
+                fontVibeId = prefs.get(scopedKey("font_vibe"), null) ?: prefs.get("font_vibe", null),
+                swipeHintDismissed = prefs.getBoolean(scopedKey("ledger_swipe_hint_dismissed"), prefs.getBoolean("ledger_swipe_hint_dismissed", false)),
+                reducedMotionEnabled = prefs.getBoolean(scopedKey("reduced_motion"), prefs.getBoolean("reduced_motion", false)),
+                highContrastEnabled = prefs.getBoolean(scopedKey("high_contrast"), prefs.getBoolean("high_contrast", false)),
+                scopeKey = initialScope
             )
             com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistFontVibe = { id ->
-                prefs.put("font_vibe", id)
+                prefs.put(scopedKey("font_vibe"), id)
             }
             com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistLedgerSwipeHintDismissed = { dismissed ->
-                prefs.putBoolean("ledger_swipe_hint_dismissed", dismissed)
+                prefs.putBoolean(scopedKey("ledger_swipe_hint_dismissed"), dismissed)
             }
             com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistReducedMotion = { enabled ->
-                prefs.putBoolean("reduced_motion", enabled)
+                prefs.putBoolean(scopedKey("reduced_motion"), enabled)
             }
             com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistHighContrast = { enabled ->
-                prefs.putBoolean("high_contrast", enabled)
+                prefs.putBoolean(scopedKey("high_contrast"), enabled)
             }
             true
         }

@@ -124,7 +124,7 @@ import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.theme.ConfettiBurstOverlay
 import com.samiy.financemanager.ui.theme.FinMngrTheme
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
-import com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore
+import com.samiy.financemanager.ui.theme.LocalFinMngrReducedMotion
 import com.samiy.financemanager.ui.theme.tabAccent
 
 @Composable
@@ -621,6 +621,7 @@ fun FinMngrApp(
                                                     onSelectTab(FinMngrTab.ACCOUNTS)
                                                 },
                                                 onOpenCategories = { modal.showCategoryManager = true },
+                                                onOpenCashflowCalendar = { modal.showCashflowCalendar = true },
                                                 onOpenAddAccount = { modal.editingAccount = null; modal.showAccountDialog = true },
                                                 onOpenAddLoan = { modal.editingLoan = null; modal.showLoanDialog = true },
                                                 onEditBudget = { modal.showBudgetDialog = true },
@@ -668,6 +669,11 @@ fun FinMngrApp(
                                                 onInspectCycle = { cycleLabel ->
                                                     modal.openLedgerFiltered(cycle = cycleLabel, subCategory = "All Categories")
                                                     onSelectTab(FinMngrTab.LEDGER)
+                                                },
+                                                onOpenCashflowCalendar = { modal.showCashflowCalendar = true },
+                                                onOpenWhatIf = {
+                                                    modal.whatIfInitialTab = 0
+                                                    modal.showWhatIfSimulator = true
                                                 },
                                                 onExportCycleCsv = actions::onExportCsv
                                             )
@@ -791,6 +797,10 @@ fun FinMngrApp(
                                                 onEditGoal = { g -> modal.editingGoal = g; modal.showGoalDialog = true },
                                                 onDeleteGoal = { g -> modal.confirmDeleteGoal = g },
                                                 onInspectGoal = { g -> modal.inspectingGoal = g },
+                                                onOpenWhatIfGoal = {
+                                                    modal.whatIfInitialTab = 1
+                                                    modal.showWhatIfSimulator = true
+                                                },
                                                 onAddPolicy = {
                                                     modal.editingPolicy = null
                                                     modal.policyAutoMarkPaid = false
@@ -830,8 +840,9 @@ fun FinMngrApp(
                                         val undoProgress = remember(undoDeletedTx?.id, undoDeletedTx?.syncId) {
                                             androidx.compose.animation.core.Animatable(1f)
                                         }
-                                        LaunchedEffect(undoDeletedTx?.id, undoDeletedTx?.syncId) {
-                                            if (undoDeletedTx != null && !FinMngrUiPrefsStore.reducedMotion) {
+                                        val reducedMotion = LocalFinMngrReducedMotion.current
+                                        LaunchedEffect(undoDeletedTx?.id, undoDeletedTx?.syncId, reducedMotion) {
+                                            if (undoDeletedTx != null && !reducedMotion) {
                                                 undoProgress.snapTo(1f)
                                                 undoProgress.animateTo(
                                                     targetValue = 0f,

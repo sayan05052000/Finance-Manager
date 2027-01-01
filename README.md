@@ -2,9 +2,9 @@
 
 Finance Manager is a Kotlin multiplatform personal-finance application for Android and Windows. It combines a shared Compose UI and domain core with platform-specific storage, authentication, and synchronization adapters. Google Sheets remains the ledger backend for the configured owner account; other signed-in accounts can use local data and optional Google Drive or LAN synchronization.
 
-**Current release:** `25.0.0` — Android `versionCode 125`
+**Current release:** `26.0.0` — Android `versionCode 126`
 
-**Platforms:** Android 8.0+ (`minSdk 26`), Windows 10/11, JDK 17
+**Platforms:** Android 8.0+ (`minSdk 26`), Windows 10/11, JDK 21 LTS
 **Primary modules:** `finance-core`, `finance-ui`, `finance-android`, `finance-windows`
 
 ## Contents

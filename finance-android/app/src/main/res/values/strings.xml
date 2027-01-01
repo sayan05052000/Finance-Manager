@@ -11,4 +11,5 @@
     <string name="widget_cycle_default">Active Cycle</string>
     <string name="widget_remaining_default">₹0</string>
     <string name="widget_daily_limit_default">Daily limit: ₹0</string>
+    <string name="widget_add_expense">+ Expense</string>
 </resources>

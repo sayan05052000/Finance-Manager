@@ -104,6 +104,43 @@ object DesktopSecurity {
         return File(appDir, "pending_mutations_${SyncProtocol.sha256Hex(clean).take(24)}.enc")
     }
 
+    fun roomDbFileForAccount(accountEmail: String?): File? {
+        val clean = accountEmail?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val dir = File(appDir, "db")
+        dir.mkdirs()
+        return File(dir, "finmngr_${SyncProtocol.sha256Hex(clean).take(24)}.db")
+    }
+
+    /** Encrypts an arbitrary UTF-8 string using the DPAPI-protected AES-256-GCM key (Base64 IV+ciphertext). */
+    fun encryptString(plainText: String): String {
+        val key = getOrCreateKey()
+        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+        val encrypted = cipher.doFinal(plainText.toByteArray(StandardCharsets.UTF_8))
+        val combined = ByteArray(iv.size + encrypted.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(encrypted, 0, combined, iv.size, encrypted.size)
+        return Base64.getEncoder().encodeToString(combined)
+    }
+
+    /** Decrypts a string previously produced by [encryptString], or returns null on corruption/mismatch. */
+    fun decryptString(encoded: String?): String? {
+        if (encoded.isNullOrBlank()) return null
+        return try {
+            val combined = Base64.getDecoder().decode(encoded)
+            if (combined.size <= 12) return null
+            val iv = combined.copyOfRange(0, 12)
+            val cipherText = combined.copyOfRange(12, combined.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(cipherText), StandardCharsets.UTF_8)
+        } catch (e: Exception) {
+            logger.warning("Failed to decrypt Room payload: ${e.message}")
+            null
+        }
+    }
+
     fun resetAccountCacheIfEmailChanged(newEmail: String?): Boolean {
         val cleanNew = newEmail?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         val props = loadProps()
@@ -144,6 +181,7 @@ object DesktopSecurity {
         val clean = accountEmail?.trim()?.takeIf { it.isNotEmpty() }
         cacheFileForAccount(clean)?.let { if (it.exists()) it.delete() }
         queueFileForAccount(clean)?.let { if (it.exists()) it.delete() }
+        DesktopRoomStorage.deleteAccountDb(roomDbFileForAccount(clean))
         if (encCacheFile.exists()) encCacheFile.delete()
         if (legacyPlainFile.exists()) legacyPlainFile.delete()
         if (encQueueFile.exists()) encQueueFile.delete()

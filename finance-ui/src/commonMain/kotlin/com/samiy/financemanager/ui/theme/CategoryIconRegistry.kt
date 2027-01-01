@@ -1,7 +1,9 @@
 package com.samiy.financemanager.ui.theme
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.samiy.financemanager.ui.icons.CategoryIcons
@@ -25,7 +27,62 @@ data class CategoryAccentSwatch(
     fun colorFor(p: FinMngrPalette): Color = if (p.isDark) darkColor else lightColor
 }
 
-/** Curated icon & accent registry plus reactive local-only override store (zero Sheet schema changes). */
+/** Scoped, testable category icon & accent override controller backed by Compose SnapshotStateMap. */
+@Stable
+class CategoryIconController {
+    val overrides = mutableStateMapOf<String, Pair<String, String>>()
+
+    @Volatile
+    var activeScopeKey: String = "default"
+        private set
+
+    @Volatile
+    var onPersist: ((String) -> Unit)? = null
+
+    fun getOverride(subCategory: String): Pair<CategoryIconOption, CategoryAccentSwatch>? {
+        val raw = overrides[CategoryIconStore.normalizeKey(subCategory)] ?: return null
+        val iconOpt = CategoryIconStore.iconById(raw.first) ?: return null
+        val swatch = CategoryIconStore.swatchByKey(raw.second)
+        return iconOpt to swatch
+    }
+
+    fun setOverride(subCategory: String, iconId: String, colorKey: String) {
+        val key = CategoryIconStore.normalizeKey(subCategory)
+        if (key.isEmpty() || !CategoryIconStore.hasIcon(iconId) || !CategoryIconStore.hasSwatch(colorKey)) return
+        overrides[key] = iconId to colorKey
+        onPersist?.invoke(encode())
+    }
+
+    fun clearOverride(subCategory: String) {
+        val key = CategoryIconStore.normalizeKey(subCategory)
+        if (overrides.remove(key) != null) {
+            onPersist?.invoke(encode())
+        }
+    }
+
+    fun encode(): String = overrides.entries
+        .sortedBy { it.key }
+        .joinToString("\n") { (sub, pair) -> "$sub\t${pair.first}\t${pair.second}" }
+
+    fun loadEncoded(raw: String?, scopeKey: String = "default") {
+        activeScopeKey = scopeKey.trim().lowercase().ifEmpty { "default" }
+        overrides.clear()
+        if (raw.isNullOrBlank()) return
+        raw.lineSequence().forEach { line ->
+            val parts = line.split('\t')
+            if (parts.size == 3) {
+                val sub = parts[0].trim().lowercase()
+                val iconId = parts[1].trim()
+                val colorKey = parts[2].trim()
+                if (sub.isNotEmpty() && CategoryIconStore.hasIcon(iconId) && CategoryIconStore.hasSwatch(colorKey)) {
+                    overrides[sub] = iconId to colorKey
+                }
+            }
+        }
+    }
+}
+
+/** Curated icon & accent registry plus default global override controller (zero Sheet schema changes). */
 object CategoryIconStore {
     val icons: List<CategoryIconOption> = listOf(
         CategoryIconOption("restaurant", "Dining", CategoryIcons.Restaurant),
@@ -72,52 +129,34 @@ object CategoryIconStore {
     private val iconsById: Map<String, CategoryIconOption> = icons.associateBy { it.id }
     private val swatchesByKey: Map<String, CategoryAccentSwatch> = swatches.associateBy { it.key }
 
-    // Reactive Compose SnapshotStateMap: updating an entry immediately refreshes every screen/dialog.
-    val overrides = mutableStateMapOf<String, Pair<String, String>>()
+    internal fun iconById(id: String): CategoryIconOption? = iconsById[id]
+    internal fun swatchByKey(key: String): CategoryAccentSwatch = swatchesByKey[key] ?: swatches.first()
+    internal fun hasIcon(id: String): Boolean = id in iconsById
+    internal fun hasSwatch(key: String): Boolean = key in swatchesByKey
 
-    @Volatile
-    var onPersist: ((String) -> Unit)? = null
+    val defaultController = CategoryIconController()
+
+    val overrides get() = defaultController.overrides
+
+    var onPersist: ((String) -> Unit)?
+        get() = defaultController.onPersist
+        set(value) { defaultController.onPersist = value }
 
     fun normalizeKey(subCategory: String): String = subCategory.trim().lowercase()
 
-    fun getOverride(subCategory: String): Pair<CategoryIconOption, CategoryAccentSwatch>? {
-        val raw = overrides[normalizeKey(subCategory)] ?: return null
-        val iconOpt = iconsById[raw.first] ?: return null
-        val swatch = swatchesByKey[raw.second] ?: swatches.first()
-        return iconOpt to swatch
-    }
+    fun getOverride(subCategory: String): Pair<CategoryIconOption, CategoryAccentSwatch>? =
+        defaultController.getOverride(subCategory)
 
-    fun setOverride(subCategory: String, iconId: String, colorKey: String) {
-        val key = normalizeKey(subCategory)
-        if (key.isEmpty() || iconId !in iconsById || colorKey !in swatchesByKey) return
-        overrides[key] = iconId to colorKey
-        onPersist?.invoke(encode())
-    }
+    fun setOverride(subCategory: String, iconId: String, colorKey: String) =
+        defaultController.setOverride(subCategory, iconId, colorKey)
 
-    fun clearOverride(subCategory: String) {
-        val key = normalizeKey(subCategory)
-        if (overrides.remove(key) != null) {
-            onPersist?.invoke(encode())
-        }
-    }
+    fun clearOverride(subCategory: String) =
+        defaultController.clearOverride(subCategory)
 
-    fun encode(): String = overrides.entries
-        .sortedBy { it.key }
-        .joinToString("\n") { (sub, pair) -> "$sub\t${pair.first}\t${pair.second}" }
+    fun encode(): String = defaultController.encode()
 
-    fun loadEncoded(raw: String?) {
-        overrides.clear()
-        if (raw.isNullOrBlank()) return
-        raw.lineSequence().forEach { line ->
-            val parts = line.split('\t')
-            if (parts.size == 3) {
-                val sub = parts[0].trim().lowercase()
-                val iconId = parts[1].trim()
-                val colorKey = parts[2].trim()
-                if (sub.isNotEmpty() && iconId in iconsById && colorKey in swatchesByKey) {
-                    overrides[sub] = iconId to colorKey
-                }
-            }
-        }
-    }
+    fun loadEncoded(raw: String?, scopeKey: String = "default") =
+        defaultController.loadEncoded(raw, scopeKey)
 }
+
+val LocalCategoryIconStore = staticCompositionLocalOf { CategoryIconStore.defaultController }

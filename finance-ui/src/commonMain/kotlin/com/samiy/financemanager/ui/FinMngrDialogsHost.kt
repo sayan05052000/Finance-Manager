@@ -74,7 +74,9 @@ import com.samiy.financemanager.ui.dialogs.AppUpdateDialog
 import com.samiy.financemanager.ui.dialogs.BudgetFormDialog
 import com.samiy.financemanager.ui.dialogs.CardFormDialog
 import com.samiy.financemanager.ui.dialogs.CardTransactionsDialog
+import com.samiy.financemanager.ui.dialogs.CashflowCalendarDialog
 import com.samiy.financemanager.ui.dialogs.CategoryManagerDialog
+import com.samiy.financemanager.ui.dialogs.WhatIfSimulatorDialog
 import com.samiy.financemanager.ui.dialogs.ChangePinDialog
 import com.samiy.financemanager.ui.dialogs.ChatAssistantDialog
 import com.samiy.financemanager.ui.dialogs.OfflineChatSessionState
@@ -544,6 +546,8 @@ internal fun FinMngrDialogsHost(
             onOpenChangePin = { modal.showChangePinDialog = true },
             onLockNow = onLockNow,
             onOpenAssistant = { modal.showChatDialog = true },
+            onOpenCashflowCalendar = { modal.showCashflowCalendar = true },
+            onOpenWhatIf = { modal.whatIfInitialTab = 0; modal.showWhatIfSimulator = true },
             onOpenThemes = { modal.showThemePickerDialog = true },
             onTogglePrivacy = actions::onTogglePrivacy,
             onToggleTheme = actions::onToggleTheme,
@@ -679,5 +683,23 @@ internal fun FinMngrDialogsHost(
 
     if (showShortcutsHelp) {
         ShortcutsHelpDialog(onDismiss = onDismissShortcutsHelp)
+    }
+
+    if (modal.showCashflowCalendar) {
+        CashflowCalendarDialog(
+            snapshot = snapshot,
+            privacyMasked = privacyMasked,
+            onQuickLogExpense = { modal.openAddTx() },
+            onDismiss = { modal.showCashflowCalendar = false }
+        )
+    }
+
+    if (modal.showWhatIfSimulator) {
+        WhatIfSimulatorDialog(
+            snapshot = snapshot,
+            privacyMasked = privacyMasked,
+            initialTab = modal.whatIfInitialTab,
+            onDismiss = { modal.showWhatIfSimulator = false }
+        )
     }
 }

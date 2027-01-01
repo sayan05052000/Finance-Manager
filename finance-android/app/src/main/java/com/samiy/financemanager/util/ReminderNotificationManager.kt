@@ -89,6 +89,25 @@ object ReminderNotificationManager {
                 }
             }
         }
+
+        // Remind once per day during the 1st–6th of the month for unpaid active SIPs.
+        val istToday = FinanceCoreMath.currentIstDate()
+        if (istToday.dayOfMonth in 1..6) {
+            val unpaidSips = db.sips.filter {
+                it.currentSip > 0.01 && !it.currentStatus.trim().equals("Paid", ignoreCase = true)
+            }
+            if (unpaidSips.isNotEmpty()) {
+                val itemKey = "sip_due_${istToday.year}_${istToday.monthValue}"
+                if (todayStr != prefs.getString("last_notified_$itemKey", "")) {
+                    val total = unpaidSips.sumOf { it.currentSip }
+                    val amountStr = currencyFormat.format(total).replace("INR", "₹").replace(".00", "")
+                    val title = "📈 ${unpaidSips.size} Monthly SIP${if (unpaidSips.size == 1) "" else "s"} Pending"
+                    val body = "$amountStr scheduled across ${unpaidSips.take(3).joinToString { it.fundName }}"
+                    sendNotification(context, notificationManager, itemKey.hashCode(), title, body)
+                    prefs.edit { putString("last_notified_$itemKey", todayStr) }
+                }
+            }
+        }
     }
 
     private fun formatDaysText(days: Int, dueDate: String?): String = when (days) {

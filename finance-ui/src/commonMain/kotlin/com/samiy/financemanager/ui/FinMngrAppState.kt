@@ -210,6 +210,9 @@ internal class FinMngrModalState {
     var editingLoan by mutableStateOf<UiLoan?>(null)
     var confirmDeleteLoan by mutableStateOf<UiLoan?>(null)
     var showBudgetDialog by mutableStateOf(false)
+    var showCashflowCalendar by mutableStateOf(false)
+    var showWhatIfSimulator by mutableStateOf(false)
+    var whatIfInitialTab by mutableIntStateOf(0)
 
     fun openAddTx(account: String = "", loan: String = "", taggedCard: String = "") {
         editingTx = null
