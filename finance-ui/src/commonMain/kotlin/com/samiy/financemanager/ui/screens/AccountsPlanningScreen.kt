@@ -83,9 +83,12 @@ import com.samiy.financemanager.ui.model.UiGoal
 import com.samiy.financemanager.ui.model.UiInsurance
 import com.samiy.financemanager.ui.model.UiLoan
 import com.samiy.financemanager.ui.model.UiSip
+import com.samiy.financemanager.ui.theme.DecorativeCardOrbs
 import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.VectorSparkles
 import com.samiy.financemanager.ui.theme.creditCardGradient
+import com.samiy.financemanager.ui.theme.entitySwatchColors
 import com.samiy.financemanager.ui.theme.playfulSeriesColors
 import kotlin.math.abs
 
@@ -603,82 +606,109 @@ fun AccountsPlanningScreen(
                         }
                         val shareFrac = (acc.currentBalance.coerceAtLeast(0.0) / totalPositiveCash).toFloat().coerceIn(0f, 1f)
                         val sharePct = (shareFrac * 100f).toInt()
-                        GlassCard(
-                            modifier = cardMod,
-                            tone = CardTone.NEUTRAL,
-                            contentPadding = 15.dp,
-                            onClick = { onOpenAccountTx(acc) }
+                        val (bankC1, bankC2) = entitySwatchColors(acc.name, p)
+                        val bankCardShape = RoundedCornerShape(22.dp)
+                        Column(
+                            modifier = cardMod
+                                .fillMaxWidth()
+                                .clip(bankCardShape)
+                                .background(p.bgCard)
+                                .border(BorderStroke(0.9.dp, bankC1.copy(alpha = if (p.isDark) 0.40f else 0.28f)), bankCardShape)
+                                .clickable { onOpenAccountTx(acc) }
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Brush.linearGradient(listOf(bankC1, bankC2)))
                             ) {
-                                EntityMonogramBadge(name = acc.name, size = 40.dp, cornerRadius = 12.dp)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        acc.name,
-                                        color = p.textPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        when {
-                                            abs(acc.currentBalance) < 0.01 -> "Zero balance"
-                                            acc.currentBalance < 0.0 -> "Overdrawn"
-                                            else -> "$sharePct% of your cash"
-                                        },
-                                        color = if (acc.currentBalance < 0.0) p.rose else p.textMuted,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                TnumText(
-                                    FinMngrFormat.formatInr(acc.currentBalance, privacyMasked),
-                                    color = when {
-                                        abs(acc.currentBalance) < 0.01 -> p.textMuted
-                                        acc.currentBalance < 0.0 -> p.rose
-                                        else -> p.textPrimary
-                                    },
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            if (acc.currentBalance > 0.01) {
-                                Spacer(Modifier.height(10.dp))
-                                AnimatedLinearProgressBar(
-                                    progress = shareFrac,
-                                    color = p.mint,
-                                    trackColor = p.bgPill.copy(alpha = 0.72f),
-                                    modifier = Modifier.fillMaxWidth().height(5.dp)
-                                )
-                            }
-                            Spacer(Modifier.weight(1f))
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f)
+                                DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.85f, showWaves = true)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    PillChip("+ Entry", p.accentCyan, p.accentBg, modifier = bankAddTxMod, minTouchHeight = 30.dp) { onAddTxForAccount(acc) }
-                                    if (allowVitalTableManagement) {
-                                        PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditAccount(acc) }
-                                        PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteAccount(acc) }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color.White.copy(alpha = 0.22f))
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = com.samiy.financemanager.ui.theme.entityMonogram(acc.name),
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
                                     }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            acc.name,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            when {
+                                                abs(acc.currentBalance) < 0.01 -> "Zero balance"
+                                                acc.currentBalance < 0.0 -> "Overdrawn"
+                                                else -> "$sharePct% of your cash"
+                                            },
+                                            color = Color.White.copy(alpha = 0.80f),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                    TnumText(
+                                        FinMngrFormat.formatInr(acc.currentBalance, privacyMasked),
+                                        color = Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 }
-                                Text(
-                                    "History ›",
-                                    color = p.textSecondary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(start = 8.dp)
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 15.dp, vertical = 11.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                AnimatedLinearProgressBar(
+                                    progress = if (acc.currentBalance > 0.01) shareFrac else 0f,
+                                    color = bankC1,
+                                    trackColor = p.bgPill.copy(alpha = 0.72f),
+                                    modifier = Modifier.fillMaxWidth().height(5.5.dp)
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        val entryTextCol = if (p.isDark) Color.White else bankC1
+                                        PillChip("+ Entry", entryTextCol, bankC1.copy(alpha = if (p.isDark) 0.30f else 0.14f), borderColor = bankC1.copy(alpha = if (p.isDark) 0.55f else 0.28f), modifier = bankAddTxMod, minTouchHeight = 30.dp) { onAddTxForAccount(acc) }
+                                        if (allowVitalTableManagement) {
+                                            PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditAccount(acc) }
+                                            PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteAccount(acc) }
+                                        }
+                                    }
+                                    Text(
+                                        "History ›",
+                                        color = p.textSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(start = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -858,140 +888,178 @@ fun AccountsPlanningScreen(
                 adaptiveSectionItems(filteredCards, cardKeys, "card", isWide) { card, cardMod ->
                     val cardTotal = card.billedAmount + card.unbilledAmount
                     val statusTag = when {
-                        card.isOverdue -> "Overdue" to p.rose
-                        card.isDueSoon -> "Due Soon" to p.amber
-                        card.isPaid -> "Paid" to p.mint
-                        else -> card.status to p.amber
+                        card.isOverdue -> "Overdue" to Color(0xFFFFB2C4)
+                        card.isDueSoon -> "Due Soon" to Color(0xFFFFE082)
+                        card.isPaid -> "Paid" to Color(0xFF7BFFCF)
+                        else -> card.status to Color(0xFFFFE082)
                     }
-                    val cardShape = RoundedCornerShape(22.dp)
+                    val (faceTop, faceBot) = creditCardGradient(card.cardName)
+                    val cardShape = RoundedCornerShape(24.dp)
                     val metallicAccent = when {
                         card.isDueSoon || card.isOverdue -> p.rose
                         card.isPaid -> p.mint
                         else -> p.amber
                     }
-                    val cardGlow = metallicAccent.copy(alpha = if (p.isDark) 0.22f else 0.14f)
-                    val cardBorder = Brush.verticalGradient(
-                        listOf(
-                            metallicAccent.copy(alpha = if (p.isDark) 0.45f else 0.34f),
-                            p.border.copy(alpha = if (p.isDark) 0.45f else 0.7f)
-                        )
-                    )
                     Column(
                         modifier = cardMod
                             .fillMaxWidth()
                             .clip(cardShape)
                             .background(p.bgCard)
-                            .drawWithCache {
-                                val sheen = Brush.radialGradient(
-                                    colors = listOf(cardGlow, Color.Transparent),
-                                    center = Offset(size.width * 0.90f, size.height * 0.10f),
-                                    radius = (size.width * 0.80f).coerceAtLeast(1f)
-                                )
-                                onDrawBehind { drawRect(sheen) }
-                            }
-                            .border(BorderStroke(0.95.dp, cardBorder), cardShape)
+                            .border(
+                                BorderStroke(
+                                    0.95.dp,
+                                    faceTop.copy(alpha = if (p.isDark) 0.45f else 0.30f)
+                                ),
+                                cardShape
+                            )
                             .clickable { onOpenCardTx(card) }
-                            .padding(16.dp)
                     ) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            CreditCardChipBadge(card.cardName, metallicAccent)
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(card.cardName, color = p.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                    PillChip(
-                                        label = statusTag.first,
-                                        textColor = statusTag.second,
-                                        containerColor = statusTag.second.copy(alpha = 0.15f)
-                                    )
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                val daysRem = card.daysRemaining
-                                val dueSuffix = if (!card.isPaid && daysRem != null && daysRem in -30..30) {
-                                    if (daysRem < 0) " · ${-daysRem}d overdue" else " · in ${daysRem}d"
-                                } else ""
-                                Text(
-                                    "Due ${card.dueDate.ifBlank { "—" }}$dueSuffix",
-                                    color = if (daysRem != null && daysRem < 0 && !card.isPaid) p.rose else p.textSecondary,
-                                    fontSize = 11.sp
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Column(horizontalAlignment = Alignment.End) {
-                                TnumText(FinMngrFormat.formatInr(cardTotal, privacyMasked), if (cardTotal <= 0.01) p.mint else p.textPrimary, 15.5.sp, fontWeight = FontWeight.Bold)
-                                Text("Total balance", color = p.textMuted, fontSize = 10.sp)
-                            }
-                        }
-                        if (cardTotal > 0.01) {
-                            val billedFrac = (card.billedAmount / cardTotal).toFloat().coerceIn(0f, 1f)
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Box(modifier = Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.rose))
-                                    TnumText("Billed ${FinMngrFormat.formatCompactInr(card.billedAmount, privacyMasked)}", p.textSecondary, 10.5.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Box(modifier = Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.amber))
-                                    TnumText("Unbilled ${FinMngrFormat.formatCompactInr(card.unbilledAmount, privacyMasked)}", p.textSecondary, 10.5.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Row(
+                        // Full-width physical metallic Credit Card face!
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Brush.linearGradient(listOf(faceTop, faceBot)))
+                        ) {
+                            DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.95f, showWaves = true)
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(100.dp))
-                                    .background(p.bgPill),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                if (billedFrac > 0.01f) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .weight(billedFrac)
-                                            .clip(RoundedCornerShape(100.dp))
-                                            .background(p.rose)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        CreditCardChipBadge(card.cardName, metallicAccent)
+                                        Text(
+                                            card.cardName,
+                                            color = Color.White,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    PillChip(
+                                        label = statusTag.first,
+                                        textColor = Color.White,
+                                        containerColor = Color.White.copy(alpha = 0.22f),
+                                        borderColor = Color.White.copy(alpha = 0.32f),
+                                        dotColor = statusTag.second
                                     )
                                 }
-                                val unbFrac = (1f - billedFrac).coerceAtLeast(0f)
-                                if (unbFrac > 0.01f) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .weight(unbFrac)
-                                            .clip(RoundedCornerShape(100.dp))
-                                            .background(p.amber)
-                                    )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    val daysRem = card.daysRemaining
+                                    val dueSuffix = if (!card.isPaid && daysRem != null && daysRem in -30..30) {
+                                        if (daysRem < 0) " · ${-daysRem}d overdue" else " · in ${daysRem}d"
+                                    } else ""
+                                    Column {
+                                        Text("DUE DATE", color = Color.White.copy(alpha = 0.65f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                                        Text(
+                                            "${card.dueDate.ifBlank { "—" }}$dueSuffix",
+                                            color = Color.White.copy(alpha = 0.92f),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text("TOTAL BALANCE", color = Color.White.copy(alpha = 0.65f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                                        TnumText(
+                                            FinMngrFormat.formatInr(cardTotal, privacyMasked),
+                                            Color.White,
+                                            19.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
                                 }
                             }
                         }
-                        Spacer(Modifier.weight(1f))
-                        Spacer(Modifier.height(12.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
-                        Spacer(Modifier.height(10.dp))
-                        val cardAddTxMod = if (card == filteredCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (card.billedAmount > 0.01 && onPayCardBill != null) {
-                                PillChip(
-                                    label = "Pay Bill",
-                                    textColor = p.onColor(p.accentCyan),
-                                    containerColor = p.accentCyan,
-                                    minTouchHeight = 30.dp
-                                ) { onPayCardBill(card) }
+
+                        // Clean rounded tray underneath card face
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (cardTotal > 0.01) {
+                                val billedFrac = (card.billedAmount / cardTotal).toFloat().coerceIn(0f, 1f)
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Box(modifier = Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.rose))
+                                            TnumText("Billed ${FinMngrFormat.formatCompactInr(card.billedAmount, privacyMasked)}", p.textPrimary, 11.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Box(modifier = Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.amber))
+                                            TnumText("Unbilled ${FinMngrFormat.formatCompactInr(card.unbilledAmount, privacyMasked)}", p.textPrimary, 11.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(100.dp))
+                                            .background(p.bgPill),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        if (billedFrac > 0.01f) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxHeight()
+                                                    .weight(billedFrac)
+                                                    .clip(RoundedCornerShape(100.dp))
+                                                    .background(Brush.horizontalGradient(listOf(p.rose, Color(0xFFFF9B54))))
+                                            )
+                                        }
+                                        val unbFrac = (1f - billedFrac).coerceAtLeast(0f)
+                                        if (unbFrac > 0.01f) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxHeight()
+                                                    .weight(unbFrac)
+                                                    .clip(RoundedCornerShape(100.dp))
+                                                    .background(p.amber)
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            PillChip("+ Entry", p.accentCyan, p.accentBg, minTouchHeight = 30.dp, modifier = cardAddTxMod) { onAddTxForCard(card) }
-                            if (card.unbilledAmount > 0) {
-                                PillChip("Mark Billed", p.amber, p.amberBg, minTouchHeight = 30.dp) { onMarkCardBilled(card) }
+                            val cardAddTxMod = if (card == filteredCards.firstOrNull()) Modifier.tourAnchor(TourTarget.ACCOUNTS_CARD_TX) else Modifier
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (card.billedAmount > 0.01 && onPayCardBill != null) {
+                                    PillChip(
+                                        label = "Pay Bill",
+                                        textColor = Color.White,
+                                        containerColor = faceTop,
+                                        minTouchHeight = 30.dp
+                                    ) { onPayCardBill(card) }
+                                }
+                                PillChip("+ Entry", p.accentCyan, p.accentBg, minTouchHeight = 30.dp, modifier = cardAddTxMod) { onAddTxForCard(card) }
+                                if (card.unbilledAmount > 0) {
+                                    PillChip("Mark Billed", p.amber, p.amberBg, minTouchHeight = 30.dp) { onMarkCardBilled(card) }
+                                }
+                                if (card.billedAmount > 0 || !card.isPaid) {
+                                    PillChip("Mark Paid", p.mint, p.greenBg, minTouchHeight = 30.dp) { onMarkCardPaid(card) }
+                                }
+                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditCard(card) }
+                                PillChip("History", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenCardTx(card) }
                             }
-                            if (card.billedAmount > 0 || !card.isPaid) {
-                                PillChip("Mark Paid", p.mint, p.greenBg, minTouchHeight = 30.dp) { onMarkCardPaid(card) }
-                            }
-                            PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditCard(card) }
-                            PillChip("History", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onOpenCardTx(card) }
                         }
                     }
                 }
@@ -1086,50 +1154,87 @@ fun AccountsPlanningScreen(
                 adaptiveSectionItems(filteredGoals, goalKeys, "goal", isWide) { goal, cardMod ->
                     val pct = if (goal.targetAmount > 0) ((goal.resolvedCurrent / goal.targetAmount) * 100.0).coerceIn(0.0, 999.0) else goal.achievedPercent
                     val series = playfulSeriesColors(p)
-                    val goalColor = if (pct >= 100.0) p.mint else series[abs(goal.name.trim().lowercase().hashCode()) % series.size]
-                    GlassCard(modifier = cardMod, tone = CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onInspectGoal(goal) }) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            CompactProgressRing(
-                                progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
-                                ringColor = goalColor,
-                                centerLabel = "${pct.toInt().coerceAtMost(999)}%",
-                                size = 54.dp
+                    val goalIdx = filteredGoals.indexOf(goal).coerceAtLeast(0)
+                    val goalColor = if (pct >= 100.0) p.mint else series[(goalIdx + 1) % series.size]
+                    val goalShape = RoundedCornerShape(22.dp)
+                    val milestoneText = when {
+                        pct >= 100.0 -> "Goal achieved — nicely saved!"
+                        pct >= 75.0 -> "Almost there — keep pushing!"
+                        pct >= 50.0 -> "Over halfway funded!"
+                        else -> "Off to a great start"
+                    }
+                    Box(
+                        modifier = cardMod
+                            .fillMaxWidth()
+                            .clip(goalShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        goalColor.copy(alpha = if (p.isDark) 0.16f else 0.10f),
+                                        p.bgCard
+                                    )
+                                )
                             )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(goal.name, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                    if (pct >= 100.0) {
-                                        PillChip("Funded!", p.mint, p.greenBg)
+                            .border(0.95.dp, goalColor.copy(alpha = if (p.isDark) 0.40f else 0.28f), goalShape)
+                            .clickable { onInspectGoal(goal) }
+                    ) {
+                        if (pct >= 100.0) {
+                            VectorSparkles(
+                                color = p.mint.copy(alpha = 0.85f),
+                                modifier = Modifier.align(Alignment.TopEnd).size(52.dp).padding(6.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                CompactProgressRing(
+                                    progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
+                                    ringColor = goalColor,
+                                    centerLabel = "${pct.toInt().coerceAtMost(999)}%",
+                                    size = 62.dp
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(goal.name, color = p.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                        if (pct >= 100.0) {
+                                            PillChip("Funded!", p.onColor(p.mint), p.mint)
+                                        }
                                     }
+                                    Text(goal.contributionSummary, color = p.textSecondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val remaining = (goal.targetAmount - goal.resolvedCurrent).coerceAtLeast(0.0)
+                                    Text(
+                                        if (remaining <= 0.01) milestoneText
+                                        else "$milestoneText · ${FinMngrFormat.formatCompactInr(remaining, privacyMasked)} left",
+                                        color = if (remaining <= 0.01) p.mint else goalColor,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
-                                Text(goal.contributionSummary, color = p.textSecondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val remaining = (goal.targetAmount - goal.resolvedCurrent).coerceAtLeast(0.0)
-                                Text(
-                                    if (remaining <= 0.01) "Target reached — nicely saved"
-                                    else "${FinMngrFormat.formatInr(remaining, privacyMasked, 0)} left to reach target",
-                                    color = if (remaining <= 0.01) p.mint else goalColor,
-                                    fontSize = 10.5.sp,
+                            }
+                            AnimatedLinearProgressBar(
+                                progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
+                                color = goalColor,
+                                trackColor = p.bgPill.copy(alpha = 0.72f),
+                                modifier = Modifier.fillMaxWidth().height(7.dp)
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                TnumText(
+                                    "${FinMngrFormat.formatInr(goal.resolvedCurrent, privacyMasked, 0)} / ${FinMngrFormat.formatInr(goal.targetAmount, privacyMasked, 0)}",
+                                    p.textPrimary,
+                                    12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Spacer(Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
-                        Spacer(Modifier.height(8.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            TnumText(
-                                "${FinMngrFormat.formatInr(goal.resolvedCurrent, privacyMasked, 0)} / ${FinMngrFormat.formatInr(goal.targetAmount, privacyMasked, 0)}",
-                                p.textSecondary,
-                                11.5.sp
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PillChip("Edit", p.sky, p.blueBg, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditGoal(goal) }
-                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteGoal(goal) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    PillChip("Edit", p.sky, p.blueBg, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditGoal(goal) }
+                                    PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteGoal(goal) }
+                                }
                             }
                         }
                     }

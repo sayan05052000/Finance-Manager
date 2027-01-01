@@ -720,7 +720,7 @@ internal fun MobileBottomBar(
                 .tourAnchor(TourTarget.ADD_BUTTON)
                 .size(58.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Brush.linearGradient(listOf(p.accentCyan, p.sky)))
+                .background(Brush.linearGradient(listOf(p.accentCyan, p.sky, p.violet)))
                 .platformHandPointer()
                 .clickable(onClick = onQuickAdd),
             contentAlignment = Alignment.Center
@@ -802,8 +802,8 @@ internal fun DesktopNavRail(
                         .tourAnchor(TourTarget.ADD_BUTTON)
                         .fillMaxWidth()
                         .height(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.horizontalGradient(listOf(p.accentCyan, p.mint)))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.horizontalGradient(listOf(p.accentCyan, p.sky, p.violet)))
                         .platformHandPointer()
                         .clickable(onClick = onQuickAdd),
                     contentAlignment = Alignment.Center

@@ -1084,19 +1084,27 @@ fun CyclePaceGaugeRing(
     spendFrac: Float,
     elapsedFrac: Float,
     isOverBudget: Boolean,
+    onColorHero: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val p = FinMngrThemeTokens.palette
-    val ringColor = when {
+    val ringColor = if (onColorHero) {
+        Color.White
+    } else when {
         isOverBudget -> p.rose
         spendFrac > elapsedFrac + 0.12f -> p.amber
         else -> p.accentCyan
     }
-    val ringEndColor = when {
+    val ringEndColor = if (onColorHero) {
+        Color(0xFFD9FFF5)
+    } else when {
         isOverBudget -> Color(0xFFFF9B54)
         spendFrac > elapsedFrac + 0.12f -> p.rose
         else -> p.sky
     }
+    val trackCol = if (onColorHero) Color.White.copy(alpha = 0.24f) else p.bgPill
+    val labelColor = if (onColorHero) Color.White else p.textPrimary
+    val subColor = if (onColorHero) Color.White.copy(alpha = 0.80f) else p.textMuted
     val animSpend by animateFloatAsState(
         targetValue = spendFrac.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 520),
@@ -1105,12 +1113,12 @@ fun CyclePaceGaugeRing(
     val pctLabel = "${(spendFrac * 100f).toInt().coerceAtLeast(0)}%"
     Box(modifier = modifier.size(74.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokePx = 7.5.dp.toPx()
+            val strokePx = (if (onColorHero) 8.5.dp else 7.5.dp).toPx()
             val inset = strokePx / 2f + 2.dp.toPx()
             val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
             val topLeft = Offset(inset, inset)
             drawArc(
-                color = p.bgPill,
+                color = trackCol,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -1129,25 +1137,25 @@ fun CyclePaceGaugeRing(
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
             }
-            // Subtle outer dot marking cycle elapsed pace without crossing text/ring.
             val angleRad = Math.toRadians((-90.0 + (elapsedFrac.coerceIn(0f, 1f) * 360.0)))
             val cx = size.width / 2f
             val cy = size.height / 2f
             val dotR = arcSize.width / 2f
+            val dotCenter = Offset(cx + (kotlin.math.cos(angleRad) * dotR).toFloat(), cy + (kotlin.math.sin(angleRad) * dotR).toFloat())
             drawCircle(
-                color = p.bgCard,
-                radius = 4.2.dp.toPx(),
-                center = Offset(cx + (kotlin.math.cos(angleRad) * dotR).toFloat(), cy + (kotlin.math.sin(angleRad) * dotR).toFloat())
+                color = if (onColorHero) Color.Black.copy(alpha = 0.25f) else p.bgCard,
+                radius = 4.6.dp.toPx(),
+                center = dotCenter
             )
             drawCircle(
-                color = p.textPrimary.copy(alpha = 0.85f),
-                radius = 2.4.dp.toPx(),
-                center = Offset(cx + (kotlin.math.cos(angleRad) * dotR).toFloat(), cy + (kotlin.math.sin(angleRad) * dotR).toFloat())
+                color = if (onColorHero) Color(0xFFFFE57F) else p.textPrimary.copy(alpha = 0.85f),
+                radius = 2.6.dp.toPx(),
+                center = dotCenter
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            TnumText(pctLabel, color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text("used", color = p.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            TnumText(pctLabel, color = labelColor, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("used", color = subColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

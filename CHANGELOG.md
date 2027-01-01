@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v22.0.0] - 2027-01-02
+
+### Aurora Canvas — Full-Color Playful Redesign (`versionCode 122`)
+- **Richer Theme Palettes & Zero-Bloat Vector Art (`FinMngrTheme.kt`, `PlayfulVisuals.kt`):** Shifted all 5 presets away from monotonous flat coal-gray to richer twilight-sapphire, deep-grape, and airy pastel surfaces. Added pure-Compose `Canvas` helpers (`DecorativeCardOrbs` with contactless waves, `VectorSparkles`, `heroNetWorthGradient`, `heroPortfolioGradient`, `cycleMoodGradient`, and vivid `creditCardGradient` decks) adding **0 KB** of image assets.
+- **Overview Showpiece (`OverviewScreen.kt`, `FinMngrChrome.kt`):** Replaced dark bento rectangles with a full-color Aurora mesh Net Worth hero card + frosted glass stat pills, an expressive mood-colored Cycle Pulse card with white glowing pace arc (`CyclePaceGaugeRing(onColorHero = true)`) and plain-English delta verdict, vibrant solid gradient shortcut launcher tiles, a compact **"Where your money went"** rainbow bar with category chips, a sparkling All Clear banner, and multi-stop aurora gradients on `+ Quick Add` and the mobile `+` FAB.
+- **Physical Wallet Cards (`AccountsPlanningScreen.kt`):** Transformed Bank Accounts into colorful mini debit-card tiles (brand gradients, contactless waves, high-contrast `+ Entry` pills, cash-share bars), Credit Cards into full physical metallic card faces (gold EMV chip, contactless waves, embossed white balance, crisp due status pill, labeled `Billed`/`Unbilled` tray), and Goals into vibrant milestone cards with celebratory sparkles on `100% Funded!` goals and distinct per-goal colors.
+- **Vibrant Cycle, Holdings, Ledger & Receipt (`CycleBudgetScreen.kt`, `HoldingsScreen.kt`, `LedgerScreen.kt`, `LedgerRowAndInspector.kt`):** Upgraded Cycle and Holdings to full-color mood/portfolio hero cards with frosted inner stats, turned Ledger summary KPIs into individually tinted pills (`ENTRIES`, `SPENT`, `EARNED`, `NET`), and topped `Transaction Receipt` with a full-color category-matched gradient header band.
+
 ## [v21.0.0] - 2027-01-02
 
 ### Soft Pop Fintech UI/UX Overhaul (`versionCode 121`)

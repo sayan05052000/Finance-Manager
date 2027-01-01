@@ -97,6 +97,7 @@ import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiSnapshotBuilder
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
+import com.samiy.financemanager.ui.theme.DecorativeCardOrbs
 import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
 import com.samiy.financemanager.ui.theme.resolveCategoryVisual
@@ -258,54 +259,66 @@ internal fun LedgerInspectorPane(
         tx.isExpense -> p.rose
         else -> p.textSecondary
     }
-    GlassCard(tone = CardTone.NEUTRAL, contentPadding = 0.dp, modifier = Modifier.fillMaxWidth()) {
+    GlassCard(tone = CardTone.NEUTRAL, contentPadding = 0.dp, cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
+        val hdrBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(visual.tint.copy(alpha = 0.92f), amtColor.copy(alpha = 0.78f))
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(5.dp)
-                .background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        listOf(visual.tint, amtColor.copy(alpha = 0.72f))
-                    )
-                )
-        )
-        Column(modifier = Modifier.padding(18.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .background(hdrBrush)
         ) {
-            CategoryBadgeSquircle(visual = visual, size = 44.dp, cornerRadius = 13.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "Transaction Receipt",
-                    color = p.textMuted,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    tx.subCategory.ifBlank { tx.type },
-                    color = p.textPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.75f)
+            Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(visual.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Transaction Receipt",
+                            color = Color.White.copy(alpha = 0.80f),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            tx.subCategory.ifBlank { tx.type },
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    PillChip(
+                        label = if (tx.syncState == "DIRTY") "Pending" else "Synced",
+                        textColor = Color.White,
+                        containerColor = Color.White.copy(alpha = 0.22f),
+                        borderColor = Color.White.copy(alpha = 0.30f)
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                TnumText(
+                    (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
-            PillChip(
-                label = if (tx.syncState == "DIRTY") "Pending" else "Synced",
-                textColor = if (tx.syncState == "DIRTY") p.amber else p.mint,
-                containerColor = if (tx.syncState == "DIRTY") p.amberBg else p.greenBg
-            )
         }
-        Spacer(Modifier.height(10.dp))
-        TnumText(
-            (if (amt > 0) "+" else "") + FinMngrFormat.formatInr(amt, privacyMasked),
-            color = amtColor,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier

@@ -675,48 +675,39 @@ fun LedgerScreen(
 
             val netFiltered = totalCredits - totalSpend
             val summaryStrip: @Composable () -> Unit = {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = p.bgCard,
-                    border = BorderStroke(0.75.dp, p.border),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SummaryMiniWell(
-                            label = "ENTRIES",
-                            value = "${filtered.size}",
-                            valueColor = p.textPrimary,
-                            bgColor = Color.Transparent,
-                            modifier = Modifier.weight(0.75f)
-                        )
-                        Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
-                        SummaryMiniWell(
-                            label = "SPENT",
-                            value = FinMngrFormat.formatCompactInr(totalSpend, privacyMasked),
-                            valueColor = p.rose,
-                            bgColor = Color.Transparent,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
-                        SummaryMiniWell(
-                            label = "EARNED",
-                            value = FinMngrFormat.formatCompactInr(totalCredits, privacyMasked),
-                            valueColor = p.mint,
-                            bgColor = Color.Transparent,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Box(modifier = Modifier.width(0.75.dp).height(26.dp).background(p.border))
-                        SummaryMiniWell(
-                            label = "NET",
-                            value = "${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
-                            valueColor = if (netFiltered >= 0) p.accentCyan else p.textPrimary,
-                            bgColor = Color.Transparent,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    SummaryMiniWell(
+                        label = "ENTRIES",
+                        value = "${filtered.size}",
+                        valueColor = p.violet,
+                        bgColor = p.purpleBg.copy(alpha = if (p.isDark) 0.72f else 0.90f),
+                        modifier = Modifier.weight(0.78f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 6.dp)
+                    )
+                    SummaryMiniWell(
+                        label = "SPENT",
+                        value = FinMngrFormat.formatCompactInr(totalSpend, privacyMasked),
+                        valueColor = p.rose,
+                        bgColor = p.redBg.copy(alpha = if (p.isDark) 0.72f else 0.90f),
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 6.dp)
+                    )
+                    SummaryMiniWell(
+                        label = "EARNED",
+                        value = FinMngrFormat.formatCompactInr(totalCredits, privacyMasked),
+                        valueColor = p.mint,
+                        bgColor = p.greenBg.copy(alpha = if (p.isDark) 0.72f else 0.90f),
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 6.dp)
+                    )
+                    SummaryMiniWell(
+                        label = "NET",
+                        value = "${if (netFiltered >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(netFiltered, privacyMasked)}",
+                        valueColor = if (netFiltered >= 0) p.sky else p.rose,
+                        bgColor = (if (netFiltered >= 0) p.blueBg else p.redBg).copy(alpha = if (p.isDark) 0.72f else 0.90f),
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).padding(vertical = 8.dp, horizontal = 6.dp)
+                    )
                 }
             }
 

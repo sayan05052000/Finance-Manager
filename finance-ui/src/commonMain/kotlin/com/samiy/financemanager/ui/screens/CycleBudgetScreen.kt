@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -64,7 +65,9 @@ import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiBudget
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.theme.CategoryBadgeSquircle
+import com.samiy.financemanager.ui.theme.DecorativeCardOrbs
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.cycleMoodGradient
 import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import com.samiy.financemanager.ui.theme.resolveCycleMood
 import kotlin.math.abs
@@ -129,7 +132,7 @@ fun CycleBudgetScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("cycle_hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(26.dp)
+                val heroShape = RoundedCornerShape(28.dp)
                 val cycleMood = resolveCycleMood(
                     hasBudget = cyc.budget > 0.0,
                     isOverBudget = cyc.remainder < 0,
@@ -137,36 +140,34 @@ fun CycleBudgetScreen(
                     elapsedFrac = elapsedFrac,
                     p = p
                 )
-                val heroGlow = cycleMood.color.copy(alpha = if (p.isDark) 0.24f else 0.16f)
+                val moodColors = cycleMoodGradient(
+                    hasBudget = cyc.budget > 0.0,
+                    isOverBudget = cyc.remainder < 0,
+                    spendFrac = spendFrac,
+                    elapsedFrac = elapsedFrac
+                )
                 val paceLabel = cycleMood.pillLabel
-                val paceColor = cycleMood.color
-                val paceBg = cycleMood.bg
                 val leftCard: @Composable (Modifier) -> Unit = { cardMod ->
-                    Column(
+                    Box(
                         modifier = cardMod
                             .fillMaxWidth()
                             .clip(heroShape)
-                            .background(p.bgCard)
-                            .drawWithCache {
-                                val radial = Brush.radialGradient(
-                                    colors = listOf(heroGlow, Color.Transparent),
-                                    center = Offset(size.width * 0.88f, size.height * 0.12f),
-                                    radius = (size.width * 0.80f).coerceAtLeast(1f)
-                                )
-                                val warmWash = Brush.radialGradient(
-                                    colors = listOf(p.amber.copy(alpha = if (p.isDark) 0.10f else 0.07f), Color.Transparent),
-                                    center = Offset(size.width * 0.08f, size.height * 0.90f),
-                                    radius = (size.width * 0.62f).coerceAtLeast(1f)
-                                )
-                                onDrawBehind {
-                                    drawRect(radial)
-                                    drawRect(warmWash)
-                                }
-                            }
-                            .border(BorderStroke(1.dp, cycleMood.color.copy(alpha = if (p.isDark) 0.30f else 0.24f)), heroShape)
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .background(Brush.linearGradient(moodColors, start = Offset.Zero, end = Offset(980f, 480f)))
+                            .border(
+                                BorderStroke(
+                                    1.dp,
+                                    Brush.verticalGradient(
+                                        listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.10f))
+                                    )
+                                ),
+                                heroShape
+                            )
                     ) {
+                        DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.92f)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(22.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -176,22 +177,23 @@ fun CycleBudgetScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         cyc.cycleName.ifBlank { cyc.cycleMonth },
-                                        color = p.textPrimary,
-                                        fontSize = 20.sp,
+                                        color = Color.White,
+                                        fontSize = 22.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        "${cyc.cycleStart} – ${cyc.cycleEnd} • ${cyc.daysLeft} days left",
-                                        color = p.textMuted,
-                                        fontSize = 11.5.sp
+                                        "${cyc.cycleStart} – ${cyc.cycleEnd} · ${cyc.daysLeft} days left",
+                                        color = Color.White.copy(alpha = 0.80f),
+                                        fontSize = 12.sp
                                     )
                                 }
                                 if (!isWide) {
                                     CyclePaceGaugeRing(
                                         spendFrac = spendFrac,
                                         elapsedFrac = elapsedFrac,
-                                        isOverBudget = cyc.remainder < 0
+                                        isOverBudget = cyc.remainder < 0,
+                                        onColorHero = true
                                     )
                                 }
                             }
@@ -202,24 +204,26 @@ fun CycleBudgetScreen(
                             ) {
                                 PillChip(
                                     label = paceLabel,
-                                    textColor = paceColor,
-                                    containerColor = paceBg,
+                                    textColor = Color.White,
+                                    containerColor = Color.White.copy(alpha = 0.22f),
+                                    borderColor = Color.White.copy(alpha = 0.30f),
+                                    dotColor = Color(0xFFFFF3B0),
                                     minTouchHeight = 30.dp,
                                     modifier = if (!allowBudgetEdit) Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS) else Modifier
                                 )
                                 if (allowBudgetEdit) {
                                     PillChip(
                                         label = "Starts: ${FinanceCoreMath.ordinalDay(cyc.cycleStartDay)}",
-                                        textColor = p.amber,
-                                        containerColor = p.amberBg,
+                                        textColor = Color.White,
+                                        containerColor = Color.White.copy(alpha = 0.16f),
                                         minTouchHeight = 30.dp,
                                         onClick = onEditBudget
                                     )
-                                    PillChip("Categories", p.sky, p.blueBg, minTouchHeight = 30.dp, onClick = onOpenCategories)
+                                    PillChip("Categories", Color.White, Color.White.copy(alpha = 0.16f), minTouchHeight = 30.dp, onClick = onOpenCategories)
                                     PillChip(
                                         "Set Budget",
-                                        p.accentCyan,
-                                        p.greenBg,
+                                        Color(0xFF0A2420),
+                                        Color.White.copy(alpha = 0.92f),
                                         minTouchHeight = 30.dp,
                                         modifier = Modifier.tourAnchor(TourTarget.CYCLE_ACTIONS),
                                         onClick = onEditBudget
@@ -228,8 +232,8 @@ fun CycleBudgetScreen(
                                 if (onExportCycleCsv != null) {
                                     PillChip(
                                         label = "Export CSV",
-                                        textColor = p.textSecondary,
-                                        containerColor = p.bgPill,
+                                        textColor = Color.White,
+                                        containerColor = Color.White.copy(alpha = 0.16f),
                                         minTouchHeight = 30.dp,
                                         onClick = {
                                             val slug = cyc.cycleName.ifBlank { cyc.cycleMonth }
@@ -280,34 +284,33 @@ fun CycleBudgetScreen(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(Modifier.height(16.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                val heroStatSize = if (isWide) 19.sp else 15.sp
+                                val heroStatSize = if (isWide) 20.sp else 16.sp
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (isWide) "MONTHLY BUDGET" else "BUDGET", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, maxLines = 1)
+                                    Text(if (isWide) "Monthly Budget" else "Budget", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                                     Spacer(Modifier.height(2.dp))
-                                    TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), p.textPrimary, heroStatSize, FontWeight.ExtraBold, maxLines = 1)
+                                    TnumText(FinMngrFormat.formatInr(cyc.budget, privacyMasked, 0), Color.White, heroStatSize, FontWeight.ExtraBold, maxLines = 1)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (isWide) "TOTAL SPENT" else "SPENT", color = p.textMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, maxLines = 1)
+                                    Text(if (isWide) "Total Spent" else "Spent", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                                     Spacer(Modifier.height(2.dp))
-                                    TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0), p.rose, heroStatSize, FontWeight.ExtraBold, maxLines = 1)
+                                    TnumText(FinMngrFormat.formatInr(cyc.totalSpend, privacyMasked, 0), Color(0xFFFFE0E8), heroStatSize, FontWeight.ExtraBold, maxLines = 1)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        if (cyc.remainder >= 0) (if (isWide) "LEFT TO SPEND" else "LEFT")
-                                        else (if (isWide) "OVER BUDGET" else "OVER"),
-                                        color = if (cyc.remainder >= 0) p.mint else p.rose,
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.7.sp,
+                                        if (cyc.remainder >= 0) (if (isWide) "Left to Spend" else "Left")
+                                        else (if (isWide) "Over Budget" else "Over"),
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
                                         maxLines = 1
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     TnumText(
                                         FinMngrFormat.formatInr(cyc.remainder, privacyMasked, 0),
-                                        if (cyc.remainder >= 0) p.mint else p.rose,
+                                        if (cyc.remainder >= 0) Color(0xFFD9FFF3) else Color(0xFFFFD0DC),
                                         heroStatSize,
                                         FontWeight.ExtraBold,
                                         maxLines = 1
@@ -316,10 +319,10 @@ fun CycleBudgetScreen(
                             }
                             AnimatedLinearProgressBar(
                                 progress = spendFrac,
-                                color = if (cyc.remainder >= 0) p.accentCyan else p.rose,
-                                trackColor = p.bgPill,
+                                color = Color.White,
+                                trackColor = Color.White.copy(alpha = 0.24f),
                                 paceMarkerFrac = if (cyc.budget > 0.0) elapsedFrac else null,
-                                modifier = Modifier.fillMaxWidth().height(7.dp)
+                                modifier = Modifier.fillMaxWidth().height(8.dp)
                             )
                             if (cyc.budget > 0.0) {
                                 Row(
@@ -328,18 +331,19 @@ fun CycleBudgetScreen(
                                 ) {
                                     Text(
                                         "${(spendFrac * 100f).toInt()}% spent",
-                                        color = p.textMuted,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         "Day ${(totalCycleDays - cyc.daysLeft).coerceIn(1, totalCycleDays)}/$totalCycleDays marker",
-                                        color = p.textMuted,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
+                        }
                         }
                     }
                 }
@@ -351,13 +355,13 @@ fun CycleBudgetScreen(
                             .background(p.bgCard)
                             .drawWithCache {
                                 val ringHalo = Brush.radialGradient(
-                                    colors = listOf(cycleMood.color.copy(alpha = if (p.isDark) 0.20f else 0.14f), Color.Transparent),
+                                    colors = listOf(cycleMood.color.copy(alpha = if (p.isDark) 0.24f else 0.16f), Color.Transparent),
                                     center = Offset(size.width * 0.5f, size.height * 0.42f),
-                                    radius = (size.width * 0.62f).coerceAtLeast(1f)
+                                    radius = (size.width * 0.65f).coerceAtLeast(1f)
                                 )
                                 onDrawBehind { drawRect(ringHalo) }
                             }
-                            .border(BorderStroke(1.dp, cycleMood.color.copy(alpha = if (p.isDark) 0.26f else 0.20f)), heroShape)
+                            .border(BorderStroke(1.dp, cycleMood.color.copy(alpha = if (p.isDark) 0.36f else 0.24f)), heroShape)
                             .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center

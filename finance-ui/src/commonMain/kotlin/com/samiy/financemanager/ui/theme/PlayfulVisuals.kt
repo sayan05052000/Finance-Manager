@@ -1,8 +1,10 @@
 package com.samiy.financemanager.ui.theme
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -12,8 +14,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -271,17 +277,118 @@ fun entitySwatchColors(name: String, p: FinMngrPalette): Pair<Color, Color> {
     return fixed ?: palettePairs[abs(name.trim().lowercase().hashCode()) % palettePairs.size]
 }
 
-/** Authentic wallet gradient colors per credit card name. */
+/** Authentic vivid wallet gradient colors per credit card name. */
 fun creditCardGradient(cardName: String): Pair<Color, Color> {
     val decks = listOf(
-        Color(0xFF1E3A5F) to Color(0xFF0E1D33), // Sapphire
-        Color(0xFF134E4A) to Color(0xFF0A2625), // Emerald Noir
-        Color(0xFF4C1D5A) to Color(0xFF1E0D29), // Royal Plum
-        Color(0xFF5C2B29) to Color(0xFF281214), // Sunset Burgundy
-        Color(0xFF334155) to Color(0xFF0F172A), // Titanium Slate
-        Color(0xFF1E2952) to Color(0xFF0E142D)  // Indigo Luxe
+        Color(0xFF2563EB) to Color(0xFF1E1B4B), // Electric Sapphire
+        Color(0xFF0D9488) to Color(0xFF064E3B), // Jewel Emerald
+        Color(0xFF7C3AED) to Color(0xFF3B0764), // Royal Amethyst
+        Color(0xFFE11D48) to Color(0xFF581C87), // Berry Sunset
+        Color(0xFFEA580C) to Color(0xFF7C2D12), // Hot Coral Amber
+        Color(0xFF0284C7) to Color(0xFF312E81)  // Aurora Indigo
     )
     return decks[abs(cardName.trim().lowercase().hashCode()) % decks.size]
+}
+
+/** Rich, full-color Aurora gradient for the Overview Net Worth hero card. */
+fun heroNetWorthGradient(preset: FinMngrThemePreset): List<Color> = when (preset) {
+    FinMngrThemePreset.OBSIDIAN_EMERALD -> listOf(Color(0xFF0A7F6E), Color(0xFF115E8F), Color(0xFF2E2A7A))
+    FinMngrThemePreset.MIDNIGHT_SAPPHIRE -> listOf(Color(0xFF1D4ED8), Color(0xFF3730A3), Color(0xFF0F766E))
+    FinMngrThemePreset.CARBON_AMETHYST -> listOf(Color(0xFF7E22CE), Color(0xFFBE185D), Color(0xFF312E81))
+    FinMngrThemePreset.MIST_LIGHT -> listOf(Color(0xFF059669), Color(0xFF0284C7), Color(0xFF4F46E5))
+    FinMngrThemePreset.WARM_LINEN -> listOf(Color(0xFF0F766E), Color(0xFF0284C7), Color(0xFF7C3AED))
+}
+
+/** Rich, full-color gradient for the Holdings portfolio hero card. */
+fun heroPortfolioGradient(preset: FinMngrThemePreset): List<Color> = when (preset) {
+    FinMngrThemePreset.CARBON_AMETHYST -> listOf(Color(0xFF6D28D9), Color(0xFFDB2777), Color(0xFF0F766E))
+    FinMngrThemePreset.WARM_LINEN -> listOf(Color(0xFF5B21B6), Color(0xFF0284C7), Color(0xFF059669))
+    else -> listOf(Color(0xFF4338CA), Color(0xFF7C3AED), Color(0xFF0D9488))
+}
+
+/** Expressive full-color mood gradient so Cycle Pace cards communicate status emotionally in 0.2s. */
+fun cycleMoodGradient(
+    hasBudget: Boolean,
+    isOverBudget: Boolean,
+    spendFrac: Float,
+    elapsedFrac: Float
+): List<Color> = when {
+    !hasBudget -> listOf(Color(0xFF0284C7), Color(0xFF4F46E5))
+    isOverBudget -> listOf(Color(0xFFE11D48), Color(0xFF9F1239))
+    spendFrac > elapsedFrac + 0.12f -> listOf(Color(0xFFD97706), Color(0xFFEA580C))
+    else -> listOf(Color(0xFF0D9488), Color(0xFF059669), Color(0xFF0284C7))
+}
+
+/** Zero-bloat decorative floating glass orbs & sheen waves drawn inside colorful hero & card faces. */
+@Composable
+fun DecorativeCardOrbs(
+    modifier: Modifier = Modifier,
+    alpha: Float = 1f,
+    showWaves: Boolean = false
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 2f || h <= 2f) return@Canvas
+        drawCircle(
+            color = Color.White.copy(alpha = 0.10f * alpha),
+            radius = h * 0.65f,
+            center = Offset(w * 0.92f, h * 0.08f)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.07f * alpha),
+            radius = h * 0.42f,
+            center = Offset(w * 0.06f, h * 0.96f)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.14f * alpha),
+            radius = h * 0.34f,
+            center = Offset(w * 0.90f, h * 0.16f),
+            style = Stroke(width = 1.5.dp.toPx())
+        )
+        if (showWaves) {
+            val cx = w * 0.88f
+            val cy = h * 0.34f
+            for (i in 1..3) {
+                drawArc(
+                    color = Color.White.copy(alpha = 0.32f * alpha),
+                    startAngle = -55f,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(cx - i * 8.dp.toPx(), cy - i * 8.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(i * 16.dp.toPx(), i * 16.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+        }
+    }
+}
+
+/** Crisp 4-point vector sparkle accent for completed goals & joyful celebrations. */
+@Composable
+fun VectorSparkles(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        fun star(cx: Float, cy: Float, r: Float, starColor: Color) {
+            val inner = r * 0.30f
+            val path = Path().apply {
+                moveTo(cx, cy - r)
+                quadraticTo(cx + inner, cy - inner, cx + r, cy)
+                quadraticTo(cx + inner, cy + inner, cx, cy + r)
+                quadraticTo(cx - inner, cy + inner, cx - r, cy)
+                quadraticTo(cx - inner, cy - inner, cx, cy - r)
+                close()
+            }
+            drawPath(path, color = starColor)
+        }
+        val w = size.width
+        val h = size.height
+        star(w * 0.82f, h * 0.20f, minOf(w, h) * 0.18f, color)
+        star(w * 0.18f, h * 0.24f, minOf(w, h) * 0.11f, color.copy(alpha = 0.72f))
+        drawCircle(color.copy(alpha = 0.65f), radius = minOf(w, h) * 0.055f, center = Offset(w * 0.88f, h * 0.76f))
+    }
 }
 
 /** Friendly gradient monogram squircle for Banks, Funds, and SIPs. */

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -69,8 +70,10 @@ import com.samiy.financemanager.ui.components.stableUniqueKeys
 import com.samiy.financemanager.ui.model.FinMngrFormat
 import com.samiy.financemanager.ui.model.UiDatabaseSnapshot
 import com.samiy.financemanager.ui.model.UiHolding
+import com.samiy.financemanager.ui.theme.DecorativeCardOrbs
 import com.samiy.financemanager.ui.theme.EntityMonogramBadge
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.heroPortfolioGradient
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -156,134 +159,124 @@ fun HoldingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item("hero", contentType = "hero") {
-                val heroShape = RoundedCornerShape(26.dp)
-                val heroGlow = (if (displayedRet >= 0) p.mint else p.rose).copy(alpha = if (p.isDark) 0.22f else 0.14f)
-                val violetWash = p.violet.copy(alpha = if (p.isDark) 0.20f else 0.13f)
-                Column(
+                val heroShape = RoundedCornerShape(28.dp)
+                val themePreset = FinMngrThemeTokens.preset
+                val portColors = heroPortfolioGradient(themePreset)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(heroShape)
-                        .background(p.bgCard)
-                        .drawWithCache {
-                            val radial = Brush.radialGradient(
-                                colors = listOf(heroGlow, Color.Transparent),
-                                center = Offset(size.width * 0.88f, size.height * 0.12f),
-                                radius = (size.width * 0.78f).coerceAtLeast(1f)
-                            )
-                            val leftViolet = Brush.radialGradient(
-                                colors = listOf(violetWash, Color.Transparent),
-                                center = Offset(size.width * 0.08f, size.height * 0.90f),
-                                radius = (size.width * 0.65f).coerceAtLeast(1f)
-                            )
-                            onDrawBehind {
-                                drawRect(radial)
-                                drawRect(leftViolet)
-                            }
-                        }
-                        .border(BorderStroke(1.dp, p.violet.copy(alpha = if (p.isDark) 0.30f else 0.22f)), heroShape)
-                        .padding(22.dp)
+                        .background(Brush.linearGradient(portColors, start = Offset.Zero, end = Offset(1100f, 440f)))
+                        .border(
+                            BorderStroke(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))
+                                )
+                            ),
+                            heroShape
+                        )
                 ) {
+                    DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.95f)
+                    Column(modifier = Modifier.fillMaxWidth().padding(22.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                (selectedType ?: "Total Portfolio Valuation").uppercase(),
-                                color = p.textMuted,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.85.sp
+                                selectedType ?: "Total Portfolio Valuation",
+                                color = Color.White.copy(alpha = 0.82f),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(4.dp))
                             AnimatedInrText(
                                 amount = displayedVal,
                                 privacyMasked = privacyMasked,
-                                color = p.textPrimary,
-                                fontSize = 30.sp,
+                                color = Color.White,
+                                fontSize = if (isTwoCol) 36.sp else 30.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
                         PillChip(
                             label = "${if (displayedRet >= 0) "+" else ""}${FinMngrFormat.formatDecimal(displayedRoi, 2)}% ROI",
-                            textColor = if (displayedRet >= 0) p.mint else p.rose,
-                            containerColor = if (displayedRet >= 0) p.greenBg else p.redBg
+                            textColor = Color.White,
+                            containerColor = (if (displayedRet >= 0) Color(0xFF10B981) else Color(0xFFE11D48)).copy(alpha = 0.38f),
+                            borderColor = Color.White.copy(alpha = 0.34f),
+                            dotColor = if (displayedRet >= 0) Color(0xFF7BFFCF) else Color(0xFFFFB2C4)
                         )
                     }
-                    Spacer(Modifier.height(14.dp))
-                    androidx.compose.foundation.layout.Box(
-                        modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border)
-                    )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(16.dp))
                     val displayedCount = remember(selectedType, snapshot.holdings, filteredHoldings) {
                         if (selectedType == null) snapshot.holdings.size else filteredHoldings.size
                     }
-                    val statFont = if (isTwoCol) 17.sp else 14.sp
+                    val statFont = if (isTwoCol) 18.sp else 14.5.sp
+                    val prevVal = displayedVal - displayed1D
+                    val dayPct = if (prevVal > 0.01) (displayed1D / prevVal) * 100.0 else 0.0
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "INVESTED",
-                                color = p.textMuted,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                maxLines = 1
-                            )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .border(0.7.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text("Invested", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                             Spacer(Modifier.height(2.dp))
-                            TnumText(FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), p.textPrimary, statFont, maxLines = 1)
-                            Text("$displayedCount schemes", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
+                            TnumText(FinMngrFormat.formatInr(displayedInv, privacyMasked, 0), Color.White, statFont, FontWeight.Bold, maxLines = 1)
+                            Text("$displayedCount schemes", color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp, maxLines = 1)
                         }
-                        androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "TOTAL RETURNS",
-                                color = p.textMuted,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                maxLines = 1
-                            )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .border(0.7.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text("Total Returns", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                             Spacer(Modifier.height(2.dp))
                             TnumText(
                                 (if (displayedRet >= 0) "+" else "") + FinMngrFormat.formatInr(displayedRet, privacyMasked, 0),
-                                if (displayedRet >= 0) p.mint else p.rose,
+                                if (displayedRet >= 0) Color(0xFF96FFE0) else Color(0xFFFFC0D0),
                                 statFont,
+                                FontWeight.Bold,
                                 maxLines = 1
                             )
-                            Text("All-time P&L", color = p.textMuted, fontSize = 10.sp, maxLines = 1)
+                            Text("All-time profit/loss", color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp, maxLines = 1)
                         }
-                        androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.width(0.6.dp).height(38.dp).background(p.border)
-                        )
-                        Column(modifier = Modifier.weight(0.9f)) {
-                            Text(
-                                "TODAY",
-                                color = p.textMuted,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                maxLines = 1
-                            )
+                        Column(
+                            modifier = Modifier
+                                .weight(0.92f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .border(0.7.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text("Today", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                             Spacer(Modifier.height(2.dp))
                             TnumText(
                                 (if (displayed1D >= 0) "+" else "") + FinMngrFormat.formatInr(displayed1D, privacyMasked, 0),
-                                if (displayed1D >= 0) p.mint else p.rose,
+                                if (displayed1D >= 0) Color(0xFF96FFE0) else Color(0xFFFFC0D0),
                                 statFont,
+                                FontWeight.Bold,
                                 maxLines = 1
                             )
-                            val prevVal = displayedVal - displayed1D
-                            val dayPct = if (prevVal > 0.01) (displayed1D / prevVal) * 100.0 else 0.0
                             Text(
                                 "${if (dayPct >= 0) "+" else ""}${FinMngrFormat.formatDecimal(dayPct, 2)}%",
-                                color = if (displayed1D >= 0) p.mint else p.rose,
+                                color = Color.White.copy(alpha = 0.85f),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
                         }
+                    }
                     }
                 }
             }
