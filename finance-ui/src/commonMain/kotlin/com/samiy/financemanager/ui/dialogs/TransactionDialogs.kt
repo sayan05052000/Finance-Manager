@@ -487,6 +487,42 @@ fun TransactionFormDialog(
                                 } else false
                             }
                     ) {
+                        val hdrGrad = when {
+                            txType.equals("Income", true) -> listOf(Color(0xFF0D9488), Color(0xFF059669))
+                            txType.equals("Do not Consider", true) -> listOf(Color(0xFF0284C7), Color(0xFF4F46E5))
+                            else -> listOf(Color(0xFFE11D48), Color(0xFFEA580C))
+                        }
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Brush.horizontalGradient(hdrGrad))
+                                .padding(horizontal = if (isMobileTouchPlatform) 14.dp else 18.dp, vertical = 11.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    initialFormTitle ?: when {
+                                        isEdit -> "Edit Transaction"
+                                        duplicateFrom != null -> "Repeat Transaction"
+                                        initialDraft != null -> "Review Chat Transaction"
+                                        else -> "Log ${if (txType == "Do not Consider") "Transfer" else txType}"
+                                    },
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                PillChip(
+                                    label = if (txType == "Do not Consider") "Transfer" else txType,
+                                    textColor = Color.White,
+                                    containerColor = Color.White.copy(alpha = 0.22f),
+                                    borderColor = Color.White.copy(alpha = 0.30f)
+                                )
+                            }
+                        }
                         Column(modifier = Modifier.padding(if (isMobileTouchPlatform) 14.dp else 18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -494,17 +530,6 @@ fun TransactionFormDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            initialFormTitle ?: when {
-                                isEdit -> "Edit Transaction"
-                                duplicateFrom != null -> "Repeat Transaction"
-                                initialDraft != null -> "Review Chat Transaction"
-                                else -> "Log Transaction"
-                            },
-                            color = p.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
                         Text("${FinanceCoreMath.formatCycleWindowLabel(cycleStartDay)} IST cycle • Saves instantly on this device", color = p.textMuted, fontSize = 11.sp)
                     }
                     if (!isEdit && onOpenChatAssistant != null) {
@@ -1250,6 +1275,7 @@ fun TransactionFormDialog(
                         )
                     }
                 }
+                        }
                         }
                     }
                 }

@@ -958,25 +958,44 @@ fun HoldingsAllocationCard(
                 curX += segW + gapPx
             }
         }
-        Spacer(Modifier.height(10.dp))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             sorted.forEachIndexed { idx, bucket ->
                 val col = bucketColors[idx % bucketColors.size]
                 val pct = (bucket.currentValuation / totalVal) * 100.0
                 val active = selectedSavingsType.equals(bucket.name, true)
-                PillChip(
-                    label = "${bucket.name} ${FinMngrFormat.formatDecimal(pct, 0)}%",
-                    dotColor = col,
-                    textColor = if (active) col else p.textSecondary,
-                    containerColor = if (active) col.copy(alpha = 0.14f) else p.bgPill,
-                    borderColor = if (active) col else p.border,
-                    minTouchHeight = 30.dp,
-                    onClick = { onSelectBucket(if (active) null else bucket.name) }
-                )
+                Column(
+                    modifier = Modifier
+                        .width(148.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(col.copy(alpha = if (active) (if (p.isDark) 0.24f else 0.18f) else (if (p.isDark) 0.11f else 0.08f)))
+                        .clickable { onSelectBucket(if (active) null else bucket.name) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(col))
+                            Text(bucket.name, color = p.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Text("${FinMngrFormat.formatDecimal(pct, 0)}%", color = col, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    TnumText(FinMngrFormat.formatCompactInr(bucket.currentValuation, privacyMasked), p.textPrimary, 14.sp, FontWeight.Bold)
+                    Text(
+                        "${if (bucket.oneDayChange >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(bucket.oneDayChange, privacyMasked)} today",
+                        color = if (bucket.oneDayChange >= 0) p.mint else p.rose,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

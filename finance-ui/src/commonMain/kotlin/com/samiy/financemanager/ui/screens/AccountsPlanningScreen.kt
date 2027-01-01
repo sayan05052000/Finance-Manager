@@ -774,54 +774,71 @@ fun AccountsPlanningScreen(
                         }
                         val badgeOverride = when {
                             abs(ln.outstanding) < 0.01 -> Color(0xFF475569) to Color(0xFF1E293B)
-                            ln.isDebt -> Color(0xFFE11D48) to Color(0xFF881337)
-                            else -> Color(0xFF10B981) to Color(0xFF065F46)
+                            ln.isDebt -> Color(0xFFE11D48) to Color(0xFF9F1239)
+                            else -> Color(0xFF0D9488) to Color(0xFF065F46)
                         }
-                        GlassCard(
-                            modifier = cardMod,
-                            tone = if (ln.isDebt && abs(ln.outstanding) > 0.01) CardTone.ROSE else CardTone.NEUTRAL,
-                            contentPadding = 15.dp,
-                            onClick = { onOpenLoanTx(ln) }
+                        val loanCardShape = RoundedCornerShape(22.dp)
+                        Column(
+                            modifier = cardMod
+                                .fillMaxWidth()
+                                .clip(loanCardShape)
+                                .background(p.bgCard)
+                                .border(BorderStroke(0.9.dp, badgeOverride.first.copy(alpha = if (p.isDark) 0.42f else 0.28f)), loanCardShape)
+                                .clickable { onOpenLoanTx(ln) }
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Brush.linearGradient(listOf(badgeOverride.first, badgeOverride.second)))
                             ) {
-                                EntityMonogramBadge(
-                                    name = ln.name,
-                                    size = 38.dp,
-                                    cornerRadius = 12.dp,
-                                    overrideColors = badgeOverride
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        ln.name,
-                                        color = p.textPrimary,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        badge,
-                                        color = if (ln.isDebt) p.rose else p.textMuted,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.80f)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color.White.copy(alpha = 0.20f))
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = com.samiy.financemanager.ui.theme.entityMonogram(ln.name),
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            ln.name,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            badge,
+                                            color = Color.White.copy(alpha = 0.84f),
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    TnumText(
+                                        FinMngrFormat.formatInr(ln.outstanding, privacyMasked),
+                                        color = Color.White,
+                                        fontSize = 16.5.sp,
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                 }
-                                TnumText(
-                                    FinMngrFormat.formatInr(ln.outstanding, privacyMasked),
-                                    color = valColor,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
                             }
-                            Spacer(Modifier.weight(1f))
-                            Spacer(Modifier.height(12.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 11.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -830,7 +847,8 @@ fun AccountsPlanningScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    PillChip("+ Entry", p.accentCyan, p.accentBg, modifier = loanAddTxMod, minTouchHeight = 30.dp) { onAddTxForLoan(ln) }
+                                    val entryTextCol = if (p.isDark) Color.White else badgeOverride.first
+                                    PillChip("+ Entry", entryTextCol, badgeOverride.first.copy(alpha = if (p.isDark) 0.28f else 0.14f), borderColor = badgeOverride.first.copy(alpha = if (p.isDark) 0.50f else 0.28f), modifier = loanAddTxMod, minTouchHeight = 30.dp) { onAddTxForLoan(ln) }
                                     if (allowVitalTableManagement) {
                                         PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp) { onEditLoan(ln) }
                                         PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp) { onDeleteLoan(ln) }
@@ -1090,40 +1108,79 @@ fun AccountsPlanningScreen(
                 adaptiveSectionItems(filteredSips, sipKeys, "sip", isWide) { sip, cardMod ->
                     val curPaid = sip.currentStatus.equals("Paid", true)
                     val nextPaid = sip.nextStatus.equals("Paid", true)
-                    GlassCard(modifier = cardMod, tone = CardTone.NEUTRAL, contentPadding = 14.dp, onClick = { onEditSip(sip) }) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityMonogramBadge(name = sip.fundName, size = 36.dp, cornerRadius = 11.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(sip.fundName, color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("${sip.role} • ${sip.bankAccount} • ${sip.platform}", color = p.textMuted, fontSize = 11.sp)
-                            }
-                            TnumText(FinMngrFormat.formatInr(sip.currentSip, privacyMasked, 0), p.accentCyan, 14.sp)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Spacer(Modifier.height(10.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(0.6.dp).background(p.border))
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                    val (sipTop, sipBot) = if (curPaid) Color(0xFF0D9488) to Color(0xFF065F46) else Color(0xFF4F46E5) to Color(0xFF6D28D9)
+                    val sipShape = RoundedCornerShape(22.dp)
+                    Column(
+                        modifier = cardMod
+                            .fillMaxWidth()
+                            .clip(sipShape)
+                            .background(p.bgCard)
+                            .border(BorderStroke(0.9.dp, sipTop.copy(alpha = if (p.isDark) 0.42f else 0.28f)), sipShape)
+                            .clickable { onEditSip(sip) }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Brush.linearGradient(listOf(sipTop, sipBot)))
                         ) {
-                            PillChip(
-                                "${sip.currentMonth.ifBlank { "Current" }}: ${sip.currentStatus}",
-                                if (curPaid) p.mint else p.amber,
-                                if (curPaid) p.greenBg else p.amberBg,
-                                borderColor = if (curPaid) p.mint.copy(alpha = 0.4f) else p.amber.copy(alpha = 0.4f),
-                                minTouchHeight = 30.dp
-                            ) { onToggleCurrentSip(sip) }
-                            PillChip(
-                                "${sip.nextMonth.ifBlank { "Next" }}: ${sip.nextStatus}",
-                                if (nextPaid) p.mint else p.textSecondary,
-                                if (nextPaid) p.greenBg else p.bgPill,
-                                minTouchHeight = 30.dp
-                            ) { onToggleNextSip(sip) }
-                            PillChip("Next Cycle ⏭", p.sky, p.blueBg, minTouchHeight = 30.dp) { onAdvanceSip(sip) }
-                            PillChip("Edit", p.sky, p.blueBg, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditSip(sip) }
-                            PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteSip(sip) }
+                            DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.80f)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color.White.copy(alpha = 0.20f))
+                                        .border(0.8.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(com.samiy.financemanager.ui.theme.entityMonogram(sip.fundName), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(sip.fundName, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${sip.role} · ${sip.bankAccount} · ${sip.platform}", color = Color.White.copy(alpha = 0.80f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                TnumText("${FinMngrFormat.formatInr(sip.currentSip, privacyMasked, 0)}/mo", Color.White, 14.5.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Clear 2-step monthly status timeline
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PillChip(
+                                    label = "${if (curPaid) "✓" else "○"} ${sip.currentMonth.ifBlank { "Now" }}: ${sip.currentStatus}",
+                                    textColor = if (curPaid) p.mint else p.amber,
+                                    containerColor = if (curPaid) p.greenBg else p.amberBg,
+                                    borderColor = (if (curPaid) p.mint else p.amber).copy(alpha = 0.45f),
+                                    minTouchHeight = 30.dp,
+                                    modifier = Modifier.weight(1f)
+                                ) { onToggleCurrentSip(sip) }
+                                Text("→", color = p.textMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                PillChip(
+                                    label = "${if (nextPaid) "✓" else "○"} ${sip.nextMonth.ifBlank { "Next" }}: ${sip.nextStatus}",
+                                    textColor = if (nextPaid) p.mint else p.textSecondary,
+                                    containerColor = if (nextPaid) p.greenBg else p.bgPill,
+                                    minTouchHeight = 30.dp,
+                                    modifier = Modifier.weight(1f)
+                                ) { onToggleNextSip(sip) }
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                PillChip("Advance Cycle ›", p.sky, p.blueBg, minTouchHeight = 30.dp) { onAdvanceSip(sip) }
+                                PillChip("Edit", p.textSecondary, p.bgCardSecondary, minTouchHeight = 30.dp, modifier = Modifier.width(58.dp)) { onEditSip(sip) }
+                                PillChip("Delete", p.rose, p.redBg, minTouchHeight = 30.dp, modifier = Modifier.width(68.dp)) { onDeleteSip(sip) }
+                            }
                         }
                     }
                 }
@@ -1246,25 +1303,35 @@ fun AccountsPlanningScreen(
                     val pct = if (snapshot.totalAnnualInsurancePremiums > 0) {
                         (snapshot.insuranceFundedAmount / snapshot.totalAnnualInsurancePremiums) * 100.0
                     } else 0.0
-                    val shieldColor = if (pct >= 100) p.mint else p.amber
-                    GlassCard(tone = CardTone.NEUTRAL, contentPadding = 14.dp) {
+                    val shieldColors = if (pct >= 100) listOf(Color(0xFF0D9488), Color(0xFF059669)) else listOf(Color(0xFF0284C7), Color(0xFF4F46E5))
+                    val shieldShape = RoundedCornerShape(22.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shieldShape)
+                            .background(Brush.horizontalGradient(shieldColors))
+                    ) {
+                        DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.85f)
+                        if (pct >= 100) {
+                            VectorSparkles(Color(0xFF96FFE0), Modifier.align(Alignment.CenterEnd).size(64.dp).padding(end = 10.dp))
+                        }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CompactProgressRing(
                                 progress = (pct / 100.0).toFloat().coerceIn(0f, 1f),
-                                ringColor = shieldColor,
+                                ringColor = Color.White,
                                 centerLabel = "${pct.toInt().coerceAtMost(999)}%",
-                                size = 50.dp
+                                size = 58.dp
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Annual Insurance Shield", color = p.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Annual Insurance Shield", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(
-                                    "Saved: ${FinMngrFormat.formatInr(snapshot.insuranceFundedAmount, privacyMasked, 0)} / Yearly Cost: ${FinMngrFormat.formatInr(snapshot.totalAnnualInsurancePremiums, privacyMasked, 0)}",
-                                    color = p.textSecondary,
-                                    fontSize = 11.sp
+                                    "Saved ${FinMngrFormat.formatInr(snapshot.insuranceFundedAmount, privacyMasked, 0)} of ${FinMngrFormat.formatInr(snapshot.totalAnnualInsurancePremiums, privacyMasked, 0)} / year",
+                                    color = Color.White.copy(alpha = 0.84f),
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -1293,9 +1360,23 @@ fun AccountsPlanningScreen(
                     }
                 }
                 adaptiveSectionItems(filteredInsurance, policyKeys, "insurance", isWide) { pol, cardMod ->
-                    GlassCard(modifier = cardMod, contentPadding = 14.dp, onClick = { onEditPolicy(pol, false) }) {
+                    val polAccent = if (pol.isMatured) p.mint else if (pol.isOverdue) p.rose else if (pol.isDueSoon) p.amber else p.sky
+                    GlassCard(
+                        modifier = cardMod,
+                        tone = if (pol.isMatured) CardTone.EMERALD else if (pol.isOverdue) CardTone.ROSE else if (pol.isDueSoon) CardTone.AMBER else CardTone.SKY,
+                        contentPadding = 15.dp,
+                        onClick = { onEditPolicy(pol, false) }
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            EntityBadgeIcon(FinMngrIcons.Shield, p.sky, p.blueBg, 34.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Brush.linearGradient(listOf(polAccent, p.violet))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(FinMngrIcons.Shield, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                            }
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1317,8 +1398,16 @@ fun AccountsPlanningScreen(
                                     color = if (pol.isMatured) p.mint else p.textMuted,
                                     fontSize = 11.sp
                                 )
+                                if (pol.sumAssured > 0.01) {
+                                    Spacer(Modifier.height(4.dp))
+                                    PillChip(
+                                        label = "Cover ${FinMngrFormat.formatCompactInr(pol.sumAssured, privacyMasked)}",
+                                        textColor = polAccent,
+                                        containerColor = polAccent.copy(alpha = if (p.isDark) 0.16f else 0.12f)
+                                    )
+                                }
                             }
-                            TnumText(FinMngrFormat.formatInr(pol.premiumAmount, privacyMasked, 0), p.sky, 13.5.sp)
+                            TnumText(FinMngrFormat.formatInr(pol.premiumAmount, privacyMasked, 0), p.textPrimary, 14.5.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.weight(1f))
                         Spacer(Modifier.height(10.dp))

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v23.0.0] - 2027-01-02
+
+### Complete Aurora Cohesion (`versionCode 123`)
+- **1-Tap Theme Switcher & Color-Morphing Transaction Header (`FinMngrChrome.kt`, `TransactionDialogs.kt`):** Added a glowing Palette button right in the top bar beside `Ask` and `Guide` so users can swap between all 5 themes in 1 tap. Added a smooth full-width gradient header band to `TransactionFormDialog` (Coral→Orange for `Expense`, Teal→Emerald for `Income`, Sky→Indigo for `Transfer`).
+- **Complete Accounts & Planning Cohesion (`AccountsPlanningScreen.kt`):** Upgraded **Loans** with vivid Rose (`You owe`) / Emerald (`Owed to you`) / Slate header bands and crisp white `+ Entry` pills on dark mode; upgraded **SIPs** with Paid/Pending gradient headers and a clear 2-step monthly status timeline (`✓ Dec: Paid → ○ Jan: Pending`); upgraded **Annual Insurance Shield** to a full-color sparkling progress banner and added `Cover` sum-assured chips + tinted shield badges on policy cards.
+- **Matching Cycle Pace, Past Cycle Bars & Holdings Bucket Cards (`CycleBudgetScreen.kt`, `FinMngrCharts.kt`):** Matched the right-side **Cycle Pace** card to the left mood hero gradient with white glowing ring & frosted `Safe today` pill, added spend-vs-budget progress bars + `Saved`/`Over` pills on **Past Cycle Budgets**, and upgraded **Holdings Allocation** chips into interactive mini-cards showing exact valuation, allocation %, and today's +/- move.
+
 ## [v22.0.0] - 2027-01-02
 
 ### Aurora Canvas — Full-Color Playful Redesign (`versionCode 122`)

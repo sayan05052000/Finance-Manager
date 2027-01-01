@@ -337,6 +337,33 @@ internal fun FinMngrTopBar(
                         }
                     }
 
+                    PlatformTooltip("Switch Theme (${themePreset.label})") {
+                        Surface(
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = Color.Transparent,
+                            border = BorderStroke(0.85.dp, p.violet.copy(alpha = 0.42f)),
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(p.purpleBg, p.blueBg)
+                                    )
+                                )
+                                .platformHandPointer()
+                                .clickable(onClick = onOpenThemesClick)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = FinMngrIcons.Palette,
+                                    contentDescription = "Switch Theme",
+                                    tint = if (p.isDark) Color(0xFFD6C2FF) else p.violet,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
                     val iconBtnSize = 34.dp
                     var overflowOpen by remember { mutableStateOf(false) }
                     Box(modifier = Modifier.tourAnchor(TourTarget.MENU_BUTTON)) {
