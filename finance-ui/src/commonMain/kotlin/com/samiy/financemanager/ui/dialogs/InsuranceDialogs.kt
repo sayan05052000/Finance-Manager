@@ -63,7 +63,10 @@ import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.icons.FinMngrIcons
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
+import com.samiy.financemanager.ui.components.AuroraDialogHeader
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -141,16 +144,16 @@ fun PolicyFormDialog(
             .map { PickerOption(it, it) }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 520.dp, maxHeight = 700.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.Shield,
+                title = if (isEdit) "Update Policy #$policyNum" else "Add Insurance Policy",
+                subtitle = "Annual premiums, maturity & 14-day reminders",
+                gradientColors = listOf(Color(0xFF059669), Color(0xFF0D9488), Color(0xFF0284C7)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(if (isEdit) "Update Policy #${policyNum}" else "Add Insurance Policy", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!isEdit) {
                         ObsidianTextField("Policy Number", policyNum, { policyNum = it; errorMsg = null }, focusRequester = primaryFocus)

@@ -50,7 +50,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
+import com.samiy.financemanager.ui.components.AuroraDialogHeader
 import com.samiy.financemanager.ui.components.CardTone
 import com.samiy.financemanager.ui.components.ConfirmActionDialog
 import com.samiy.financemanager.ui.components.GlassCard
@@ -388,25 +390,16 @@ fun AccountFormDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 460.dp, maxHeight = 560.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.AccountBalance,
+                title = if (isEdit) "Edit Bank Account" else "Add Bank Account",
+                subtitle = "Opening balance supports inline math expressions",
+                gradientColors = listOf(Color(0xFF059669), Color(0xFF0D9488), Color(0xFF0284C7)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    if (isEdit) "Edit Bank Account" else "Add Bank Account",
-                    color = p.mint,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Table structure: 'Account Opening Balance' (Accounts, Opening Balance)",
-                    color = p.textMuted,
-                    fontSize = 11.sp
-                )
                 ObsidianTextField("Account Name", name, { name = it }, placeholder = "e.g. HDFC SAVINGS, SBI", focusRequester = if (!isEdit) primaryFocus else null)
                 ObsidianTextField(
                     label = if (isEdit) "Updated Balance (₹)" else "Opening Balance (₹)",
@@ -450,25 +443,16 @@ fun LoanFormDialog(
     var errorMsg by remember(existing) { mutableStateOf<String?>(null) }
     val primaryFocus = rememberAutoFocusRequester(key = existing?.name ?: "new_loan")
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 460.dp, maxHeight = 620.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.SwapHoriz,
+                title = if (isEdit) "Edit Loan / Ledger" else "Add Loan / Receivable",
+                subtitle = "Track borrowed debt, EMIs, or money owed to you",
+                gradientColors = if (isDebt) listOf(Color(0xFFE11D48), Color(0xFF9F1239)) else listOf(Color(0xFF0284C7), Color(0xFF0D9488)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    if (isEdit) "Edit Loan / Ledger" else "Add Loan / Receivable Ledger",
-                    color = p.sky,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Table structure: 'Loans Opening Balance' & 'Current Loan OutStanding'",
-                    color = p.textMuted,
-                    fontSize = 11.sp
-                )
                 ObsidianTextField("Loan / Ledger Name", name, { name = it }, placeholder = "e.g. CREDIT CARD, PAYMENT, HOME LOAN", focusRequester = if (!isEdit) primaryFocus else null)
                 ObsidianTextField(
                     label = if (isEdit) "Outstanding Amount (₹)" else "Opening Outstanding (₹)",
@@ -557,23 +541,19 @@ fun BudgetFormDialog(
         FinanceCoreMath.cycleBounds(yr, mo, selectedStartDay)
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 460.dp, maxHeight = 640.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.Schedule,
+                title = "Set Cycle Budget",
+                subtitle = "Customize monthly limit & cycle start day",
+                gradientColors = listOf(Color(0xFFD97706), Color(0xFFEA580C), Color(0xFF7E22CE)),
+                onClose = onDismiss
+            )
             Column(
                 modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Set Cycle Budget", color = p.amber, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Table structure: 'Budget' (Year, Month, Month Number, BUDGET)",
-                    color = p.textMuted,
-                    fontSize = 11.sp
-                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ObsidianTextField("Year", yearText, { yearText = it.filter { c -> c.isDigit() }.take(4) }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)
                     ObsidianTextField("Month (1–12)", monthNumText, { monthNumText = it.filter { c -> c.isDigit() }.take(2) }, modifier = Modifier.weight(1f), keyboardType = KeyboardType.Number)

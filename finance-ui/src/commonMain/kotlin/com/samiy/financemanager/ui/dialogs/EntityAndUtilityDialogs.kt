@@ -35,6 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,6 +65,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
+import com.samiy.financemanager.ui.components.AuroraDialogHeader
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
 import com.samiy.financemanager.ui.components.ObsidianDateField
@@ -318,17 +321,16 @@ fun QueueInspectorDialog(
     val qKeys = remember(items) {
         stableUniqueKeys(items) { "q_${it.category}_${it.index}_${it.summary}" }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).navigationBarsPadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 520.dp, maxHeight = 640.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.Sync,
+                title = "Pending Updates (${items.size})",
+                subtitle = "Saved safely — uploads automatically on your next Sync",
+                gradientColors = listOf(Color(0xFFD97706), Color(0xFFEA580C), Color(0xFFBE123C)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Pending Updates (${items.size})", color = p.amber, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Saved safely — uploads automatically on your next Sync", color = p.textMuted, fontSize = 11.sp)
-                Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(items, key = { idx, _ -> qKeys[idx] }) { _, item ->
                         GlassCard(contentPadding = 10.dp) {
@@ -442,28 +444,28 @@ fun CommandPaletteDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth(0.92f)
-                .navigationBarsPadding()
-                .imePadding()
-                .onPreviewKeyEvent { ev ->
-                    if (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter) {
-                        runTopMatch()
-                        true
-                    } else {
-                        false
-                    }
-                }
-        ) {
+    AdaptiveDialogSheet(
+        onDismissRequest = onDismiss,
+        maxWidth = 520.dp,
+        maxHeight = 560.dp,
+        modifier = Modifier.onPreviewKeyEvent { ev ->
+            if (ev.type == KeyEventType.KeyDown && ev.key == Key.Enter) {
+                runTopMatch()
+                true
+            } else {
+                false
+            }
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.Search,
+                title = "Quick Command Palette",
+                subtitle = "Jump anywhere or run an action instantly (Ctrl+K)",
+                gradientColors = listOf(Color(0xFF0284C7), Color(0xFF4F46E5), Color(0xFF7E22CE)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Quick Command Palette", color = p.accentCyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
                 FinMngrSearchField(
                     query = q,
                     onQueryChange = { q = it },
@@ -502,6 +504,7 @@ fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
     val p = FinMngrThemeTokens.palette
     val items = listOf(
         "Ctrl + K" to "Open Quick Command Palette",
+        "Ctrl + 1–5" to "Switch Tabs (Overview to Accounts)",
         "Ctrl + N" to "Log New Transaction",
         "Ctrl + F" to "Jump to Ledger & Search",
         "Ctrl + H" to "Toggle Privacy Mode (Mask ₹)",
@@ -509,15 +512,16 @@ fun ShortcutsHelpDialog(onDismiss: () -> Unit) {
         "F5" to "Sync Live Google Sheets",
         "F1" to "Show Keyboard Shortcuts"
     )
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.92f)
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 460.dp, maxHeight = 520.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.Explore,
+                title = "Keyboard Shortcuts",
+                subtitle = "Navigate Finance Manager without lifting your hands",
+                gradientColors = listOf(Color(0xFF0D9488), Color(0xFF0284C7), Color(0xFF4F46E5)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Keyboard Shortcuts", color = p.accentCyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 items.forEach { (k, desc) -> DetailRow(k, desc) }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Close", color = p.textSecondary) }
@@ -587,7 +591,7 @@ fun ThemePickerDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text("Text Style", color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                        Text(activeVibe.subtitle, color = p.textMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Spacing & weight", color = p.textMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FinMngrFontVibe.entries.forEach { vibe ->
@@ -600,6 +604,53 @@ fun ThemePickerDialog(
                                 onClick = { FinMngrUiPrefsStore.updateFontVibe(vibe) }
                             )
                         }
+                    }
+                }
+            }
+
+            // Accessibility toggles (zero extra asset bloat)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = p.bgCardSecondary.copy(alpha = 0.72f),
+                border = BorderStroke(0.85.dp, p.border),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Reduced Motion", color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Skip confetti, rolls, and chart animations", color = p.textMuted, fontSize = 10.5.sp)
+                        }
+                        Switch(
+                            checked = FinMngrUiPrefsStore.reducedMotion,
+                            onCheckedChange = { FinMngrUiPrefsStore.updateReducedMotion(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = p.onColor(p.accentCyan),
+                                checkedTrackColor = p.accentCyan
+                            )
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("High Contrast Borders", color = p.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Crisper card rims and darker muted labels", color = p.textMuted, fontSize = 10.5.sp)
+                        }
+                        Switch(
+                            checked = FinMngrUiPrefsStore.highContrast,
+                            onCheckedChange = { FinMngrUiPrefsStore.updateHighContrast(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = p.onColor(p.accentCyan),
+                                checkedTrackColor = p.accentCyan
+                            )
+                        )
                     }
                 }
             }

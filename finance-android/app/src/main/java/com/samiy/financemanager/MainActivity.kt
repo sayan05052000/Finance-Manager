@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -198,13 +198,21 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
         }
         com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.load(
             fontVibeId = uiPrefs.getString("font_vibe", null),
-            swipeHintDismissed = uiPrefs.getBoolean("ledger_swipe_hint_dismissed", false)
+            swipeHintDismissed = uiPrefs.getBoolean("ledger_swipe_hint_dismissed", false),
+            reducedMotionEnabled = uiPrefs.getBoolean("reduced_motion", false),
+            highContrastEnabled = uiPrefs.getBoolean("high_contrast", false)
         )
         com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistFontVibe = { id ->
             uiPrefs.edit { putString("font_vibe", id) }
         }
         com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistLedgerSwipeHintDismissed = { dismissed ->
             uiPrefs.edit { putBoolean("ledger_swipe_hint_dismissed", dismissed) }
+        }
+        com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistReducedMotion = { enabled ->
+            uiPrefs.edit { putBoolean("reduced_motion", enabled) }
+        }
+        com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistHighContrast = { enabled ->
+            uiPrefs.edit { putBoolean("high_contrast", enabled) }
         }
 
         if (savedInstanceState != null) {
@@ -759,110 +767,112 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
             )
 
             if (uiState.showAccountModal) {
-                val modalPal = com.samiy.financemanager.ui.theme.paletteForPreset(
-                    com.samiy.financemanager.ui.theme.FinMngrThemePreset.resolve(uiState.themePresetId, uiState.darkTheme)
-                )
-                AlertDialog(
-                    onDismissRequest = { viewModel.setShowAccountModal(false) },
-                    containerColor = modalPal.bgCard,
-                    title = {
-                        Text(
-                            uiState.currentAccountName ?: "Google Account",
-                            color = modalPal.textPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                uiState.currentAccountEmail ?: "Not signed in",
-                                color = modalPal.textSecondary,
-                                fontSize = 13.sp
+                com.samiy.financemanager.ui.theme.FinMngrTheme(
+                    darkTheme = uiState.darkTheme,
+                    themePresetId = uiState.themePresetId
+                ) {
+                    val modalPal = com.samiy.financemanager.ui.theme.FinMngrThemeTokens.palette
+                    com.samiy.financemanager.ui.components.AdaptiveDialogSheet(
+                        onDismissRequest = { viewModel.setShowAccountModal(false) },
+                        maxWidth = 460.dp,
+                        maxHeight = 560.dp
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            com.samiy.financemanager.ui.components.AuroraDialogHeader(
+                                icon = com.samiy.financemanager.ui.icons.FinMngrIcons.AccountCircle,
+                                title = uiState.currentAccountName ?: "Google Account",
+                                subtitle = uiState.currentAccountEmail ?: "Not signed in",
+                                gradientColors = listOf(Color(0xFF059669), Color(0xFF0284C7), Color(0xFF4F46E5)),
+                                onClose = { viewModel.setShowAccountModal(false) }
                             )
-                            Text(
-                                if (uiState.isSheetSyncEnabled) {
-                                    "Google Sheet Sync: Active (${GoogleAuthManager.AUTHORIZED_EMAIL})"
-                                } else if (uiState.driveSyncEnabled) {
-                                    "Google Sheet Sync: Disabled for this email\nGoogle Drive (Optional): ON • LAN Peer Sync: Active"
-                                } else {
-                                    "Google Sheet Sync: Disabled for this email\nLocal-only mode • Google Drive: OFF (Optional) • LAN Peer Sync: Active"
-                                },
-                                color = if (uiState.isSheetSyncEnabled || uiState.driveSyncEnabled) modalPal.mint else modalPal.amber,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (!uiState.isSheetSyncEnabled) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "Google Drive Backup & Sync",
-                                        color = modalPal.textPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Switch(
-                                        checked = uiState.driveSyncEnabled,
-                                        onCheckedChange = { viewModel.setDriveSyncEnabled(it) },
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = modalPal.onAccent,
-                                            checkedTrackColor = modalPal.accentCyan
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    viewModel.setShowAccountModal(false)
-                                    if (authManager.isCredentialManagerConfigured()) {
-                                        authManager.switchAccount(this@MainActivity)
-                                    } else {
-                                        authManager.signOutAndPrepareSignIn { signInLauncher.launch(it) }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22D3EE))
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("Switch Account", color = Color.Black, fontWeight = FontWeight.Bold)
-                            }
-                            if (!uiState.isSheetSyncEnabled) {
-                                OutlinedButton(
-                                    onClick = { viewModel.resetWorkspaceAndDrive() },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        if (uiState.driveSyncEnabled) "Reset Device & Drive Workspace (Start Fresh)"
-                                        else "Reset Local Workspace (Start Fresh)",
-                                        color = Color(0xFFF59E0B),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                Text(
+                                    if (uiState.isSheetSyncEnabled) {
+                                        "Google Sheet Sync: Active (${GoogleAuthManager.AUTHORIZED_EMAIL})"
+                                    } else if (uiState.driveSyncEnabled) {
+                                        "Google Sheet Sync: Disabled for this email\nGoogle Drive (Optional): ON • LAN Peer Sync: Active"
+                                    } else {
+                                        "Google Sheet Sync: Disabled for this email\nLocal-only mode • Google Drive: OFF (Optional) • LAN Peer Sync: Active"
+                                    },
+                                    color = if (uiState.isSheetSyncEnabled || uiState.driveSyncEnabled) modalPal.mint else modalPal.amber,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (!uiState.isSheetSyncEnabled) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Google Drive Backup & Sync",
+                                            color = modalPal.textPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Switch(
+                                            checked = uiState.driveSyncEnabled,
+                                            onCheckedChange = { viewModel.setDriveSyncEnabled(it) },
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = modalPal.onColor(modalPal.accentCyan),
+                                                checkedTrackColor = modalPal.accentCyan
+                                            )
+                                        )
+                                    }
                                 }
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                OutlinedButton(
+                                Button(
                                     onClick = {
                                         viewModel.setShowAccountModal(false)
-                                        authManager.signOut {
-                                            viewModel.showToast("Signed out of Google", FinMngrToast.Type.INFO)
+                                        if (authManager.isCredentialManagerConfigured()) {
+                                            authManager.switchAccount(this@MainActivity)
+                                        } else {
+                                            authManager.signOutAndPrepareSignIn { signInLauncher.launch(it) }
                                         }
-                                    }
+                                    },
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(100.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = modalPal.accentCyan)
                                 ) {
-                                    Text("Sign Out", color = Color(0xFFE57A8C))
+                                    Text("Switch Account", color = modalPal.onColor(modalPal.accentCyan), fontWeight = FontWeight.Bold)
                                 }
-                                TextButton(onClick = { viewModel.setShowAccountModal(false) }) {
-                                    Text("Close")
+                                if (!uiState.isSheetSyncEnabled) {
+                                    OutlinedButton(
+                                        onClick = { viewModel.resetWorkspaceAndDrive() },
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(100.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            if (uiState.driveSyncEnabled) "Reset Device & Drive Workspace (Start Fresh)"
+                                            else "Reset Local Workspace (Start Fresh)",
+                                            color = modalPal.amber,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    OutlinedButton(
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(100.dp),
+                                        onClick = {
+                                            viewModel.setShowAccountModal(false)
+                                            authManager.signOut {
+                                                viewModel.showToast("Signed out of Google", FinMngrToast.Type.INFO)
+                                            }
+                                        }
+                                    ) {
+                                        Text("Sign Out", color = modalPal.rose)
+                                    }
+                                    TextButton(onClick = { viewModel.setShowAccountModal(false) }) {
+                                        Text("Close", color = modalPal.textSecondary)
+                                    }
                                 }
                             }
                         }
                     }
-                )
+                }
             }
             }
         }

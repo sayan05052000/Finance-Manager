@@ -19,6 +19,9 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -75,10 +78,13 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,6 +104,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -109,7 +116,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.ui.model.FinMngrFormat
+import com.samiy.financemanager.ui.theme.DecorativeCardOrbs
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -210,12 +219,13 @@ fun AnimatedInrText(
     modifier: Modifier = Modifier,
     maxLines: Int = 1
 ) {
+    val reducedMotion = FinMngrUiPrefsStore.reducedMotion
     val animAmount by animateFloatAsState(
         targetValue = amount.toFloat(),
-        animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 380, easing = FastOutSlowInEasing),
         label = "inr_roll"
     )
-    val displayDouble = if (abs(animAmount - amount.toFloat()) < 0.5f) amount else animAmount.toDouble()
+    val displayDouble = if (reducedMotion || abs(animAmount - amount.toFloat()) < 0.5f) amount else animAmount.toDouble()
     Text(
         text = prefix + FinMngrFormat.formatInr(displayDouble, privacyMasked, decimals),
         color = color,
@@ -229,7 +239,7 @@ fun AnimatedInrText(
     )
 }
 
-/** Centered rounded dialog on desktop/tablet, thumb-friendly bottom sheet with drag handle on phones. */
+/** Centered rounded dialog on desktop/tablet, swipe-dismissible bottom sheet on phones. */
 @Composable
 fun AdaptiveDialogSheet(
     onDismissRequest: () -> Unit,
@@ -241,9 +251,17 @@ fun AdaptiveDialogSheet(
     content: @Composable ColumnScope.(isBottomSheet: Boolean) -> Unit
 ) {
     val p = FinMngrThemeTokens.palette
-    val entrance = remember { Animatable(0f) }
+    val reducedMotion = FinMngrUiPrefsStore.reducedMotion
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 104.dp.toPx() }
+    val entrance = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val dragOffsetPx = remember { Animatable(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        entrance.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+        if (!reducedMotion) {
+            entrance.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+        }
     }
     val t = entrance.value
     Dialog(
@@ -270,6 +288,26 @@ fun AdaptiveDialogSheet(
             } else {
                 RoundedCornerShape(24.dp)
             }
+            val dragState = rememberDraggableState { delta ->
+                if (!isBottomSheet || !dismissOnClickOutside) return@rememberDraggableState
+                val next = (dragOffsetPx.value + delta).coerceAtLeast(0f)
+                scope.launch { dragOffsetPx.snapTo(next) }
+            }
+            val dragMod = if (isBottomSheet && dismissOnClickOutside) {
+                Modifier.draggable(
+                    orientation = Orientation.Vertical,
+                    state = dragState,
+                    onDragStarted = { dragging = true },
+                    onDragStopped = { velocity ->
+                        dragging = false
+                        if (dragOffsetPx.value >= dismissThresholdPx || velocity > 900f) {
+                            onDismissRequest()
+                        } else {
+                            scope.launch { dragOffsetPx.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = 480f)) }
+                        }
+                    }
+                )
+            } else Modifier
             Surface(
                 shape = sheetShape,
                 color = p.bgCard,
@@ -278,9 +316,9 @@ fun AdaptiveDialogSheet(
                 modifier = modifier
                     .align(if (isBottomSheet) Alignment.BottomCenter else Alignment.Center)
                     .graphicsLayer {
-                        alpha = t
+                        alpha = if (dragging) (1f - (dragOffsetPx.value / (dismissThresholdPx * 4f))).coerceIn(0.65f, 1f) else t
                         if (isBottomSheet) {
-                            translationY = (1f - t) * 84f
+                            translationY = (1f - t) * 84f + dragOffsetPx.value
                         } else {
                             val s = 0.94f + 0.06f * t
                             scaleX = s
@@ -300,10 +338,17 @@ fun AdaptiveDialogSheet(
                         onClick = {}
                     )
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        content(isBottomSheet)
+                    }
                     if (isBottomSheet) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.TopCenter)
+                                .then(dragMod)
+                                .padding(top = 6.dp, bottom = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
@@ -311,11 +356,91 @@ fun AdaptiveDialogSheet(
                                     .width(40.dp)
                                     .height(4.dp)
                                     .clip(RoundedCornerShape(100.dp))
-                                    .background(p.borderLuminous)
+                                    .background(Color(0x99FFFFFF))
+                                .border(0.4.dp, Color(0x330F172A), RoundedCornerShape(100.dp))
                             )
                         }
                     }
-                    content(isBottomSheet)
+                }
+            }
+        }
+    }
+}
+
+/** Shared vibrant Aurora gradient header band used across modal forms and sheets. */
+@Composable
+fun AuroraDialogHeader(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    gradientColors: List<Color>,
+    trailing: (@Composable () -> Unit)? = null,
+    onClose: (() -> Unit)? = null
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.linearGradient(
+                    colors = gradientColors,
+                    start = Offset.Zero,
+                    end = Offset(920f, 220f)
+                )
+            )
+    ) {
+        DecorativeCardOrbs(Modifier.matchParentSize(), alpha = 0.88f)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.22f))
+                        .border(0.85.dp, Color.White.copy(alpha = 0.36f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 15.8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = Color.White.copy(alpha = 0.84f),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
+            if (onClose != null) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(34.dp).platformHandPointer()
+                ) {
+                    Icon(FinMngrIcons.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
         }

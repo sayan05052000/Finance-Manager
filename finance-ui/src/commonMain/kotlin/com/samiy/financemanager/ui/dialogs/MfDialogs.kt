@@ -45,7 +45,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
+import com.samiy.financemanager.ui.components.AuroraDialogHeader
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -140,20 +142,16 @@ fun AddMfTransactionDialog(
         listOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other").map { PickerOption(it, it) }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).navigationBarsPadding().imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 540.dp, maxHeight = 720.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.ShowChart,
+                title = "Log Mutual Fund Trade",
+                subtitle = "Units & Amount auto-compute from NAV (4-dec math)",
+                gradientColors = listOf(Color(0xFF4338CA), Color(0xFF7C3AED), Color(0xFF0D9488)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Log Mutual Fund Trade", color = p.mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Units & Amount auto-compute from NAV", color = p.textMuted, fontSize = 11.sp)
-                Spacer(Modifier.height(10.dp))
 
                 Column(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -445,28 +443,27 @@ fun MfHistoryDialog(
         stableUniqueKeys(items) { "mf_${it.id}_${it.syncId}" }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 560.dp).navigationBarsPadding().imePadding()
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Mutual Fund Trades", color = p.sky, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
-                        Text("${items.size} trades", color = p.textMuted, fontSize = 11.sp)
-                    }
-                    PillChip("+ Add", p.mint, p.greenBg) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 560.dp, maxHeight = 740.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.History,
+                title = "Mutual Fund Trades",
+                subtitle = "${items.size} matching trades",
+                gradientColors = listOf(Color(0xFF0284C7), Color(0xFF4338CA), Color(0xFF7C3AED)),
+                trailing = {
+                    PillChip(
+                        label = "+ Add",
+                        textColor = Color.White,
+                        containerColor = Color.White.copy(alpha = 0.22f),
+                        borderColor = Color.White.copy(alpha = 0.36f)
+                    ) {
                         onDismiss()
                         onAddTrade(selectedScheme.ifBlank { null }, selectedSubCategory.ifBlank { null })
                     }
-                }
-                Spacer(Modifier.height(10.dp))
+                },
+                onClose = onDismiss
+            )
+            Column(modifier = Modifier.padding(18.dp)) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val useWideFilters = this.maxWidth >= 500.dp
                     if (useWideFilters) {

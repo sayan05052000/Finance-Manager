@@ -16,8 +16,4 @@
 
     <color name="green_mint">#0E8460</color>
     <color name="green_bg">#E2F5ED</color>
-
-    <color name="glass_surface_start">#FAFBFD</color>
-    <color name="glass_surface_end">#F1F4FA</color>
-    <color name="glass_border_luminous">#C4CEE6</color>
 </resources>

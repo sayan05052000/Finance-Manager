@@ -30,12 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AnimatedLinearProgressBar
+import com.samiy.financemanager.ui.components.AuroraDialogHeader
 import com.samiy.financemanager.ui.components.PillChip
 import com.samiy.financemanager.ui.model.UiUpdateInfo
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
@@ -55,63 +56,30 @@ fun AppUpdateDialog(
     val p = FinMngrThemeTokens.palette
     val isDownloading = updateProgress != null
 
-    Dialog(
+    AdaptiveDialogSheet(
         onDismissRequest = { if (!isDownloading) onSnooze() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = !isDownloading,
-            dismissOnClickOutside = !isDownloading
-        )
+        maxWidth = 460.dp,
+        maxHeight = 620.dp,
+        dismissOnBackPress = !isDownloading,
+        dismissOnClickOutside = !isDownloading
     ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.3.dp, p.accentCyan),
-            modifier = Modifier
-                .widthIn(max = 460.dp)
-                .fillMaxWidth(0.92f)
-                .navigationBarsPadding()
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(p.greenBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(FinMngrIcons.SystemUpdate, null, tint = p.accentCyan, modifier = Modifier.size(21.dp))
-                        }
-                        Column {
-                            Text(
-                                "New Update Available",
-                                color = p.textPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                "Installed: v$currentVersion → Ready: v${update.latestVersion}",
-                                color = p.textMuted,
-                                fontSize = 11.5.sp
-                            )
-                        }
-                    }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.SystemUpdate,
+                title = "New Update Available",
+                subtitle = "Installed: v$currentVersion → Ready: v${update.latestVersion}",
+                gradientColors = listOf(Color(0xFF059669), Color(0xFF0284C7), Color(0xFF7C3AED)),
+                trailing = {
                     PillChip(
                         label = if (isDownloading) "Downloading" else "v${update.latestVersion}",
-                        textColor = p.onAccent,
-                        containerColor = p.accentCyan
+                        textColor = Color.White,
+                        containerColor = Color.White.copy(alpha = 0.22f),
+                        borderColor = Color.White.copy(alpha = 0.36f)
                     )
-                }
+                },
+                onClose = if (!isDownloading) onSnooze else null
+            )
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
                 if (update.releaseNotes.isNotBlank()) {
                     Surface(
@@ -195,7 +163,7 @@ fun AppUpdateDialog(
                     ) {
                         Text(
                             if (isDownloading) "Downloading…" else "Update Now",
-                            color = p.onAccent,
+                            color = p.onColor(p.accentCyan),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold
                         )

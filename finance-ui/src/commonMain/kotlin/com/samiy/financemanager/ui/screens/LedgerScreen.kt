@@ -124,6 +124,7 @@ fun LedgerScreen(
     var typeFilter by rememberSaveable { mutableStateOf("All Types") }
     var sourceFilter by rememberSaveable { mutableStateOf("All Sources") }
     var subCatFilter by rememberSaveable { mutableStateOf("All Categories") }
+    var dateRangePreset by rememberSaveable { mutableStateOf("ALL") }
     var selectedTx by remember { mutableStateOf<UiTransaction?>(null) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedBatchKeys by remember { mutableStateOf(setOf<String>()) }
@@ -231,7 +232,24 @@ fun LedgerScreen(
         }
     }
 
-    val filtered = filterResult.transactions
+    val todayEpoch = remember { java.time.LocalDate.now().toEpochDay() }
+    val filtered = remember(filterResult.transactions, dateRangePreset, todayEpoch) {
+        when (dateRangePreset) {
+            "TODAY" -> filterResult.transactions.filter { it.epochDay == todayEpoch }
+            "7D" -> filterResult.transactions.filter { it.epochDay >= todayEpoch - 6L }
+            "30D" -> filterResult.transactions.filter { it.epochDay >= todayEpoch - 29L }
+            else -> filterResult.transactions
+        }
+    }
+    val top3Categories = remember(filtered) {
+        filtered
+            .filter { it.effectiveAmount < -0.01 && !it.type.equals("Do not Consider", true) }
+            .groupBy { it.subCategory.ifBlank { it.category.ifBlank { "General" } } }
+            .mapValues { (_, list) -> list.sumOf { -it.effectiveAmount } }
+            .entries
+            .sortedByDescending { it.value }
+            .take(3)
+    }
     val filteredKeys = remember(filtered) {
         stableUniqueKeys(filtered) { "tx_${it.id}_${it.syncId}" }
     }
@@ -599,13 +617,42 @@ fun LedgerScreen(
                 }
             }
 
-            val extraFiltersActive = typeFilter != "All Types" || sourceFilter != "All Sources" || subCatFilter != "All Categories"
+            val extraFiltersActive = typeFilter != "All Types" || sourceFilter != "All Sources" || subCatFilter != "All Categories" || dateRangePreset != "ALL"
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf("ALL" to "All Dates", "TODAY" to "Today", "7D" to "7D", "30D" to "30D").forEach { (key, label) ->
+                    val active = dateRangePreset == key
+                    PillChip(
+                        label = label,
+                        textColor = if (active) p.onColor(p.sky) else p.textSecondary,
+                        containerColor = if (active) p.sky else p.bgCardSecondary,
+                        minTouchHeight = 28.dp,
+                        onClick = { dateRangePreset = if (active && key != "ALL") "ALL" else key }
+                    )
+                }
+                top3Categories.forEach { (cat, sumAmt) ->
+                    val active = subCatFilter.equals(cat, true)
+                    PillChip(
+                        label = "$cat ${FinMngrFormat.formatCompactInr(sumAmt, privacyMasked)}",
+                        textColor = if (active) p.onColor(p.violet) else p.violet,
+                        containerColor = if (active) p.violet else p.purpleBg.copy(alpha = if (p.isDark) 0.72f else 0.90f),
+                        minTouchHeight = 28.dp,
+                        onClick = { subCatFilter = if (active) "All Categories" else cat }
+                    )
+                }
+            }
             if (extraFiltersActive) {
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    if (dateRangePreset != "ALL") {
+                        PillChip("$dateRangePreset ×", p.sky, p.blueBg) { dateRangePreset = "ALL" }
+                    }
                     if (typeFilter != "All Types") {
                         val prettyType = if (typeFilter == "Do not Consider") "Transfer" else typeFilter
                         PillChip("$prettyType ×", p.sky, p.blueBg) { typeFilter = "All Types" }
@@ -663,6 +710,7 @@ fun LedgerScreen(
                                 Text("CSV", color = p.textPrimary, fontSize = 11.5.sp)
                             }
                             PillChip("Reset All", p.rose, p.redBg) {
+                                dateRangePreset = "ALL"
                                 cycleFilter = "All Cycles"
                                 typeFilter = "All Types"
                                 sourceFilter = "All Sources"

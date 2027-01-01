@@ -1,5 +1,7 @@
 package com.samiy.financemanager.ui.charts
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -30,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -71,6 +74,7 @@ import com.samiy.financemanager.ui.model.UiMfTransaction
 import com.samiy.financemanager.ui.model.UiSavingsBreakdown
 import com.samiy.financemanager.ui.model.UiTransaction
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore
 import com.samiy.financemanager.ui.theme.playfulSeriesColors
 import com.samiy.financemanager.ui.theme.resolveCategoryVisual
 import kotlinx.coroutines.Dispatchers
@@ -193,6 +197,16 @@ fun CycleBarChartCard(
         }
         mutableStateOf(if (activeIdx >= 0) activeIdx else (displayed.lastIndex.coerceAtLeast(0)))
     }
+    val reducedMotion = FinMngrUiPrefsStore.reducedMotion
+    val barReveal = remember(displayed, rangeMode) { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(displayed, rangeMode, reducedMotion) {
+        if (reducedMotion) barReveal.snapTo(1f)
+        else {
+            barReveal.snapTo(0f)
+            barReveal.animateTo(1f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
+        }
+    }
+    val barProgress = barReveal.value
 
     GlassCard(modifier = modifier, contentPadding = 16.dp) {
         Row(
@@ -342,21 +356,21 @@ fun CycleBarChartCard(
                                 var curX = centerX - totalBarsW / 2f
                                 if (showBudget) {
                                     if (item.budget > 0.0) {
-                                        val bh = ((item.budget / maxVal) * plotH).toFloat().coerceIn(3.dp.toPx(), plotH)
+                                        val bh = ((item.budget / maxVal) * plotH * barProgress).toFloat().coerceIn(2.dp.toPx(), plotH)
                                         drawRoundRect(color = p.sky, topLeft = Offset(curX, baseY - bh), size = Size(barW, bh), cornerRadius = barCorner)
                                     }
                                     curX += barW + gap
                                 }
                                 if (showExpense) {
                                     if (item.spend > 0.0) {
-                                        val bh = ((item.spend / maxVal) * plotH).toFloat().coerceIn(3.dp.toPx(), plotH)
+                                        val bh = ((item.spend / maxVal) * plotH * barProgress).toFloat().coerceIn(2.dp.toPx(), plotH)
                                         drawRoundRect(color = p.rose, topLeft = Offset(curX, baseY - bh), size = Size(barW, bh), cornerRadius = barCorner)
                                     }
                                     curX += barW + gap
                                 }
                                 if (showInvestment) {
                                     if (item.investment > 0.0) {
-                                        val bh = ((item.investment / maxVal) * plotH).toFloat().coerceIn(3.dp.toPx(), plotH)
+                                        val bh = ((item.investment / maxVal) * plotH * barProgress).toFloat().coerceIn(2.dp.toPx(), plotH)
                                         drawRoundRect(color = p.amber, topLeft = Offset(curX, baseY - bh), size = Size(barW, bh), cornerRadius = barCorner)
                                     }
                                 }
@@ -547,7 +561,11 @@ fun DailyTrajectoryChartCard(
                         val baseY = padTop + plotH
 
                         val validCount = points.count { !it.isFuture }.coerceAtLeast(1)
-                        var maxVal = max(1000.0, cycle.budget)
+                        val latestActualCum = points[validCount - 1].cumulativeExpense
+                        val projectedEndVal = if (validCount in 1 until points.size && latestActualCum > 0.0) {
+                            (latestActualCum / validCount.toDouble()) * points.size.toDouble()
+                        } else 0.0
+                        var maxVal = max(1000.0, max(cycle.budget, projectedEndVal))
                         for (i in 0 until validCount) {
                             maxVal = max(maxVal, points[i].cumulativeExpense)
                         }
@@ -619,6 +637,18 @@ fun DailyTrajectoryChartCard(
                             }
                             drawPath(fill, brush = fillBrush)
                             drawPath(curve, color = p.accentCyan, style = curveStroke)
+                            if (projectedEndVal > 0.0 && validCount < points.size) {
+                                val projColor = if (cycle.budget > 0.0 && projectedEndVal > cycle.budget) p.rose else p.mint
+                                val endProjY = (baseY - (projectedEndVal / maxVal) * plotH).toFloat().coerceIn(padTop, baseY)
+                                drawLine(
+                                    color = projColor.copy(alpha = 0.78f),
+                                    start = Offset(px, py),
+                                    end = Offset(paceEndX, endProjY),
+                                    strokeWidth = 1.6.dp.toPx(),
+                                    pathEffect = paceDash
+                                )
+                                drawCircle(projColor, 3.2.dp.toPx(), Offset(paceEndX, endProjY))
+                            }
                             xLabels.forEach { (tx, m) ->
                                 drawText(m, topLeft = Offset(tx, baseY + 6.dp.toPx()))
                             }
@@ -1230,6 +1260,16 @@ fun CategoryDonutChartCard(
     if (slices.isEmpty() || total <= 0.0) return
 
     val colors = remember(p) { playfulSeriesColors(p) }
+    val reducedMotion = FinMngrUiPrefsStore.reducedMotion
+    val donutReveal = remember(slices) { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(slices, reducedMotion) {
+        if (reducedMotion) donutReveal.snapTo(1f)
+        else {
+            donutReveal.snapTo(0f)
+            donutReveal.animateTo(1f, tween(durationMillis = 560, easing = FastOutSlowInEasing))
+        }
+    }
+    val sweepScale = donutReveal.value
 
     GlassCard(modifier = modifier, contentPadding = 16.dp) {
         Row(
@@ -1256,8 +1296,8 @@ fun CategoryDonutChartCard(
                         val gapDeg = if (slices.size > 1) 2.5f else 0f
                         var startDeg = -90f
                         slices.forEachIndexed { idx, (_, value) ->
-                            val rawSweep = ((value / total) * 360.0).toFloat()
-                            val drawSweep = (rawSweep - gapDeg).coerceAtLeast(1.5f)
+                            val rawSweep = ((value / total) * 360.0).toFloat() * sweepScale
+                            val drawSweep = (rawSweep - gapDeg).coerceAtLeast(if (sweepScale > 0.05f) 1.5f else 0f)
                             drawArc(
                                 color = colors[idx % colors.size],
                                 startAngle = startDeg,

@@ -505,7 +505,7 @@ fun ConfettiBurstOverlay(
         listOf(p.accentCyan, p.mint, p.violet, p.amber, p.rose, p.sky, Color(0xFFFFD166))
     }
     LaunchedEffect(trigger) {
-        if (trigger > 0) {
+        if (trigger > 0 && !FinMngrUiPrefsStore.reducedMotion) {
             progress.snapTo(0f)
             progress.animateTo(
                 targetValue = 1f,
@@ -514,7 +514,7 @@ fun ConfettiBurstOverlay(
         }
     }
     val t = progress.value
-    if (trigger <= 0 || t >= 0.999f) return
+    if (FinMngrUiPrefsStore.reducedMotion || trigger <= 0 || t >= 0.999f) return
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height

@@ -355,12 +355,18 @@ enum class FinMngrFontVibe(val id: String, val label: String, val subtitle: Stri
 }
 
 val LocalFinMngrFontVibe = staticCompositionLocalOf { FinMngrFontVibe.CLEAN }
+val LocalFinMngrReducedMotion = staticCompositionLocalOf { false }
+val LocalFinMngrHighContrast = staticCompositionLocalOf { false }
 
-/** Reactive local-only UI preference store for typography vibe & one-time onboarding hints. */
+/** Reactive local-only UI preference store for typography vibe, accessibility, & onboarding hints. */
 object FinMngrUiPrefsStore {
     var fontVibe by mutableStateOf(FinMngrFontVibe.CLEAN)
         private set
     var ledgerSwipeHintDismissed by mutableStateOf(false)
+        private set
+    var reducedMotion by mutableStateOf(false)
+        private set
+    var highContrast by mutableStateOf(false)
         private set
 
     @Volatile
@@ -369,9 +375,22 @@ object FinMngrUiPrefsStore {
     @Volatile
     var onPersistLedgerSwipeHintDismissed: ((Boolean) -> Unit)? = null
 
-    fun load(fontVibeId: String?, swipeHintDismissed: Boolean) {
+    @Volatile
+    var onPersistReducedMotion: ((Boolean) -> Unit)? = null
+
+    @Volatile
+    var onPersistHighContrast: ((Boolean) -> Unit)? = null
+
+    fun load(
+        fontVibeId: String?,
+        swipeHintDismissed: Boolean,
+        reducedMotionEnabled: Boolean = false,
+        highContrastEnabled: Boolean = false
+    ) {
         fontVibe = FinMngrFontVibe.fromId(fontVibeId)
         ledgerSwipeHintDismissed = swipeHintDismissed
+        reducedMotion = reducedMotionEnabled
+        highContrast = highContrastEnabled
     }
 
     fun updateFontVibe(next: FinMngrFontVibe) {
@@ -384,6 +403,16 @@ object FinMngrUiPrefsStore {
             ledgerSwipeHintDismissed = true
             onPersistLedgerSwipeHintDismissed?.invoke(true)
         }
+    }
+
+    fun updateReducedMotion(enabled: Boolean) {
+        reducedMotion = enabled
+        onPersistReducedMotion?.invoke(enabled)
+    }
+
+    fun updateHighContrast(enabled: Boolean) {
+        highContrast = enabled
+        onPersistHighContrast?.invoke(enabled)
     }
 }
 
@@ -456,8 +485,18 @@ fun FinMngrTheme(
     content: @Composable () -> Unit
 ) {
     val resolvedPreset = FinMngrThemePreset.resolve(themePresetId, darkTheme)
-    val target = paletteForPreset(resolvedPreset)
-    val animSpec = tween<Color>(durationMillis = 220)
+    val baseTarget = paletteForPreset(resolvedPreset)
+    val reducedMotion = FinMngrUiPrefsStore.reducedMotion
+    val highContrast = FinMngrUiPrefsStore.highContrast
+    val target = if (highContrast) {
+        baseTarget.copy(
+            border = if (baseTarget.isDark) Color(0x55FFFFFF) else Color(0x450F172A),
+            borderLuminous = if (baseTarget.isDark) Color(0x88FFFFFF) else Color(0x6E0F172A),
+            textMuted = lerp(baseTarget.textMuted, baseTarget.textPrimary, 0.36f),
+            textSecondary = lerp(baseTarget.textSecondary, baseTarget.textPrimary, 0.25f)
+        )
+    } else baseTarget
+    val animSpec = tween<Color>(durationMillis = if (reducedMotion) 0 else 220)
     val p = target.copy(
         bgCanvas = animateColorAsState(target.bgCanvas, animSpec, label = "bgCanvas").value,
         bgSidebar = animateColorAsState(target.bgSidebar, animSpec, label = "bgSidebar").value,
@@ -509,7 +548,21 @@ fun FinMngrTheme(
             error = p.rose
         )
     }
-    val cardStyles = PresetCardStyles[resolvedPreset] ?: PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD)
+    val baseCardStyles = PresetCardStyles[resolvedPreset] ?: PresetCardStyles.getValue(FinMngrThemePreset.OBSIDIAN_EMERALD)
+    val cardStyles = androidx.compose.runtime.remember(baseCardStyles, highContrast, target.borderLuminous) {
+        if (!highContrast) baseCardStyles
+        else {
+            val strong = BorderStroke(1.3.dp, target.borderLuminous)
+            FinMngrCardStyles(
+                neutral = baseCardStyles.neutral.copy(border = strong),
+                emerald = baseCardStyles.emerald.copy(border = BorderStroke(1.3.dp, target.emerald.copy(alpha = 0.72f))),
+                violet = baseCardStyles.violet.copy(border = BorderStroke(1.3.dp, target.violet.copy(alpha = 0.72f))),
+                sky = baseCardStyles.sky.copy(border = BorderStroke(1.3.dp, target.sky.copy(alpha = 0.72f))),
+                rose = baseCardStyles.rose.copy(border = BorderStroke(1.3.dp, target.rose.copy(alpha = 0.72f))),
+                amber = baseCardStyles.amber.copy(border = BorderStroke(1.3.dp, target.amber.copy(alpha = 0.72f)))
+            )
+        }
+    }
     val fontFamily = LocalFinMngrFontFamily.current
     val fontVibe = FinMngrUiPrefsStore.fontVibe
     val typography = androidx.compose.runtime.remember(fontFamily, fontVibe) { buildTypography(fontFamily, fontVibe) }
@@ -517,7 +570,9 @@ fun FinMngrTheme(
         LocalFinMngrPalette provides p,
         LocalFinMngrCardStyles provides cardStyles,
         LocalFinMngrThemePreset provides resolvedPreset,
-        LocalFinMngrFontVibe provides fontVibe
+        LocalFinMngrFontVibe provides fontVibe,
+        LocalFinMngrReducedMotion provides reducedMotion,
+        LocalFinMngrHighContrast provides highContrast
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

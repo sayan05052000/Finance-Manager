@@ -198,7 +198,7 @@ class DesktopModelsTest {
     fun uiMapper_usesCurrentAppVersionForVisibleUi() {
         val snapshot = DesktopUiMapper.toSnapshot(DesktopDatabase(), emptyList(), version = 1L)
 
-        assertEquals("24.0.0", snapshot.appVersion)
+        assertEquals("25.0.0", snapshot.appVersion)
     }
 
     @Test

@@ -60,10 +60,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.samiy.financemanager.core.FinanceCoreMath
+import com.samiy.financemanager.ui.icons.FinMngrIcons
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
+import com.samiy.financemanager.ui.components.AuroraDialogHeader
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -117,15 +120,16 @@ fun CardFormDialog(
     var errorMsg by remember(existing) { mutableStateOf<String?>(null) }
     val primaryFocus = rememberAutoFocusRequester(key = existing?.cardName ?: "new_card")
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f).imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 480.dp, maxHeight = 620.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.CreditCard,
+                title = if (isEdit) "Edit Credit Card" else "Add Credit Card",
+                subtitle = if (isEdit) cardName else "Track billed statements & due dates",
+                gradientColors = listOf(Color(0xFFD97706), Color(0xFFEA580C), Color(0xFFBE123C)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (isEdit) "Edit Credit Card" else "Add Credit Card", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 if (isEdit) {
                     Text(cardName, color = p.textSecondary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                 } else {

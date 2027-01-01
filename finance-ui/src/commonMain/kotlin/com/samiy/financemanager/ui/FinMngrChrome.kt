@@ -857,7 +857,7 @@ internal fun DesktopNavRail(
                     letterSpacing = 0.85.sp,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
-                visibleTabs.forEach { tab ->
+                visibleTabs.forEachIndexed { idx, tab ->
                     val selected = tab == activeTab
                     val tColor = tabAccent(tab, p)
                     val tBg = tabAccentBg(tab, p)
@@ -878,6 +878,7 @@ internal fun DesktopNavRail(
                         animationSpec = tween(170),
                         label = "side_fg_${tab.name}"
                     )
+                    PlatformTooltip("${tab.label} (Ctrl+${idx + 1})") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -936,7 +937,15 @@ internal fun DesktopNavRail(
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
+                        } else {
+                            Text(
+                                text = "^${idx + 1}",
+                                color = p.textMuted.copy(alpha = 0.55f),
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
+                    }
                     }
                 }
                 Spacer(Modifier.weight(1f))

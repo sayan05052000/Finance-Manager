@@ -94,6 +94,8 @@ fun HoldingsScreen(
     var selectedType by rememberSaveable { mutableStateOf<String?>(null) }
     var sortMode by rememberSaveable { mutableStateOf("VALUE") }
     var activeOnly by rememberSaveable { mutableStateOf(false) }
+    var moveFilter by rememberSaveable { mutableStateOf("ALL") }
+    var compactRows by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var debouncedSearch by remember { mutableStateOf(search) }
     LaunchedEffect(search) {
@@ -107,17 +109,22 @@ fun HoldingsScreen(
     val listState = rememberLazyListState()
     val isInitialLoading = isSyncing && snapshot.holdings.isEmpty()
 
-    val filteredHoldings = remember(snapshot.holdings, selectedType, activeOnly, debouncedSearch, sortMode) {
+    val filteredHoldings = remember(snapshot.holdings, selectedType, activeOnly, moveFilter, debouncedSearch, sortMode) {
         val q = debouncedSearch.trim().lowercase()
         val matching = snapshot.holdings.filter { h ->
             val typeOk = selectedType == null || h.savingsType.equals(selectedType, true)
             val nonZeroOk = !activeOnly || kotlin.math.abs(h.currentValue) > 0.01
+            val moveOk = when (moveFilter) {
+                "GAIN" -> h.oneDayChange > 0.01
+                "LOSS" -> h.oneDayChange < -0.01
+                else -> true
+            }
             val qOk = q.isEmpty() ||
                 h.schemeName.lowercase().contains(q) ||
                 h.category.lowercase().contains(q) ||
                 h.subCategory.lowercase().contains(q) ||
                 h.savingsType.lowercase().contains(q)
-            typeOk && nonZeroOk && qOk
+            typeOk && nonZeroOk && moveOk && qOk
         }
         when (sortMode) {
             "VALUE" -> matching.sortedByDescending { it.currentValue }
@@ -418,12 +425,33 @@ fun HoldingsScreen(
                             }
                         }
                         PillChip(
+                            label = "Gainers",
+                            textColor = if (moveFilter == "GAIN") p.onColor(p.mint) else p.mint,
+                            containerColor = if (moveFilter == "GAIN") p.mint else p.greenBg,
+                            minTouchHeight = 40.dp,
+                            onClick = { moveFilter = if (moveFilter == "GAIN") "ALL" else "GAIN" }
+                        )
+                        PillChip(
+                            label = "Losers",
+                            textColor = if (moveFilter == "LOSS") p.onColor(p.rose) else p.rose,
+                            containerColor = if (moveFilter == "LOSS") p.rose else p.redBg,
+                            minTouchHeight = 40.dp,
+                            onClick = { moveFilter = if (moveFilter == "LOSS") "ALL" else "LOSS" }
+                        )
+                        PillChip(
                             label = if (activeOnly) "Non-Zero Only" else "Non-Zero",
                             textColor = if (activeOnly) p.mint else p.textSecondary,
                             containerColor = if (activeOnly) p.greenBg else p.bgCardSecondary,
                             dotColor = if (activeOnly) p.mint else null,
                             minTouchHeight = 40.dp,
                             onClick = { activeOnly = !activeOnly }
+                        )
+                        PillChip(
+                            label = if (compactRows) "Cards" else "Compact",
+                            textColor = if (compactRows) p.accentCyan else p.textSecondary,
+                            containerColor = if (compactRows) p.accentBg else p.bgCardSecondary,
+                            minTouchHeight = 40.dp,
+                            onClick = { compactRows = !compactRows }
                         )
                     }
                 } else {
@@ -440,18 +468,36 @@ fun HoldingsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         PillChip(
-                            label = if (activeOnly) "Non-Zero Only" else "Non-Zero",
-                            textColor = if (activeOnly) p.mint else p.textSecondary,
-                            containerColor = if (activeOnly) p.greenBg else p.bgCardSecondary,
-                            dotColor = if (activeOnly) p.mint else null,
+                            label = if (compactRows) "Cards" else "Compact",
+                            textColor = if (compactRows) p.accentCyan else p.textSecondary,
+                            containerColor = if (compactRows) p.accentBg else p.bgCardSecondary,
                             minTouchHeight = 40.dp,
-                            onClick = { activeOnly = !activeOnly }
+                            onClick = { compactRows = !compactRows }
                         )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        PillChip(
+                            label = "Gainers",
+                            textColor = if (moveFilter == "GAIN") p.onColor(p.mint) else p.mint,
+                            containerColor = if (moveFilter == "GAIN") p.mint else p.greenBg,
+                            onClick = { moveFilter = if (moveFilter == "GAIN") "ALL" else "GAIN" }
+                        )
+                        PillChip(
+                            label = "Losers",
+                            textColor = if (moveFilter == "LOSS") p.onColor(p.rose) else p.rose,
+                            containerColor = if (moveFilter == "LOSS") p.rose else p.redBg,
+                            onClick = { moveFilter = if (moveFilter == "LOSS") "ALL" else "LOSS" }
+                        )
+                        PillChip(
+                            label = if (activeOnly) "Non-Zero Only" else "Non-Zero",
+                            textColor = if (activeOnly) p.mint else p.textSecondary,
+                            containerColor = if (activeOnly) p.greenBg else p.bgCardSecondary,
+                            dotColor = if (activeOnly) p.mint else null,
+                            onClick = { activeOnly = !activeOnly }
+                        )
                         listOf(
                             "VALUE" to "Value ↓",
                             "RETURNS" to "Returns ↓",
@@ -484,13 +530,20 @@ fun HoldingsScreen(
                         subtitle = "Clear your filter or log a new mutual fund purchase.",
                         primaryLabel = "+ Buy / Redeem",
                         onPrimaryClick = { onOpenAddMf(null) },
-                        secondaryLabel = if (selectedType != null || activeOnly || search.isNotEmpty()) "Reset" else null,
+                        secondaryLabel = if (selectedType != null || activeOnly || moveFilter != "ALL" || search.isNotEmpty()) "Reset" else null,
                         onSecondaryClick = {
                             selectedType = null
                             activeOnly = false
+                            moveFilter = "ALL"
                             search = ""
                         }
                     )
+                }
+            } else if (compactRows) {
+                itemsIndexed(filteredHoldings, key = { idx, _ -> "c_${holdingKeys[idx]}" }, contentType = { _, _ -> "holding_compact" }) { _, h ->
+                    CompactHoldingRow(h, privacyMasked, Modifier.animateItem()) {
+                        onOpenMfHistory(h)
+                    }
                 }
             } else if (isTwoCol) {
                 itemsIndexed(pairs, key = { idx, _ -> pairKeys[idx] }, contentType = { _, _ -> "holding_pair" }) { _, pair ->
@@ -522,6 +575,53 @@ fun HoldingsScreen(
         }
 
         PlatformLazyListScrollbar(listState)
+    }
+}
+
+@Composable
+private fun CompactHoldingRow(
+    h: UiHolding,
+    privacyMasked: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val p = FinMngrThemeTokens.palette
+    val retColor = if (h.returns >= 0) p.mint else p.rose
+    val retBg = if (h.returns >= 0) p.greenBg else p.redBg
+    val oneDColor = if (h.oneDayChange >= 0) p.mint else p.rose
+    val roiPct = if (h.investedValue > 0) (h.returns / h.investedValue) * 100.0 else h.absReturn
+    GlassCard(modifier = modifier, cornerRadius = 14.dp, contentPadding = 10.dp, onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            EntityMonogramBadge(name = h.schemeName, size = 30.dp, cornerRadius = 9.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    h.schemeName,
+                    color = p.textPrimary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "${h.savingsType.ifBlank { h.category }} • Today ${if (h.oneDayChange >= 0) "+" else ""}${FinMngrFormat.formatCompactInr(h.oneDayChange, privacyMasked)}",
+                    color = oneDColor,
+                    fontSize = 10.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TnumText(FinMngrFormat.formatCompactInr(h.currentValue, privacyMasked), p.textPrimary, 13.sp, FontWeight.ExtraBold)
+            PillChip(
+                label = "${if (roiPct >= 0) "+" else ""}${FinMngrFormat.formatDecimal(roiPct, 1)}%",
+                textColor = retColor,
+                containerColor = retBg,
+                minTouchHeight = 22.dp
+            )
+        }
     }
 }
 

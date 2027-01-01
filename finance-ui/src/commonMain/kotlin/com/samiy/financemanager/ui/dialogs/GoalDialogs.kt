@@ -65,7 +65,9 @@ import com.samiy.financemanager.core.FinanceCoreRollup
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
+import com.samiy.financemanager.ui.components.AuroraDialogHeader
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -230,16 +232,16 @@ fun GoalFormDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(0.92f).imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 540.dp, maxHeight = 720.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.Flag,
+                title = if (isEdit) "Edit Goal" else "Add Financial Goal",
+                subtitle = "Track manual savings or % linked banks & funds",
+                gradientColors = listOf(Color(0xFF7E22CE), Color(0xFFBE185D), Color(0xFF4F46E5)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(if (isEdit) "Edit Goal" else "Add Financial Goal", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ObsidianTextField("Goal Name", name, { name = it; errorMsg = null }, focusRequester = if (!isEdit) primaryFocus else null)
                     ObsidianTextField("Target Amount (₹)", target, { target = it; errorMsg = null }, keyboardType = KeyboardType.Text, focusRequester = if (isEdit) primaryFocus else null)
@@ -469,15 +471,16 @@ fun GoalContributionsDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.92f)
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 480.dp, maxHeight = 560.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.Flag,
+                title = goal.name,
+                subtitle = "${FinMngrFormat.formatDecimal(goal.achievedPercent, 1)}% funded toward target",
+                gradientColors = listOf(Color(0xFF7E22CE), Color(0xFF0D9488)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(goal.name, color = p.violet, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 DetailRow("Target", FinMngrFormat.formatInr(goal.targetAmount, privacyMasked, 0))
                 DetailRow("Funded", FinMngrFormat.formatInr(goal.resolvedCurrent, privacyMasked, 0))
                 DetailRow("Achieved", "${FinMngrFormat.formatDecimal(goal.achievedPercent, 1)}%")

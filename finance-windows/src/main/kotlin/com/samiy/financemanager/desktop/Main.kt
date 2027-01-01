@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -82,13 +82,21 @@ fun main() {
             }
             com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.load(
                 fontVibeId = prefs.get("font_vibe", null),
-                swipeHintDismissed = prefs.getBoolean("ledger_swipe_hint_dismissed", false)
+                swipeHintDismissed = prefs.getBoolean("ledger_swipe_hint_dismissed", false),
+                reducedMotionEnabled = prefs.getBoolean("reduced_motion", false),
+                highContrastEnabled = prefs.getBoolean("high_contrast", false)
             )
             com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistFontVibe = { id ->
                 prefs.put("font_vibe", id)
             }
             com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistLedgerSwipeHintDismissed = { dismissed ->
                 prefs.putBoolean("ledger_swipe_hint_dismissed", dismissed)
+            }
+            com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistReducedMotion = { enabled ->
+                prefs.putBoolean("reduced_motion", enabled)
+            }
+            com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore.onPersistHighContrast = { enabled ->
+                prefs.putBoolean("high_contrast", enabled)
             }
             true
         }
@@ -682,6 +690,26 @@ fun main() {
                             showCommandPalette = !showCommandPalette
                             true
                         }
+                        ev.isCtrlPressed && ev.key == Key.One -> {
+                            activeTab = FinMngrTab.OVERVIEW
+                            true
+                        }
+                        ev.isCtrlPressed && ev.key == Key.Two -> {
+                            activeTab = FinMngrTab.CYCLE
+                            true
+                        }
+                        ev.isCtrlPressed && ev.key == Key.Three -> {
+                            activeTab = if (sheetSyncEnabled) FinMngrTab.HOLDINGS else FinMngrTab.LEDGER
+                            true
+                        }
+                        ev.isCtrlPressed && ev.key == Key.Four -> {
+                            activeTab = if (sheetSyncEnabled) FinMngrTab.LEDGER else FinMngrTab.ACCOUNTS
+                            true
+                        }
+                        ev.isCtrlPressed && ev.key == Key.Five && sheetSyncEnabled -> {
+                            activeTab = FinMngrTab.ACCOUNTS
+                            true
+                        }
                         ev.isCtrlPressed && ev.key == Key.N -> {
                             addTxTrigger += 1
                             true
@@ -932,163 +960,173 @@ fun main() {
             )
 
             if (showGoogleAccountDialog) {
-                AlertDialog(
-                    onDismissRequest = { if (!googleSignInBusy) showGoogleAccountDialog = false },
-                    containerColor = activePal.bgCard,
-                    title = {
-                        Text(
-                            googleSession?.displayName?.ifBlank { "Google Account" } ?: "Google Account",
-                            color = activePal.textPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                if (signedInEmail.isNotBlank()) "Signed in as: $signedInEmail"
-                                else "Sign in with your Google account to sync across Android & Windows via Google Drive.",
-                                color = activePal.textSecondary,
-                                fontSize = 13.sp
+                com.samiy.financemanager.ui.theme.FinMngrTheme(
+                    darkTheme = darkTheme,
+                    themePresetId = themePresetId
+                ) {
+                    val p = com.samiy.financemanager.ui.theme.FinMngrThemeTokens.palette
+                    com.samiy.financemanager.ui.components.AdaptiveDialogSheet(
+                        onDismissRequest = { if (!googleSignInBusy) showGoogleAccountDialog = false },
+                        maxWidth = 460.dp,
+                        maxHeight = 580.dp,
+                        dismissOnBackPress = !googleSignInBusy,
+                        dismissOnClickOutside = !googleSignInBusy
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            com.samiy.financemanager.ui.components.AuroraDialogHeader(
+                                icon = com.samiy.financemanager.ui.icons.FinMngrIcons.AccountCircle,
+                                title = googleSession?.displayName?.ifBlank { "Google Account" } ?: "Google Account",
+                                subtitle = signedInEmail.ifBlank { "Sign in to sync across devices" },
+                                gradientColors = listOf(Color(0xFF059669), Color(0xFF0284C7), Color(0xFF4F46E5)),
+                                onClose = if (!googleSignInBusy) ({ showGoogleAccountDialog = false }) else null
                             )
-                            Text(
-                                if (sheetSyncEnabled) {
-                                    "Google Sheet Sync: Active ($signedInEmail)"
-                                } else if (driveSyncEnabled) {
-                                    "Google Sheet Sync: Disabled for this account.\nGoogle Drive (Optional): ON • LAN Sync + Vital Tables active."
-                                } else {
-                                    "Google Sheet Sync: Disabled for this account.\nLocal-only mode • Google Drive: OFF (Optional) • LAN Sync active."
-                                },
-                                color = if (sheetSyncEnabled || driveSyncEnabled) activePal.mint else activePal.amber,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (signedInEmail.isNotBlank() && !sheetSyncEnabled) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "Google Drive Backup & Sync",
-                                        color = activePal.textPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Switch(
-                                        checked = driveSyncEnabled,
-                                        onCheckedChange = { toggleDriveSyncOptIn(it) },
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = activePal.onAccent,
-                                            checkedTrackColor = activePal.accentCyan
-                                        )
-                                    )
-                                }
-                            }
-                            if (oauthClientId.isBlank()) {
-                                Text(
-                                    "Desktop Google Sign-In is not bundled in this build.",
-                                    color = Color(0xFFF47286),
-                                    fontSize = 11.5.sp
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                enabled = !googleSignInBusy && oauthClientId.isNotBlank(),
-                                onClick = { startGoogleSignIn() },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF38D4F5))
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    if (googleSignInBusy) "Waiting for browser login…"
-                                    else if (signedInEmail.isNotBlank()) "Switch Google Account"
-                                    else "Sign In with Google",
-                                    color = Color.Black,
-                                    fontWeight = FontWeight.Bold
+                                    if (sheetSyncEnabled) {
+                                        "Google Sheet Sync: Active ($signedInEmail)"
+                                    } else if (driveSyncEnabled) {
+                                        "Google Sheet Sync: Disabled for this account.\nGoogle Drive (Optional): ON • LAN Sync + Vital Tables active."
+                                    } else {
+                                        "Google Sheet Sync: Disabled for this account.\nLocal-only mode • Google Drive: OFF (Optional) • LAN Sync active."
+                                    },
+                                    color = if (sheetSyncEnabled || driveSyncEnabled) p.mint else p.amber,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                            }
-                            if (signedInEmail.isNotBlank()) {
-                                if (sheetSyncEnabled || driveSyncEnabled) {
-                                    OutlinedButton(
-                                        enabled = !googleSignInBusy,
-                                        onClick = {
-                                            scope.launch {
-                                                googleSignInBusy = true
-                                                syncViaGoogleDrive()
-                                                googleSignInBusy = false
-                                                showGoogleAccountDialog = false
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("Sync Now via Google Drive", color = Color(0xFF4CC9A4), fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                if (!sheetSyncEnabled) {
-                                    OutlinedButton(
-                                        enabled = !googleSignInBusy,
-                                        onClick = {
-                                            DesktopSecurity.clearWorkspaceForAccount(signedInEmail)
-                                            db = DesktopDatabase()
-                                            dbVersion += 1L
-                                            hasFreshSync = false
-                                            undoDesktopTx = null
-                                            showGoogleAccountDialog = false
-                                            if (driveSyncEnabled) {
-                                                scope.launch {
-                                                    syncViaGoogleDrive(
-                                                        silent = false,
-                                                        forceUpload = true,
-                                                        overwriteRemote = true
-                                                    )
-                                                }
-                                            } else {
-                                                showToast("Workspace reset cleanly on this device", false)
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
+                                if (signedInEmail.isNotBlank() && !sheetSyncEnabled) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            if (driveSyncEnabled) "Reset Device & Drive Workspace (Start Fresh)"
-                                            else "Reset Local Workspace (Start Fresh)",
-                                            color = Color(0xFFF59E0B),
-                                            fontWeight = FontWeight.SemiBold
+                                            "Google Drive Backup & Sync",
+                                            color = p.textPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Switch(
+                                            checked = driveSyncEnabled,
+                                            onCheckedChange = { toggleDriveSyncOptIn(it) },
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = p.onColor(p.accentCyan),
+                                                checkedTrackColor = p.accentCyan
+                                            )
                                         )
                                     }
                                 }
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                if (signedInEmail.isNotBlank()) {
-                                    OutlinedButton(onClick = {
-                                        DesktopSecurity.writeGoogleSession(null)
-                                        googleSession = null
-                                        db = DesktopDatabase()
-                                        dbVersion += 1L
-                                        localWriteSeq = 0L
-                                        pinCredential = null
-                                        pinUnlocked = false
-                                        hasFreshSync = false
-                                        undoDesktopTx = null
-                                        showGoogleAccountDialog = false
-                                        showToast("Signed out of Google", false)
-                                    }) {
-                                        Text("Sign Out", color = Color(0xFFE57A8C))
-                                    }
-                                } else {
-                                    Spacer(Modifier.height(1.dp))
+                                if (oauthClientId.isBlank()) {
+                                    Text(
+                                        "Desktop Google Sign-In is not bundled in this build.",
+                                        color = p.rose,
+                                        fontSize = 11.5.sp
+                                    )
                                 }
-                                TextButton(enabled = !googleSignInBusy, onClick = {
-                                    showGoogleAccountDialog = false
-                                }) {
-                                    Text("Close")
+                                Button(
+                                    enabled = !googleSignInBusy && oauthClientId.isNotBlank(),
+                                    onClick = { startGoogleSignIn() },
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(100.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = p.accentCyan)
+                                ) {
+                                    Text(
+                                        if (googleSignInBusy) "Waiting for browser login…"
+                                        else if (signedInEmail.isNotBlank()) "Switch Google Account"
+                                        else "Sign In with Google",
+                                        color = p.onColor(p.accentCyan),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                if (signedInEmail.isNotBlank()) {
+                                    if (sheetSyncEnabled || driveSyncEnabled) {
+                                        OutlinedButton(
+                                            enabled = !googleSignInBusy,
+                                            shape = androidx.compose.foundation.shape.RoundedCornerShape(100.dp),
+                                            onClick = {
+                                                scope.launch {
+                                                    googleSignInBusy = true
+                                                    syncViaGoogleDrive()
+                                                    googleSignInBusy = false
+                                                    showGoogleAccountDialog = false
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Sync Now via Google Drive", color = p.mint, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    if (!sheetSyncEnabled) {
+                                        OutlinedButton(
+                                            enabled = !googleSignInBusy,
+                                            shape = androidx.compose.foundation.shape.RoundedCornerShape(100.dp),
+                                            onClick = {
+                                                DesktopSecurity.clearWorkspaceForAccount(signedInEmail)
+                                                db = DesktopDatabase()
+                                                dbVersion += 1L
+                                                hasFreshSync = false
+                                                undoDesktopTx = null
+                                                showGoogleAccountDialog = false
+                                                if (driveSyncEnabled) {
+                                                    scope.launch {
+                                                        syncViaGoogleDrive(
+                                                            silent = false,
+                                                            forceUpload = true,
+                                                            overwriteRemote = true
+                                                        )
+                                                    }
+                                                } else {
+                                                    showToast("Workspace reset cleanly on this device", false)
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                if (driveSyncEnabled) "Reset Device & Drive Workspace (Start Fresh)"
+                                                else "Reset Local Workspace (Start Fresh)",
+                                                color = p.amber,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    if (signedInEmail.isNotBlank()) {
+                                        OutlinedButton(
+                                            shape = androidx.compose.foundation.shape.RoundedCornerShape(100.dp),
+                                            onClick = {
+                                                DesktopSecurity.writeGoogleSession(null)
+                                                googleSession = null
+                                                db = DesktopDatabase()
+                                                dbVersion += 1L
+                                                localWriteSeq = 0L
+                                                pinCredential = null
+                                                pinUnlocked = false
+                                                hasFreshSync = false
+                                                undoDesktopTx = null
+                                                showGoogleAccountDialog = false
+                                                showToast("Signed out of Google", false)
+                                            }
+                                        ) {
+                                            Text("Sign Out", color = p.rose)
+                                        }
+                                    } else {
+                                        Spacer(Modifier.height(1.dp))
+                                    }
+                                    TextButton(
+                                        enabled = !googleSignInBusy,
+                                        onClick = { showGoogleAccountDialog = false }
+                                    ) {
+                                        Text("Close", color = p.textSecondary)
+                                    }
                                 }
                             }
                         }
                     }
-                )
+                }
             }
         }
     }

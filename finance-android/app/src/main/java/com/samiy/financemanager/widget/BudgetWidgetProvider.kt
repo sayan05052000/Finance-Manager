@@ -60,15 +60,18 @@ class BudgetWidgetProvider : AppWidgetProvider() {
 
             val cycle = db?.currentCycle
             if (cycle != null) {
-                views.setTextViewText(R.id.tvWidgetCycle, "${cycle.cycleName} • ${cycle.daysLeft}d left")
+                views.setTextViewText(R.id.tvWidgetCycle, "${cycle.cycleName} · ${cycle.daysLeft}d left")
                 val rem = ThemeManager.formatInr(context, cycle.remainder, fmt)
                 val perDay = ThemeManager.formatInr(context, cycle.canSpendPerDay, fmt)
                 views.setTextViewText(R.id.tvWidgetRemaining, rem)
-                views.setTextViewText(R.id.tvWidgetPerDay, "Daily limit: $perDay")
+                views.setTextViewText(R.id.tvWidgetPerDay, "$perDay/day")
+                val pct = if (cycle.budget > 0.0) ((cycle.totalSpend / cycle.budget) * 100.0).toInt().coerceIn(0, 100) else 0
+                views.setProgressBar(R.id.pbWidgetBudget, 100, pct, false)
             } else {
                 views.setTextViewText(R.id.tvWidgetCycle, "Finance Manager")
                 views.setTextViewText(R.id.tvWidgetRemaining, "Tap to sync")
-                views.setTextViewText(R.id.tvWidgetPerDay, "")
+                views.setTextViewText(R.id.tvWidgetPerDay, "Ready")
+                views.setProgressBar(R.id.pbWidgetBudget, 100, 0, false)
             }
 
             val intent = Intent(context, MainActivity::class.java)

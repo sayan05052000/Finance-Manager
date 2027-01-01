@@ -325,21 +325,30 @@ fun CycleBudgetScreen(
                                 modifier = Modifier.fillMaxWidth().height(8.dp)
                             )
                             if (cyc.budget > 0.0) {
+                                val paceElapsed = (totalCycleDays - cyc.daysLeft).coerceIn(1, totalCycleDays)
+                                val projectedTotal = (cyc.totalSpend / paceElapsed.toDouble()) * totalCycleDays.toDouble()
+                                val projectedDelta = cyc.budget - projectedTotal
+                                val forecastText = if (projectedDelta >= 0.0) {
+                                    "At this pace: ${FinMngrFormat.formatCompactInr(projectedDelta, privacyMasked)} under"
+                                } else {
+                                    "At this pace: ${FinMngrFormat.formatCompactInr(abs(projectedDelta), privacyMasked)} over"
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        "${(spendFrac * 100f).toInt()}% spent",
+                                        "${(spendFrac * 100f).toInt()}% spent · Day $paceElapsed/$totalCycleDays",
                                         color = Color.White.copy(alpha = 0.85f),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        "Day ${(totalCycleDays - cyc.daysLeft).coerceIn(1, totalCycleDays)}/$totalCycleDays marker",
-                                        color = Color.White.copy(alpha = 0.85f),
+                                        forecastText,
+                                        color = if (projectedDelta >= 0.0) Color(0xFFB5FFE8) else Color(0xFFFFD0DC),
                                         fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v25.0.0] - 2027-01-02
+
+### Complete Dialog Cohesion, Forecasting, Accessibility & Widget Refresh (`versionCode 125`)
+- **Unified Aurora Dialogs & Themed Account Modals (`FinMngrComponents.kt`, `AppUpdateDialog.kt`, `CardDialogs.kt`, `SipDialogs.kt`, `GoalDialogs.kt`, `InsuranceDialogs.kt`, `MfDialogs.kt`, `VitalTablesDialogs.kt`, `EntityAndUtilityDialogs.kt`, `MainActivity.kt`, `Main.kt`):** Added shared `AuroraDialogHeader` and upgraded all 14 remaining plain dialogs plus both platform Google Account modals (removing all hardcoded cyan/amber/rose hexes) onto `AdaptiveDialogSheet` with a seamless floating drag handle and real swipe-down-to-dismiss gesture on phones. Fixed `AppUpdateDialog` `Update Now` contrast (`p.onColor(p.accentCyan)`).
+- **Cycle Forecasting, Chart Motion, Ledger Presets & Holdings Fast Scan (`CycleBudgetScreen.kt`, `FinMngrCharts.kt`, `LedgerScreen.kt`, `HoldingsScreen.kt`):** Added `"At this pace: ₹X under/over"` forecast inside the Cycle hero, a dotted projected spend trend line on `DailyTrajectoryChartCard`, animated bar/donut reveals, Ledger `Today / 7D / 30D` quick date presets & live top-3 filtered category chips, Holdings `Gainers / Losers` filter pills & `Compact` row density toggle, and a slim animated countdown bar on the `UNDO` toast (`FinMngrApp.kt`).
+- **Accessibility, Desktop Shortcuts, Widget & Hardened Updater (`FinMngrTheme.kt`, `PlayfulVisuals.kt`, `Main.kt`, `FinMngrChrome.kt`, `BudgetWidgetProvider.kt`, `AppUpdateChecker.kt`, `MainActivity.kt`):** Added persisted **Reduced Motion** and **High Contrast Borders** toggles inside `Themes & Mood`, `Ctrl+1..5` desktop tab-switch shortcuts with subtle sidebar key hints, a refreshed Aurora gradient Android home-screen budget widget with live progress bar (`bg_widget_aurora.xml`, `widget_progress_bar.xml`), and shipped the `normalizeDirectDownloadUrl(...)` + browser chooser updater hardening (`2df2f84`).
+
 ## [v24.0.0] - 2027-01-02
 
 ### Delightful Polish, Holdings Alignment, Baseline Profile & Repo Hygiene (`versionCode 124`)

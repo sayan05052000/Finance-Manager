@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -122,6 +124,7 @@ import com.samiy.financemanager.ui.screens.PlanningSection
 import com.samiy.financemanager.ui.theme.ConfettiBurstOverlay
 import com.samiy.financemanager.ui.theme.FinMngrTheme
 import com.samiy.financemanager.ui.theme.FinMngrThemeTokens
+import com.samiy.financemanager.ui.theme.FinMngrUiPrefsStore
 import com.samiy.financemanager.ui.theme.tabAccent
 
 @Composable
@@ -824,34 +827,61 @@ fun FinMngrApp(
                                         enter = fadeIn() + slideInVertically { it / 2 },
                                         exit = fadeOut() + slideOutVertically { it / 2 }
                                     ) {
+                                        val undoProgress = remember(undoDeletedTx?.id, undoDeletedTx?.syncId) {
+                                            androidx.compose.animation.core.Animatable(1f)
+                                        }
+                                        LaunchedEffect(undoDeletedTx?.id, undoDeletedTx?.syncId) {
+                                            if (undoDeletedTx != null && !FinMngrUiPrefsStore.reducedMotion) {
+                                                undoProgress.snapTo(1f)
+                                                undoProgress.animateTo(
+                                                    targetValue = 0f,
+                                                    animationSpec = tween(durationMillis = 6_500, easing = androidx.compose.animation.core.LinearEasing)
+                                                )
+                                            }
+                                        }
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
                                             color = p.bgCardSecondary,
                                             border = BorderStroke(1.dp, p.amber),
                                             shadowElevation = 6.dp
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                            ) {
-                                                Icon(
-                                                    FinMngrIcons.DeleteSweep,
-                                                    contentDescription = null,
-                                                    tint = p.amber,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    "Deleted ${undoDeletedTx?.subCategory.orEmpty().ifBlank { "transaction" }}",
-                                                    color = p.textPrimary,
-                                                    fontSize = 12.5.sp,
-                                                    modifier = Modifier.weight(1f, fill = false)
-                                                )
-                                                TextButton(onClick = { onUndoDeleteTx?.invoke() }) {
-                                                    Text("UNDO", color = p.accentCyan, fontWeight = FontWeight.ExtraBold)
+                                            Column {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Icon(
+                                                        FinMngrIcons.DeleteSweep,
+                                                        contentDescription = null,
+                                                        tint = p.amber,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Text(
+                                                        "Deleted ${undoDeletedTx?.subCategory.orEmpty().ifBlank { "transaction" }}",
+                                                        color = p.textPrimary,
+                                                        fontSize = 12.5.sp,
+                                                        modifier = Modifier.weight(1f, fill = false)
+                                                    )
+                                                    TextButton(onClick = { onUndoDeleteTx?.invoke() }) {
+                                                        Text("UNDO", color = p.accentCyan, fontWeight = FontWeight.ExtraBold)
+                                                    }
+                                                    TextButton(onClick = onDismissUndo) {
+                                                        Text("Dismiss", color = p.textMuted, fontSize = 11.sp)
+                                                    }
                                                 }
-                                                TextButton(onClick = onDismissUndo) {
-                                                    Text("Dismiss", color = p.textMuted, fontSize = 11.sp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(3.dp)
+                                                        .background(p.bgPill)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth(undoProgress.value.coerceIn(0f, 1f))
+                                                            .height(3.dp)
+                                                            .background(p.amber)
+                                                    )
                                                 }
                                             }
                                         }

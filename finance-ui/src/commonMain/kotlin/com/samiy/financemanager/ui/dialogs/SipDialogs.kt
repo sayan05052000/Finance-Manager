@@ -63,7 +63,10 @@ import com.samiy.financemanager.core.FinanceCoreMath
 import com.samiy.financemanager.core.QueuedMutationItem
 import com.samiy.financemanager.ui.components.FinMngrSearchField
 import com.samiy.financemanager.ui.components.GlassCard
+import com.samiy.financemanager.ui.icons.FinMngrIcons
+import com.samiy.financemanager.ui.components.AdaptiveDialogSheet
 import com.samiy.financemanager.ui.components.AmountExpressionPreview
+import com.samiy.financemanager.ui.components.AuroraDialogHeader
 import com.samiy.financemanager.ui.components.ObsidianDateField
 import com.samiy.financemanager.ui.components.PickerOption
 import com.samiy.financemanager.ui.components.PillChip
@@ -128,16 +131,16 @@ fun SipFormDialog(
     val platOpts = remember { listOf("Groww", "Kuvera", "Zerodha Coin", "MFCentral", "Other").map { PickerOption(it, it) } }
     val statusOpts = remember { listOf("Paid", "Not Paid").map { PickerOption(it, it) } }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = p.bgCard,
-            border = BorderStroke(1.dp, p.borderLuminous),
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.92f).imePadding()
-        ) {
+    AdaptiveDialogSheet(onDismissRequest = onDismiss, maxWidth = 520.dp, maxHeight = 680.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AuroraDialogHeader(
+                icon = FinMngrIcons.TrendingUp,
+                title = if (isEdit) "Edit SIP" else "Add SIP",
+                subtitle = if (isEdit) fundName else "Monthly recurring investment plan",
+                gradientColors = listOf(Color(0xFF0284C7), Color(0xFF4F46E5), Color(0xFF0D9488)),
+                onClose = onDismiss
+            )
             Column(modifier = Modifier.padding(18.dp)) {
-                Text(if (isEdit) "Edit SIP" else "Add SIP", color = p.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (isEdit) {
                         Text(fundName, color = p.textSecondary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
