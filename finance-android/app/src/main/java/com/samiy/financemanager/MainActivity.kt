@@ -735,10 +735,23 @@ class MainActivity : AppCompatActivity(), GoogleAuthManager.AuthListener {
                     onInstallUpdate = { upd -> downloadAndInstallUpdate(upd) },
                     onDismissUpdate = { ver -> dismissedUpdateVer = ver },
                     onOpenUpdateFallbackUrl = { url ->
+                        val directUrl = AppUpdateChecker.normalizeDirectDownloadUrl(url)
                         runCatching {
-                            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                        }.onFailure { err ->
-                            viewModel.showToast("Could not open link: ${err.message}", FinMngrToast.Type.ERROR)
+                            val browseIntent = Intent(Intent.ACTION_VIEW, directUrl.toUri()).apply {
+                                addCategory(Intent.CATEGORY_BROWSABLE)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(browseIntent)
+                        }.onFailure {
+                            runCatching {
+                                val chooser = Intent.createChooser(
+                                    Intent(Intent.ACTION_VIEW, directUrl.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    "Open download link"
+                                )
+                                startActivity(chooser)
+                            }.onFailure { err ->
+                                viewModel.showToast("Could not open link: ${err.message}", FinMngrToast.Type.ERROR)
+                            }
                         }
                     }
                 ),

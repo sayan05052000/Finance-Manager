@@ -2,8 +2,8 @@
   "latestVersion": "24.0.0",
   "androidVersionCode": 124,
   "releaseNotes": "v24.0.0 Delightful Polish, Holdings Alignment & Performance: unified Chat Assistant, Wi-Fi Sync, Change PIN & User Guide with Aurora gradient headers and smooth animated bottom-sheet/dialog entrances; fixed Holdings alignment & layout jump (balanced search/sort bar, full-width Bucket Allocation cards, aligned HoldingItemCard rows with bucket accent bars, equal hero stats, stable 196.dp trajectory placeholder); added Ledger rounded sticky date pills & dismissible mobile swipe hint, Cycle Best Win / Biggest Jump badges, tactile spring-bounce Calculator & PIN keypads with live preview pill, zero-bloat vector Empty State art & Confetti burst on paid cards / 100% funded goals; added 6th light theme Coral Pop & switchable Modern Clean / Soft Friendly text style; added custom Android Baseline Profile for faster cold startup; untracked FinanceManager.apk from git and switched auto-updates to GitHub Release assets (with Drive fallback).",
-  "androidUrl": "https://github.com/sayan05052000/Finance-Manager/releases/latest/download/FinanceManager.apk",
+  "androidUrl": "https://drive.usercontent.google.com/download?id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ&export=download&confirm=t",
   "windowsUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t",
-  "androidFallbackUrl": "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ",
-  "windowsFallbackUrl": "https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr"
+  "androidFallbackUrl": "https://drive.usercontent.google.com/download?id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ&export=download&confirm=t",
+  "windowsFallbackUrl": "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t"
 }

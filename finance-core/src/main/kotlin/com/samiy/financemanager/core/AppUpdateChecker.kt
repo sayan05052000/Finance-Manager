@@ -31,9 +31,26 @@ object AppUpdateChecker {
     const val DEFAULT_API_MANIFEST_URL =
         "https://api.github.com/repos/sayan05052000/Finance-Manager/contents/version.json?ref=master"
     const val DEFAULT_ANDROID_FALLBACK_URL =
-        "https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ"
+        "https://drive.usercontent.google.com/download?id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ&export=download&confirm=t"
     const val DEFAULT_WINDOWS_FALLBACK_URL =
-        "https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr"
+        "https://drive.usercontent.google.com/download?id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr&export=download&confirm=t"
+    private val DRIVE_UC_ID_REGEX = Regex("""[?&]id=([A-Za-z0-9_-]+)""")
+
+    @JvmStatic
+    fun normalizeDirectDownloadUrl(rawUrl: String): String {
+        val url = rawUrl.trim()
+        if (url.contains("drive.google.com/uc", ignoreCase = true)) {
+            val fileId = DRIVE_UC_ID_REGEX.find(url)?.groupValues?.getOrNull(1)
+            if (!fileId.isNullOrBlank()) {
+                return "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
+            }
+        }
+        if (url.contains("drive.usercontent.google.com/download", ignoreCase = true) && !url.contains("confirm=", ignoreCase = true)) {
+            val sep = if (url.contains('?')) "&" else "?"
+            return "${url}${sep}confirm=t"
+        }
+        return url
+    }
     const val CHECK_COOLDOWN_MS = 12L * 60L * 60L * 1000L
 
     @JvmStatic
@@ -76,12 +93,14 @@ object AppUpdateChecker {
         if (!hasNewerVersion && !hasNewerCode) return null
 
         val primary = if (isAndroid) m.androidUrl.trim() else m.windowsUrl.trim()
-        val fallback = if (isAndroid) {
-            m.androidFallbackUrl.trim().ifBlank { DEFAULT_ANDROID_FALLBACK_URL }
-        } else {
-            m.windowsFallbackUrl.trim().ifBlank { DEFAULT_WINDOWS_FALLBACK_URL }
-        }
-        val chosenUrl = primary.ifBlank { fallback }
+        val fallback = normalizeDirectDownloadUrl(
+            if (isAndroid) {
+                m.androidFallbackUrl.trim().ifBlank { DEFAULT_ANDROID_FALLBACK_URL }
+            } else {
+                m.windowsFallbackUrl.trim().ifBlank { DEFAULT_WINDOWS_FALLBACK_URL }
+            }
+        )
+        val chosenUrl = normalizeDirectDownloadUrl(primary.ifBlank { fallback })
         if (chosenUrl.isBlank()) return null
 
         return AvailableAppUpdate(
@@ -141,9 +160,9 @@ object AppUpdateChecker {
     ): File {
         destFile.parentFile?.mkdirs()
         val urlsToTry = listOfNotNull(
-            primaryUrl.trim().takeIf { it.isNotEmpty() },
-            fallbackUrl?.trim()?.takeIf { it.isNotEmpty() && it != primaryUrl.trim() }
-        )
+            primaryUrl.trim().takeIf { it.isNotEmpty() }?.let(::normalizeDirectDownloadUrl),
+            fallbackUrl?.trim()?.takeIf { it.isNotEmpty() }?.let(::normalizeDirectDownloadUrl)
+        ).distinct()
         var lastError: Exception? = null
         for (url in urlsToTry) {
             try {
@@ -241,7 +260,7 @@ object AppUpdateChecker {
     }
 
     private fun openFollowingRedirects(startUrl: String, acceptHeader: String? = null): HttpURLConnection {
-        var current = startUrl
+        var current = normalizeDirectDownloadUrl(startUrl)
         repeat(6) {
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8_000
@@ -260,7 +279,7 @@ object AppUpdateChecker {
                 val loc = conn.getHeaderField("Location")
                 conn.disconnect()
                 if (loc.isNullOrBlank()) throw IllegalStateException("Empty redirect URL")
-                current = URL(URL(current), loc).toString()
+                current = normalizeDirectDownloadUrl(URL(URL(current), loc).toString())
             } else {
                 return conn
             }

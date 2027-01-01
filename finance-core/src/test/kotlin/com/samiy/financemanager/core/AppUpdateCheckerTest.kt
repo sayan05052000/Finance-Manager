@@ -49,4 +49,20 @@ class AppUpdateCheckerTest {
         val upd = AppUpdateChecker.checkManifest(json, "7.22", 73, isAndroid = true)
         assertNotNull(upd)
     }
+
+    @Test
+    fun normalizeDirectDownloadUrl_rewritesGoogleDriveInterstitialLinks() {
+        assertEquals(
+            "https://drive.usercontent.google.com/download?id=ABC_123&export=download&confirm=t",
+            AppUpdateChecker.normalizeDirectDownloadUrl("https://drive.google.com/uc?export=download&id=ABC_123")
+        )
+        assertEquals(
+            "https://drive.usercontent.google.com/download?id=ABC_123&export=download&confirm=t",
+            AppUpdateChecker.normalizeDirectDownloadUrl("https://drive.usercontent.google.com/download?id=ABC_123&export=download")
+        )
+        assertEquals(
+            "https://example.com/FinanceManager.apk",
+            AppUpdateChecker.normalizeDirectDownloadUrl("https://example.com/FinanceManager.apk")
+        )
+    }
 }

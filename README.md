@@ -45,7 +45,7 @@ Finance Manager is a Kotlin multiplatform personal-finance application for Andro
 
 For step-by-step installation and workspace reset instructions, see the [End-User Guide](USER_GUIDE.md).
 
-- **Android APK:** [Download FinanceManager.apk](https://drive.google.com/uc?export=download&id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ) — version `24.0.0`, version code `124`, R8-minified release with app-specific Baseline Profile (debug-signed fallback for seamless in-place upgrades). Android may ask you to allow installation from the browser or file manager used to open it. Also published to GitHub Releases (`releases/latest/download/FinanceManager.apk`); no longer tracked as a binary in git history.
+- **Android APK:** [Download FinanceManager.apk](https://drive.usercontent.google.com/download?id=1XEK1G39SEQIWLiQretKb01taeVyLZAXZ&export=download&confirm=t) — version `24.0.0`, version code `124`, R8-minified release with app-specific Baseline Profile (debug-signed fallback for seamless in-place upgrades). Android may ask you to allow installation from the browser or file manager used to open it. In-app auto-updates pull this direct Drive binary; `FinanceManager.apk` is no longer tracked in git history.
 - **Windows installer:** [Download FinanceManager.exe](https://drive.google.com/uc?export=download&id=1DVGjEqpDOsI28hkUK-PP0RhW3CeD3BRr) — version `24.0.0`, includes a slimmed bundled runtime.
 - **Windows app launcher:** After installing, launch from the Start Menu or run `%LOCALAPPDATA%\Programs\FinanceManagerApp\FinanceManager.exe`. The repository-root `FinanceManager.exe` is the installer, not the installed app launcher.
 - The Drive links are stable: a release replaces the file contents while keeping each link and file ID unchanged.
